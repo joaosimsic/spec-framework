@@ -17,31 +17,30 @@ It answers two questions together:
 
 Views:
 
-| View                | Purpose                                                      |
-| ------------------- | ------------------------------------------------------------ |
-| System              | Default. Generated hierarchy with implementation drill-down. |
-| Flows               | Entry points, processing paths, sources, sinks.              |
-| Findings            | Deterministic diagnostics and AI-assisted hypotheses.        |
-| Verification        | Latest `spec check` results and consistency findings.        |
-| Interpretations     | Derived AI contract and failed-check explanations.           |
-| Evolution           | Snapshot comparison.                                         |
-| Generated documents | Rendered generated spec sections and technical metadata.     |
+| View     | Purpose                                                      |
+| -------- | ------------------------------------------------------------ |
+| System   | Default. Generated hierarchy with implementation drill-down. |
+| Flows    | Entry points, processing paths, sources, sinks.              |
+| Findings | Deterministic diagnostics and AI-assisted hypotheses.        |
+| Target   | Authored design with proposal review.                        |
+| Gap      | Plain-language distance between code and design.             |
 
-The legacy Architecture, Code Map, Overview, Map, Compose, Rework, and Review
-views are retired.
+The legacy Architecture, Code Map, Overview, Map, Compose, Rework, Review,
+Verification, Interpretations, Evolution, and Generated documents views are
+retired.
 
 ## Layout
 
-Three synchronized panels:
+Outline-first, with an optional graph:
 
-- **Left**: conceptual hierarchy from system to subsystem, component,
-  interface, data store, and external system.
-- **Center**: interactive conceptual graph or flow path.
-- **Right**: inspector with deterministic summary, evidence, implementation
-  mappings, relations, data, tests, unknowns, and optional AI hypothesis.
+- **Left**: collapsible tree from system to subsystem, component, surface,
+  data store, and external system, plus a filter.
+- **Right**: inspector with deterministic summary, surface, relations, data,
+  tests, implementation mappings, unknowns, and optional AI hypothesis.
+- **Graph toggle**: the force graph is available for exploration but is not
+  the primary surface.
 
-Selection synchronizes all panels. Selecting a component highlights its graph
-node, shows its files and symbols, and lists its findings.
+Selecting a tree row loads its implementation mapping in the inspector.
 
 ## Drill-down
 

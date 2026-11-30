@@ -1,27 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { fail, ok } from "../../../core/result"
 import {
   getCurrentProject,
   getSystemArchitecture,
-  getSystemChildren,
   getSystemGraph,
   getSystemImplementation,
-  getSystemRelationships,
   getUnassignedImplementation,
 } from "../api"
-import { EmptyPanel, FailurePanel, LoadingPanel } from "../components/Panels"
+import {
+  Chip,
+  DetailSection,
+  EmptyPanel,
+  FailurePanel,
+  LoadingPanel,
+  SummaryGrid,
+  ViewHeader,
+} from "../components/Panels"
 import { useApiResource } from "../components/useApiResource"
 import type {
   WorkbenchMapping,
+  WorkbenchProjectSummary,
   WorkbenchSystemArchitecture,
   WorkbenchSystemEdge,
   WorkbenchSystemGraph,
   WorkbenchSystemNode,
-  WorkbenchProjectSummary,
 } from "../../types"
 import { ForceGraphCanvas } from "./graph/ForceGraphCanvas"
 import { ForceGraphLinkSanitizer } from "./graph/force-links"
-import { ForceGraphVisibility } from "./graph/force-visibility"
 import type { ForceGraphData } from "./graph/force-types"
 import type { WorkbenchViewProps } from "./types"
 
@@ -32,6 +37,19 @@ interface SystemData {
   unassigned: WorkbenchSystemNode[]
 }
 
+const KIND_ORDER = [
+  "system",
+  "subsystem",
+  "component",
+  "interface",
+  "data_store",
+  "external_system",
+  "file",
+  "symbol",
+]
+
+const MAX_LIST = 24
+
 export function SystemView(_props: WorkbenchViewProps) {
   const load = useCallback(async () => {
     const [project, projectError] = await getCurrentProject()
@@ -40,7 +58,7 @@ export function SystemView(_props: WorkbenchViewProps) {
     if (architectureError !== null || architecture === null) {
       return fail(architectureError ?? missing("analysis"))
     }
-    const [graph, graphError] = await getSystemGraph(project.id, 2)
+    const [graph, graphError] = await getSystemGraph(project.id, 4)
     if (graphError !== null || graph === null) return fail(graphError ?? missing("graph"))
     const [unassigned, unassignedError] = await getUnassignedImplementation(project.id)
     if (unassignedError !== null || unassigned === null) {
@@ -50,17 +68,22 @@ export function SystemView(_props: WorkbenchViewProps) {
     return ok({ project, architecture, graph, unassigned })
   }, [])
   const system = useApiResource<SystemData>(load)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [extraNodes, setExtraNodes] = useState<WorkbenchSystemNode[]>([])
-  const [extraEdges, setExtraEdges] = useState<WorkbenchSystemEdge[]>([])
-  const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<string | null>(null)
-  const [overlay, setOverlay] = useState(false)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [query, setQuery] = useState("")
+  const [showGraph, setShowGraph] = useState(false)
   const [implementation, setImplementation] = useState<{
     nodes: WorkbenchSystemNode[]
     mappings: WorkbenchMapping[]
   }>({ nodes: [], mappings: [] })
-  const expanding = useRef(new Set<string>())
+
+  const nodes = system.data?.graph.nodes ?? []
+  const edges = system.data?.graph.edges ?? []
+
+  useEffect(() => {
+    if (nodes.length === 0 || expanded.size > 0) return
+    setExpanded(new Set(nodes.filter((node) => node.kind === "system").map((node) => node.id)))
+  }, [nodes, expanded.size])
 
   useEffect(() => {
     if (selected === null) {
@@ -82,213 +105,341 @@ export function SystemView(_props: WorkbenchViewProps) {
     }
   }, [selected])
 
-  const overlayNodes = useMemo(
-    () => (overlay && selected !== null ? implementation.nodes : []),
-    [overlay, selected, implementation.nodes],
-  )
-  const overlayEdges = useMemo(
-    () =>
-      overlay && selected !== null
-        ? implementation.nodes.map((node) => ({
-            id: `MAP-LINK-${selected}-${node.id}`,
-            sourceId: selected,
-            targetId: node.id,
-            type: "maps_to",
-            label: "maps to",
-            resolution: "resolved",
-            confidence: "observed",
-            provenance: "analysis:behavior-reachability",
-          }))
-        : [],
-    [overlay, selected, implementation.nodes],
-  )
-  const allNodes = useMemo(() => {
-    const nodes = [...(system.data?.graph.nodes ?? []), ...extraNodes, ...overlayNodes]
-    return [...new Map(nodes.map((node) => [node.id, node])).values()]
-  }, [system.data, extraNodes, overlayNodes])
-  const allEdges = useMemo(() => {
-    const edges = [...(system.data?.graph.edges ?? []), ...extraEdges, ...overlayEdges]
-    return [...new Map(edges.map((edge) => [edge.id, edge])).values()]
-  }, [system.data, extraEdges, overlayEdges])
-  const universe = useMemo(() => buildUniverse(allNodes, allEdges), [allNodes, allEdges])
-  const effectiveExpanded = useMemo(() => {
-    if (!overlay || selected === null) return expanded
-    return new Set(expanded).add(selected)
-  }, [expanded, overlay, selected])
-  const visible = useMemo(
-    () => ForceGraphVisibility.build(universe, effectiveExpanded, query),
-    [universe, effectiveExpanded, query],
-  )
-  const nodeById = useMemo(() => new Map(allNodes.map((node) => [node.id, node])), [allNodes])
-  const selectedNode = selected === null ? null : (nodeById.get(selected) ?? null)
-  const hierarchy = useMemo(() => flattenHierarchy(allNodes), [allNodes])
+  const childrenByParent = useMemo(() => {
+    const values = new Map<string | null, WorkbenchSystemNode[]>()
+    for (const node of nodes) {
+      const key = node.parent_id
+      const list = values.get(key) ?? []
+      list.push(node)
+      values.set(key, list)
+    }
+    for (const list of values.values()) list.sort(compareNodes)
 
-  const expand = useCallback(
-    async (ref: string) => {
-      if (expanded.has(ref)) {
-        setExpanded((current) => {
-          const next = new Set(current)
-          next.delete(ref)
-          return next
-        })
-        return
-      }
-      if (expanding.current.has(ref)) return
-      expanding.current.add(ref)
-      setExpanded((current) => new Set(current).add(ref))
-      const [children, childrenError] = await getSystemChildren(ref)
-      if (childrenError !== null || children === null) {
-        expanding.current.delete(ref)
-        return
-      }
-      setExtraNodes((current) => [...current, ...children])
-      const [relationships, relationshipError] = await getSystemRelationships(ref)
-      if (relationshipError !== null || relationships === null) {
-        expanding.current.delete(ref)
-        return
-      }
-      setExtraEdges((current) => [
-        ...current,
-        ...relationshipEdges(relationships.incoming, "incoming"),
-        ...relationshipEdges(relationships.outgoing, "outgoing"),
-      ])
-      expanding.current.delete(ref)
-    },
-    [expanded],
-  )
+    return values
+  }, [nodes])
 
-  if (system.loading) return <LoadingPanel label="Loading the system overview." />
-  if (system.failure !== null) {
+  const rows = useMemo(
+    () => flattenRows(childrenByParent, expanded, query),
+    [childrenByParent, expanded, query],
+  )
+  const selectedNode = nodes.find((node) => node.id === selected) ?? null
+  const selectedEdges = edges.filter(
+    (edge) => edge.sourceId === selected || edge.targetId === selected,
+  )
+  const universe = useMemo(() => buildUniverse(nodes, edges), [nodes, edges])
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node] as const)), [nodes])
+
+  if (system.loading) return <LoadingPanel label="Loading the derived architecture." />
+  if (system.failure !== null)
     return <FailurePanel failure={system.failure} onRetry={() => void system.reload()} />
-  }
-  if (system.data === null) {
-    return <EmptyPanel>No analysis snapshot is available. Run an analysis first.</EmptyPanel>
-  }
+  if (system.data === null) return <EmptyPanel>No architecture is available.</EmptyPanel>
+
+  const componentCount = nodes.filter((node) => node.kind === "component").length
+  const surfaceCount = nodes.filter((node) => node.kind === "interface").length
+
+  return (
+    <div className="view">
+      <ViewHeader
+        eyebrow="System"
+        title="Current architecture"
+        description="Derived from behavior, interfaces, and data flow. Directories are implementation evidence only."
+        actions={
+          <button type="button" onClick={() => setShowGraph((value) => !value)}>
+            {showGraph ? "Outline view" : "Graph view"}
+          </button>
+        }
+      />
+      <SummaryGrid
+        items={[
+          { label: "components", value: componentCount },
+          { label: "surfaces", value: surfaceCount },
+          { label: "relations", value: edges.length },
+          { label: "unassigned files", value: system.data.unassigned.length, tone: "muted" },
+        ]}
+      />
+      <div className={showGraph ? "console-split console-split-wide" : "console-split"}>
+        <section className="panel outline-panel" aria-label="Architecture outline">
+          <div className="panel-toolbar">
+            <input
+              type="search"
+              value={query}
+              placeholder="Filter by name"
+              aria-label="Filter elements"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <span className="meta">{rows.length} shown</span>
+          </div>
+          {showGraph ? (
+            <ForceGraphCanvas
+              nodes={universe.nodes}
+              links={universe.links}
+              selected={selected}
+              onSelect={setSelected}
+              onToggle={() => undefined}
+            />
+          ) : (
+            <ul role="tree" aria-label="Derived architecture" className="tree">
+              {rows.map((row) => {
+                const hasChildren = (childrenByParent.get(row.node.id) ?? []).length > 0
+                const isExpanded = expanded.has(row.node.id)
+                return (
+                  <li
+                    key={row.node.id}
+                    role="treeitem"
+                    aria-level={row.depth + 1}
+                    aria-selected={selected === row.node.id}
+                    aria-expanded={hasChildren ? isExpanded : undefined}
+                  >
+                    <div className="tree-row" style={{ paddingLeft: `${8 + row.depth * 16}px` }}>
+                      {hasChildren && query === "" ? (
+                        <button
+                          type="button"
+                          className="tree-toggle"
+                          aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.node.label}`}
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpanded((current) => {
+                              const next = new Set(current)
+                              if (next.has(row.node.id)) next.delete(row.node.id)
+                              else next.add(row.node.id)
+                              return next
+                            })
+                          }
+                        >
+                          {isExpanded ? "▾" : "▸"}
+                        </button>
+                      ) : (
+                        <span className="tree-toggle tree-toggle-empty" aria-hidden="true" />
+                      )}
+                      <button
+                        type="button"
+                        className={
+                          selected === row.node.id ? "tree-label tree-selected" : "tree-label"
+                        }
+                        onClick={() => setSelected(row.node.id)}
+                      >
+                        <span className="tree-kind">{row.node.kind_label}</span>
+                        <span className="tree-name">{row.node.label}</span>
+                        {row.node.child_count > 0 && (
+                          <span className="tree-count">{row.node.child_count}</span>
+                        )}
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {system.data.unassigned.length > 0 && (
+            <details className="outline-footnote">
+              <summary>{system.data.unassigned.length} files outside the architecture</summary>
+              <ul className="plain-list">
+                {system.data.unassigned.slice(0, MAX_LIST).map((node) => (
+                  <li key={node.id}>
+                    <code>{node.file_path ?? node.label}</code>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+
+        <aside className="panel inspector" aria-live="polite" aria-label="Inspector">
+          {selectedNode === null ? (
+            <p className="empty">Select an element to inspect it.</p>
+          ) : (
+            <NodeInspector
+              node={selectedNode}
+              edges={selectedEdges}
+              nodeById={nodeById}
+              implementation={implementation}
+            />
+          )}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function NodeInspector({
+  node,
+  edges,
+  nodeById,
+  implementation,
+}: {
+  node: WorkbenchSystemNode
+  edges: WorkbenchSystemEdge[]
+  nodeById: Map<string, WorkbenchSystemNode>
+  implementation: { nodes: WorkbenchSystemNode[]; mappings: WorkbenchMapping[] }
+}) {
+  const surface = node.public_surface.slice(0, MAX_LIST)
+  const relations = edges.filter((edge) => edge.type !== "contains").slice(0, MAX_LIST)
 
   return (
     <>
-      <section className="view-heading graph-heading">
-        <div>
-          <p className="eyebrow">System</p>
-          <h2>{system.data.project.name}</h2>
-        </div>
-        <p className="meta graph-summary">
-          {system.data.architecture.summary.nodes} conceptual -{" "}
-          {system.data.architecture.summary.files} files -{" "}
-          {system.data.architecture.summary.symbols} symbols
-        </p>
-        <p className="meta graph-description">
-          Conceptual nodes come from observed behavior anchors. Expand a component for interfaces,
-          data stores, and external systems. Files and symbols stay in the implementation overlay.
-          Snapshot {system.data.architecture.snapshot_id.slice(0, 13)} at commit{" "}
-          {system.data.architecture.commit.slice(0, 8)}.
-        </p>
-      </section>
+      <div className="inspector-head">
+        <p className="eyebrow">{node.kind_label}</p>
+        <h2>{node.label}</h2>
+        {(node.confidence === "ambiguous" || node.confidence === "unknown") && (
+          <p className="notice-inline">Its purpose is not clear from the code.</p>
+        )}
+        {node.label_role === "UNCLASSIFIED" && (
+          <p className="notice-inline">What this part does could not be determined.</p>
+        )}
+      </div>
+      {node.summary !== null && <p className="inspector-summary">{node.summary}</p>}
 
-      <section className="panel graph-controls graph-toolbar" aria-label="System controls">
-        <label className="graph-field">
-          Search
-          <input
-            value={query}
-            placeholder="Label, interface, or evidence"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-        <label className="graph-field">
-          <input
-            type="checkbox"
-            checked={overlay}
-            onChange={(event) => setOverlay(event.target.checked)}
-          />
-          Implementation overlay
-        </label>
-        <div className="graph-control-group">
-          <span className="meta">Coverage</span>
-          <span>{system.data.architecture.coverage.mapped.length} mapped</span>
-          <span>{system.data.architecture.coverage.unmapped.length} unmapped</span>
-          <span>{system.data.architecture.coverage.unassigned.length} unassigned files</span>
-        </div>
-      </section>
-
-      <div className="graph-layout">
-        <nav className="panel system-hierarchy" aria-label="Conceptual hierarchy">
-          <h2>Hierarchy</h2>
-          <ul className="plain-list system-hierarchy-list">
-            {hierarchy.map((item) => (
-              <li key={item.node.id} className={`system-depth-${Math.min(4, item.depth)}`}>
-                <button
-                  type="button"
-                  aria-current={selected === item.node.id ? "true" : undefined}
-                  onClick={() => setSelected(item.node.id)}
-                >
-                  {item.node.label}
-                </button>
-                {item.node.child_count > 0 && (
-                  <button
-                    type="button"
-                    aria-label={`Expand ${item.node.label}`}
-                    onClick={() => void expand(item.node.id)}
-                  >
-                    {expanded.has(item.node.id) ? "-" : "+"}
-                  </button>
-                )}
-                <span className="meta"> {item.node.kind_label}</span>
+      {node.entry_points.length > 0 && (
+        <DetailSection title="Entry points" count={node.entry_points.length}>
+          <ul className="chip-list">
+            {node.entry_points.slice(0, MAX_LIST).map((value) => (
+              <li key={value}>
+                <Chip>{value}</Chip>
               </li>
             ))}
           </ul>
-        </nav>
+        </DetailSection>
+      )}
 
-        <ForceGraphCanvas
-          nodes={visible.nodes}
-          links={visible.links}
-          selected={selected}
-          onSelect={setSelected}
-          onToggle={(ref) => void expand(ref)}
-        />
+      {surface.length > 0 && (
+        <DetailSection title="Public surface" count={node.public_surface.length}>
+          <ul className="plain-list mono-list">
+            {surface.map((value) => (
+              <li key={value}>
+                <code>{value}</code>
+              </li>
+            ))}
+          </ul>
+          {node.public_surface.length > surface.length && (
+            <p className="meta">+{node.public_surface.length - surface.length} more</p>
+          )}
+        </DetailSection>
+      )}
 
-        <aside className="panel graph-details" aria-live="polite">
-          <SystemInspector
-            node={selectedNode}
-            edges={allEdges}
-            nodes={nodeById}
-            implementation={implementation.nodes}
-          />
-        </aside>
-      </div>
+      {node.data_access.length > 0 && (
+        <DetailSection title="Data access" count={node.data_access.length}>
+          <ul className="plain-list">
+            {node.data_access.map((value) => (
+              <li key={`${value.kind}:${value.channel}:${value.target}`}>
+                <span className="tag">{value.kind}</span> {value.channel}{" "}
+                <code>{value.target}</code>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
 
-      <section className="panel" aria-label="Coverage">
-        <h2>Coverage</h2>
-        <ul className="plain-list">
-          <li>{system.data.architecture.coverage.mapped.length} conceptual elements mapped</li>
-          <li>{system.data.architecture.coverage.partial.length} partially mapped</li>
-          <li>{system.data.architecture.coverage.unmapped.length} unmapped</li>
-          <li>{system.data.architecture.coverage.ambiguous.length} ambiguous mappings</li>
-          <li>
-            {system.data.architecture.coverage.entryPointsWithoutSinks.length} entry points without
-            sinks
-          </li>
-          <li>
-            {system.data.architecture.coverage.behaviorWithoutImplementation.length} behavior
-            records without implementation
-          </li>
-          <li>{system.data.architecture.coverage.externalSystems.length} external systems</li>
-          <li>{system.data.unassigned.length} unassigned implementation files</li>
-        </ul>
-        {system.data.unassigned.length > 0 && (
-          <details>
-            <summary>Unassigned implementation</summary>
-            <ul className="plain-list">
-              {system.data.unassigned.slice(0, 50).map((file) => (
-                <li key={file.id}>
-                  <code>{file.file_path ?? file.label}</code>
+      {relations.length > 0 && (
+        <DetailSection title="Relations" count={edges.length}>
+          <ul className="plain-list">
+            {relations.map((edge) => {
+              const otherId = edge.sourceId === node.id ? edge.targetId : edge.sourceId
+              const direction = edge.sourceId === node.id ? "→" : "←"
+              return (
+                <li key={edge.id}>
+                  <span className="tag">{edge.label}</span> {direction}{" "}
+                  {nodeById.get(otherId)?.label ?? otherId}
                 </li>
-              ))}
-            </ul>
-          </details>
+              )
+            })}
+          </ul>
+        </DetailSection>
+      )}
+
+      {node.tests.length > 0 && (
+        <DetailSection title="Tests" count={node.tests.length}>
+          <ul className="plain-list mono-list">
+            {node.tests.slice(0, MAX_LIST).map((value) => (
+              <li key={value}>
+                <code>{value}</code>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      {node.unknowns.length > 0 && (
+        <DetailSection title="Unknowns" count={node.unknowns.length}>
+          <ul className="plain-list">
+            {node.unknowns.slice(0, MAX_LIST).map((value) => (
+              <li key={value}>{value}</li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      <DetailSection title="Implementation" count={implementation.nodes.length}>
+        {implementation.nodes.length === 0 ? (
+          <p className="empty">No mapped files.</p>
+        ) : (
+          <ul className="plain-list mono-list">
+            {implementation.nodes.slice(0, MAX_LIST).map((item) => (
+              <li key={item.id}>
+                <code>{item.file_path ?? item.label}</code>
+              </li>
+            ))}
+          </ul>
         )}
-      </section>
+      </DetailSection>
+
+      {node.hypothesis !== null && (
+        <DetailSection title="Hypothesis">
+          <p>{node.hypothesis.text}</p>
+          <p className="meta">AI-suggested, not verified.</p>
+        </DetailSection>
+      )}
+
+      <details className="technical-details">
+        <summary>Technical details</summary>
+        <p className="technical-value">{node.id}</p>
+        <p className="technical-value">
+          {node.label_role} {node.label_anchor}
+        </p>
+        <p className="technical-value">{node.provenance}</p>
+      </details>
     </>
   )
+}
+
+interface Row {
+  node: WorkbenchSystemNode
+  depth: number
+}
+
+function flattenRows(
+  childrenByParent: Map<string | null, WorkbenchSystemNode[]>,
+  expanded: Set<string>,
+  query: string,
+): Row[] {
+  const normalized = query.trim().toLowerCase()
+  if (normalized !== "") {
+    return [...childrenByParent.values()]
+      .flat()
+      .filter((node) => node.label.toLowerCase().includes(normalized))
+      .sort(compareNodes)
+      .map((node) => ({ node, depth: 0 }))
+  }
+  const rows: Row[] = []
+  const stack: Row[] = [...(childrenByParent.get(null) ?? [])]
+    .sort(compareNodes)
+    .reverse()
+    .map((node) => ({ node, depth: 0 }))
+  while (stack.length > 0) {
+    const row = stack.pop()
+    if (row === undefined) continue
+    rows.push(row)
+    if (!expanded.has(row.node.id)) continue
+    const children = [...(childrenByParent.get(row.node.id) ?? [])].sort(compareNodes).reverse()
+    for (const child of children) stack.push({ node: child, depth: row.depth + 1 })
+  }
+
+  return rows
+}
+
+function compareNodes(left: WorkbenchSystemNode, right: WorkbenchSystemNode): number {
+  const kindDifference = KIND_ORDER.indexOf(left.kind) - KIND_ORDER.indexOf(right.kind)
+
+  return kindDifference !== 0 ? kindDifference : left.label.localeCompare(right.label)
 }
 
 function buildUniverse(nodes: WorkbenchSystemNode[], edges: WorkbenchSystemEdge[]): ForceGraphData {
@@ -298,7 +449,7 @@ function buildUniverse(nodes: WorkbenchSystemNode[], edges: WorkbenchSystemEdge[
     kind: node.kind,
     kindLabel: node.kind_label,
     parentRef: node.parent_id,
-    description: node.summary ?? node.file_path ?? node.signature ?? node.provenance,
+    description: node.summary ?? "",
   }))
   const graphLinks = edges.map((edge) => ({
     ref: edge.id,
@@ -312,195 +463,6 @@ function buildUniverse(nodes: WorkbenchSystemNode[], edges: WorkbenchSystemEdge[
     nodes: graphNodes,
     links: ForceGraphLinkSanitizer.sanitize(graphNodes, graphLinks),
   }
-}
-
-function flattenHierarchy(nodes: WorkbenchSystemNode[]): Array<{
-  node: WorkbenchSystemNode
-  depth: number
-}> {
-  const byParent = new Map<string | null, WorkbenchSystemNode[]>()
-  for (const node of nodes) {
-    const children = byParent.get(node.parent_id) ?? []
-    children.push(node)
-    byParent.set(node.parent_id, children)
-  }
-  const result: Array<{ node: WorkbenchSystemNode; depth: number }> = []
-  const pending = [...(byParent.get(null) ?? []).map((node) => ({ node, depth: 0 }))]
-  const seen = new Set<string>()
-  for (let index = 0; index < pending.length; index++) {
-    const item = pending[index]
-    if (item === undefined || seen.has(item.node.id)) continue
-    seen.add(item.node.id)
-    result.push(item)
-    for (const child of byParent.get(item.node.id) ?? []) {
-      pending.push({ node: child, depth: Math.min(4, item.depth + 1) })
-    }
-  }
-
-  return result.sort((left, right) => {
-    if (left.depth !== right.depth) return left.depth - right.depth
-    return left.node.label.localeCompare(right.node.label)
-  })
-}
-
-function relationshipEdges(
-  values: unknown[],
-  direction: "incoming" | "outgoing",
-): WorkbenchSystemEdge[] {
-  return values.flatMap((value) => {
-    if (typeof value !== "object" || value === null) return []
-    const record = value as Record<string, unknown>
-    if (typeof record["id"] !== "string" || typeof record["sourceId"] !== "string") return []
-    if (typeof record["targetId"] !== "string") return []
-    return [
-      {
-        id: record["id"],
-        sourceId: record["sourceId"],
-        targetId: record["targetId"],
-        type: typeof record["type"] === "string" ? record["type"] : direction,
-        label: typeof record["label"] === "string" ? record["label"] : direction,
-        resolution: typeof record["resolution"] === "string" ? record["resolution"] : "unknown",
-        confidence: typeof record["confidence"] === "string" ? record["confidence"] : "unknown",
-        provenance: typeof record["provenance"] === "string" ? record["provenance"] : "analysis",
-      },
-    ]
-  })
-}
-
-function SystemInspector({
-  node,
-  edges,
-  nodes,
-  implementation,
-}: {
-  node: WorkbenchSystemNode | null
-  edges: WorkbenchSystemEdge[]
-  nodes: Map<string, WorkbenchSystemNode>
-  implementation: WorkbenchSystemNode[]
-}) {
-  if (node === null) return <p className="empty">Select a conceptual element to inspect it.</p>
-  const incoming = edges.filter((edge) => edge.targetId === node.id && edge.type !== "contains")
-  const outgoing = edges.filter((edge) => edge.sourceId === node.id && edge.type !== "contains")
-
-  return (
-    <>
-      <h2>{node.label}</h2>
-      <p className="meta">
-        {node.kind_label} - {node.source} - {node.confidence}
-      </p>
-      {node.summary !== null && <p>{node.summary}</p>}
-      <section>
-        <h3>Evidence</h3>
-        <ul className="plain-list">
-          {node.label_evidence.map((value) => (
-            <li key={value} className="technical-value">
-              {value}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {node.entry_points.length > 0 && (
-        <section>
-          <h3>Entry points</h3>
-          <ul className="plain-list">
-            {node.entry_points.map((value) => (
-              <li key={value} className="technical-value">
-                {value}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {node.public_surface.length > 0 && (
-        <section>
-          <h3>Public surface</h3>
-          <ul className="plain-list">
-            {node.public_surface.map((value) => (
-              <li key={value}>
-                <code>{value}</code>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {node.data_access.length > 0 && (
-        <section>
-          <h3>Data</h3>
-          <ul className="plain-list">
-            {node.data_access.map((value) => (
-              <li key={`${value.kind}:${value.channel}:${value.target}`}>
-                {value.kind} {value.channel}: <code>{value.target}</code>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {node.tests.length > 0 && (
-        <section>
-          <h3>Tests</h3>
-          <ul className="plain-list">
-            {node.tests.map((value) => (
-              <li key={value}>
-                <code>{value}</code>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section>
-        <h3>Relations</h3>
-        <ul className="plain-list">
-          {[...incoming, ...outgoing].slice(0, 20).map((edge) => {
-            const otherId = edge.sourceId === node.id ? edge.targetId : edge.sourceId
-            return (
-              <li key={edge.id}>
-                {edge.label}: {nodes.get(otherId)?.label ?? otherId}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-      <section>
-        <h3>Implementation</h3>
-        <ul className="plain-list">
-          {implementation.slice(0, 50).map((item) => (
-            <li key={item.id}>
-              <code>{item.file_path ?? item.label}</code>
-            </li>
-          ))}
-          {implementation.length === 0 && <li>No implementation mapping.</li>}
-        </ul>
-      </section>
-      {node.unknowns.length > 0 && (
-        <section>
-          <h3>Unknowns</h3>
-          <ul className="plain-list">
-            {node.unknowns.slice(0, 20).map((value) => (
-              <li key={value}>{value}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {node.hypothesis !== null && (
-        <section>
-          <h3>AI hypothesis</h3>
-          <p>{node.hypothesis.text}</p>
-          <p className="meta">
-            {node.hypothesis.provider} {node.hypothesis.model} - confidence{" "}
-            {node.hypothesis.confidence.toFixed(2)}
-          </p>
-        </section>
-      )}
-      <details>
-        <summary>Technical details</summary>
-        <p className="technical-value">{node.id}</p>
-        <p className="technical-value">
-          {node.label_role} {node.label_anchor}
-        </p>
-        <p className="technical-value">{node.provenance}</p>
-      </details>
-    </>
-  )
 }
 
 function missing(value: string) {

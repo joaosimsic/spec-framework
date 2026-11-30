@@ -4,7 +4,6 @@ import { join, relative } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import type { GeneratedSpec } from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
-import { GeneratedPdfRenderer } from "./pdf"
 
 export interface GeneratedBundleOptions {
   output?: string
@@ -38,11 +37,9 @@ export class GeneratedBundleWriter {
     const json = `${JSON.stringify(spec, null, 2)}\n`
     const lines = this.lines(spec, options.verification ?? null, options.interpretations ?? null)
     const html = this.html(lines)
-    const pdf = new GeneratedPdfRenderer().render(lines)
     const files: Array<[string, string | Uint8Array]> = [
       ["spec.gen.json", json],
       ["index.html", html],
-      ["spec.pdf", pdf],
       ["flows.json", `${JSON.stringify(spec.flows, null, 2)}\n`],
       ["findings.json", `${JSON.stringify(spec.findings, null, 2)}\n`],
       ["evidence.json", `${JSON.stringify(spec.evidence, null, 2)}\n`],

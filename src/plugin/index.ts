@@ -12,9 +12,14 @@ export { guardCommand, guardWrite, isGeneratedWrite, isRetiredCommand, isSpecAge
 export { SpecPluginService, type SpecPluginServiceOptions } from "./service"
 export { PLUGIN_CONTRACT_VERSION } from "./types"
 export type {
+  DesignOperation,
+  DesignProposal,
   PluginAnalyzeView,
   PluginCheckView,
   PluginContextView,
+  PluginDesignGapView,
+  PluginDesignProposeView,
+  PluginDesignView,
   PluginFailure,
   PluginFailureChoice,
   PluginQueryView,

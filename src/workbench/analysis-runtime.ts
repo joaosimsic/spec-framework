@@ -68,7 +68,7 @@ export class AnalysisRuntime {
     readonly interpretationRuns: InterpretationRunRepository,
     readonly aiConfig: AiConfig | null,
     readonly aiProvider: AiProvider | null,
-    private readonly currentPath: string,
+    readonly currentPath: string,
   ) {}
 
   interpreter(): AiInterpreter | null {

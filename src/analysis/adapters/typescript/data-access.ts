@@ -28,13 +28,15 @@ const CHANNEL_PATTERNS: Array<[DataChannel, "read" | "write", RegExp]> = [
 export class DataAccessClassifier {
   static classify(node: ts.Node, sourceFile: ts.SourceFile): IrDataAccess[] {
     if (!ts.isCallExpression(node) && !ts.isPropertyAccessExpression(node)) return []
-    const text = node.getText(sourceFile)
+    const callable = ts.isCallExpression(node)
+      ? node.expression.getText(sourceFile)
+      : node.getText(sourceFile)
     const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
     const accesses: IrDataAccess[] = []
 
     for (const [channel, kind, pattern] of CHANNEL_PATTERNS) {
-      if (!pattern.test(text)) continue
-      accesses.push({ kind, channel, source: text.slice(0, 160), line })
+      if (!pattern.test(callable)) continue
+      accesses.push({ kind, channel, source: callable.slice(0, 160), line })
     }
 
     return accesses

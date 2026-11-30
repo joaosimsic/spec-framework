@@ -8,6 +8,7 @@ import {
 import {
   GeneratedSpecIdentity,
   type GeneratedConceptualElement,
+  type GeneratedConfidence,
   type GeneratedCoverage,
   type GeneratedDataAccess,
   type GeneratedImplementation,
@@ -56,9 +57,9 @@ interface Owner {
 
 interface DataObservation {
   key: string
-  kinds: Set<"read" | "write">
   channel: string
-  target: string
+  kinds: Set<"read" | "write">
+  targets: Map<string, Set<"read" | "write">>
   elementIds: Set<string>
   componentKeys: Set<string>
 }
@@ -105,28 +106,12 @@ export class ConceptualArchitectureBuilder {
     const subsystems = [...subsystemByFamily.values()].sort((left, right) =>
       left.id.localeCompare(right.id),
     )
-    const interfaces = this.interfaces(
-      input.entryPoints,
-      byId,
-      flowByEntry,
-      ownership,
-      componentIds,
-    )
+    const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds)
     const data = this.dataObservations(merged, byId, componentIds)
     const externals = this.externalObservations(merged, byId, componentIds)
     const dataStores = this.dataStores(data)
     const externalSystems = this.externalSystems(externals)
-    const mappings = this.mappings(
-      merged,
-      componentIds,
-      ownership,
-      byId,
-      interfaces,
-      data,
-      externals,
-      input.entryPoints,
-      flowByEntry,
-    )
+    const mappings = this.mappings(merged, componentIds, ownership, byId, data, externals)
     const relationships = this.relationships(
       merged,
       componentIds,
@@ -567,64 +552,57 @@ export class ConceptualArchitectureBuilder {
   }
 
   private interfaces(
-    entries: IrEntryPoint[],
+    groups: AnchorGroup[],
     byId: Map<string, IrElement>,
     flowByEntry: Map<string, IrFlow>,
-    ownership: Map<string, Owner>,
     componentIds: Map<string, string>,
   ): GeneratedConceptualElement[] {
-    return entries
-      .map((entry) => {
-        const element = byId.get(entry.nodeId)
-        const owner = ownership.get(entry.nodeId)
-        const role = this.entryRole(entry.kind)
-        const anchor = this.entryAnchor(entry)
-        const label = ConceptualLabeler.label(role, anchor)
-        const flow = flowByEntry.get(entry.id)
-        const dataAccess = this.flowData(flow)
+    return groups
+      .filter((group) => group.role === "API" || group.role === "HTTP")
+      .map((group) => {
+        const label = ConceptualLabeler.label(group.role, group.anchor)
+        const access = new Map<string, GeneratedDataAccess>()
+        for (const entry of group.entries) {
+          for (const item of this.flowData(flowByEntry.get(entry.id))) {
+            access.set(`${item.kind}:${item.channel}:${item.target}`, item)
+          }
+        }
+        const surface = [...new Set(group.entries.map((entry) => this.surface(entry, byId)))].sort()
+        const confidence: GeneratedConfidence = group.entries.some(
+          (entry) => entry.confidence === "observed",
+        )
+          ? "observed"
+          : "inferred"
         return {
-          id: GeneratedSpecIdentity.interface(entry.kind, entry.id),
+          id: GeneratedSpecIdentity.interface(group.role.toLowerCase(), group.key),
           type: "interface" as const,
           label: label.label,
           label_role: label.role,
           label_anchor: label.anchor,
-          label_evidence: [entry.id],
-          parent_id: owner === undefined ? null : (componentIds.get(owner.componentKey) ?? null),
+          label_evidence: group.keys,
+          parent_id: componentIds.get(group.key) ?? null,
           summary:
-            flow === undefined
-              ? `Observed ${entry.kind} surface ${entry.label}.`
-              : `Observed ${entry.kind} surface ${entry.label} with ${flow.steps.length} static steps.`,
-          confidence: entry.confidence,
-          status: entry.confidence,
-          provenance: entry.provenance,
-          evidence: [entry.id],
-          entry_points: [entry.id],
-          public_surface: [element?.qualifiedName ?? entry.label],
-          data_access: dataAccess,
+            group.role === "HTTP"
+              ? `HTTP surface ${group.anchor} with ${group.entries.length} observed routes.`
+              : `Public package surface ${group.anchor} with ${surface.length} exported symbols.`,
+          confidence,
+          status: confidence,
+          provenance: "analysis:entry-surface",
+          evidence: group.evidence,
+          entry_points: group.entries.map((entry) => entry.id).sort(),
+          public_surface: surface,
+          data_access: [...access.values()].sort((left, right) =>
+            `${left.kind}:${left.channel}:${left.target}`.localeCompare(
+              `${right.kind}:${right.channel}:${right.target}`,
+            ),
+          ),
           tests: [],
-          unknowns: flow?.unknowns ?? [],
+          unknowns: [
+            ...new Set(group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])),
+          ].sort(),
         }
       })
       .sort((left, right) => left.id.localeCompare(right.id))
-  }
-
-  private entryRole(kind: IrEntryPoint["kind"]): GeneratedLabelRole {
-    if (kind === "http_route") return "HTTP"
-    if (kind === "library_api") return "API"
-    if (kind === "application_main") return "APP"
-    if (kind === "event_handler") return "JOBS"
-    if (kind === "cli") return "CLI"
-    return "ENTRY"
-  }
-
-  private entryAnchor(entry: IrEntryPoint): string {
-    if (entry.kind === "http_route") {
-      const method = entry.metadata["method"] ?? entry.label.split(" ")[0] ?? "GET"
-      const route = entry.metadata["route"] ?? entry.label.split(" ").at(-1) ?? "/"
-      return ConceptualLabeler.routeAnchor(method, route)
-    }
-    if (entry.kind === "library_api") return entry.label
-    return entry.metadata["name"] ?? entry.label
   }
 
   private flowData(flow: IrFlow | undefined): GeneratedDataAccess[] {
@@ -763,19 +741,21 @@ export class ConceptualArchitectureBuilder {
         if (element === undefined) continue
         for (const access of element.dataAccess) {
           const target = ConceptualLabeler.dataTarget(access.source)
-          const key = `${access.channel}:${target}`
-          const existing = values.get(key)
+          const existing = values.get(access.channel)
           if (existing !== undefined) {
             existing.kinds.add(access.kind)
             existing.elementIds.add(element.id)
             existing.componentKeys.add(componentId)
+            const kinds = existing.targets.get(target) ?? new Set<"read" | "write">()
+            kinds.add(access.kind)
+            existing.targets.set(target, kinds)
             continue
           }
-          values.set(key, {
-            key,
-            kinds: new Set([access.kind]),
+          values.set(access.channel, {
+            key: access.channel,
             channel: access.channel,
-            target,
+            kinds: new Set([access.kind]),
+            targets: new Map([[target, new Set([access.kind])]]),
             elementIds: new Set([element.id]),
             componentKeys: new Set([componentId]),
           })
@@ -823,29 +803,33 @@ export class ConceptualArchitectureBuilder {
 
   private dataStores(values: DataObservation[]): GeneratedConceptualElement[] {
     return values.map((value) => {
-      const label = ConceptualLabeler.label("DATA", `${value.channel}:${value.target}`)
+      const label = ConceptualLabeler.label("DATA", value.channel)
+      const targets = [...value.targets.keys()].sort()
+      const accesses = targets.flatMap((target) =>
+        [...(value.targets.get(target) ?? [])].sort().map((kind) => ({
+          kind,
+          channel: value.channel,
+          target,
+          evidence: [...value.elementIds].sort(),
+        })),
+      )
       return {
-        id: GeneratedSpecIdentity.dataStore(value.channel, value.target),
+        id: GeneratedSpecIdentity.dataStore(value.channel, value.channel),
         type: "data_store" as const,
         label: label.label,
         label_role: label.role,
         label_anchor: label.anchor,
-        label_evidence: [`${value.channel}:${value.target}`],
+        label_evidence: [value.channel],
         parent_id:
           value.componentKeys.size === 0 ? null : ([...value.componentKeys].sort()[0] ?? null),
-        summary: `Observed ${value.channel} data access to ${value.target}.`,
+        summary: `${accesses.length} observed ${value.channel} access points across ${targets.length} targets.`,
         confidence: "inferred",
         status: "inferred",
         provenance: "analysis:data-access",
         evidence: [...value.elementIds].sort(),
         entry_points: [],
-        public_surface: [value.channel],
-        data_access: [...value.kinds].sort().map((kind) => ({
-          kind,
-          channel: value.channel,
-          target: value.target,
-          evidence: [...value.elementIds].sort(),
-        })),
+        public_surface: targets,
+        data_access: accesses,
         tests: [],
         unknowns: [],
       }
@@ -883,11 +867,8 @@ export class ConceptualArchitectureBuilder {
     componentIds: Map<string, string>,
     ownership: Map<string, Owner>,
     byId: Map<string, IrElement>,
-    interfaces: GeneratedConceptualElement[],
     data: DataObservation[],
     externals: ExternalObservation[],
-    entries: IrEntryPoint[],
-    flowByEntry: Map<string, IrFlow>,
   ): GeneratedMapping[] {
     const values = new Map<string, GeneratedMapping>()
     const add = (mapping: GeneratedMapping): void => {
@@ -914,32 +895,31 @@ export class ConceptualArchitectureBuilder {
         })
       }
     }
-    for (const entry of entries) {
-      const element = byId.get(entry.nodeId)
-      if (element === undefined) continue
-      const owner = ownership.get(entry.nodeId)
-      if (owner === undefined) continue
-      const componentId = componentIds.get(owner.componentKey) ?? ""
-      const interfaceId = GeneratedSpecIdentity.interface(entry.kind, entry.id)
-      void componentId
-      add({
-        id: GeneratedSpecIdentity.mapping(interfaceId, element.id),
-        conceptual_id: interfaceId,
-        implementation_id: element.id,
-        confidence: entry.confidence,
-        evidence: [entry.id],
-        provenance: "analysis:entry-surface",
-      })
+    for (const group of groups) {
+      if (group.role !== "API" && group.role !== "HTTP") continue
+      const interfaceId = GeneratedSpecIdentity.interface(group.role.toLowerCase(), group.key)
+      for (const entry of group.entries) {
+        const element = byId.get(entry.nodeId)
+        if (element === undefined) continue
+        add({
+          id: GeneratedSpecIdentity.mapping(interfaceId, element.id),
+          conceptual_id: interfaceId,
+          implementation_id: element.id,
+          confidence: entry.confidence,
+          evidence: [entry.id],
+          provenance: "analysis:entry-surface",
+        })
+      }
     }
     for (const item of data) {
-      const dataId = GeneratedSpecIdentity.dataStore(item.channel, item.target)
+      const dataId = GeneratedSpecIdentity.dataStore(item.channel, item.channel)
       for (const elementId of [...item.elementIds].sort()) {
         add({
           id: GeneratedSpecIdentity.mapping(dataId, elementId),
           conceptual_id: dataId,
           implementation_id: elementId,
           confidence: "inferred",
-          evidence: [`${item.channel}:${item.target}`],
+          evidence: [item.channel],
           provenance: "analysis:data-access",
         })
       }
@@ -957,8 +937,6 @@ export class ConceptualArchitectureBuilder {
         })
       }
     }
-    void interfaces
-    void flowByEntry
 
     return [...values.values()].sort((left, right) => left.id.localeCompare(right.id))
   }
@@ -999,7 +977,7 @@ export class ConceptualArchitectureBuilder {
       }
     }
     for (const item of data) {
-      const targetId = GeneratedSpecIdentity.dataStore(item.channel, item.target)
+      const targetId = GeneratedSpecIdentity.dataStore(item.channel, item.channel)
       for (const componentId of [...item.componentKeys].sort()) {
         for (const kind of [...item.kinds].sort()) {
           add(

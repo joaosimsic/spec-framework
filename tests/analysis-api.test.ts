@@ -124,25 +124,27 @@ describe("analysis API", () => {
       expect(implementationBody.data.files.length).toBeGreaterThan(0)
       expect(implementationBody.data.mappings.length).toBeGreaterThan(0)
 
-      const verification = await fetch(
-        `${origin}/api/v1/projects/${registered.data.id}/verification`,
-      )
-      expect(verification.status).toBe(200)
-      const verificationBody = (await verification.json()) as {
-        data: { run: unknown | null; results: unknown[] }
+      const designTarget = await fetch(`${origin}/api/v1/design/target`)
+      expect(designTarget.status).toBe(200)
+      const designTargetBody = (await designTarget.json()) as {
+        data: { elements: unknown[]; relations: unknown[] }
       }
-      expect(verificationBody.data.run).toBeNull()
-      expect(verificationBody.data.results).toEqual([])
+      expect(designTargetBody.data.elements).toEqual([])
+      expect(designTargetBody.data.relations).toEqual([])
 
-      const interpretations = await fetch(
-        `${origin}/api/v1/projects/${registered.data.id}/interpretations`,
-      )
-      expect(interpretations.status).toBe(200)
-      const interpretationsBody = (await interpretations.json()) as {
-        data: { run: unknown | null; interpretations: unknown[] }
+      const designProposals = await fetch(`${origin}/api/v1/design/proposals`)
+      expect(designProposals.status).toBe(200)
+      const designProposalsBody = (await designProposals.json()) as { data: unknown[] }
+      expect(designProposalsBody.data).toEqual([])
+
+      const designGap = await fetch(`${origin}/api/v1/design/gap`)
+      expect(designGap.status).toBe(200)
+      const designGapBody = (await designGap.json()) as {
+        data: { snapshot_id: string | null; design_ready: boolean; findings: unknown[] }
       }
-      expect(interpretationsBody.data.run).toBeNull()
-      expect(interpretationsBody.data.interpretations).toEqual([])
+      expect(designGapBody.data.snapshot_id).not.toBeNull()
+      expect(designGapBody.data.design_ready).toBe(false)
+      expect(designGapBody.data.findings).toEqual([])
     } finally {
       handle.close()
     }

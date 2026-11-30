@@ -1,9 +1,15 @@
-import type {
-  InterpretationRecord,
-  InterpretationRunRecord,
-  VerificationCheckResultRecord,
-  VerificationRunRecord,
-} from "../persistence"
+import type { DesignProposal, TargetDesign } from "../design"
+import type { GapFinding, GapSummary } from "../gap"
+
+export type WorkbenchTargetDesign = TargetDesign
+export type WorkbenchDesignProposal = DesignProposal
+
+export interface WorkbenchDesignGap {
+  snapshot_id: string | null
+  design_ready: boolean
+  summary: GapSummary
+  findings: GapFinding[]
+}
 
 export interface WorkbenchSession {
   csrf_token: string
@@ -165,38 +171,4 @@ export interface WorkbenchFinding {
   model?: string
   promptVersion?: string
   inputHashes?: string[]
-}
-
-export interface WorkbenchInterpretations {
-  run: InterpretationRunRecord | null
-  interpretations: InterpretationRecord[]
-}
-
-export interface WorkbenchVerification {
-  run: VerificationRunRecord | null
-  results: VerificationCheckResultRecord[]
-}
-
-export interface WorkbenchSnapshotSummary {
-  id: string
-  project_id: string
-  commit: string
-  analyzer: string
-  analyzer_version: string
-  node_count: number
-  edge_count: number
-  flow_count: number
-  finding_count: number
-  created_at: string
-}
-
-export interface WorkbenchSnapshotComparison {
-  from: string
-  to: string
-  elements: { added: string[]; removed: string[]; changed: string[] }
-  relationships: { added: string[]; removed: string[] }
-  flows: { added: string[]; removed: string[]; changed: string[] }
-  findings: { added: string[]; removed: string[]; changed: string[] }
-  entryPoints: { added: string[]; removed: string[] }
-  coverage: { newlyMapped: string[]; newlyUnmapped: string[]; newlyStale: string[] }
 }

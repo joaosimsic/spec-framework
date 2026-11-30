@@ -173,21 +173,29 @@ if (err !== null) return fail(err)
 
 ## 7. Repository invariants
 
-- The spec product is generated from repository evidence.
+- The derived spec product is generated from repository evidence.
 - `spec/` is generated output. Input configuration lives in
   `spec-framework.json`.
-- The workbench reads generated output and snapshots only.
+- The target design lives in `design/architecture.json` and is authored state.
+  It never requires repository evidence. `design/proposals.json` holds LLM
+  drafts; only a human decides them.
+- The workbench reads generated output, snapshots, and the target design. Its
+  primary surface is human-facing and shows no evidence classes, provenance
+  strings, or analyzer bookkeeping.
 - Generated output never claims approval, normative intent, or complete runtime
   behavior.
 - Conceptual architecture comes from behavior and interfaces. Directories and
   files are implementation mapping evidence, never conceptual identity.
-- Curated LikeC4, StrictDoc, Quint, contract sidecars, proposals, mapping
-  curation, and `spec.lock` are retired.
+- Target design identity is human-assigned. Derived identity is
+  behavior-derived. The gap engine is the only bridge between them.
+- Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
+  `spec.lock` are retired.
 - Generated artifacts never overwrite source files.
 - Analysis is read-only and never executes repository code.
-- AI output is evidence-bound, schema-validated, and never a verdict.
-- SQLite is disposable local state. Generated JSON and the audit bundle are the
-  portable outputs.
+- AI output is evidence-bound, schema-validated, and never a verdict. LLM
+  tools never write the target design directly.
+- SQLite is disposable local state. Generated JSON, the audit bundle, and the
+  design files are the portable outputs.
 - Remove retired modules, surfaces, tests, and documentation instead of keeping
   a second path.
 
@@ -271,7 +279,8 @@ return runAnalysis(database)
 - Siblings inside the directory may import each other relatively.
 - Existing facades: `src/analysis`, `src/persistence`, `src/jobs`,
   `src/projects`, `src/diagnostics`, `src/flows`, `src/implementation`,
-  `src/ai`, `src/bundle`, `src/workbench`, `src/query`, `src/plugin`.
+  `src/ai`, `src/bundle`, `src/workbench`, `src/query`, `src/plugin`,
+  `src/design`, `src/gap`.
 - New modules consumed across boundaries must add a facade.
 - Delete facade exports when their implementation is removed.
 - The repository does not enforce facades with ESLint today. Treat this as a

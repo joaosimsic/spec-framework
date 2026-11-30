@@ -1,15 +1,22 @@
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
 import { conceptualElements } from "../query"
+import { DesignService } from "../design"
+import { GapEngine } from "../gap"
 import {
   GeneratedSpecValidator,
   type GeneratedConceptualElement,
   type GeneratedSpec,
 } from "../spec"
 import type {
+  DesignOperation,
+  DesignProposal,
   PluginAnalyzeView,
   PluginCheckView,
   PluginContextView,
+  PluginDesignGapView,
+  PluginDesignProposeView,
+  PluginDesignView,
   PluginFailure,
   PluginQueryView,
   PluginStatusView,
@@ -137,6 +144,61 @@ export class SpecPluginService {
       return fail({ code: "SPEC-PLUGIN-ANALYZE", message: jobError ?? "analysis did not start" })
 
     return ok({ job_id: job.id, state: job.state, project_id: project.id })
+  }
+
+  async designTarget(): Promise<Result<PluginDesignView, PluginFailure>> {
+    const service = new DesignService(this.target)
+    const [design, designError] = await service.target()
+    if (designError !== null || design === null)
+      return this.fail("SPEC-PLUGIN-DESIGN", designError ?? "design unavailable")
+    const [proposals, proposalsError] = await service.proposals()
+    if (proposalsError !== null || proposals === null)
+      return this.fail("SPEC-PLUGIN-DESIGN", proposalsError ?? "proposals unavailable")
+
+    return ok({
+      design,
+      pending: proposals.filter((proposal) => proposal.status === "pending").length,
+    })
+  }
+
+  async designPropose(
+    operation: DesignOperation,
+    rationale: string,
+  ): Promise<Result<PluginDesignProposeView, PluginFailure>> {
+    const service = new DesignService(this.target)
+    const [proposal, proposalError] = await service.propose(operation, rationale)
+    if (proposalError !== null || proposal === null)
+      return this.fail("SPEC-PLUGIN-DESIGN", proposalError ?? "proposal was not created")
+
+    return ok({ proposal })
+  }
+
+  async designProposals(): Promise<Result<DesignProposal[], PluginFailure>> {
+    const service = new DesignService(this.target)
+    const [proposals, proposalsError] = await service.proposals()
+    if (proposalsError !== null || proposals === null)
+      return this.fail("SPEC-PLUGIN-DESIGN", proposalsError ?? "proposals unavailable")
+
+    return ok(proposals)
+  }
+
+  async designGap(): Promise<Result<PluginDesignGapView, PluginFailure>> {
+    const service = new DesignService(this.target)
+    const [design, designError] = await service.target()
+    if (designError !== null || design === null)
+      return this.fail("SPEC-PLUGIN-DESIGN", designError ?? "design unavailable")
+    const [spec, specError] = await this.spec()
+    if (specError !== null) return fail(specError)
+    if (spec === null) {
+      return ok({
+        snapshot_id: null,
+        design_ready: design.elements.length > 0,
+        summary: { unimplemented: 0, unplanned: 0, connections: 0 },
+        findings: [],
+      })
+    }
+
+    return ok({ snapshot_id: spec.snapshot.id, ...new GapEngine().report(spec, design) })
   }
 
   private async spec(): Promise<Result<GeneratedSpec | null, PluginFailure>> {

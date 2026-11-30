@@ -5,7 +5,10 @@ export function isRetiredCommand(command: string): boolean {
 export function isGeneratedWrite(path: string): boolean {
   const value = normalized(path)
   return (
-    value.startsWith("spec/") || value.startsWith(".spec/") || value.endsWith("spec-framework.json")
+    value.startsWith("spec/") ||
+    value.startsWith(".spec/") ||
+    value.startsWith("design/") ||
+    value.endsWith("spec-framework.json")
   )
 }
 
@@ -16,7 +19,7 @@ export function guardCommand(command: string): string | null {
 
 export function guardWrite(path: string): string | null {
   if (!isGeneratedWrite(path)) return null
-  return "Generated spec output and configuration are read-only inside the agent."
+  return "Generated spec output, configuration, and the target design are read-only inside the agent."
 }
 
 export function isSpecAgent(agent: string | undefined): boolean {

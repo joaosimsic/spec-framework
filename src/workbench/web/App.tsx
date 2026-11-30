@@ -1,26 +1,29 @@
 import { useEffect, useRef, useState } from "react"
 import { describeFailure, getSession, setCsrfToken } from "./api"
 import { WorkbenchErrorBoundary } from "./components/WorkbenchErrorBoundary"
-import { EvolutionView } from "./views/EvolutionView"
 import { FindingsView } from "./views/FindingsView"
-import { InterpretationsView } from "./views/InterpretationsView"
 import { FlowsView } from "./views/FlowsView"
-import { GeneratedDocumentsView } from "./views/GeneratedDocumentsView"
+import { GapView } from "./views/GapView"
 import { SystemView } from "./views/SystemView"
-import { VerificationView } from "./views/VerificationView"
+import { TargetView } from "./views/TargetView"
 import type { WorkbenchSession } from "../types"
 
-type ViewName =
-  "system" | "flows" | "findings" | "verification" | "interpretations" | "evolution" | "documents"
+type ViewName = "system" | "flows" | "findings" | "target" | "gap"
 
 const VIEW_LABELS: Record<ViewName, string> = {
   system: "System",
   flows: "Flows",
   findings: "Findings",
-  verification: "Verification",
-  interpretations: "Interpretations",
-  evolution: "Evolution",
-  documents: "Generated documents",
+  target: "Target",
+  gap: "Gap",
+}
+
+const VIEW_HINTS: Record<ViewName, string> = {
+  system: "What exists now",
+  flows: "How behavior moves",
+  findings: "What looks risky",
+  target: "What should exist",
+  gap: "Distance to the design",
 }
 
 export function App() {
@@ -50,48 +53,55 @@ export function App() {
   }
 
   const views = session === null ? [] : session.views.filter(isViewName)
+  const navigate = (next: string): void => {
+    if (isViewName(next)) setView(next)
+  }
 
   return (
     <>
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="app-header">
-        <div>
-          <p className="eyebrow">Spec framework</p>
-          <h1>Generated workbench</h1>
-        </div>
-        {session !== null && (
-          <div className="session-summary" aria-label="Session status">
-            <span className="pill">generated</span>
-            {session.snapshot_id !== null && (
-              <span className="proposal-line">
-                {session.snapshot_id.slice(0, 13)}
-                <small>{session.commit.slice(0, 8)}</small>
-              </span>
-            )}
-            {session.dirty && <span className="pill pill-warn">Dirty workspace</span>}
+      <div className="app-shell">
+        <aside className="rail">
+          <div className="brand">
+            <span className="brand-mark">sf</span>
+            <div className="brand-copy">
+              <strong>spec-framework</strong>
+              <small>architecture console</small>
+            </div>
           </div>
-        )}
-      </header>
-
-      {session !== null && (
-        <div className="shell shell-graph">
-          <nav aria-label="Views" className="side-nav">
+          <nav aria-label="Views" className="rail-nav">
             {views.map((item) => (
               <button
                 type="button"
                 key={item}
                 aria-current={view === item ? "page" : undefined}
-                className={view === item ? "nav-active" : undefined}
+                className={view === item ? "rail-link rail-active" : "rail-link"}
                 onClick={() => setView(item)}
               >
-                {VIEW_LABELS[item]}
+                <span>{VIEW_LABELS[item]}</span>
+                <small>{VIEW_HINTS[item]}</small>
               </button>
             ))}
           </nav>
+          {session !== null && (
+            <div className="rail-status" aria-label="Session status">
+              <div className="rail-status-row">
+                <span>snapshot</span>
+                <code>{session.snapshot_id?.slice(0, 15) ?? "none"}</code>
+              </div>
+              <div className="rail-status-row">
+                <span>commit</span>
+                <code>{session.commit.slice(0, 8) || "working"}</code>
+              </div>
+              {session.dirty && <span className="status-flag">dirty workspace</span>}
+            </div>
+          )}
+        </aside>
 
-          <main id="main" ref={mainRef} tabIndex={-1} className="graph-main">
+        <div className="workspace">
+          <main id="main" ref={mainRef} tabIndex={-1} className="workspace-main">
             <div aria-live="polite" aria-atomic="true" className="sr-only">
               {status}
             </div>
@@ -103,34 +113,34 @@ export function App() {
                 </button>
               </div>
             )}
-            {session.snapshot_id === null && (
+            {session !== null && session.snapshot_id === null && view !== "target" && (
               <div className="panel notice-warn" role="status">
                 <p>No generated snapshot is available. Run `spec analyze`.</p>
               </div>
             )}
-            <WorkbenchErrorBoundary key={view}>
-              <ViewContent
-                view={view}
-                session={session}
-                onStatus={setStatus}
-                onError={(message) => setError(message)}
-              />
-            </WorkbenchErrorBoundary>
+            {session !== null && (
+              <WorkbenchErrorBoundary key={view}>
+                <ViewContent
+                  view={view}
+                  session={session}
+                  onStatus={setStatus}
+                  onError={(message) => setError(message)}
+                  onNavigate={navigate}
+                />
+              </WorkbenchErrorBoundary>
+            )}
+            {session === null && error === null && <p className="empty">Loading workspace.</p>}
+            {session === null && error !== null && (
+              <div role="alert" className="error-panel">
+                <p>{error}</p>
+                <button type="button" onClick={() => void load()}>
+                  Retry
+                </button>
+              </div>
+            )}
           </main>
         </div>
-      )}
-
-      {session === null && error === null && <main id="main">Loading generated output.</main>}
-      {session === null && error !== null && (
-        <main id="main">
-          <div role="alert" className="error-panel">
-            <p>{error}</p>
-            <button type="button" onClick={() => void load()}>
-              Retry
-            </button>
-          </div>
-        </main>
-      )}
+      </div>
     </>
   )
 }
@@ -143,6 +153,7 @@ function ViewContent({
   session: WorkbenchSession
   onStatus(message: string): void
   onError(message: string): void
+  onNavigate(view: string): void
 }) {
   switch (view) {
     case "system":
@@ -151,14 +162,10 @@ function ViewContent({
       return <FlowsView {...props} />
     case "findings":
       return <FindingsView {...props} />
-    case "verification":
-      return <VerificationView {...props} />
-    case "interpretations":
-      return <InterpretationsView {...props} />
-    case "evolution":
-      return <EvolutionView {...props} />
-    case "documents":
-      return <GeneratedDocumentsView {...props} />
+    case "target":
+      return <TargetView {...props} />
+    case "gap":
+      return <GapView {...props} />
   }
 }
 

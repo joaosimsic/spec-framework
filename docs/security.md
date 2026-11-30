@@ -73,7 +73,7 @@ Mitigations:
 - localhost-only default;
 - explicit allowed origins for non-local access;
 - same-origin and CSRF checks for mutation endpoints;
-- no approval or proposal route;
+- design-proposal decisions as the only design-mutating route;
 - registered roots only;
 - no arbitrary filesystem access.
 
@@ -118,7 +118,8 @@ Mitigations:
 - Analysis never executes repository code.
 - Analysis is read-only over source.
 - Generated output is never human-approved intent.
-- The workbench reads generated output only.
+- The workbench reads generated output, snapshots, and the authored design.
+- LLM tools never write `design/`; only human proposal decisions do.
 - No approval path and no `spec.lock` write path exist.
 - AI never provides a verdict.
 - Secrets never enter generated artifacts or AI context.

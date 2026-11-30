@@ -1,4 +1,6 @@
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
+import type { DesignOperation, DesignProposal, TargetDesign } from "../design"
+import type { GapFinding, GapSummary } from "../gap"
 
 export const PLUGIN_CONTRACT_VERSION = 1
 
@@ -52,3 +54,21 @@ export interface PluginWorkbenchView {
   url: string
   view: string
 }
+
+export interface PluginDesignView {
+  design: TargetDesign
+  pending: number
+}
+
+export interface PluginDesignProposeView {
+  proposal: DesignProposal
+}
+
+export interface PluginDesignGapView {
+  snapshot_id: string | null
+  design_ready: boolean
+  summary: GapSummary
+  findings: GapFinding[]
+}
+
+export type { DesignOperation, DesignProposal }

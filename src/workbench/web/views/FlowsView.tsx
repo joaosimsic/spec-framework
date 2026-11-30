@@ -1,7 +1,15 @@
 import { useCallback, useState } from "react"
 import { fail, ok } from "../../../core/result"
 import { getCurrentProject, getProjectFlows } from "../api"
-import { EmptyPanel, FailurePanel, LoadingPanel } from "../components/Panels"
+import {
+  Chip,
+  DetailSection,
+  EmptyState,
+  FailurePanel,
+  LoadingPanel,
+  SummaryGrid,
+  ViewHeader,
+} from "../components/Panels"
 import { useApiResource } from "../components/useApiResource"
 import type { WorkbenchFlow } from "../../types"
 import type { WorkbenchViewProps } from "./types"
@@ -23,99 +31,136 @@ export function FlowsView(_props: WorkbenchViewProps) {
   if (flows.failure !== null)
     return <FailurePanel failure={flows.failure} onRetry={() => void flows.reload()} />
   if (flows.data === null || flows.data.length === 0) {
-    return <EmptyPanel>No static flows are available. Run an analysis first.</EmptyPanel>
+    return (
+      <EmptyState title="No flows">
+        <p>Run an analysis first. Flows appear when entry points reach data or calls.</p>
+      </EmptyState>
+    )
   }
+  const steps = flows.data.reduce((total, item) => total + item.steps.length, 0)
 
   return (
-    <>
-      <section className="view-heading">
-        <p className="eyebrow">Flows</p>
-        <h2>Entry points and data paths</h2>
-        <p className="meta">Static evidence only. Unknowns and limits stay visible.</p>
-      </section>
-      <div className="graph-layout graph-layout-inspector-hidden">
-        <nav className="panel system-hierarchy" aria-label="Flows">
-          <h2>Entry points ({flows.data.length})</h2>
-          <ul className="plain-list">
+    <div className="view">
+      <ViewHeader
+        eyebrow="Flows"
+        title="Entry points and paths"
+        description="Static evidence only. Unknowns and limits stay visible."
+      />
+      <SummaryGrid
+        items={[
+          { label: "flows", value: flows.data.length },
+          { label: "steps", value: steps },
+        ]}
+      />
+      <div className="console-split">
+        <section className="panel list-panel" aria-label="Flows">
+          <h2 className="section-title">
+            Entry points
+            <span className="count">{flows.data.length}</span>
+          </h2>
+          <ul className="row-list">
             {flows.data.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
                   aria-current={selected === item.id ? "true" : undefined}
+                  className={selected === item.id ? "row row-selected" : "row"}
                   onClick={() => setSelected(item.id)}
                 >
-                  {item.entryPointId}
+                  <span className="row-main">{flowTitle(item)}</span>
+                  <span className="meta">{item.steps.length} steps</span>
                 </button>
-                <span className="meta"> {item.steps.length} steps</span>
               </li>
             ))}
           </ul>
-        </nav>
-        <aside className="panel graph-details" aria-live="polite">
+        </section>
+        <aside className="panel inspector" aria-live="polite" aria-label="Flow detail">
           {flow === null ? (
             <p className="empty">Select a flow to trace it.</p>
           ) : (
             <>
-              <h2>{flow.entryPointId}</h2>
-              <p className="meta">
-                {flow.evidence} - {flow.confidence}
-              </p>
-              <ol>
-                {flow.steps.map((step, index) => (
-                  <li key={`${step.nodeId}:${index}`}>
-                    <code>{step.nodeId}</code>
-                    <span className="meta">
-                      {" "}
-                      {step.filePath}:{step.line} - {step.kind}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <section>
-                <h3>Sources</h3>
+              <div className="inspector-head">
+                <p className="eyebrow">Flow</p>
+                <h2>{flowTitle(flow)}</h2>
+                <div className="chip-row">
+                  <Chip>{flow.confidence}</Chip>
+                </div>
+              </div>
+              <DetailSection title="Steps" count={flow.steps.length}>
+                <ol className="step-list">
+                  {flow.steps.map((step, index) => (
+                    <li key={`${step.nodeId}:${index}`}>
+                      <code>{step.filePath}</code>
+                      <span className="meta">
+                        {" "}
+                        line {step.line} · {step.kind}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </DetailSection>
+              <DetailSection title="Sources" count={flow.sources.length}>
                 <AccessList values={flow.sources} />
-              </section>
-              <section>
-                <h3>Sinks</h3>
+              </DetailSection>
+              <DetailSection title="Sinks" count={flow.sinks.length}>
                 <AccessList values={flow.sinks} />
-              </section>
+              </DetailSection>
               {flow.unknowns.length > 0 && (
-                <section>
-                  <h3>Unknowns</h3>
-                  <ul>
+                <DetailSection title="Unknowns" count={flow.unknowns.length}>
+                  <ul className="plain-list">
                     {flow.unknowns.map((value) => (
                       <li key={value}>{value}</li>
                     ))}
                   </ul>
-                </section>
+                </DetailSection>
               )}
               {flow.limitsReached.length > 0 && (
-                <p className="notice-warn">Limits reached: {flow.limitsReached.join(", ")}</p>
+                <DetailSection title="Limits reached" count={flow.limitsReached.length}>
+                  <ul className="plain-list">
+                    {flow.limitsReached.map((value) => (
+                      <li key={value}>{value}</li>
+                    ))}
+                  </ul>
+                </DetailSection>
               )}
+              <details className="technical-details">
+                <summary>Technical details</summary>
+                <p className="technical-value">{flow.id}</p>
+                <p className="technical-value">{flow.entryPointId}</p>
+                <p className="technical-value">{flow.evidence}</p>
+              </details>
             </>
           )}
         </aside>
       </div>
-    </>
+    </div>
   )
 }
 
 function AccessList({
   values,
 }: {
-  values: Array<{ channel: string; source: string; line: number }>
+  values: Array<{ nodeId: string; channel: string; source: string; line: number }>
 }) {
   if (values.length === 0) return <p className="empty">None observed.</p>
 
   return (
     <ul className="plain-list">
-      {values.map((value, index) => (
-        <li key={`${value.channel}:${value.line}:${index}`}>
-          <strong>{value.channel}</strong> {value.source}
+      {values.map((value) => (
+        <li key={`${value.nodeId}:${value.channel}:${value.line}`}>
+          <span className="tag">{value.channel}</span> <code>{value.source}</code>{" "}
+          <span className="meta">line {value.line}</span>
         </li>
       ))}
     </ul>
   )
+}
+
+function flowTitle(flow: WorkbenchFlow): string {
+  const first = flow.steps[0]
+  if (first !== undefined) return first.filePath
+
+  return flow.entryPointId
 }
 
 function missing(value: string) {

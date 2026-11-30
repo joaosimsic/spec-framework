@@ -23,22 +23,33 @@ design, not a compatibility contract.
 
 ## Direction
 
-Decision records [0016](docs/design-decisions/0016-generated-spec-product.md) and
-[0017](docs/design-decisions/0017-behavior-derived-architecture.md) are the
-product direction. They supersede the curated-spec and approval model.
+Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
+[0017](docs/design-decisions/0017-behavior-derived-architecture.md), and
+[0020](docs/design-decisions/0020-target-design-human-surface.md) are the product
+direction. The tool has three capabilities and one audience, the human engineer:
 
-- The spec product is generated from repository evidence.
-- `spec/` is generated output. Input configuration lives in
-  `spec-framework.json` at the repository root.
-- The workbench reads generated output only. It never reads curated LikeC4,
-  StrictDoc, Quint, contract sidecars, proposals, or `spec.lock`.
-- Generated records are evidence, never human-approved intent.
+- **Derive**: the current architecture is generated from repository evidence.
+  `spec/` is generated output; input configuration lives in
+  `spec-framework.json`. Generated records are evidence, never intent.
+- **Design**: the target architecture is authored in `design/architecture.json`
+  with typed, schema-validated records. It never requires repository evidence,
+  so greenfield design works. LLM plugins draft changes as proposals in
+  `design/proposals.json`; only a human accepts or rejects them, in the
+  workbench Target view. Never write the design files from an LLM tool.
+- **Compare**: a deterministic gap engine reports, in plain language, target
+  elements with no implementation, derived behavior with no place in the
+  design, and code connections the design does not have.
+- The workbench is the human surface: System, Flows, Findings, Target, Gap.
+  It never shows evidence classes, provenance strings, analyzer bookkeeping, or
+  generated-document listings on the primary surface. Machine-facing data stays
+  reachable through the CLI and plugin.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
   Directories and file names are implementation evidence only.
-- The System view is the primary human surface.
-- AI is evidence-bound and never approves, rejects, passes, or fails a check.
-- Curated intent, proposals, mapping curation, and hash-locked approval are
-  retired. Do not reintroduce them without a new decision record.
+- AI is evidence-bound, never decides a proposal, and never approves, rejects,
+  passes, or fails a check.
+- Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
+  hash-locked approval stay retired. The target design model of decision 0020
+  is the only authored state.
 - Do not hand-edit `spec/generated/`.
 
 ## Formatting rule

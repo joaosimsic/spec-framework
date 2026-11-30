@@ -12,7 +12,7 @@
 | Evidence               | Source location, tool result, or check output supporting a generated record.                      |
 | Flow                   | Bounded static path from an entry point through resolved calls to sources or sinks.               |
 | Generated spec         | Canonical `spec/generated/spec.gen.json` produced from one snapshot.                              |
-| Generated architecture | System/subsystem/component hierarchy reconstructed from repository structure.                     |
+| Generated architecture | System/subsystem/component hierarchy reconstructed from repository behavior.                      |
 | Mapping                | Generated link from a conceptual element to files and symbols.                                    |
 | Observed behavior      | Generated description of behavior supported by source evidence; not a normative requirement.      |
 | Provenance             | Origin of a generated record, such as source path, tool, or model.                                |
@@ -20,5 +20,11 @@
 | Snapshot               | Recorded analysis result for a commit and set of versions.                                        |
 | Unknown                | Explicit gap where analysis cannot determine the value.                                           |
 | AI hypothesis          | Evidence-bound, schema-validated interpretation; never a verdict or approval.                     |
-| Workbench              | Local React/Vite surface over generated output.                                                   |
+| Target design          | Authored architecture in `design/architecture.json`; human-owned, never generated.                |
+| Target element         | Designed system, component, interface, data store, or external system with a responsibility.      |
+| Anchor                 | Optional authored hint (package, command, route) used to match a target element to derived code.  |
+| Design proposal        | Typed operation drafted from an LLM discussion; applied only after human acceptance.              |
+| Gap finding            | Deterministic plain-language difference between the derived architecture and the target design.   |
+| Gap engine             | Rule engine comparing derived elements and relations against the target design.                   |
+| Workbench              | Local human surface: System, Flows, Findings, Target, Gap.                                        |
 | Registered root        | Canonical local directory explicitly allowed for analysis.                                        |

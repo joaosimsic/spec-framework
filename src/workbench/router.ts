@@ -41,15 +41,7 @@ export class WorkbenchRouter {
       snapshot_id: snapshot?.id ?? null,
       commit: snapshot?.commit ?? "",
       dirty: snapshot?.dirty ?? false,
-      views: [
-        "system",
-        "flows",
-        "findings",
-        "verification",
-        "interpretations",
-        "evolution",
-        "documents",
-      ],
+      views: ["system", "flows", "findings", "target", "gap"],
       asset_ready: this.options.assetReady,
     }
 

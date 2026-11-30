@@ -2,55 +2,65 @@
 
 [![ci](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml)
 
-**Status: generated spec product.** The product analyzes a local
-TypeScript/JavaScript repository and generates an evidence-bound spec:
-architecture, observed behavior records, contracts, verification records,
-functional flows, findings, snapshots, and an audit bundle. The workbench reads
-generated output only.
+**Status: architecture engineering tool for humans.** The tool has three
+capabilities and one audience, the human engineer:
 
-Decision records [0016](docs/design-decisions/0016-generated-spec-product.md) and
-[0017](docs/design-decisions/0017-behavior-derived-architecture.md) define the
-product boundary. Curated LikeC4, StrictDoc, Quint, contract
-sidecars, proposals, mapping curation, and `spec.lock` approval are retired.
-Generated output never claims human-approved intent or complete runtime
-behavior.
+- **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
+  its architecture from behavior — entry points, public surfaces, calls, data
+  access, external boundaries — as generated, evidence-bound records.
+- **Design**: author a target architecture in `design/architecture.json` from
+  an LLM discussion without depending on the LLM's probabilistic output. The
+  plugin drafts typed proposals; you accept or reject them in the workbench.
+  Greenfield design works without any repository evidence.
+- **Compare**: a deterministic gap engine reports architecture-level
+  differences in plain language: target components with no implementation,
+  derived components with no place in the design, and code connections the
+  design does not have.
+
+Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
+[0017](docs/design-decisions/0017-behavior-derived-architecture.md), and
+[0020](docs/design-decisions/0020-target-design-human-surface.md) define the
+product boundary. The workbench is the human surface: System (outline-first),
+Flows, Findings, Target, Gap. Evidence classes, provenance strings, and analyzer
+bookkeeping stay behind explicit drill-down. Machine-facing data stays
+reachable through the CLI and plugin.
 
 ## What it does
 
 - Scans registered local repository roots without executing code.
 - Builds a language-neutral implementation graph: files, symbols, imports,
   calls, inheritance, entry points, and data access.
-- Reconstructs a conceptual system from entry points, public surfaces, calls,
-  data access, and external boundaries. Directories and files are implementation
-  evidence.
+- Reconstructs a conceptual system from behavior. Directories and files are
+  implementation evidence.
 - Generates observed behavior and contract records with source evidence.
-- Generates verification targets from tests and configured checks, then records real `spec check` outcomes as derived runs.
 - Traces bounded static flows from entry points to sources and sinks.
 - Runs deterministic architectural diagnostics.
+- Stores typed target-design records with schema validation.
+- Records LLM-drafted design proposals and applies them only after human
+  acceptance.
+- Compares architecture units against the target design deterministically.
+- Matches target elements by optional anchors (package, command, route) before
+  names.
 - Separates AI-assisted hypotheses from deterministic findings.
-- Interprets observed contracts and failed checks only through explicit
-  `spec interpret`.
 - Stores analysis snapshots per commit in `.spec/analysis.sqlite`.
 - Exports `spec/generated/spec.gen.json`.
-- Serves the generated System, flows, findings, verification, interpretations,
-  and evolution views in a local workbench.
-- Produces a generated audit bundle.
 
 It does not approve specifications, infer normative intent, prove formal
 correctness, or reconstruct complete runtime behavior.
 
 ## What makes it different
 
-- **Generated, not hand-maintained.** The workbench never reads a curated
-  architecture file. Generated analysis is the source.
-- **Evidence-bound.** Every node, edge, flow, contract, and finding carries
-  provenance and confidence.
-- **Uncertainty is visible.** Unresolved calls, missing tests, ambiguous edges,
-  and limits are explicit.
-- **Read-only analysis.** Analysis does not execute repository code.
-- **Local-first.** SQLite and generated portable artifacts; no hosted service.
-- **AI without authority.** AI may explain or hypothesize over evidence. It
-  never approves, rejects, passes, or fails a check.
+- **Generated, not hand-maintained.** The derived architecture is generated
+  from evidence; it is never curated.
+- **Designed, not improvised.** The target architecture is authored state:
+  typed, versioned, schema-validated. LLMs draft it; humans own it.
+- **Deterministic gap reporting.** Distance between code and design comes from
+  a rule engine with plain-language findings, not AI prose.
+- **Human surface.** The workbench speaks architecture, not analyzer internals.
+- **Evidence-bound AI without authority.** AI may explain or hypothesize over
+  evidence. It never decides a proposal, approves, rejects, passes, or fails a
+  check.
+- **Local-first.** SQLite and portable artifacts; no hosted service.
 - **Non-web first.** CLI, library, file, queue, and network surfaces are
   first-class observations.
 
@@ -64,6 +74,11 @@ bun run bin/spec.ts workbench
 ```
 
 Open the printed local URL. The workbench opens on the generated System view.
+
+To design an architecture from a discussion, run opencode with the
+`plugin/opencode` plugin installed, discuss the architecture, and let the
+agent draft proposals with `spec_design_propose`. Review and accept them in the
+workbench Target view.
 
 ## CLI
 
@@ -87,21 +102,21 @@ spec help
 The retired commands `init`, `map`, `architecture generate`, `start`, `change`,
 `refactor`, `next`, and `approve` are removed.
 
-## Generated outputs
+## Outputs and authored state
 
 ```text
 .spec/analysis.sqlite
 spec/generated/spec.gen.json
 spec/generated/analysis.gen.json
-spec/generated/verification.gen.json
-spec/generated/interpretations.gen.json
-spec/generated/architecture.gen.c4
-spec/generated/requirements.gen.sdoc
-spec/audit/
+design/architecture.json
+design/proposals.json
 ```
 
-Inputs live in `spec-framework.json` at the repository root. `spec/` is
-generated output and is ignored by Git. Do not hand-edit it.
+`spec/` is generated output and is ignored by Git. Do not hand-edit it.
+`design/` is authored state: commit it, review it in pull requests, and let the
+proposal flow change it. LLM tools never write `design/` directly.
+
+Inputs for analysis live in `spec-framework.json` at the repository root.
 
 ## Configuration
 
@@ -137,13 +152,23 @@ Repository
   -> scanner
   -> TypeScript adapter
   -> common analysis IR
-  -> generated architecture and observed contracts
+  -> derived conceptual architecture and observed contracts
   -> static flows
   -> deterministic diagnostics
   -> optional AI hypotheses
   -> SQLite snapshot
   -> spec.gen.json
-  -> workbench and audit bundle
+  -> workbench
+
+Discussion
+  -> LLM plugin tools
+  -> typed design proposals
+  -> human review in the workbench
+  -> design/architecture.json
+
+Derived architecture + design/architecture.json
+  -> gap engine
+  -> plain-language gap findings
 ```
 
 See:
@@ -156,6 +181,7 @@ See:
 - [Architectural diagnostics](docs/architecture/architectural-diagnostics.md)
 - [System workspace](docs/workflow/system-workspace.md)
 - [Architecture intelligence API](docs/api/architecture-intelligence-api.md)
+- [Opencode plugin](docs/workflow/opencode-plugin.md)
 
 ## Verification
 
@@ -175,6 +201,6 @@ bun run build:workbench
 - Read-only analysis; repository code is never executed.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
-- No approval endpoint and no `spec.lock` write path.
+- LLM tools never write the target design; every change waits for human review.
 
 See [Security](docs/security.md).

@@ -64,6 +64,30 @@ describe("behavior-derived conceptual architecture", () => {
     expect(labels.some((label) => label.includes("random"))).toBe(false)
   })
 
+  test("aggregates exported symbols into one surface per package anchor", async () => {
+    const architecture = await analyze(fixture)
+    const interfaces = architecture.architecture.interfaces
+    const anchors = interfaces.map((item) => `${item.label_role}:${item.label_anchor}`)
+    expect(new Set(anchors).size).toBe(anchors.length)
+    expect(interfaces.length).toBeLessThanOrEqual(architecture.architecture.components.length)
+    expect(interfaces.every((item) => item.parent_id !== null)).toBe(true)
+    const api = interfaces.find((item) => item.label === "API typescript-basic")
+    expect(api?.public_surface.length).toBeGreaterThan(0)
+    expect(api?.summary).toContain("exported symbols")
+  })
+
+  test("aggregates data access per channel boundary", async () => {
+    const architecture = await analyze(fixture)
+    const labels = architecture.architecture.data_stores.map((item) => item.label)
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(labels.every((label) => label.startsWith("DATA "))).toBe(true)
+    expect(labels.every((label) => !label.includes(":"))).toBe(true)
+    for (const store of architecture.architecture.data_stores) {
+      expect(store.public_surface.every((target) => target.length > 0)).toBe(true)
+      expect(store.data_access.length).toBeGreaterThan(0)
+    }
+  })
+
   test("keeps implementation out of the conceptual graph and emits mappings", async () => {
     const architecture = await analyze(fixture)
     const elements = [

@@ -1,15 +1,26 @@
 # Roadmap
 
-## Direction — generated spec product
+## Direction — derive, design, compare
 
-Status: implemented and validated on three real repositories.
+Status: implemented and validated on real repositories.
 
-Decision record [0016](design-decisions/0016-generated-spec-product.md) makes
-the spec product generated from repository evidence. The workbench reads
-generated output only. Curated architecture, requirements, proposals, mapping
-curation, and hash-locked approval are retired.
+Decision records
+[0016](design-decisions/0016-generated-spec-product.md),
+[0017](design-decisions/0017-behavior-derived-architecture.md), and
+[0020](design-decisions/0020-target-design-human-surface.md) define a tool with
+three capabilities and one audience, the human engineer:
 
-The generated product consists of:
+- **derive**: deterministic repository analysis into a generated,
+  evidence-bound spec;
+- **design**: an authored target model in `design/architecture.json`, drafted
+  from LLM discussions through typed proposals, decided only by humans;
+- **compare**: a deterministic gap engine reporting, in plain language, the
+  distance between the derived architecture and the target design.
+
+Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
+hash-locked approval stay retired.
+
+The product consists of:
 
 - deterministic repository analysis;
 - generated architecture and observed behavior records;
@@ -17,7 +28,8 @@ The generated product consists of:
 - static flows and deterministic diagnostics;
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
-- a generated-only System workbench;
+- the human workbench: System, Flows, Findings, Target, Gap;
+- typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
 
 Detailed phase gates live in
@@ -25,7 +37,7 @@ Detailed phase gates live in
 
 ## Implemented baseline
 
-Status: complete for analysis and generated workbench views.
+Status: complete for analysis, design, and the human workbench.
 
 - TypeScript scanner, analysis IR, and compiler-based symbol/call extraction.
 - Local SQLite persistence, migrations, projects, jobs, cancellation, and SSE.
@@ -33,8 +45,9 @@ Status: complete for analysis and generated workbench views.
 - Static functional flows.
 - Deterministic diagnostics and AI-assisted finding boundary.
 - Evidence-bound AI validation.
-- Snapshot comparison and Evolution view.
-- System, Flows, Findings, and Evolution workbench views.
+- Target design model, schema validation, and the proposal flow.
+- Gap engine with plain-language findings.
+- System, Flows, Findings, Target, and Gap workbench views.
 
 ## Migration required
 
@@ -64,3 +77,7 @@ Status: complete.
 - `spec query` and `spec bundle` read `spec.gen.json`.
 - Snapshot comparison is deterministic.
 - Removing AI does not change deterministic output.
+- A greenfield design with no repository produces valid
+  `design/architecture.json`.
+- LLM tools never write `design/`; only human proposal decisions do.
+- Gap findings are deterministic templates with no AI prose.

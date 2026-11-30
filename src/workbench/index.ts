@@ -6,8 +6,6 @@ export type {
   WorkbenchFlowStep,
   WorkbenchProjectSummary,
   WorkbenchSession,
-  WorkbenchSnapshotComparison,
-  WorkbenchSnapshotSummary,
   WorkbenchSystemArchitecture,
   WorkbenchSystemEdge,
   WorkbenchSystemGraph,

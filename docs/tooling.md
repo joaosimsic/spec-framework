@@ -8,11 +8,13 @@
 | Analysis         | TypeScript compiler API             | Files, symbols, calls, imports, entry points, data access |
 | Persistence      | `bun:sqlite`                        | Local snapshots and jobs                                  |
 | Generated spec   | JSON                                | Canonical `spec/generated/spec.gen.json`                  |
-| Workbench        | React/Vite                          | Generated-only review surface                             |
+| Target design    | JSON + Ajv                          | Authored `design/architecture.json`, validated            |
+| Gap engine       | TypeScript rules                    | Deterministic plain-language findings                     |
+| Workbench        | React/Vite                          | Human surface: System, Flows, Findings, Target, Gap       |
 | Graph            | d3-force and canvas/SVG             | System expansion and flow highlighting                    |
 | Diagnostics      | TypeScript rules                    | Deterministic findings                                    |
 | AI               | Optional OpenAI-compatible provider | Evidence-bound and schema-validated                       |
-| Audit            | Generated HTML/PDF/JSON             | No approval lock                                          |
+| Audit            | Generated HTML/JSON                 | No approval lock                                          |
 | Optional exports | LikeC4, StrictDoc, JSON Schema      | Generated output only                                     |
 
 ## Required commands
@@ -28,8 +30,7 @@ bun run bin/spec.ts workbench
 
 - Node/Bun test runner for project tests;
 - configured build or typecheck commands;
-- PDF renderer for the audit bundle;
-- local OpenAI-compatible endpoint for AI hypotheses.
+- local OpenAI-compatible endpoint for AI hypotheses and design drafting.
 
 LikeC4, StrictDoc, and Quint are no longer required spec inputs. They may be
 used as optional renderers or external checkers.
@@ -61,12 +62,13 @@ CI should verify:
 spec-framework.json       committed input configuration
 .spec/analysis.sqlite     local disposable snapshot database
 spec/generated/           generated output
-spec/audit/               generated audit bundle
+design/                   authored target design and proposals
 src/                      implementation
 tests/                    tests
 ```
 
-Generated output is not source.
+Generated output is not source. `design/` is authored state: commit it and
+review it like any other source change.
 
 ## Failure policy
 

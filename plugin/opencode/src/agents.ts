@@ -5,8 +5,9 @@ type Agents = NonNullable<Config["agent"]>
 const safety = [
   "Use generated evidence and confidence labels.",
   "Never claim approval, normative intent, or complete runtime behavior.",
-  "Never edit spec/generated or .spec.",
+  "Never edit spec/generated, .spec, or design.",
   "Never pass or fail a check without a checker result.",
+  "Never accept or reject a design proposal; the human decides in the workbench.",
 ].join(" ")
 
 export function pluginAgents(): Agents {

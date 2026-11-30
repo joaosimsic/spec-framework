@@ -1,7 +1,15 @@
 import { useCallback, useState } from "react"
 import { fail, ok } from "../../../core/result"
 import { getCurrentProject, getProjectFindings, patchFinding } from "../api"
-import { EmptyPanel, FailurePanel, LoadingPanel } from "../components/Panels"
+import {
+  Chip,
+  DetailSection,
+  EmptyState,
+  FailurePanel,
+  LoadingPanel,
+  SummaryGrid,
+  ViewHeader,
+} from "../components/Panels"
 import { useApiResource } from "../components/useApiResource"
 import type { WorkbenchFinding } from "../../types"
 import type { WorkbenchViewProps } from "./types"
@@ -35,56 +43,89 @@ export function FindingsView({ onStatus, onError }: WorkbenchViewProps) {
   if (findings.failure !== null)
     return <FailurePanel failure={findings.failure} onRetry={() => void findings.reload()} />
   if (findings.data === null || findings.data.length === 0) {
-    return <EmptyPanel>No findings were produced for the latest snapshot.</EmptyPanel>
+    return (
+      <EmptyState title="No findings">
+        <p>Nothing was flagged for the latest snapshot.</p>
+      </EmptyState>
+    )
   }
   const deterministic = findings.data.filter((item) => item.family === "deterministic")
   const assisted = findings.data.filter((item) => item.family === "ai_assisted")
+  const open = findings.data.filter((item) => item.status === "open").length
 
   return (
-    <>
-      <section className="view-heading">
-        <p className="eyebrow">Findings</p>
-        <h2>Architecture diagnostics</h2>
-        <p className="meta">
-          {deterministic.length} deterministic - {assisted.length} AI-assisted
-        </p>
-      </section>
-      <div className="graph-layout graph-layout-inspector-hidden">
-        <nav className="panel system-hierarchy" aria-label="Findings">
-          <h2>Deterministic</h2>
-          <FindingList findings={deterministic} selected={selected} onSelect={setSelected} />
-          <h2>AI-assisted</h2>
-          <FindingList findings={assisted} selected={selected} onSelect={setSelected} />
-        </nav>
-        <aside className="panel graph-details" aria-live="polite">
+    <div className="view">
+      <ViewHeader
+        eyebrow="Findings"
+        title="Architecture diagnostics"
+        description="Rule-based results first. AI-suggested items stay separate and never count as verdicts."
+      />
+      <SummaryGrid
+        items={[
+          { label: "deterministic", value: deterministic.length },
+          { label: "AI-assisted", value: assisted.length, tone: "muted" },
+          { label: "open", value: open, tone: "warn" },
+          { label: "total", value: findings.data.length, tone: "muted" },
+        ]}
+      />
+      <div className="console-split">
+        <section className="panel list-panel" aria-label="Findings">
+          <FindingGroup
+            title="Deterministic"
+            findings={deterministic}
+            selected={selected}
+            onSelect={setSelected}
+          />
+          <FindingGroup
+            title="AI-assisted"
+            findings={assisted}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        </section>
+        <aside className="panel inspector" aria-live="polite" aria-label="Finding detail">
           {finding === null ? (
-            <p className="empty">Select a finding to inspect its evidence.</p>
+            <p className="empty">Select a finding to read it.</p>
           ) : (
             <>
-              <h2>{finding.title}</h2>
-              <p className="meta">
-                {finding.ruleId} - {finding.family} - {finding.status}
-              </p>
-              <p>{finding.explanation}</p>
-              <p>{finding.recommendation}</p>
-              {finding.family === "ai_assisted" ? (
-                <p className="meta">
-                  Hypothesis from {finding.provider ?? "unknown provider"} /{" "}
-                  {finding.model ?? "unknown model"} / prompt {finding.promptVersion ?? "unknown"}
+              <div className="inspector-head">
+                <p className="eyebrow">
+                  {finding.family === "deterministic" ? "rule" : "AI-assisted"}
                 </p>
-              ) : null}
-              <ul className="plain-list">
-                {finding.evidence.map((item, index) => (
-                  <li key={`${item.reference}:${index}`}>
-                    <strong>{item.kind}</strong> {item.reference}{" "}
-                    <span className="meta">
-                      {item.file}:{item.line}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="graph-control-group">
-                <button type="button" onClick={() => void decide("confirmed")}>
+                <h2>{finding.title}</h2>
+                <div className="chip-row">
+                  <Chip tone={finding.severity === "error" ? "accent" : "muted"}>
+                    {finding.severity}
+                  </Chip>
+                  <Chip>{finding.status}</Chip>
+                </div>
+              </div>
+              <p>{finding.explanation}</p>
+              {finding.recommendation !== "" && (
+                <DetailSection title="Suggestion">
+                  <p>{finding.recommendation}</p>
+                </DetailSection>
+              )}
+              {finding.evidence.length > 0 && (
+                <DetailSection title="Evidence" count={finding.evidence.length}>
+                  <ul className="plain-list mono-list">
+                    {finding.evidence.map((item, index) => (
+                      <li key={`${item.reference}:${index}`}>
+                        <code>
+                          {item.file}:{item.line}
+                        </code>{" "}
+                        <span className="meta">{item.kind}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </DetailSection>
+              )}
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={() => void decide("confirmed")}
+                >
                   Confirm
                 </button>
                 <button type="button" onClick={() => void decide("rejected")}>
@@ -94,43 +135,61 @@ export function FindingsView({ onStatus, onError }: WorkbenchViewProps) {
                   Needs investigation
                 </button>
               </div>
+              <details className="technical-details">
+                <summary>Technical details</summary>
+                <p className="technical-value">{finding.ruleId}</p>
+                {finding.provider === undefined ? null : (
+                  <p className="technical-value">
+                    {finding.provider} {finding.model ?? ""} {finding.promptVersion ?? ""}
+                  </p>
+                )}
+              </details>
             </>
           )}
         </aside>
       </div>
-    </>
+    </div>
   )
 }
 
-function FindingList({
+function FindingGroup({
+  title,
   findings,
   selected,
   onSelect,
 }: {
+  title: string
   findings: WorkbenchFinding[]
   selected: string | null
   onSelect(id: string): void
 }) {
-  if (findings.length === 0) return <p className="empty">None.</p>
-
   return (
-    <ul className="plain-list">
-      {findings.map((finding) => (
-        <li key={finding.id}>
-          <button
-            type="button"
-            aria-current={selected === finding.id ? "true" : undefined}
-            onClick={() => onSelect(finding.id)}
-          >
-            {finding.title}
-          </button>
-          <span className="meta">
-            {" "}
-            {finding.ruleId} - {finding.status}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <h2 className="section-title">
+        {title}
+        <span className="count">{findings.length}</span>
+      </h2>
+      {findings.length === 0 ? (
+        <p className="empty">None.</p>
+      ) : (
+        <ul className="row-list">
+          {findings.map((finding) => (
+            <li key={finding.id}>
+              <button
+                type="button"
+                aria-current={selected === finding.id ? "true" : undefined}
+                className={selected === finding.id ? "row row-selected" : "row"}
+                onClick={() => onSelect(finding.id)}
+              >
+                <span className={`severity severity-${finding.severity}`} aria-hidden="true" />
+                <span className="row-main">{finding.title}</span>
+                <span className="tag">{finding.status}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 

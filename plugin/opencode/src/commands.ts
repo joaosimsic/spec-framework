@@ -22,6 +22,13 @@ export function pluginCommands(): Commands {
         "Call spec_status, spec_context, spec_findings, and spec_validate. Cite evidence and confidence.",
       ].join("\n\n"),
     },
+    "spec-design": {
+      description: "Turn the discussion into target-design proposals",
+      template: [
+        "Draft target-design proposals for: $ARGUMENTS",
+        "Call spec_design_view first. Then use spec_design_propose once per agreed change with a rationale quoted from the discussion. Never write design files directly; the human reviews every proposal in the workbench Target view.",
+      ].join("\n\n"),
+    },
     "spec-workbench": {
       description: "Open the generated System workbench",
       template: ["Open the generated System workbench.", "Call spec_workbench."].join("\n\n"),

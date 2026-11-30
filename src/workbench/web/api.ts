@@ -1,18 +1,17 @@
 import { attemptAsync, type Result, ok, fail } from "../../core/result"
 import type {
+  WorkbenchDesignGap,
+  WorkbenchDesignProposal,
   WorkbenchFinding,
   WorkbenchFlow,
   WorkbenchProjectSummary,
   WorkbenchSession,
-  WorkbenchSnapshotComparison,
-  WorkbenchSnapshotSummary,
   WorkbenchSystemArchitecture,
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
   WorkbenchSystemNode,
+  WorkbenchTargetDesign,
   WorkbenchHypothesis,
-  WorkbenchVerification,
-  WorkbenchInterpretations,
 } from "../types"
 
 export interface ApiFailure {
@@ -90,24 +89,6 @@ export async function getSystemRelationships(
   return requestV1(`/api/v1/elements/${encodeURIComponent(elementId)}/relationships`)
 }
 
-export async function getProjectSnapshots(
-  projectId: string,
-): Promise<ApiResult<WorkbenchSnapshotSummary[]>> {
-  return requestV1<WorkbenchSnapshotSummary[]>(`/api/v1/projects/${projectId}/snapshots`)
-}
-
-export async function compareSnapshots(
-  projectId: string,
-  from: string,
-  to: string,
-): Promise<ApiResult<WorkbenchSnapshotComparison>> {
-  const parameters = new URLSearchParams({ from, to })
-
-  return requestV1<WorkbenchSnapshotComparison>(
-    `/api/v1/projects/${projectId}/compare?${parameters.toString()}`,
-  )
-}
-
 export async function getProjectFindings(
   projectId: string,
 ): Promise<ApiResult<WorkbenchFinding[]>> {
@@ -129,25 +110,26 @@ export async function getProjectFlows(projectId: string): Promise<ApiResult<Work
   return requestV1<WorkbenchFlow[]>(`/api/v1/projects/${projectId}/flows`)
 }
 
-export async function getProjectVerification(
-  projectId: string,
-): Promise<ApiResult<WorkbenchVerification>> {
-  return requestV1<WorkbenchVerification>(`/api/v1/projects/${projectId}/verification`)
+export async function getDesignTarget(): Promise<ApiResult<WorkbenchTargetDesign>> {
+  return requestV1<WorkbenchTargetDesign>("/api/v1/design/target")
 }
 
-export async function getProjectInterpretations(
-  projectId: string,
-): Promise<ApiResult<WorkbenchInterpretations>> {
-  return requestV1<WorkbenchInterpretations>(`/api/v1/projects/${projectId}/interpretations`)
+export async function getDesignProposals(): Promise<ApiResult<WorkbenchDesignProposal[]>> {
+  return requestV1<WorkbenchDesignProposal[]>("/api/v1/design/proposals")
 }
 
-export async function getGeneratedSection(
-  projectId: string,
-  section: string,
-): Promise<ApiResult<unknown>> {
-  return requestV1<unknown>(
-    `/api/v1/projects/${projectId}/spec/sections/${encodeURIComponent(section)}`,
+export async function decideDesignProposal(
+  proposalId: string,
+  accept: boolean,
+): Promise<ApiResult<WorkbenchDesignProposal>> {
+  return requestV1<WorkbenchDesignProposal>(
+    `/api/v1/design/proposals/${encodeURIComponent(proposalId)}/${accept ? "accept" : "reject"}`,
+    { method: "POST" },
   )
+}
+
+export async function getDesignGap(): Promise<ApiResult<WorkbenchDesignGap>> {
+  return requestV1<WorkbenchDesignGap>("/api/v1/design/gap")
 }
 
 async function requestV1<Value>(path: string, init: RequestInit = {}): Promise<ApiResult<Value>> {

@@ -1,7 +1,8 @@
 # 0021 — Architecture-level gaps and outline-first workbench
 
 Status: accepted. Refines [0020](0020-target-design-human-surface.md) and
-[0017](0017-behavior-derived-architecture.md).
+[0017](0017-behavior-derived-architecture.md). The workbench surface portion is
+superseded by [0022](0022-map-review-workbench.md).
 
 ## Context
 
@@ -42,7 +43,7 @@ is not a comparison of architectures.
   - code connections between matched components that the design does not
     contain are reported.
 - Derived-only interfaces, data stores, and external systems never create
-  findings. They remain available through the System view.
+  findings. They remain available through the Map surface.
 - Target elements may declare optional `anchors` (package names, command
   names, routes). Matching checks anchors first, then falls back to name
   tokens. Anchors are authored hints, not evidence; a target record still
@@ -52,11 +53,9 @@ is not a comparison of architectures.
 
 - The workbench uses an engineering-console layout: navigation rail, compact
   summaries, panels with a single hierarchy.
-- The System view is outline-first. A tree shows system → subsystem →
-  component → surface/data/external, with an inspector beside it. The force
-  graph is an optional toggle for exploration, not the primary surface.
-- Gap findings are grouped by kind with counts; Target presents the design as
-  a document with a proposal review rail.
+- Map shows the architecture tree beside the derived map, with node and source
+  drill-down.
+- Review groups proposals, gap findings, and actionable findings in one queue.
 - Machine-facing metadata stays behind explicit technical-details disclosures.
 
 ## Consequences

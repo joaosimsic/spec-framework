@@ -1,14 +1,13 @@
 # Workbench
 
-Status: implemented with behavior-derived conceptual architecture, target
-design review, and gap reporting.
+Status: implemented with the Map and Review surfaces from decision record
+[0022](../design-decisions/0022-map-review-workbench.md).
 
 ## Purpose
 
 The workbench is the local human surface of the tool. It shows the derived
-architecture of the analyzed repository, the authored target design, and the
-gap between them. It is not a spec authoring or approval tool for generated
-records: generated output stays read-only.
+architecture, the source behind it, and the decisions that connect code to the
+target design. Generated output stays read-only.
 
 It reads:
 
@@ -29,9 +28,9 @@ It does not read:
 ## Human-surface rule
 
 The primary surface speaks architecture in human terms. Evidence classes,
-provenance strings, internal ids, and analyzer bookkeeping appear only behind
-explicit drill-down, such as the "Technical details" disclosure in the System
-inspector. Machine-facing data stays reachable through the CLI and plugin.
+provenance strings, internal ids, and analyzer bookkeeping stay out of the
+primary surface. Machine-facing data stays reachable through the CLI and
+plugin.
 
 ## Interaction model
 
@@ -40,8 +39,9 @@ inspector. Machine-facing data stays reachable through the CLI and plugin.
 - `bun run build:workbench` produces static assets.
 - Localhost binding by default.
 - Non-local access requires an explicit allowed origin.
-- The only mutating routes are design-proposal decisions and local finding
-  annotations.
+- The top bar starts analysis with **Analyze**.
+- The mutating routes are analysis jobs, design-proposal decisions, and local
+  finding annotations.
 
 ## Write boundary
 
@@ -49,70 +49,85 @@ inspector. Machine-facing data stays reachable through the CLI and plugin.
 | --------------------- | --------------------------------------- |
 | Generated spec        | Read-only                               |
 | Generated analysis    | Read-only                               |
-| Snapshot database     | Analysis job writes only                |
+| Snapshot database     | Analysis jobs only                      |
 | Finding annotation    | Local `.spec/` review metadata          |
 | `spec-framework.json` | Read-only                               |
 | `spec/generated/`     | Never written by the workbench          |
 | `design/`             | Written only through proposal decisions |
 
-## Views
+## Surfaces
 
-### System
+### Map
 
-Default. Outline-first: a tree from system to subsystem, component, surface,
-data store, and external system, with an inspector beside it. Exported symbols
-live inside a package-level surface, not as separate nodes. The force graph is
-an optional toggle for exploration. The inspector shows the deterministic
-summary, entry points, public surface, data, tests, relations, and unknowns in
-plain language.
+Default surface. Three states:
 
-### Flows
+- **Map** — architecture map, filter, zoom, and search.
+- **Node** — focused map plus the selected node's relations and implementation
+  files.
+- **Source** — pinned map plus the selected file's source reader.
 
-Entry points, ordered steps, branches where visible, sources, sinks, unknowns,
-and limits.
+The navigator holds the project search, the derived architecture tree, and the
+repository files. Selecting a tree row updates the map; double-clicking a node
+opens its dossier. **Read source** opens the first mapped file and highlights
+the first mapped symbol line when available. **Copy path** copies the source
+path.
 
-### Findings
+The map starts with systems, subsystems, and components. Interfaces, data
+stores, and external systems are available through **Filter**. The map
+overview names the system capabilities and data boundaries. Selecting a node
+only updates emphasis and direct connections; it does not restart the layout.
 
-Deterministic diagnostics separated from AI-assisted hypotheses. Humans can
-locally confirm, reject, or mark findings as needing investigation.
+The node dossier shows the deterministic summary, public surface, direct
+relations, and mapped implementation files.
 
-### Target
+### Review
 
-The authored design in `design/architecture.json`: elements with their
-responsibilities, relations, and the pending proposals drafted from LLM
-discussions. Accepting a proposal applies the typed operation to the design
-after schema validation; rejecting closes it. Target elements may carry
-optional `anchors` (package names, command names, routes) so matching against
-code is predictable. The LLM never writes the design directly.
+One queue for:
 
-### Gap
+- pending design proposals;
+- gap findings;
+- findings that are open or need investigation.
 
-Deterministic comparison of architecture units: derived components against
-target components, plus target-declared interfaces, data stores, and external
-systems. Findings are grouped and counted: designed but not built, built but
-not designed, and code connections the design does not have. Derived-only
-interfaces, data stores, and external systems never create findings. With no
-design, the view shows the next step instead of a list.
+Proposal detail shows the title, rationale, and a line diff against
+`design/architecture.json`. Accept applies the typed operation after schema
+validation; reject closes the proposal.
+
+Finding detail shows severity, deterministic or AI-assisted origin, location,
+and suggestion. Humans can confirm, reject, or mark a finding as needing
+investigation.
+
+Gap detail compares the derived and target sides, explains the gap, and links
+back to Map or to proposal review.
 
 ## API
 
-The workbench uses `/api/v1`. Design routes live under `/api/v1/design`:
-`target`, `proposals`, `proposals/:id/accept`, `proposals/:id/reject`, and
-`gap`. Legacy proposal, mapping, curated architecture, and repository graph
-endpoints are retired.
+The workbench uses `/api/v1`.
+
+- project, graph, implementation, source, flow, and finding routes;
+- `POST /api/v1/projects/:id/analyze` and job polling;
+- `GET /api/v1/projects/:id/source?path=...`, limited to files recorded in the
+  latest snapshot;
+- design routes under `/api/v1/design`: `target`, `proposals`,
+  `proposals/:id/preview`, `proposals/:id/accept`, `proposals/:id/reject`, and
+  `gap`.
+
+Flow data remains available through the API and plugin but no longer has a
+workbench view.
 
 ## Failure states
 
-- No snapshot: show "Run spec analyze".
-- Stale snapshot: show commit mismatch.
-- Incompatible schema: refuse to render.
-- Analysis failure: show the job error and last successful snapshot.
-- Invalid proposal: rejected with the validation error; the design is unchanged
-  and the proposal stays pending.
+- No snapshot: show **Analyze**.
+- Workspace changed after the snapshot: show the stale warning.
+- Incompatible schema: refuse to render the affected data.
+- Analysis failure: show the job error and retry.
+- Invalid proposal: keep the proposal pending and show the validation error.
+- Source unavailable: keep the map visible and show the source error.
 
 ## Acceptance
 
-- No curated spec reader is reachable from the workbench.
-- System, Flows, Findings, Target, and Gap work from one snapshot and one design.
+- Workbench opens on Map.
+- Map to node to source drill-down works with one selection.
+- Review treats proposals, gaps, and findings as one queue.
 - Generated output cannot be edited through the API.
-- The design changes only through human proposal decisions.
+- Design changes only through human proposal decisions.
+- Source is served only from the latest snapshot artifacts.

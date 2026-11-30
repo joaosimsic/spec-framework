@@ -10,7 +10,7 @@
 | Generated spec   | JSON                                | Canonical `spec/generated/spec.gen.json`                  |
 | Target design    | JSON + Ajv                          | Authored `design/architecture.json`, validated            |
 | Gap engine       | TypeScript rules                    | Deterministic plain-language findings                     |
-| Workbench        | React/Vite                          | Human surface: System, Flows, Findings, Target, Gap       |
+| Workbench        | React/Vite                          | Human surface: Map and Review                             |
 | Graph            | d3-force and canvas/SVG             | System expansion and flow highlighting                    |
 | Diagnostics      | TypeScript rules                    | Deterministic findings                                    |
 | AI               | Optional OpenAI-compatible provider | Evidence-bound and schema-validated                       |

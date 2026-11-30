@@ -1,0 +1,68 @@
+import { realpath, stat } from "node:fs/promises"
+import { isAbsolute, join, relative } from "node:path"
+import { attemptAsync, fail, ok, type Result } from "../core/result"
+import type { AnalysisRuntime } from "./analysis-runtime"
+
+const MAX_SOURCE_BYTES = 2 * 1024 * 1024
+
+export interface WorkbenchSourceFile {
+  path: string
+  language: string
+  line_count: number
+  text: string
+  snapshot_id: string
+}
+
+export class WorkbenchSourceReader {
+  constructor(private readonly runtime: AnalysisRuntime) {}
+
+  async read(
+    projectId: string,
+    requestedPath: string,
+  ): Promise<Result<WorkbenchSourceFile, string>> {
+    if (requestedPath === "" || requestedPath.includes("\u0000") || isAbsolute(requestedPath)) {
+      return fail("source path is not valid")
+    }
+    const project = this.runtime.projectRecords.find(projectId)
+    if (project === null) return fail("project not found")
+    const snapshot = this.runtime.snapshots.latest(project.id)
+    if (snapshot === null) return fail("analysis is not available")
+    const artifact = this.runtime.artifacts
+      .list(snapshot.id)
+      .find((candidate) => candidate.path === requestedPath)
+    if (artifact === undefined) return fail("source file is not part of the latest snapshot")
+
+    const [root, rootError] = await attemptAsync(() => realpath(project.repositoryPath))
+    if (rootError !== null || root === null) return fail("repository is unavailable")
+    const [canonical, canonicalError] = await attemptAsync(() =>
+      realpath(join(root, artifact.path)),
+    )
+    if (canonicalError !== null || canonical === null) {
+      return fail("source file is unavailable")
+    }
+    if (!this.contained(root, canonical)) return fail("source path is outside the repository")
+
+    const [metadata, metadataError] = await attemptAsync(() => stat(canonical))
+    if (metadataError !== null || metadata === null || !metadata.isFile()) {
+      return fail("source path is not a file")
+    }
+    if (metadata.size > MAX_SOURCE_BYTES) return fail("source file is too large")
+
+    const [text, readError] = await attemptAsync(() => Bun.file(canonical).text())
+    if (readError !== null || text === null) return fail("source file is unreadable")
+
+    return ok({
+      path: artifact.path,
+      language: artifact.language,
+      line_count: text === "" ? 0 : text.split(/\r?\n/).length,
+      text,
+      snapshot_id: snapshot.id,
+    })
+  }
+
+  private contained(root: string, path: string): boolean {
+    const difference = relative(root, path)
+
+    return difference === "" || (!difference.startsWith("..") && !isAbsolute(difference))
+  }
+}

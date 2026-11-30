@@ -1,0 +1,69 @@
+import type { WorkbenchSurface } from "../state/navigation"
+
+export function AppRail({
+  surface,
+  onChange,
+}: {
+  surface: WorkbenchSurface
+  onChange(surface: WorkbenchSurface): void
+}) {
+  return (
+    <nav className="rail" aria-label="Workspace">
+      <div className="rail-items">
+        <button
+          type="button"
+          className={surface === "map" ? "rail-item rail-item-active" : "rail-item"}
+          aria-current={surface === "map" ? "page" : undefined}
+          onClick={() => onChange("map")}
+        >
+          <MapIcon />
+          <span>Map</span>
+        </button>
+        <button
+          type="button"
+          className={surface === "review" ? "rail-item rail-item-active" : "rail-item"}
+          aria-current={surface === "review" ? "page" : undefined}
+          onClick={() => onChange("review")}
+        >
+          <ReviewIcon />
+          <span>Review</span>
+        </button>
+      </div>
+    </nav>
+  )
+}
+
+function MapIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="10" cy="3" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="3.8" cy="14.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="16.2" cy="14.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M10 7.4V4.6M7.9 11.7l-2.8 1.9M12.1 11.7l2.8 1.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+function ReviewIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <rect
+        x="4"
+        y="3"
+        width="12"
+        height="14"
+        rx="1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path d="M7 7h6M7 10.5h4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  )
+}

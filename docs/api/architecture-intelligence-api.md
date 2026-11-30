@@ -61,11 +61,12 @@ Rules:
 | GET    | `/elements/:id/relationships`          | Incoming and outgoing relations |
 | GET    | `/elements/:id/implementation`         | Linked source artifacts         |
 | GET    | `/projects/:id/graph`                  | Graph visualization data        |
+| GET    | `/projects/:id/source?path=`           | Snapshot source file            |
 
 Graph query:
 
 ```http
-GET /projects/:id/graph?view=functional&depth=2&include_relationships=true
+GET /projects/:id/graph?depth=8&include_relationships=true&limit=2000
 ```
 
 Rules:
@@ -74,7 +75,23 @@ Rules:
 - pagination is required for large result sets;
 - truncation is explicit;
 - absolute paths are never returned;
-- generated output is read-only.
+- generated output is read-only;
+- source files must be recorded in the latest snapshot, resolve inside the
+  repository root, and remain below the source size limit.
+
+## Design
+
+| Method | Endpoint                        | Purpose                    |
+| ------ | ------------------------------- | -------------------------- |
+| GET    | `/design/target`                | Authored target design     |
+| GET    | `/design/proposals`             | Every design proposal      |
+| GET    | `/design/proposals/:id/preview` | Before/after proposal view |
+| POST   | `/design/proposals/:id/accept`  | Accept a pending proposal  |
+| POST   | `/design/proposals/:id/reject`  | Reject a pending proposal  |
+| GET    | `/design/gap`                   | Derived versus target gaps |
+
+Proposal preview and decision routes never edit generated output. Acceptance
+writes `design/architecture.json` only after schema validation.
 
 ## Flows
 

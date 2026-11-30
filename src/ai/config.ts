@@ -20,6 +20,7 @@ export class AiConfigLoader {
   }
 
   async load(): Promise<Result<AiConfig, string>> {
+    if (this.environment["SPEC_AI_DISABLED"] === "1") return fail("AI disabled by environment")
     const path = this.environment["SPEC_AI_CONFIG"] ?? this.defaultPath()
     const [text, readError] = await attemptAsync(async () => {
       const file = Bun.file(path)

@@ -96,25 +96,24 @@ themselves.
 
 Labels come from observed evidence:
 
-Labels use one normalized grammar: `<ROLE> <anchor>`. The role comes from a
-closed set; the anchor is observed evidence kept verbatim.
+Labels are human-readable names. The generated record keeps `label_role` and
+`label_anchor` as evidence, while `label` says what the capability is.
 
 | Evidence               | Example label           |
 | ---------------------- | ----------------------- |
-| HTTP route prefix      | `HTTP /config`          |
-| HTTP interface         | `HTTP GET /config`      |
-| CLI bin or command     | `CLI spec`              |
-| Package export surface | `API @scope/package`    |
-| Application main       | `APP @scope/package`    |
-| Event or job family    | `JOBS snapshot.created` |
-| Configured entry       | `ENTRY migrate`         |
-| Data channel           | `DATA environment:PORT` |
-| External package       | `EXTERNAL node:fs`      |
-| Ambiguous cluster      | `UNCLASSIFIED behavior` |
+| HTTP route prefix      | `Health endpoint`       |
+| HTTP interface         | `Config endpoint`       |
+| CLI bin or command     | `Analyze`               |
+| Package export surface | `Spec framework CLI`    |
+| Application main       | `Validation app`        |
+| Event or job family    | `Snapshot created`      |
+| Configured entry       | `Migrate`               |
+| Data channel           | `Database`              |
+| External package       | `Node fs`               |
+| Ambiguous cluster      | `Unclassified behavior` |
 
-Directory names are not conceptual labels. Normalization never uses synonyms,
-title-cased semantics, package descriptions, or AI output. Every label records
-`label_evidence`.
+Directory names are not conceptual labels. Every label records `label_evidence`.
+See [decision 0023](../design-decisions/0023-human-readable-derived-labels.md).
 
 ## Summaries
 
@@ -166,7 +165,7 @@ Coverage is evidence for review, not a verdict.
 
 ## Workbench
 
-The System graph shows conceptual nodes first:
+The Map graph shows conceptual nodes first:
 
 ```text
 System -> Subsystem -> Component -> Interface / Data / External

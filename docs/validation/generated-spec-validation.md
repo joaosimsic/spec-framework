@@ -130,7 +130,7 @@ identity, conceptual IDs, mapping IDs, flow IDs, and finding IDs.
 
 - Added behavior-anchor grouping and reachability through resolved calls and
   imports.
-- Added deterministic `<ROLE> <anchor>` labels with `label_evidence`.
+- Added deterministic human-readable labels with `label_evidence` and raw role/anchor fields.
 - Kept files, symbols, and directories out of the conceptual graph.
 - Added implementation identities, mapping records, and explicit unassigned
   coverage.

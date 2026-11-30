@@ -34,7 +34,8 @@ const SYMBOL_TYPES = new Set([
 ])
 
 const TRAVERSAL = new Set(["calls", "imports", "references", "inherits", "implements"])
-const MERGE_THRESHOLD = 0.8
+const MERGE_THRESHOLD = 0.9
+const MERGE_DEPTH = 2
 const TEST_PATH = /(?:^tests?\/|\.test\.|\.spec\.)/
 
 interface AnchorGroup {
@@ -109,8 +110,14 @@ export class ConceptualArchitectureBuilder {
     const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds)
     const data = this.dataObservations(merged, byId, componentIds)
     const externals = this.externalObservations(merged, byId, componentIds)
-    const dataStores = this.dataStores(data)
-    const externalSystems = this.externalSystems(externals)
+    const dataStores = this.dataStores(data, system.id)
+    const externalSystems = this.externalSystems(externals, system.id)
+    system.summary = this.systemSummary(
+      components,
+      subsystemByFamily.size,
+      dataStores,
+      externalSystems,
+    )
     const mappings = this.mappings(merged, componentIds, ownership, byId, data, externals)
     const relationships = this.relationships(
       merged,
@@ -208,7 +215,8 @@ export class ConceptualArchitectureBuilder {
       }
     }
     if (entry.kind === "library_api") {
-      const packageName = (await packages.nameFor(element?.filePath ?? "")) ?? projectName
+      const packageName =
+        entry.metadata["anchor"] ?? (await packages.nameFor(element?.filePath ?? "")) ?? projectName
       return {
         ...base,
         key: `api:${packageName}`,
@@ -322,6 +330,7 @@ export class ConceptualArchitectureBuilder {
         const rightGroup = groups[right]
         if (leftGroup === undefined || rightGroup === undefined) continue
         if (leftGroup.family !== rightGroup.family) continue
+        if (leftGroup.role === "CLI" || rightGroup.role === "CLI") continue
         if (this.overlap(leftGroup.reached, rightGroup.reached) < MERGE_THRESHOLD) continue
         union(left, right)
       }
@@ -373,10 +382,16 @@ export class ConceptualArchitectureBuilder {
   }
 
   private overlap(left: Map<string, number>, right: Map<string, number>): number {
-    if (left.size === 0 || right.size === 0) return 0
+    const leftNear = new Set(
+      [...left.entries()].filter(([, distance]) => distance <= MERGE_DEPTH).map(([id]) => id),
+    )
+    const rightNear = new Set(
+      [...right.entries()].filter(([, distance]) => distance <= MERGE_DEPTH).map(([id]) => id),
+    )
+    if (leftNear.size === 0 || rightNear.size === 0) return 0
     let intersection = 0
-    for (const id of left.keys()) if (right.has(id)) intersection++
-    return intersection / (left.size + right.size - intersection)
+    for (const id of leftNear) if (rightNear.has(id)) intersection++
+    return intersection / (leftNear.size + rightNear.size - intersection)
   }
 
   private ownership(groups: AnchorGroup[], implementationIds: Set<string>): Map<string, Owner> {
@@ -447,7 +462,7 @@ export class ConceptualArchitectureBuilder {
       label_anchor: label.anchor,
       label_evidence: ["spec-framework.json#project.name"],
       parent_id: null,
-      summary: `Generated system boundary with ${componentCount} behavior-derived components.`,
+      summary: `${componentCount} behavior-derived components.`,
       confidence: "observed",
       status: "observed",
       provenance: "spec-framework.json#project.name",
@@ -480,9 +495,17 @@ export class ConceptualArchitectureBuilder {
     const unknowns = [
       ...new Set(group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])),
     ].sort()
+    const anchorIds = group.entries.flatMap((entry) => {
+      const element = byId.get(entry.nodeId)
+      return element === undefined
+        ? [entry.nodeId]
+        : [entry.nodeId, IrIdentity.file(element.filePath)]
+    })
+    const anchorSet = new Set(anchorIds.filter((id) => this.isImplementation(id)))
     const mapped = [...ownership.entries()].filter(([, owner]) => owner.componentKey === group.key)
-    const files = mapped.filter(([id]) => id.startsWith("FILE-")).length
-    const symbols = mapped.filter(([id]) => id.startsWith("SYM-")).length
+    const mappedIds = new Set([...mapped.map(([id]) => id), ...anchorSet])
+    const files = [...mappedIds].filter((id) => id.startsWith("FILE-")).length
+    const symbols = [...mappedIds].filter((id) => id.startsWith("SYM-")).length
     const ambiguous = mapped.some(([, owner]) => owner.ambiguous.size > 0)
     const confidence = ambiguous
       ? "ambiguous"
@@ -515,6 +538,27 @@ export class ConceptualArchitectureBuilder {
     }
   }
 
+  private systemSummary(
+    components: GeneratedConceptualElement[],
+    subsystemCount: number,
+    dataStores: GeneratedConceptualElement[],
+    externalSystems: GeneratedConceptualElement[],
+  ): string {
+    const labels = components.map((component) => component.label)
+    const visible = labels.slice(0, 8)
+    const more = labels.length > visible.length ? ` and ${labels.length - visible.length} more` : ""
+    const data = dataStores.map((store) => store.label).join(", ")
+    const parts = [
+      `${labels.length} components across ${subsystemCount} subsystems: ${visible.join(", ")}${more}.`,
+    ]
+    if (data !== "") parts.push(`Data boundaries: ${data}.`)
+    if (externalSystems.length > 0) {
+      parts.push(`${externalSystems.length} external dependencies.`)
+    }
+
+    return parts.join(" ")
+  }
+
   private subsystem(
     family: string,
     evidence: string[],
@@ -535,7 +579,7 @@ export class ConceptualArchitectureBuilder {
       label_anchor: label.anchor,
       label_evidence: [...new Set(evidence)].sort(),
       parent_id: systemId,
-      summary: `Behavior family ${family}.`,
+      summary: ConceptualLabeler.familySummary(family),
       confidence: "inferred",
       status: "inferred",
       provenance: "analysis:behavior-family",
@@ -583,8 +627,8 @@ export class ConceptualArchitectureBuilder {
           parent_id: componentIds.get(group.key) ?? null,
           summary:
             group.role === "HTTP"
-              ? `HTTP surface ${group.anchor} with ${group.entries.length} observed routes.`
-              : `Public package surface ${group.anchor} with ${surface.length} exported symbols.`,
+              ? `Serves ${group.entries.length} observed route${group.entries.length === 1 ? "" : "s"} under ${group.anchor}.`
+              : `Publishes the ${ConceptualLabeler.label("API", group.anchor).label} package surface.`,
           confidence,
           status: confidence,
           provenance: "analysis:entry-surface",
@@ -709,17 +753,40 @@ export class ConceptualArchitectureBuilder {
   ): string {
     const parts: string[] = []
     const surfaces = [...new Set(group.entries.map((entry) => entry.label))].sort()
-    if (surfaces.length > 0) parts.push(`Observed entry points: ${surfaces.join(", ")}.`)
+    if (group.role === "API") {
+      parts.push(`Publishes ${ConceptualLabeler.label("API", group.anchor).label}.`)
+    } else if (surfaces.length > 0) {
+      const visible = surfaces.slice(0, 4)
+      const more =
+        surfaces.length > visible.length ? ` and ${surfaces.length - visible.length} more` : ""
+      parts.push(
+        group.role === "CLI"
+          ? `Runs the ${visible.join(", ")} command${visible.length === 1 ? "" : "s"}${more}.`
+          : `Handles ${visible.map((surface) => ConceptualLabeler.label(group.role, surface).label).join(", ")}${more}.`,
+      )
+    }
     const reads = [
       ...new Set(data.filter((item) => item.kind === "read").map((item) => item.channel)),
-    ].sort()
+    ]
+      .sort()
+      .map((channel) => ConceptualLabeler.dataChannel(channel))
     const writes = [
       ...new Set(data.filter((item) => item.kind === "write").map((item) => item.channel)),
-    ].sort()
+    ]
+      .sort()
+      .map((channel) => ConceptualLabeler.dataChannel(channel))
     if (reads.length > 0) parts.push(`Reads ${reads.join(", ")}.`)
     if (writes.length > 0) parts.push(`Writes ${writes.join(", ")}.`)
-    if (external.length > 0) parts.push(`Uses external packages ${external.join(", ")}.`)
-    if (tests.length > 0) parts.push(`Covered by ${tests.length} test modules.`)
+    if (external.length > 0) {
+      const visible = external
+        .slice(0, 4)
+        .map((item) => ConceptualLabeler.label("EXTERNAL", item).label)
+      const more =
+        external.length > visible.length ? ` and ${external.length - visible.length} more` : ""
+      parts.push(`Depends on ${visible.join(", ")}${more}.`)
+    }
+    if (tests.length > 0)
+      parts.push(`Covered by ${tests.length} test module${tests.length === 1 ? "" : "s"}.`)
     if (files > 0 || symbols > 0) {
       parts.push(`${files} files and ${symbols} symbols are mapped.`)
     }
@@ -801,7 +868,7 @@ export class ConceptualArchitectureBuilder {
     )
   }
 
-  private dataStores(values: DataObservation[]): GeneratedConceptualElement[] {
+  private dataStores(values: DataObservation[], systemId: string): GeneratedConceptualElement[] {
     return values.map((value) => {
       const label = ConceptualLabeler.label("DATA", value.channel)
       const targets = [...value.targets.keys()].sort()
@@ -820,9 +887,8 @@ export class ConceptualArchitectureBuilder {
         label_role: label.role,
         label_anchor: label.anchor,
         label_evidence: [value.channel],
-        parent_id:
-          value.componentKeys.size === 0 ? null : ([...value.componentKeys].sort()[0] ?? null),
-        summary: `${accesses.length} observed ${value.channel} access points across ${targets.length} targets.`,
+        parent_id: systemId,
+        summary: `${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points across ${targets.length} targets.`,
         confidence: "inferred",
         status: "inferred",
         provenance: "analysis:data-access",
@@ -836,7 +902,10 @@ export class ConceptualArchitectureBuilder {
     })
   }
 
-  private externalSystems(values: ExternalObservation[]): GeneratedConceptualElement[] {
+  private externalSystems(
+    values: ExternalObservation[],
+    systemId: string,
+  ): GeneratedConceptualElement[] {
     return values.map((value) => {
       const label = ConceptualLabeler.label("EXTERNAL", value.packageName)
       return {
@@ -846,8 +915,7 @@ export class ConceptualArchitectureBuilder {
         label_role: label.role,
         label_anchor: label.anchor,
         label_evidence: [value.packageName],
-        parent_id:
-          value.componentKeys.size === 0 ? null : ([...value.componentKeys].sort()[0] ?? null),
+        parent_id: systemId,
         summary: `Imported by ${value.elementIds.size} modules.`,
         confidence: "observed",
         status: "observed",
@@ -860,6 +928,10 @@ export class ConceptualArchitectureBuilder {
         unknowns: [],
       }
     })
+  }
+
+  private isImplementation(id: string): boolean {
+    return id.startsWith("FILE-") || id.startsWith("SYM-")
   }
 
   private mappings(
@@ -876,6 +948,22 @@ export class ConceptualArchitectureBuilder {
     }
     for (const group of groups) {
       const componentId = componentIds.get(group.key) ?? ""
+      for (const entry of group.entries) {
+        const element = byId.get(entry.nodeId)
+        const ids =
+          element === undefined ? [entry.nodeId] : [entry.nodeId, IrIdentity.file(element.filePath)]
+        for (const implementationId of ids) {
+          if (!this.isImplementation(implementationId)) continue
+          add({
+            id: GeneratedSpecIdentity.mapping(componentId, implementationId),
+            conceptual_id: componentId,
+            implementation_id: implementationId,
+            confidence: entry.confidence,
+            evidence: [entry.id],
+            provenance: "analysis:entry-surface",
+          })
+        }
+      }
       for (const [implementationId, owner] of ownership) {
         if (owner.componentKey !== group.key) continue
         const creating = group.entries.find((entry) => entry.nodeId === implementationId)
@@ -996,6 +1084,7 @@ export class ConceptualArchitectureBuilder {
         add(componentId, targetId, "uses_external", "observed", "analysis:external-import")
       }
     }
+    const roleByKey = new Map(groups.map((group) => [group.key, group.role]))
     for (const relationship of implementationRelationships) {
       if (!TRAVERSAL.has(relationship.type)) continue
       if (relationship.resolution !== "resolved") continue
@@ -1003,12 +1092,17 @@ export class ConceptualArchitectureBuilder {
       const targetOwner = ownership.get(relationship.targetId)
       if (sourceOwner === undefined || targetOwner === undefined) continue
       if (sourceOwner.componentKey === targetOwner.componentKey) continue
+      if (
+        roleByKey.get(sourceOwner.componentKey) === "CLI" &&
+        roleByKey.get(targetOwner.componentKey) === "CLI"
+      ) {
+        continue
+      }
       const sourceId = componentIds.get(sourceOwner.componentKey) ?? ""
       const targetId = componentIds.get(targetOwner.componentKey) ?? ""
       const type = relationship.type === "calls" ? "calls" : "depends_on"
       add(sourceId, targetId, type, relationship.confidence, "analysis:behavior-coupling")
     }
-    void groups
 
     return [...values.values()].sort((left, right) => left.id.localeCompare(right.id))
   }

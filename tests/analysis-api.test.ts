@@ -119,10 +119,34 @@ describe("analysis API", () => {
         `${origin}/api/v1/projects/${registered.data.id}/implementation`,
       )
       const implementationBody = (await implementation.json()) as {
-        data: { files: unknown[]; symbols: unknown[]; mappings: unknown[] }
+        data: {
+          files: Array<{ file_path: string }>
+          symbols: unknown[]
+          mappings: unknown[]
+        }
       }
       expect(implementationBody.data.files.length).toBeGreaterThan(0)
       expect(implementationBody.data.mappings.length).toBeGreaterThan(0)
+
+      const sourcePath = implementationBody.data.files[0]?.file_path
+      expect(sourcePath).toBeDefined()
+      if (sourcePath !== undefined) {
+        const source = await fetch(
+          `${origin}/api/v1/projects/${registered.data.id}/source?path=${encodeURIComponent(sourcePath)}`,
+        )
+        expect(source.status).toBe(200)
+        const sourceBody = (await source.json()) as {
+          data: { path: string; text: string; line_count: number }
+        }
+        expect(sourceBody.data.path).toBe(sourcePath)
+        expect(sourceBody.data.text).toContain("export function value")
+        expect(sourceBody.data.line_count).toBeGreaterThan(0)
+      }
+
+      const unlistedSource = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/source?path=${encodeURIComponent("../outside.ts")}`,
+      )
+      expect(unlistedSource.status).toBe(404)
 
       const designTarget = await fetch(`${origin}/api/v1/design/target`)
       expect(designTarget.status).toBe(200)
@@ -145,6 +169,58 @@ describe("analysis API", () => {
       expect(designGapBody.data.snapshot_id).not.toBeNull()
       expect(designGapBody.data.design_ready).toBe(false)
       expect(designGapBody.data.findings).toEqual([])
+
+      await mkdir(join(target, "design"), { recursive: true })
+      await writeFile(
+        join(target, "design", "architecture.json"),
+        `${JSON.stringify({ version: 1, name: "sample", elements: [], relations: [] }, null, 2)}\n`,
+      )
+      await writeFile(
+        join(target, "design", "proposals.json"),
+        `${JSON.stringify(
+          {
+            version: 1,
+            proposals: [
+              {
+                id: "PROP-1",
+                title: "Add the API component",
+                operation: {
+                  kind: "add_element",
+                  element: {
+                    id: "element:api",
+                    name: "API",
+                    kind: "component",
+                    parent_id: null,
+                    responsibility: "Serves requests.",
+                    notes: "",
+                    anchors: ["src/index.ts"],
+                  },
+                },
+                rationale: "The discussion agreed on an API.",
+                status: "pending",
+                created_at: "2026-11-30T00:00:00Z",
+                decided_at: null,
+              },
+            ],
+          },
+          null,
+          2,
+        )}\n`,
+      )
+      const preview = await fetch(`${origin}/api/v1/design/proposals/PROP-1/preview`)
+      expect(preview.status).toBe(200)
+      const previewBody = (await preview.json()) as {
+        data: {
+          path: string
+          proposal: { title: string }
+          before: { elements: unknown[] }
+          after: { elements: unknown[] }
+        }
+      }
+      expect(previewBody.data.path).toBe("design/architecture.json")
+      expect(previewBody.data.proposal.title).toBe("Add the API component")
+      expect(previewBody.data.before.elements).toEqual([])
+      expect(previewBody.data.after.elements).toHaveLength(1)
     } finally {
       handle.close()
     }

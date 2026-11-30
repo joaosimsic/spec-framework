@@ -1,0 +1,119 @@
+import { createHash } from "node:crypto"
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { attemptAsync, fail, ok, type Result } from "../core/result"
+import type { BlindPacket, PacketBuildRequest, PacketBuilder, ViewCapture } from "./types"
+
+interface WorkbenchHandle {
+  url: string
+  close(): void
+}
+
+interface WorkbenchServer {
+  start(): Promise<Result<WorkbenchHandle, string>>
+}
+
+interface WorkbenchModule {
+  WorkbenchServer: new (options: {
+    target: string
+    host: string
+    port: number
+    assetDirectory: string
+    analysisRoots: string[]
+    logger: { log(message: string): void }
+  }) => WorkbenchServer
+}
+
+export class WorkbenchPacketBuilder implements PacketBuilder {
+  constructor(
+    private readonly assetDirectory: string,
+    private readonly capture: ViewCapture,
+  ) {}
+
+  async build(request: PacketBuildRequest): Promise<Result<BlindPacket, string>> {
+    const [module, importError] = await attemptAsync(async () => {
+      const loaded = (await import(
+        pathToFileURL(join(request.toolRoot, "src", "workbench", "server.ts")).href
+      )) as unknown
+      return loaded as WorkbenchModule
+    })
+    if (importError !== null || module === null) {
+      return fail(`workbench module unavailable: ${importError ?? "unknown import failure"}`)
+    }
+    const server = new module.WorkbenchServer({
+      target: request.subjectRoot,
+      host: "127.0.0.1",
+      port: 0,
+      assetDirectory: this.assetDirectory,
+      analysisRoots: [request.subjectRoot],
+      logger: { log: () => undefined },
+    })
+    const [handle, startError] = await server.start()
+    if (startError !== null || handle === null) return fail(startError ?? "workbench did not start")
+    const [packet, packetError] = await attemptAsync(() => this.collect(request, handle.url))
+    handle.close()
+    if (packetError !== null || packet === null) return fail(packetError ?? "packet failed")
+
+    return ok(packet)
+  }
+
+  private async collect(request: PacketBuildRequest, url: string): Promise<BlindPacket> {
+    const viewDirectory = join(request.outputDirectory, "view")
+    await mkdir(request.outputDirectory, { recursive: true })
+    await mkdir(viewDirectory, { recursive: true })
+    const files: string[] = []
+    const sections: Array<{ name: string; path: string }> = [
+      { name: "architecture.json", path: "/api/v1/projects/current/architecture" },
+      { name: "graph-depth-2.json", path: "/api/v1/projects/current/graph?depth=2&limit=2000" },
+      { name: "graph-depth-4.json", path: "/api/v1/projects/current/graph?depth=4&limit=2000" },
+      { name: "findings.json", path: "/api/v1/projects/current/findings" },
+      { name: "flows.json", path: "/api/v1/projects/current/flows" },
+    ]
+    for (const section of sections) {
+      const data = await this.get(url, section.path)
+      const path = join(request.outputDirectory, section.name)
+      await Bun.write(path, `${JSON.stringify(data, null, 2)}\n`)
+      files.push(path)
+    }
+    const [captured, captureError] = await this.capture.capture(url, viewDirectory)
+    if (captureError !== null || captured === null) {
+      throw new Error(captureError ?? "end-user view capture failed")
+    }
+    files.push(...captured.files)
+    const specPath = join(request.subjectRoot, "spec", "generated", "spec.gen.json")
+    const [spec, specError] = await attemptAsync(() => Bun.file(specPath).arrayBuffer())
+    if (specError !== null || spec === null) throw new Error("generated spec is unavailable")
+    const specHash = createHash("sha256").update(new Uint8Array(spec)).digest("hex")
+    const manifestPath = join(request.outputDirectory, "packet.json")
+    const manifest = {
+      version: 1,
+      subject: { name: request.subjectName, commit: request.subjectCommit },
+      tool: { commit: request.toolCommit },
+      spec_hash: specHash,
+      files: files.map((path) => path.slice(request.outputDirectory.length + 1)).sort(),
+      endpoints: sections.map((section) => section.path),
+    }
+    await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+    files.push(manifestPath)
+
+    return {
+      directory: request.outputDirectory,
+      manifestPath,
+      files: files.sort(),
+      subjectName: request.subjectName,
+      subjectCommit: request.subjectCommit,
+      toolCommit: request.toolCommit,
+      specHash,
+    }
+  }
+
+  private async get(url: string, path: string): Promise<unknown> {
+    const response = await fetch(`${url}${path}`)
+    if (!response.ok) throw new Error(`workbench ${path} returned ${response.status}`)
+    const body = (await response.json()) as unknown
+    if (typeof body !== "object" || body === null) throw new Error(`workbench ${path} is empty`)
+
+    return body
+  }
+}

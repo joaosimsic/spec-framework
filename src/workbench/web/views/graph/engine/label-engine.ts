@@ -34,6 +34,7 @@ export interface LabelEngineOptions {
   viewport: LabelViewport
   measure(text: string): { width: number; height: number }
   padding?: number
+  maxLabels?: number
 }
 
 const PRIORITY_ORDER: Record<LabelPriority, number> = {
@@ -78,7 +79,7 @@ export class LabelEngine {
       if (placed === undefined) continue
       accepted.push({ ...candidate, ...placed })
       blocked.push(placed)
-      if (accepted.length >= limit) break
+      if (accepted.length >= (this.options.maxLabels ?? limit)) break
     }
 
     return accepted

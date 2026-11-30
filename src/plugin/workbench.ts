@@ -1,5 +1,5 @@
-import { join } from "node:path"
 import { attemptAsync, type Result, ok, fail } from "../core/result"
+import { WorkbenchAssets } from "../refinement/workbench-assets"
 import { WorkbenchServer, type WorkbenchServerHandle } from "../workbench"
 
 interface OpenWorkbench {
@@ -8,16 +8,16 @@ interface OpenWorkbench {
 
 export class PluginWorkbenchRegistry {
   private readonly servers = new Map<string, Promise<OpenWorkbench>>()
+  private readonly assets = new WorkbenchAssets()
 
   async open(target: string): Promise<Result<string, string>> {
-    const assetPath = join(import.meta.dir, "..", "workbench", "web", "dist", "index.html")
-    const [assetReady, assetError] = await attemptAsync(() => Bun.file(assetPath).exists())
-    if (assetError !== null) return fail(`cannot read workbench assets: ${assetError}`)
-    if (!assetReady) return fail("workbench assets are not built; run bun run build:workbench")
+    const assets = await this.assets.ensure()
+    if (assets[1] !== null) return fail(`workbench assets are unavailable: ${assets[1]}`)
+    if (assets[0] === null) return fail("workbench assets are unavailable")
 
     let pending = this.servers.get(target)
     if (pending === undefined) {
-      pending = this.start(target)
+      pending = this.start(target, assets[0].directory)
       this.servers.set(target, pending)
     }
 
@@ -40,11 +40,12 @@ export class PluginWorkbenchRegistry {
     }
   }
 
-  private async start(target: string): Promise<OpenWorkbench> {
+  private async start(target: string, assetDirectory: string): Promise<OpenWorkbench> {
     const server = new WorkbenchServer({
       target,
       host: "127.0.0.1",
       port: 0,
+      assetDirectory,
       logger: { log: () => undefined },
     })
     const [handle, startError] = await server.start()

@@ -52,6 +52,7 @@ export type DesignProposalStatus = "pending" | "accepted" | "rejected"
 
 export interface DesignProposal {
   id: string
+  title?: string
   operation: DesignOperation
   rationale: string
   status: DesignProposalStatus
@@ -62,6 +63,13 @@ export interface DesignProposal {
 export interface DesignProposalFile {
   version: number
   proposals: DesignProposal[]
+}
+
+export interface DesignProposalPreview {
+  path: string
+  proposal: DesignProposal
+  before: TargetDesign
+  after: TargetDesign
 }
 
 export function emptyTargetDesign(name: string): TargetDesign {

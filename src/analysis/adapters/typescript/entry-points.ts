@@ -1,4 +1,4 @@
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import ts from "typescript"
 import { attempt, attemptAsync, fail, ok, type Result } from "../../../core/result"
 import { IrIdentity, type IrElement, type IrEntryPoint, type IrEntryPointKind } from "../../ir"
@@ -12,6 +12,21 @@ export interface EntryPointOptions {
   include: EntryPointOverride[]
   exclude: Array<{ path: string }>
 }
+
+interface PackageManifest {
+  directory: string
+  name: string
+  bin: Array<{ name: string; path: string }>
+  surfaces: Array<{ key: string; path: string }>
+}
+
+interface CommandExtraction {
+  entries: IrEntryPoint[]
+  files: Set<string>
+}
+
+const DEV_PATH = /^(?:tests?|scripts|fixtures|examples?)\//
+const HELP_COMMANDS = new Set(["help", "--help", "-h"])
 
 export class TypeScriptEntryPointExtractor {
   private readonly byId: Map<string, IrElement>
@@ -29,11 +44,34 @@ export class TypeScriptEntryPointExtractor {
 
   async extract(): Promise<Result<IrEntryPoint[], string>> {
     const entries = new Map<string, IrEntryPoint>()
-    const [packageEntries, packageError] = await this.packageEntries()
+    const [manifests, manifestError] = await this.manifests()
+    if (manifestError !== null || manifests === null) return fail(manifestError ?? "manifests")
+    const commands = this.commandEntries(manifests)
+    const [packageEntries, packageError] = await this.packageEntries(
+      manifests,
+      commands.entries.length === 0,
+    )
     if (packageError !== null) return fail(packageError)
     for (const entry of packageEntries) entries.set(entry.id, entry)
+    for (const entry of commands.entries) entries.set(entry.id, entry)
+    const binFiles = new Set(manifests.flatMap((manifest) => manifest.bin.map((bin) => bin.path)))
+    const hasPackageBehavior =
+      commands.entries.length > 0 ||
+      packageEntries.some((entry) => entry.kind === "library_api" || entry.kind === "cli")
+    if (!hasPackageBehavior) {
+      for (const element of this.byId.values()) {
+        if (DEV_PATH.test(element.filePath)) continue
+        if (!element.exported) continue
+        if (element.type !== "function" && element.type !== "class") continue
+        this.add(entries, element, "library_api", element.name, "typescript", {
+          anchor: element.name,
+        })
+      }
+    }
 
     for (const element of this.byId.values()) {
+      if (DEV_PATH.test(element.filePath)) continue
+      if (commands.files.has(element.filePath)) continue
       if (element.type === "function" && element.name === "main") {
         this.add(
           entries,
@@ -43,21 +81,15 @@ export class TypeScriptEntryPointExtractor {
           "typescript",
         )
       }
-      if (element.exported && (element.type === "function" || element.type === "class")) {
-        this.add(entries, element, "library_api", element.name, "typescript")
-      }
     }
 
     for (const file of this.files) {
       if (file.path.startsWith("tests/")) continue
       const sourceFile = this.typeScript.program.getSourceFile(file.absolutePath)
       if (sourceFile === undefined) continue
-      if (file.path.startsWith("bin/")) {
-        const module = this.byId.get(IrIdentity.file(file.path))
-        if (module !== undefined) this.add(entries, module, "cli", file.path, "typescript:bin")
-      }
       this.routes(sourceFile, file, entries)
       if (await this.hasShebang(file.absolutePath)) {
+        if (commands.entries.length > 0 && binFiles.has(file.path)) continue
         const module = this.byId.get(IrIdentity.file(file.path))
         if (module !== undefined) {
           this.add(entries, module, "application_main", file.path, "typescript:shebang")
@@ -76,6 +108,241 @@ export class TypeScriptEntryPointExtractor {
         })
         .sort((left, right) => left.id.localeCompare(right.id)),
     )
+  }
+
+  private async manifests(): Promise<Result<PackageManifest[], string>> {
+    const result: PackageManifest[] = []
+    const [rootText, rootError] = await this.read(join(this.root, "package.json"))
+    if (rootError !== null) return fail(rootError)
+    if (rootText === null) return fail("cannot read package.json")
+    if (rootText === "") return ok(result)
+    const [rootParsed, rootParseError] = this.parse(rootText)
+    if (rootParseError !== null || rootParsed === null) {
+      return fail(rootParseError ?? "invalid package.json")
+    }
+    const rootManifest = this.manifest("", rootParsed)
+    if (rootManifest === null) return fail("invalid package.json")
+    result.push(rootManifest)
+    const workspaces = Array.isArray(rootParsed["workspaces"])
+      ? rootParsed["workspaces"].filter((value): value is string => typeof value === "string")
+      : []
+    for (const workspace of workspaces) {
+      if (workspace.includes("*")) continue
+      const [text, readError] = await this.read(join(this.root, workspace, "package.json"))
+      if (readError !== null) return fail(readError)
+      if (text === null || text === "") continue
+      const [parsed, parseError] = this.parse(text)
+      if (parseError !== null || parsed === null) continue
+      const manifest = this.manifest(workspace, parsed)
+      if (manifest === null) continue
+      result.push(manifest)
+    }
+
+    return ok(result)
+  }
+
+  private manifest(directory: string, value: Record<string, unknown>): PackageManifest | null {
+    const name = typeof value["name"] === "string" ? value["name"] : ""
+    if (name === "") return null
+    const bin: Array<{ name: string; path: string }> = []
+    const binValue = value["bin"]
+    if (typeof binValue === "string") {
+      bin.push({ name: basename(binValue), path: this.packagePath(directory, binValue) })
+    } else if (typeof binValue === "object" && binValue !== null && !Array.isArray(binValue)) {
+      for (const [key, target] of Object.entries(binValue)) {
+        if (typeof target === "string") {
+          bin.push({ name: key, path: this.packagePath(directory, target) })
+        }
+      }
+    }
+    const surfaces: Array<{ key: string; path: string }> = []
+    const exportsValue = value["exports"]
+    if (exportsValue !== undefined) {
+      for (const target of this.exportTargets(exportsValue, ".")) {
+        surfaces.push({
+          key: target.key,
+          path: this.packagePath(directory, target.path),
+        })
+      }
+    } else {
+      for (const key of ["main", "module", "types"] as const) {
+        const target = value[key]
+        if (typeof target !== "string") continue
+        surfaces.push({ key: ".", path: this.packagePath(directory, target) })
+      }
+    }
+
+    return {
+      directory,
+      name,
+      bin: this.unique(bin),
+      surfaces: this.unique(surfaces),
+    }
+  }
+
+  private exportTargets(value: unknown, key: string): Array<{ key: string; path: string }> {
+    if (typeof value === "string") return value.startsWith(".") ? [{ key, path: value }] : []
+    if (Array.isArray(value)) {
+      return value.flatMap((item) => this.exportTargets(item, key))
+    }
+    if (typeof value !== "object" || value === null) return []
+    return Object.entries(value).flatMap(([childKey, child]) =>
+      this.exportTargets(child, childKey.startsWith(".") ? childKey : key),
+    )
+  }
+
+  private packagePath(directory: string, value: string): string {
+    const normalized = value.replace(/^\.\//, "")
+    return directory === "" ? normalized : join(directory, normalized).replaceAll("\\", "/")
+  }
+
+  private unique<T extends { key?: string; name?: string; path: string }>(values: T[]): T[] {
+    const seen = new Set<string>()
+    return values.filter((value) => {
+      const key = `${value.key ?? value.name ?? ""}:${value.path}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
+
+  private async packageEntries(
+    manifests: PackageManifest[],
+    includeBin: boolean,
+  ): Promise<Result<IrEntryPoint[], string>> {
+    const entries: IrEntryPoint[] = []
+    for (const manifest of manifests) {
+      if (includeBin) {
+        for (const bin of manifest.bin) {
+          entries.push(...this.packageEntry(bin.path, bin.name))
+        }
+      }
+      for (const surface of manifest.surfaces) {
+        const module = this.byId.get(IrIdentity.file(surface.path))
+        if (module === undefined) continue
+        const anchor =
+          surface.key === "." ? manifest.name : `${manifest.name}${surface.key.slice(1)}`
+        entries.push({
+          id: IrIdentity.entry("library_api", `${manifest.name}:${surface.key}`),
+          nodeId: module.id,
+          kind: "library_api",
+          label: anchor,
+          provenance: "package.json#exports",
+          confidence: "observed",
+          metadata: {
+            path: module.filePath,
+            name: anchor,
+            anchor,
+            package: manifest.name,
+            export: surface.key,
+          },
+        })
+        for (const element of this.byId.values()) {
+          if (element.parentId !== module.id) continue
+          if (!element.exported) continue
+          if (element.type !== "function" && element.type !== "class") continue
+          entries.push({
+            id: IrIdentity.entry("library_api", `${manifest.name}:${surface.key}:${element.name}`),
+            nodeId: element.id,
+            kind: "library_api",
+            label: element.name,
+            provenance: "package.json#exports",
+            confidence: "observed",
+            metadata: {
+              path: element.filePath,
+              name: element.name,
+              anchor,
+              package: manifest.name,
+              export: surface.key,
+            },
+          })
+        }
+      }
+    }
+
+    return ok(entries)
+  }
+
+  private commandEntries(manifests: PackageManifest[]): CommandExtraction {
+    const entries = new Map<string, IrEntryPoint>()
+    const files = new Set<string>()
+    const binFiles = new Set<string>()
+    for (const manifest of manifests) {
+      for (const bin of manifest.bin) binFiles.add(bin.path)
+    }
+    for (const binPath of binFiles) {
+      const module = this.byId.get(IrIdentity.file(binPath))
+      if (module === undefined) continue
+      const candidates = new Set([binPath])
+      for (const imported of module.imports) {
+        if (imported.external) continue
+        const target = this.byId.get(imported.target)
+        if (target !== undefined) candidates.add(target.filePath)
+      }
+      for (const path of candidates) {
+        const scanned = this.files.find((file) => file.path === path)
+        if (scanned === undefined) continue
+        const sourceFile = this.typeScript.program.getSourceFile(scanned.absolutePath)
+        if (sourceFile === undefined) continue
+        const found = this.commands(sourceFile, scanned, binPath)
+        for (const entry of found) {
+          entries.set(entry.id, entry)
+          files.add(path)
+        }
+      }
+    }
+
+    return { entries: [...entries.values()], files }
+  }
+
+  private commands(sourceFile: ts.SourceFile, file: ScannedFile, binPath: string): IrEntryPoint[] {
+    const entries: IrEntryPoint[] = []
+    const visit = (node: ts.Node): void => {
+      if (ts.isSwitchStatement(node)) {
+        const expression = node.expression.getText(sourceFile).toLowerCase()
+        if (expression.includes("command") || expression.includes("argv")) {
+          for (const clause of node.caseBlock.clauses) {
+            if (!ts.isCaseClause(clause)) continue
+            if (!ts.isStringLiteral(clause.expression)) continue
+            const command = clause.expression.text
+            if (HELP_COMMANDS.has(command)) continue
+            const called = this.called(clause)
+            if (called === null) continue
+            const target = this.byId.get(IrIdentity.symbol(file.path, called))
+            if (target === undefined) continue
+            const id = IrIdentity.entry("cli", `${file.path}#${command}`)
+            entries.push({
+              id,
+              nodeId: target.id,
+              kind: "cli",
+              label: command,
+              provenance: `typescript:${file.path}:${this.line(sourceFile, clause)}`,
+              confidence: "observed",
+              metadata: { path: file.path, name: command, bin: binPath },
+            })
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+
+    return entries
+  }
+
+  private called(clause: ts.CaseClause): string | null {
+    let value: string | null = null
+    const visit = (node: ts.Node): void => {
+      if (value !== null) return
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        value = node.expression.text
+        return
+      }
+      ts.forEachChild(node, visit)
+    }
+    for (const statement of clause.statements) visit(statement)
+
+    return value
   }
 
   private routes(
@@ -162,40 +429,14 @@ export class TypeScriptEntryPointExtractor {
     return "cli"
   }
 
-  private async packageEntries(): Promise<Result<IrEntryPoint[], string>> {
-    const path = join(this.root, "package.json")
-    const [text, readError] = await attemptAsync(async () => {
-      const file = Bun.file(path)
-      return (await file.exists()) ? file.text() : ""
-    })
-    if (readError !== null || text === null) return fail(readError ?? "cannot read package.json")
-    if (text === "") return ok([])
-
-    const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
-    if (parseError !== null || parsed === null) return fail(parseError ?? "invalid package.json")
-    if (typeof parsed !== "object" || Array.isArray(parsed)) return ok([])
-    const bin = (parsed as Record<string, unknown>)["bin"]
-    const entries: IrEntryPoint[] = []
-    if (typeof bin === "string") {
-      entries.push(...this.packageEntry(bin, null))
-      return ok(entries)
-    }
-    if (typeof bin !== "object" || bin === null || Array.isArray(bin)) return ok(entries)
-    for (const [name, value] of Object.entries(bin)) {
-      if (typeof value === "string") entries.push(...this.packageEntry(value, name))
-    }
-
-    return ok(entries)
-  }
-
-  private packageEntry(path: string, name: string | null): IrEntryPoint[] {
+  private packageEntry(path: string, name: string): IrEntryPoint[] {
     const normalized = path.replace(/^\.\//, "")
     const module = this.byId.get(IrIdentity.file(normalized))
     if (module === undefined) return []
     const anchor = name ?? normalized.split("/").at(-1) ?? "entry"
     return [
       {
-        id: IrIdentity.entry("cli", anchor),
+        id: IrIdentity.entry("cli", normalized),
         nodeId: module.id,
         kind: "cli",
         label: anchor,
@@ -211,6 +452,25 @@ export class TypeScriptEntryPointExtractor {
     if (readError !== null || text === null) return false
 
     return text.startsWith("#!")
+  }
+
+  private async read(path: string): Promise<[string | null, string | null]> {
+    const [text, readError] = await attemptAsync(async () => {
+      const file = Bun.file(path)
+      return (await file.exists()) ? file.text() : ""
+    })
+    if (readError !== null || text === null) return [null, readError ?? "cannot read package.json"]
+
+    return [text, null]
+  }
+
+  private parse(value: string): [Record<string, unknown> | null, string | null] {
+    if (value === "") return [null, null]
+    const [parsed, parseError] = attempt(() => JSON.parse(value) as unknown)
+    if (parseError !== null || parsed === null) return [null, parseError ?? "invalid package.json"]
+    if (typeof parsed !== "object" || Array.isArray(parsed)) return [null, "invalid package.json"]
+
+    return [parsed as Record<string, unknown>, null]
   }
 
   private line(sourceFile: ts.SourceFile, node: ts.Node): number {

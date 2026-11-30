@@ -1,8 +1,9 @@
-import type { DesignProposal, TargetDesign } from "../design"
+import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
 
 export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
+export type WorkbenchDesignProposalPreview = DesignProposalPreview
 
 export interface WorkbenchDesignGap {
   snapshot_id: string | null
@@ -18,8 +19,33 @@ export interface WorkbenchSession {
   snapshot_id: string | null
   commit: string
   dirty: boolean
+  workspace_commit: string
+  workspace_dirty: boolean
+  stale: boolean
   views: string[]
   asset_ready: boolean
+}
+
+export interface WorkbenchSourceFile {
+  path: string
+  language: string
+  line_count: number
+  text: string
+  snapshot_id: string
+}
+
+export interface WorkbenchAnalysisJob {
+  id: string
+  project_id: string
+  state: string
+  phase: string
+  progress: number
+  message: string
+  error: string | null
+  snapshot_id: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
 }
 
 export interface WorkbenchProjectSummary {

@@ -35,14 +35,15 @@ direction. The tool has three capabilities and one audience, the human engineer:
   with typed, schema-validated records. It never requires repository evidence,
   so greenfield design works. LLM plugins draft changes as proposals in
   `design/proposals.json`; only a human accepts or rejects them, in the
-  workbench Target view. Never write the design files from an LLM tool.
+  workbench Review surface. Never write the design files from an LLM tool.
 - **Compare**: a deterministic gap engine reports, in plain language, target
   elements with no implementation, derived behavior with no place in the
   design, and code connections the design does not have.
-- The workbench is the human surface: System, Flows, Findings, Target, Gap.
-  It never shows evidence classes, provenance strings, analyzer bookkeeping, or
-  generated-document listings on the primary surface. Machine-facing data stays
-  reachable through the CLI and plugin.
+- The workbench is the human surface: Map and Review. Map holds the derived
+  architecture, node dossier, and source reader. Review holds pending design
+  proposals, gaps, and findings. Flows stay in the CLI and plugin. The
+  workbench never shows evidence classes, provenance strings, analyzer
+  bookkeeping, or generated-document listings on the primary surface.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
   Directories and file names are implementation evidence only.
 - AI is evidence-bound, never decides a proposal, and never approves, rejects,

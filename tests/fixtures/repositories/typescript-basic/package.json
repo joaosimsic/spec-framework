@@ -5,6 +5,7 @@
     "basic": "./bin/cli.ts"
   },
   "exports": {
-    ".": "./src/service.ts"
+    ".": "./src/service.ts",
+    "./io": "./src/io.ts"
   }
 }

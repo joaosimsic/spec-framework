@@ -2,8 +2,9 @@
 
 > Status: implemented. The plugin exposes read-only generated-spec tools and
 > design-proposal tools. Proposal decisions are made by a human in the
-> workbench Target view, per decision record
-> [0020](../design-decisions/0020-target-design-human-surface.md).
+> workbench Review surface, per decision records
+> [0020](../design-decisions/0020-target-design-human-surface.md) and
+> [0022](../design-decisions/0022-map-review-workbench.md).
 
 ## Purpose
 
@@ -25,13 +26,13 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_snapshots`      | Snapshot history                                        |
 | `spec_validate`       | Run generated consistency checks                        |
 | `spec_analyze`        | Start or refresh analysis                               |
-| `spec_workbench`      | Start or open the generated System view                 |
+| `spec_workbench`      | Start or open the architecture Map                      |
 | `spec_design_view`    | Target design and every recorded proposal               |
 | `spec_design_propose` | Draft one design change as a pending proposal           |
 | `spec_design_gap`     | Plain-language gaps between code and design             |
 
-`spec_design_propose` writes a pending proposal with a rationale quoted from
-the discussion. Elements may include `anchors` (package names, command names,
+`spec_design_propose` writes a pending proposal with a title and rationale
+quoted from the discussion. Elements may include `anchors` (package names, command names,
 routes) so gap matching is deterministic. It never writes
 `design/architecture.json`. There is no
 approval, mapping, or lock tool; acceptance and rejection happen only in the
@@ -49,8 +50,49 @@ workbench.
 - `/spec-status`
 - `/spec-review`
 - `/spec-workbench`
+- `/spec-refine <subject>`
+- `/spec-refine-list`
+- `/spec-refine-status [run]`
+- `/spec-refine-review [run]`
+- `/spec-refine-patch [run]`
+- `/spec-refine-apply [run]`
+- `/spec-refine-cancel [run]`
+- `/spec-refine-doctor`
 
-Commands load generated context. They do not decide proposals or edit.
+Commands load generated context. The refinement command edits only its isolated
+analyzer worktree and never the main checkout. Control commands default to the
+latest run.
+
+## Refinement loop
+
+`/spec-refine <subject>` starts the `spec-refine` primary agent. It delegates
+to four subagents with separate tool boundaries:
+
+| Agent               | Sees                                            |
+| ------------------- | ----------------------------------------------- |
+| `spec-blind-reader` | Generated packet and workbench screenshots only |
+| `spec-judge`        | Packet plus snapshot-bounded subject source     |
+| `spec-refiner`      | Judgment, blind analysis, and analyzer source   |
+| `spec-reviser`      | Plan and isolated analyzer worktree tools only  |
+
+The primary agent records role output through validating `spec_refine_*` tools.
+The tools enforce phase order, schema checks, evidence paths, worktree path
+containment, and gate rollback. Models are selected per agent in opencode
+config. Workbench assets build automatically on first use; no shell step is
+required.
+
+`spec-refine-maintainer` handles human control through `/spec-refine-list`,
+`/spec-refine-status`,
+`/spec-refine-review`, `/spec-refine-patch`, `/spec-refine-apply`,
+`/spec-refine-cancel`, and `/spec-refine-doctor`. It cannot start or advance a
+run, read source, or edit files. Apply validates the patch paths, runs
+`git apply --check`, applies with `git apply`, and leaves the result unstaged.
+It never stages or commits.
+
+Run state persists in `.spec/refinement/<run>/state.json`, so status, review,
+patch, apply, and doctor work after an opencode restart. Active orchestration
+does not resume after restart. Artifacts live under
+`.spec/refinement/<run>/`; the final patch waits for human review.
 
 ## Context injection
 

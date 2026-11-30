@@ -26,12 +26,76 @@ export function pluginCommands(): Commands {
       description: "Turn the discussion into target-design proposals",
       template: [
         "Draft target-design proposals for: $ARGUMENTS",
-        "Call spec_design_view first. Then use spec_design_propose once per agreed change with a rationale quoted from the discussion. Never write design files directly; the human reviews every proposal in the workbench Target view.",
+        "Call spec_design_view first. Then use spec_design_propose once per agreed change with a title and rationale quoted from the discussion. Never write design files directly; the human reviews every proposal in the workbench Review surface.",
       ].join("\n\n"),
     },
     "spec-workbench": {
-      description: "Open the generated System workbench",
-      template: ["Open the generated System workbench.", "Call spec_workbench."].join("\n\n"),
+      description: "Open the architecture Map",
+      template: ["Open the architecture Map.", "Call spec_workbench."].join("\n\n"),
+    },
+    "spec-refine": {
+      description: "Run closed-loop analyzer refinement against a repository",
+      agent: "spec-refine",
+      template: [
+        "Refine generated output for subject: $ARGUMENTS",
+        "Call spec_refine_start with that subject path. Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
+      ].join("\n\n"),
+    },
+    "spec-refine-list": {
+      description: "List refinement runs, newest activity first",
+      agent: "spec-refine-maintainer",
+      template: [
+        "List refinement runs.",
+        "Call spec_refine_list. Show each run id, phase, iteration, subject, and last update time.",
+      ].join("\n\n"),
+    },
+    "spec-refine-status": {
+      description: "Show refinement phase, iteration, score, and artifact paths",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Show refinement status for run: $ARGUMENTS",
+        "Call spec_refine_status. Omit the run id to use the latest run.",
+      ].join("\n\n"),
+    },
+    "spec-refine-review": {
+      description: "Review a refinement report, scorecard, judgment, and patch",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Review refinement run: $ARGUMENTS",
+        "Call spec_refine_review. Omit the run id to use the latest run. Show the report, scorecard, judgment summary, patch stat, and artifact paths. Do not edit anything.",
+      ].join("\n\n"),
+    },
+    "spec-refine-patch": {
+      description: "Show the final refinement patch for inspection",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Show refinement patch for run: $ARGUMENTS",
+        "Call spec_refine_patch. Omit the run id to use the latest run. Show the patch stat and patch text. Do not apply or edit anything.",
+      ].join("\n\n"),
+    },
+    "spec-refine-apply": {
+      description: "Apply the final refinement patch to the working tree, unstaged",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Apply refinement run: $ARGUMENTS",
+        "Show the patch stat with spec_refine_patch. Then call spec_refine_apply for the same run. It leaves changes unstaged and never commits. Report the applied files.",
+      ].join("\n\n"),
+    },
+    "spec-refine-cancel": {
+      description: "Stop an active refinement run and write its current patch and report",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Cancel refinement run: $ARGUMENTS",
+        "Call spec_refine_status to confirm the active run, then call spec_refine_cancel. Omit the run id to cancel the latest active run. Report the written patch and report paths.",
+      ].join("\n\n"),
+    },
+    "spec-refine-doctor": {
+      description: "Check refinement dependencies without changing anything",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Check refinement dependencies.",
+        "Call spec_refine_doctor. Report each missing dependency and the exact command needed to install or enable it. Do not install anything.",
+      ].join("\n\n"),
     },
   }
 }

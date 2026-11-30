@@ -44,7 +44,7 @@ Avoid:
 ### Experiment 1: unfamiliar repository
 
 Give an engineer an unfamiliar TypeScript repository. Compare time to explain
-its architecture with and without the generated System view.
+its architecture with and without the workbench Map.
 
 ### Experiment 2: curated versus generated
 

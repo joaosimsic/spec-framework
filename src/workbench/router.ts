@@ -1,4 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
+import { GitStateReader } from "../analysis/git-state"
+import { WorkbenchStaleness } from "./staleness"
 import { AnalysisApiRouter } from "./api/v1-router"
 import type { AnalysisRuntime } from "./analysis-runtime"
 import { WorkbenchFailureFactory, type WorkbenchFailure } from "./failure"
@@ -34,6 +36,9 @@ export class WorkbenchRouter {
   private session(): Result<Response, WorkbenchFailure> {
     const project = this.options.analysis.currentProject()
     const snapshot = project === null ? null : this.options.analysis.latest(project)
+    const workspace = project === null ? null : new GitStateReader().read(project.repositoryPath)
+    const current = workspace?.[1] === null ? workspace[0] : null
+    const stale = WorkbenchStaleness.isStale(snapshot, current)
     const session: WorkbenchSession = {
       csrf_token: this.options.security.token,
       mode: "generated",
@@ -41,7 +46,10 @@ export class WorkbenchRouter {
       snapshot_id: snapshot?.id ?? null,
       commit: snapshot?.commit ?? "",
       dirty: snapshot?.dirty ?? false,
-      views: ["system", "flows", "findings", "target", "gap"],
+      workspace_commit: current?.commit ?? "",
+      workspace_dirty: current === null ? false : !current.clean,
+      stale,
+      views: ["map", "review"],
       asset_ready: this.options.assetReady,
     }
 

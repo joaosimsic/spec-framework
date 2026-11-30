@@ -27,7 +27,7 @@ flowchart TB
     SPEC --> DB[SQLite snapshot]
     SPEC --> JSON[spec.gen.json]
     SPEC --> BUNDLE[Audit bundle]
-    SPEC --> UI[System workbench]
+    SPEC --> UI[Workbench Map]
 ```
 
 ## Layers

@@ -66,14 +66,14 @@ Status: implemented.
 - [x] Unresolved calls as findings.
 - [x] Deterministic IR validation.
 
-## Phase 3 — Generated architecture and System view
+## Phase 3 — Generated architecture and Map
 
 Status: implemented.
 
 - [x] Generated architecture reconstruction.
 - [x] Generated System projection.
 - [x] Generated graph APIs.
-- [x] System view with drill-down.
+- [x] Map with drill-down.
 - [x] Remove curated LikeC4 merge from the projection.
 - [x] Generate system -> subsystem hierarchy without a curated model.
 - [x] Add generated role evidence without normative responsibility claims.
@@ -91,7 +91,7 @@ Status: implemented. Decision record [0017](../design-decisions/0017-behavior-de
 - [x] Keep unassigned implementation explicit.
 - [x] Make conceptual identity stable across directory renames.
 - [x] Add optional AI responsibility hypotheses separately.
-- [x] Update System view to conceptual-first graph with implementation overlay.
+- [x] Update Map to conceptual-first graph with implementation overlay.
 - [x] Add bad-directory-name and rename-stability fixtures.
 - [x] Revalidate on three external repositories.
 

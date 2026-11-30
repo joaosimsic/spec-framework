@@ -127,7 +127,7 @@ describe("AI diagnostics", () => {
       ).toBe(true)
     }
     for (const component of spec.architecture.components) {
-      expect(component.label).toBe(`${component.label_role} ${component.label_anchor}`)
+      expect(component.label.length).toBeGreaterThan(0)
     }
   }, 20000)
 

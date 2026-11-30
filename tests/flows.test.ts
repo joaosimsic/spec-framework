@@ -38,7 +38,7 @@ describe("functional flows", () => {
       snapshot.relationships,
       snapshot.entryPoints,
     )
-    const save = flows.find((flow) => flow.entryPointId.includes("#save"))
+    const save = flows.find((flow) => flow.entryPointId.includes(":save"))
     expect(save).toBeDefined()
     expect(save?.sinks.map((sink) => sink.channel)).toContain("filesystem")
     expect(save?.sinks.map((sink) => sink.channel)).toContain("network")

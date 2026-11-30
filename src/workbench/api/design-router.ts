@@ -11,7 +11,14 @@ export class DesignApiRouter {
   async handle(method: string, path: string[]): Promise<Result<Response, WorkbenchFailure>> {
     if (path[1] === "target" && method === "GET") return this.target()
     if (path[1] === "proposals" && method === "GET" && path.length === 2) return this.proposals()
-    if (path[1] === "proposals" && method === "POST" && path.length === 4)
+    if (path[1] === "proposals" && method === "GET" && path.length === 4 && path[3] === "preview")
+      return this.preview(path[2] ?? "")
+    if (
+      path[1] === "proposals" &&
+      method === "POST" &&
+      path.length === 4 &&
+      (path[3] === "accept" || path[3] === "reject")
+    )
       return this.decide(path[2] ?? "", path[3] === "accept")
     if (path[1] === "gap" && method === "GET") return this.gap()
 
@@ -32,6 +39,14 @@ export class DesignApiRouter {
       return fail(WorkbenchFailureFactory.internal(proposalsError ?? "proposals unavailable"))
 
     return ok(this.envelope(proposals))
+  }
+
+  private async preview(proposalId: string): Promise<Result<Response, WorkbenchFailure>> {
+    const [preview, previewError] = await this.service().preview(proposalId)
+    if (previewError !== null || preview === null)
+      return fail(WorkbenchFailureFactory.conflict(previewError ?? "proposal preview unavailable"))
+
+    return ok(this.envelope(preview))
   }
 
   private async decide(

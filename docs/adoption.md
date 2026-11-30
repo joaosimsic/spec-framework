@@ -94,7 +94,7 @@ Expand analysis roots or add external checks when useful.
 
 - [ ] `spec-framework.json` committed.
 - [ ] `spec analyze` succeeds.
-- [ ] Generated System view opens.
+- [ ] Workbench Map opens.
 - [ ] Flows and findings are visible.
 - [ ] Snapshot comparison works after one change.
 - [ ] No workbench route reads curated spec sources.

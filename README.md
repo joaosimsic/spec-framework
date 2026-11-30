@@ -19,11 +19,12 @@ capabilities and one audience, the human engineer:
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md), and
-[0020](docs/design-decisions/0020-target-design-human-surface.md) define the
-product boundary. The workbench is the human surface: System (outline-first),
-Flows, Findings, Target, Gap. Evidence classes, provenance strings, and analyzer
-bookkeeping stay behind explicit drill-down. Machine-facing data stays
-reachable through the CLI and plugin.
+[0020](docs/design-decisions/0020-target-design-human-surface.md), and
+[0022](docs/design-decisions/0022-map-review-workbench.md) define the product
+boundary. The workbench has two human surfaces: Map for architecture, node
+detail, and source; Review for proposals, gaps, and findings. Evidence classes,
+provenance strings, and analyzer bookkeeping stay behind explicit drill-down.
+Machine-facing data stays reachable through the CLI and plugin.
 
 ## What it does
 
@@ -68,17 +69,24 @@ correctness, or reconstruct complete runtime behavior.
 
 ```bash
 bun install
-bun run build:workbench
-bun run bin/spec.ts analyze
-bun run bin/spec.ts workbench
+bun run dev
 ```
 
-Open the printed local URL. The workbench opens on the generated System view.
+`bun run dev` builds the workbench assets, analyzes the repository, and starts
+the local server. Open the printed local URL; the workbench opens on the
+architecture Map.
+
+To serve an existing snapshot without rebuilding or re-analyzing:
+
+```bash
+bun run build:workbench
+bun run bin/spec.ts workbench
+```
 
 To design an architecture from a discussion, run opencode with the
 `plugin/opencode` plugin installed, discuss the architecture, and let the
 agent draft proposals with `spec_design_propose`. Review and accept them in the
-workbench Target view.
+workbench Review surface.
 
 ## CLI
 
@@ -182,6 +190,57 @@ See:
 - [System workspace](docs/workflow/system-workspace.md)
 - [Architecture intelligence API](docs/api/architecture-intelligence-api.md)
 - [Opencode plugin](docs/workflow/opencode-plugin.md)
+
+## Refinement loop
+
+The development-only refinement loop runs inside opencode. It judges generated
+output against the analyzed repository, then asks an isolated reviser to improve
+the analyzer. It uses the workbench end-user view and never edits generated
+output.
+
+Requirements are opencode, bun, and Chrome/Chromium. From the spec-framework
+checkout, with the opencode plugin loaded:
+
+```text
+/spec-refine /path/to/repository
+```
+
+Workbench assets are built automatically on first use. The command starts
+`spec-refine`, which delegates to `spec-blind-reader`, `spec-judge`,
+`spec-refiner`, and `spec-reviser`. Select models per role in opencode config,
+for example:
+
+```jsonc
+{
+  "agent": {
+    "spec-judge": { "model": "opencode/gpt-5" },
+    "spec-refiner": { "model": "opencode/gpt-5" },
+    "spec-reviser": { "model": "opencode/gpt-5" },
+  },
+}
+```
+
+Control commands run in opencode and default to the latest run:
+
+| Command                     | Purpose                                                   |
+| --------------------------- | --------------------------------------------------------- |
+| `/spec-refine <subject>`    | Start the loop                                            |
+| `/spec-refine-list`         | List refinement runs, newest activity first               |
+| `/spec-refine-status [run]` | Show phase, iteration, score, and paths                   |
+| `/spec-refine-review [run]` | Read the report, scorecard, judgment, and patch summary   |
+| `/spec-refine-patch [run]`  | Show the final patch text                                 |
+| `/spec-refine-apply [run]`  | Apply the final patch to the working tree, unstaged       |
+| `/spec-refine-cancel [run]` | Stop the latest active run and write its patch and report |
+| `/spec-refine-doctor`       | Check bun, git, opencode, Chrome, assets, and the plugin  |
+
+Runs persist under `.spec/refinement/<run>/` with a `state.json` record, so
+status, review, patch, apply, and doctor work after an opencode restart. Active
+orchestration itself does not resume after restart.
+
+The final patch is left uncommitted in an isolated worktree for human review.
+`/spec-refine-apply` writes an approved patch into the main working tree,
+unstaged. It never stages or commits. See decision record
+[0024](docs/design-decisions/0024-refinement-loop.md).
 
 ## Verification
 

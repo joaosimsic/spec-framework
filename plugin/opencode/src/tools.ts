@@ -13,10 +13,12 @@ import {
   type Result,
 } from "@spec-framework/cli/plugin"
 import { tool, type ToolDefinition } from "./compat"
-import type { DesignOperation } from "@spec-framework/cli/plugin"
+import type { DesignOperation, RefinementService } from "@spec-framework/cli/plugin"
+import { refinementTools } from "./refinement-tools"
 
 export interface SpecToolDependencies {
   service(target: string): SpecPluginService
+  refinement(target: string): RefinementService
   workbench: PluginWorkbenchRegistry
 }
 
@@ -110,14 +112,14 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     }),
 
     spec_workbench: tool({
-      description: "Start the generated System workbench and return its URL.",
+      description: "Start the workbench and return its URL.",
       args: {},
       async execute(_args, context) {
         const [url, openError] = await dependencies.workbench.open(context.directory)
         if (openError !== null || url === null) {
           return { title: "Workbench unavailable", output: openError ?? "workbench did not start" }
         }
-        return { title: "Workbench open", output: `workbench: ${url}\ninitial view: System` }
+        return { title: "Workbench open", output: `workbench: ${url}\ninitial view: Map` }
       },
     }),
 
@@ -189,6 +191,10 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
           .string()
           .optional()
           .describe("Existing relation id for update_relation or remove_relation"),
+        title: tool.schema
+          .string()
+          .optional()
+          .describe("Short discussion title for the review queue"),
         rationale: tool.schema.string().describe("Why this change follows from the discussion"),
       },
       async execute(args, context) {
@@ -199,12 +205,13 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
         const [view, viewError] = await service(context.directory).designPropose(
           operation,
           args.rationale,
+          args.title,
         )
         if (viewError !== null || view === null) return failure(viewError)
 
         return {
           title: `Proposal ${view.proposal.id} pending`,
-          output: `The change is recorded as ${view.proposal.id} and waits for human review in the workbench Target view.`,
+          output: `The change is recorded as ${view.proposal.id} and waits for human review in the workbench Review surface.`,
         }
       },
     }),
@@ -220,6 +227,8 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
         return { output: JSON.stringify(view, null, 2) }
       },
     }),
+
+    ...refinementTools({ service: (target) => dependencies.refinement(target) }),
   }
 }
 

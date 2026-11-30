@@ -1,7 +1,13 @@
 import { fail, ok, type Result } from "../core/result"
 import { TargetDesignValidator } from "./schema"
 import { DesignStore } from "./store"
-import type { DesignOperation, DesignProposal, DesignProposalFile, TargetDesign } from "./types"
+import type {
+  DesignOperation,
+  DesignProposal,
+  DesignProposalFile,
+  DesignProposalPreview,
+  TargetDesign,
+} from "./types"
 
 export interface DesignServiceOptions {
   now?: () => string
@@ -33,6 +39,7 @@ export class DesignService {
   async propose(
     operation: DesignOperation,
     rationale: string,
+    title?: string,
   ): Promise<Result<DesignProposal, string>> {
     if (rationale.trim().length === 0) return fail("a proposal needs a rationale")
     const [design, designError] = await this.store.loadDesign()
@@ -42,8 +49,10 @@ export class DesignService {
 
     const [file, loadError] = await this.store.loadProposals()
     if (loadError !== null || file === null) return fail(loadError ?? "proposals unavailable")
+    const proposalTitle = title?.trim() ?? ""
     const proposal: DesignProposal = {
       id: `PROP-${file.proposals.length + 1}`,
+      ...(proposalTitle === "" ? {} : { title: proposalTitle }),
       operation,
       rationale,
       status: "pending",
@@ -58,6 +67,27 @@ export class DesignService {
     if (saveError !== null) return fail(saveError)
 
     return ok(proposal)
+  }
+
+  async preview(proposalId: string): Promise<Result<DesignProposalPreview, string>> {
+    const [file, fileError] = await this.store.loadProposals()
+    if (fileError !== null || file === null) return fail(fileError ?? "proposals unavailable")
+    const proposal = file.proposals.find((item) => item.id === proposalId)
+    if (proposal === undefined) return fail(`proposal ${proposalId} does not exist`)
+    const [design, designError] = await this.store.loadDesign()
+    if (designError !== null || design === null) return fail(designError ?? "design unavailable")
+    const next = this.nextDesign(design, proposal.operation)
+    if (next === null) return fail("proposal no longer fits the design")
+    const [validated, validationError] = this.validator.check(next)
+    if (validationError !== null || validated === null)
+      return fail(validationError ?? "resulting design is invalid")
+
+    return ok({
+      path: "design/architecture.json",
+      proposal,
+      before: design,
+      after: validated,
+    })
   }
 
   async decide(proposalId: string, accept: boolean): Promise<Result<DesignProposal, string>> {

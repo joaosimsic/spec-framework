@@ -164,9 +164,10 @@ export class SpecPluginService {
   async designPropose(
     operation: DesignOperation,
     rationale: string,
+    title?: string,
   ): Promise<Result<PluginDesignProposeView, PluginFailure>> {
     const service = new DesignService(this.target)
-    const [proposal, proposalError] = await service.propose(operation, rationale)
+    const [proposal, proposalError] = await service.propose(operation, rationale, title)
     if (proposalError !== null || proposal === null)
       return this.fail("SPEC-PLUGIN-DESIGN", proposalError ?? "proposal was not created")
 

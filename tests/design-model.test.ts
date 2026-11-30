@@ -107,10 +107,29 @@ describe("design proposal flow", () => {
     const [proposal, error] = await service.propose(
       { kind: "add_element", element: apiElement },
       "The discussion agreed the API is its own component.",
+      "Add the API component",
     )
     expect(error).toBeNull()
     expect(proposal?.id).toBe("PROP-1")
     expect(proposal?.status).toBe("pending")
+    expect(proposal?.title).toBe("Add the API component")
+    const design = await storedDesign(root)
+    expect(design.elements).toHaveLength(2)
+  })
+
+  test("previews a proposal without touching the design", async () => {
+    const service = new DesignService(root, { now: () => "2026-11-30T00:00:00Z" })
+    const [proposal, proposeError] = await service.propose(
+      { kind: "add_element", element: apiElement },
+      "The discussion agreed the API is its own component.",
+    )
+    expect(proposeError).toBeNull()
+    if (proposal === null) return
+    const [preview, previewError] = await service.preview(proposal.id)
+    expect(previewError).toBeNull()
+    expect(preview?.path).toBe("design/architecture.json")
+    expect(preview?.before.elements).toHaveLength(2)
+    expect(preview?.after.elements).toHaveLength(3)
     const design = await storedDesign(root)
     expect(design.elements).toHaveLength(2)
   })

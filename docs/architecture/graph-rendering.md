@@ -4,7 +4,7 @@ Status: partial. Label placement and accessibility hooks are implemented; worker
 
 ## Purpose
 
-The System view must handle hundreds or thousands of nodes while remaining
+The Map surface must handle hundreds or thousands of nodes while remaining
 readable. It combines the organic feel of a force-directed graph with structured
 expansion, label placement, and camera control.
 
@@ -35,6 +35,7 @@ Rules:
 - preserve positions and velocities across expansion;
 - pause when stable;
 - restart locally when nodes or edges change;
+- never restart the layout for selection or emphasis changes;
 - keep label placement outside the physics simulation;
 - animate transitions instead of snapping.
 

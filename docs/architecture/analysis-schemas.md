@@ -95,7 +95,7 @@ Rules:
 {
   "id": "CMP-...",
   "type": "component",
-  "label": "HTTP /config",
+  "label": "Config endpoint",
   "summary": "Handles configuration read and update behavior.",
   "confidence": "observed",
   "status": "observed",

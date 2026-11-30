@@ -42,9 +42,11 @@ bundle.
 
 ## Workbench
 
-- System, Flows, Findings, Evolution, and generated documents.
+- Map: derived architecture, node dossier, and source reader.
+- Review: pending proposals, gaps, and actionable findings.
+- Flows and generated documents stay in the CLI and plugin.
 - Technical details are on demand.
-- No approval, proposal, or mapping curation controls.
+- No approval or mapping curation controls.
 - Finding annotations are local review metadata.
 
 ## Agent surfaces

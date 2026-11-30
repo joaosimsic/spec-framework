@@ -28,7 +28,7 @@ The product consists of:
 - static flows and deterministic diagnostics;
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
-- the human workbench: System, Flows, Findings, Target, Gap;
+- the human workbench: Map and Review;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
 
@@ -47,7 +47,7 @@ Status: complete for analysis, design, and the human workbench.
 - Evidence-bound AI validation.
 - Target design model, schema validation, and the proposal flow.
 - Gap engine with plain-language findings.
-- System, Flows, Findings, Target, and Gap workbench views.
+- Map and Review workbench surfaces.
 
 ## Migration required
 

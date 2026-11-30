@@ -7,6 +7,7 @@ export {
   type DesignOperation,
   type DesignProposal,
   type DesignProposalFile,
+  type DesignProposalPreview,
   type DesignProposalStatus,
   type TargetDesign,
   type TargetElement,

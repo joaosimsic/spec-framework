@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test"
+import { mkdtemp } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { RefinementValidation } from "../src/refinement/validation"
+import type { Judgment } from "../src/refinement/types"
+
+function judgment(evidencePath: string, endLine = 2): Judgment {
+  return {
+    version: 1,
+    verdict: "needs_refinement",
+    summary: "The boundary is misrepresented.",
+    criteria: [{ name: "relationship_fidelity", score: 2, note: "Missing edge." }],
+    issues: [
+      {
+        id: "J-001",
+        classification: "defect",
+        severity: "major",
+        criterion: "relationship_fidelity",
+        output_claim: "The component has no data boundary.",
+        reality: "The component writes to the filesystem.",
+        evidence: [{ path: evidencePath, start_line: 1, end_line: endLine }],
+        why_it_matters: "A reviewer misses a real data boundary.",
+        confidence: 0.8,
+      },
+    ],
+  }
+}
+
+describe("refinement validation", () => {
+  test("accepts a judgment with existing source evidence", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-validation-"))
+    await Bun.write(join(root, "source.ts"), "const value = 1\nconst other = 2\n")
+    const [validated, error] = await new RefinementValidation().validateJudgment(
+      judgment("source.ts"),
+      root,
+    )
+
+    expect(error).toBeNull()
+    expect(validated?.issues).toHaveLength(1)
+  })
+
+  test("rejects a pass with empty criteria", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-validation-"))
+    const [, error] = await new RefinementValidation().validateJudgment(
+      {
+        version: 1,
+        verdict: "pass",
+        summary: "Looks fine.",
+        criteria: [],
+        issues: [],
+      },
+      root,
+    )
+
+    expect(error).not.toBeNull()
+  })
+
+  test("accepts a pass with criteria and no issues", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-validation-"))
+    const [validated, error] = await new RefinementValidation().validateJudgment(
+      {
+        version: 1,
+        verdict: "pass",
+        summary: "Looks fine.",
+        criteria: [{ name: "relationship_fidelity", score: 4, note: "" }],
+        issues: [],
+      },
+      root,
+    )
+
+    expect(error).toBeNull()
+    expect(validated?.issues).toEqual([])
+  })
+
+  test("rejects evidence outside the subject root", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-validation-"))
+    const [, error] = await new RefinementValidation().validateJudgment(
+      judgment("../outside.ts"),
+      root,
+    )
+
+    expect(error).not.toBeNull()
+  })
+
+  test("rejects evidence beyond the file length", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-validation-"))
+    await Bun.write(join(root, "source.ts"), "const value = 1\n")
+    const [, error] = await new RefinementValidation().validateJudgment(
+      judgment("source.ts", 20),
+      root,
+    )
+
+    expect(error).not.toBeNull()
+  })
+
+  test("rejects malformed plans and revisions", () => {
+    const validation = new RefinementValidation()
+
+    expect(validation.validatePlan({ version: 1 })[1]).not.toBeNull()
+    expect(validation.validateRevision({ version: 1 })[1]).not.toBeNull()
+  })
+
+  test("accepts a plan and revision", () => {
+    const validation = new RefinementValidation()
+    const plan = {
+      version: 1,
+      issues: [
+        {
+          judgment_id: "J-001",
+          root_cause: {
+            module: "src/architecture/builder.ts",
+            symbol: "ConceptualArchitectureBuilder.relationships",
+            explanation: "Data edges are skipped.",
+          },
+          change: "Emit data edges from observed access.",
+          tests: ["bun test tests/conceptual-architecture.test.ts"],
+          risk: "More inferred relationships.",
+        },
+      ],
+      out_of_scope: [],
+    }
+    const revision = {
+      version: 1,
+      summary: "Emitted data edges.",
+      issues_addressed: ["J-001"],
+      tests_run: [{ command: "bun test", exit_code: 0 }],
+      remaining_risks: [],
+    }
+
+    expect(validation.validatePlan(plan)[1]).toBeNull()
+    expect(validation.validateRevision(revision)[1]).toBeNull()
+  })
+})

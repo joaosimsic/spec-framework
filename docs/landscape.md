@@ -35,7 +35,7 @@ model.
 - The analysis IR for files, symbols, imports, calls, entry points, and data
   access.
 - `bun:sqlite` for local snapshots.
-- React/Vite for the generated System workbench.
+- React/Vite for the Map and Review workbench.
 - Optional LikeC4 and StrictDoc exports.
 - Configured external checks for verification evidence.
 - Optional AI for hypotheses over generated context.

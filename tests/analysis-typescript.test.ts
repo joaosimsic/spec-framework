@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { RepositoryScanner } from "../src/analysis/scanner"
 import { TypeScriptAdapter } from "../src/analysis/adapters/typescript"
@@ -55,6 +57,66 @@ describe("TypeScript analysis", () => {
     expect(kinds).toContain("application_main")
     expect(kinds).toContain("http_route")
     expect(kinds).toContain("library_api")
+  })
+
+  test("anchors CLI commands and package surfaces without treating every export as public", async () => {
+    const target = await mkdtemp(join(tmpdir(), "analysis-cli-"))
+    await mkdir(join(target, "bin"), { recursive: true })
+    await mkdir(join(target, "src"), { recursive: true })
+    await writeFile(
+      join(target, "package.json"),
+      JSON.stringify({
+        name: "cli-example",
+        bin: { example: "./bin/cli.ts" },
+        exports: { "./lib": "./src/lib.ts" },
+      }),
+    )
+    await writeFile(
+      join(target, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { target: "ESNext", module: "ESNext", strict: true } }),
+    )
+    await writeFile(
+      join(target, "bin", "cli.ts"),
+      '#!/usr/bin/env bun\nimport { main } from "../src/main"\n\nmain(Bun.argv)\n',
+    )
+    await writeFile(
+      join(target, "src", "main.ts"),
+      [
+        "function run(): void {}",
+        "function inspect(): void {}",
+        "export function main(args: string[]): void {",
+        "  const command = args[2]",
+        "  switch (command) {",
+        '    case "run":',
+        "      run()",
+        "      break",
+        '    case "inspect":',
+        "      inspect()",
+        "      break",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    )
+    await writeFile(join(target, "src", "lib.ts"), "export function publicApi(): void {}\n")
+    await writeFile(
+      join(target, "src", "internal.ts"),
+      "export function internalThing(): void {}\n",
+    )
+    const [scan, scanError] = await new RepositoryScanner().scan(target)
+    expect(scanError).toBeNull()
+    if (scan === null) throw new Error("scan unavailable")
+    const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(target, scan.files)
+    expect(snapshotError).toBeNull()
+    if (snapshot === null) return
+    const commands = snapshot.entryPoints
+      .filter((entry) => entry.kind === "cli")
+      .map((entry) => entry.label)
+      .sort()
+    expect(commands).toEqual(["inspect", "run"])
+    const surfaces = snapshot.entryPoints.filter((entry) => entry.kind === "library_api")
+    expect(surfaces.some((entry) => entry.label === "publicApi")).toBe(true)
+    expect(surfaces.some((entry) => entry.label === "internalThing")).toBe(false)
   })
 
   test("produces deterministic output", async () => {

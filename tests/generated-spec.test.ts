@@ -94,9 +94,9 @@ describe("generated spec", () => {
     expect(error).not.toBeNull()
   })
 
-  test("rejects labels that are not anchored in behavior evidence", () => {
+  test("rejects labels without behavior evidence", () => {
     const invalid = spec()
-    invalid.architecture.system.label = "Sample configuration"
+    invalid.architecture.system.label = ""
     const [, error] = new GeneratedSpecValidator().check(invalid)
     expect(error).not.toBeNull()
 

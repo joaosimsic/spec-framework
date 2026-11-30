@@ -17,7 +17,7 @@ The description is produced by deterministic analysis:
 - an audit bundle generated from the same snapshot.
 
 The workbench is the primary human surface. It reads generated output only. A
-human lands on the System view, drills from a generated subsystem or component
+human lands on the Map, drills from a generated subsystem or component
 to files and symbols, follows a flow from an entry point to its sources and
 sinks, and reviews findings with evidence and confidence.
 
@@ -32,7 +32,7 @@ The human:
 
 - chooses which repositories to analyze;
 - sets analysis roots, exclusions, thresholds, and optional external checks;
-- reads the generated System view, flows, findings, and audit bundle;
+- reads the Map, source reader, Review queue, and audit bundle;
 - adds local annotations to findings;
 - uses the generated evidence to make engineering decisions.
 
@@ -56,7 +56,7 @@ are reproducible.
 
 ## What success looks like
 
-- An unfamiliar TypeScript repository produces a navigable System view without
+- An unfamiliar TypeScript repository produces a navigable Map without
   hand-written architecture files.
 - Every generated element cites source evidence or an explicit unknown.
 - Conceptual components are derived from observable behavior, not directory names.

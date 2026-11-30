@@ -6,11 +6,12 @@ import {
   guardWrite,
   ok,
   PluginWorkbenchRegistry,
+  RefinementService,
   SpecPluginService,
   type Result,
 } from "@spec-framework/cli/plugin"
 import type { Config, Hooks, Plugin, PluginInput } from "./compat"
-import { pluginAgents } from "./agents"
+import { mergePluginAgents } from "./agents"
 import { pluginCommands } from "./commands"
 import { specTools } from "./tools"
 
@@ -21,6 +22,7 @@ export function createSpecPlugin(
   _options?: Record<string, unknown>,
 ): Promise<Hooks> {
   const services = new Map<string, SpecPluginService>()
+  const refinements = new Map<string, RefinementService>()
   const workbench = new PluginWorkbenchRegistry()
   const contextCache = new Map<string, { at: number; block: string }>()
 
@@ -29,6 +31,14 @@ export function createSpecPlugin(
     if (existing !== undefined) return existing
     const created = new SpecPluginService(target)
     services.set(target, created)
+    return created
+  }
+
+  const refinementFor = (target: string): RefinementService => {
+    const existing = refinements.get(target)
+    if (existing !== undefined) return existing
+    const created = new RefinementService(target)
+    refinements.set(target, created)
     return created
   }
 
@@ -47,13 +57,13 @@ export function createSpecPlugin(
   const hooks: Hooks = {
     config: async (config: Config) => {
       config.command = { ...pluginCommands(), ...(config.command ?? {}) }
-      config.agent = { ...pluginAgents(), ...(config.agent ?? {}) }
+      config.agent = mergePluginAgents(config.agent)
       const extended = config as Config & { skills?: { paths?: string[] } }
       const skills = extended.skills ?? {}
       const skillsPath = join(import.meta.dir, "..", "skills")
       extended.skills = { ...skills, paths: [...new Set([...(skills.paths ?? []), skillsPath])] }
     },
-    tool: specTools({ service: serviceFor, workbench }),
+    tool: specTools({ service: serviceFor, refinement: refinementFor, workbench }),
     "experimental.chat.system.transform": async (_message, output) => {
       const block = await contextBlock(input.directory)
       if (block !== null) output.system.push(block)
@@ -73,6 +83,8 @@ export function createSpecPlugin(
       }
     },
     dispose: async () => {
+      await Promise.all([...refinements.values()].map((service) => service.dispose()))
+      refinements.clear()
       services.clear()
       contextCache.clear()
       await workbench.dispose()

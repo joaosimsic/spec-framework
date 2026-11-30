@@ -1,17 +1,16 @@
 import { attemptAsync, type Result, ok, fail } from "../../core/result"
 import type {
+  WorkbenchAnalysisJob,
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
+  WorkbenchDesignProposalPreview,
   WorkbenchFinding,
-  WorkbenchFlow,
   WorkbenchProjectSummary,
   WorkbenchSession,
-  WorkbenchSystemArchitecture,
+  WorkbenchSourceFile,
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
-  WorkbenchSystemNode,
   WorkbenchTargetDesign,
-  WorkbenchHypothesis,
 } from "../types"
 
 export interface ApiFailure {
@@ -40,53 +39,29 @@ export async function getCurrentProject(): Promise<ApiResult<WorkbenchProjectSum
   return requestV1<WorkbenchProjectSummary>("/api/v1/projects/current")
 }
 
-export async function getSystemArchitecture(
-  projectId: string,
-): Promise<ApiResult<WorkbenchSystemArchitecture>> {
-  return requestV1<WorkbenchSystemArchitecture>(`/api/v1/projects/${projectId}/architecture`)
-}
-
 export async function getSystemGraph(
   projectId: string,
   depth = 2,
+  limit = 2000,
 ): Promise<ApiResult<WorkbenchSystemGraph>> {
-  return requestV1<WorkbenchSystemGraph>(`/api/v1/projects/${projectId}/graph?depth=${depth}`)
+  return requestV1<WorkbenchSystemGraph>(
+    `/api/v1/projects/${projectId}/graph?depth=${depth}&limit=${limit}`,
+  )
 }
 
-export async function getSystemImplementation(
-  elementId: string,
-): Promise<ApiResult<{ nodes: WorkbenchSystemNode[]; mappings: unknown[] }>> {
-  return requestV1(`/api/v1/elements/${encodeURIComponent(elementId)}/implementation`)
+export async function getProjectSource(
+  projectId: string,
+  path: string,
+): Promise<ApiResult<WorkbenchSourceFile>> {
+  return requestV1<WorkbenchSourceFile>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/source?path=${encodeURIComponent(path)}`,
+  )
 }
 
 export async function getProjectImplementation(
   projectId: string,
 ): Promise<ApiResult<WorkbenchSystemImplementation>> {
   return requestV1<WorkbenchSystemImplementation>(`/api/v1/projects/${projectId}/implementation`)
-}
-
-export async function getUnassignedImplementation(
-  projectId: string,
-): Promise<ApiResult<WorkbenchSystemNode[]>> {
-  return requestV1<WorkbenchSystemNode[]>(`/api/v1/projects/${projectId}/unassigned`)
-}
-
-export async function getHypotheses(projectId: string): Promise<ApiResult<WorkbenchHypothesis[]>> {
-  return requestV1<WorkbenchHypothesis[]>(`/api/v1/projects/${projectId}/hypotheses`)
-}
-
-export async function getSystemChildren(
-  elementId: string,
-): Promise<ApiResult<WorkbenchSystemNode[]>> {
-  return requestV1<WorkbenchSystemNode[]>(
-    `/api/v1/elements/${encodeURIComponent(elementId)}/children`,
-  )
-}
-
-export async function getSystemRelationships(
-  elementId: string,
-): Promise<ApiResult<{ incoming: unknown[]; outgoing: unknown[] }>> {
-  return requestV1(`/api/v1/elements/${encodeURIComponent(elementId)}/relationships`)
 }
 
 export async function getProjectFindings(
@@ -106,16 +81,20 @@ export async function patchFinding(
   })
 }
 
-export async function getProjectFlows(projectId: string): Promise<ApiResult<WorkbenchFlow[]>> {
-  return requestV1<WorkbenchFlow[]>(`/api/v1/projects/${projectId}/flows`)
-}
-
 export async function getDesignTarget(): Promise<ApiResult<WorkbenchTargetDesign>> {
   return requestV1<WorkbenchTargetDesign>("/api/v1/design/target")
 }
 
 export async function getDesignProposals(): Promise<ApiResult<WorkbenchDesignProposal[]>> {
   return requestV1<WorkbenchDesignProposal[]>("/api/v1/design/proposals")
+}
+
+export async function getDesignProposalPreview(
+  proposalId: string,
+): Promise<ApiResult<WorkbenchDesignProposalPreview>> {
+  return requestV1<WorkbenchDesignProposalPreview>(
+    `/api/v1/design/proposals/${encodeURIComponent(proposalId)}/preview`,
+  )
 }
 
 export async function decideDesignProposal(
@@ -130,6 +109,17 @@ export async function decideDesignProposal(
 
 export async function getDesignGap(): Promise<ApiResult<WorkbenchDesignGap>> {
   return requestV1<WorkbenchDesignGap>("/api/v1/design/gap")
+}
+
+export async function startAnalysis(projectId: string): Promise<ApiResult<WorkbenchAnalysisJob>> {
+  return requestV1<WorkbenchAnalysisJob>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/analyze`,
+    { method: "POST", body: "{}" },
+  )
+}
+
+export async function getAnalysisJob(jobId: string): Promise<ApiResult<WorkbenchAnalysisJob>> {
+  return requestV1<WorkbenchAnalysisJob>(`/api/v1/jobs/${encodeURIComponent(jobId)}`)
 }
 
 async function requestV1<Value>(path: string, init: RequestInit = {}): Promise<ApiResult<Value>> {

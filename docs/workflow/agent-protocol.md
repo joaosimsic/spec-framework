@@ -48,7 +48,7 @@ notes or local finding annotations.
 | `spec check`             | agent          | Run consistency and checks; record a verification run |
 | `spec interpret`         | agent          | Record derived AI contract/check interpretations      |
 | `spec bundle`            | agent          | Generate audit bundle                                 |
-| `spec workbench`         | human          | Open the generated System view                        |
+| `spec workbench`         | human          | Open the architecture Map                             |
 
 Retired: `spec start`, `spec change`, `spec refactor`, `spec next`,
 `spec approve`, `spec map`, and `spec architecture generate`.

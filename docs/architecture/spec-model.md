@@ -63,11 +63,11 @@ Every conceptual element contains:
 {
   "id": "CMP-...",
   "type": "component",
-  "label": "HTTP /config",
+  "label": "Config endpoint",
   "label_role": "HTTP",
   "label_anchor": "/config",
   "label_evidence": ["http:/config"],
-  "summary": "Observed entry points: GET /config, DELETE /config.",
+  "summary": "Serves 2 observed routes under /config.",
   "confidence": "observed",
   "status": "observed",
   "provenance": "analysis:anchor",
@@ -215,7 +215,7 @@ Generated behavior records link to conceptual components:
 {
   "id": "REQ-...",
   "kind": "observed_behavior",
-  "title": "CLI spec",
+  "title": "Analyze",
   "component": "CMP-...",
   "entry_point": "ENTRY-cli-analyze",
   "evidence": [],

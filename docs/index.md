@@ -83,3 +83,8 @@ proposals, and hash-locked approval are retired by decision record
 - [0017 Behavior-derived conceptual architecture](design-decisions/0017-behavior-derived-architecture.md)
 - [0018 Verification runs are derived evidence](design-decisions/0018-verification-runs.md)
 - [0019 AI interpretations are derived evidence](design-decisions/0019-derived-ai-interpretations.md)
+- [0020 Target design model and human surface](design-decisions/0020-target-design-human-surface.md)
+- [0021 Architecture-level gaps](design-decisions/0021-architecture-level-gaps.md)
+- [0022 Map and Review workbench surface](design-decisions/0022-map-review-workbench.md)
+- [0023 Human-readable derived labels](design-decisions/0023-human-readable-derived-labels.md)
+- [0024 Opencode-native refinement loop](design-decisions/0024-refinement-loop.md)

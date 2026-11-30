@@ -26,5 +26,5 @@
 | Design proposal        | Typed operation drafted from an LLM discussion; applied only after human acceptance.              |
 | Gap finding            | Deterministic plain-language difference between the derived architecture and the target design.   |
 | Gap engine             | Rule engine comparing derived elements and relations against the target design.                   |
-| Workbench              | Local human surface: System, Flows, Findings, Target, Gap.                                        |
+| Workbench              | Local human surface: Map for architecture/source and Review for proposals, gaps, findings.        |
 | Registered root        | Canonical local directory explicitly allowed for analysis.                                        |

@@ -2,7 +2,8 @@
 
 Status: accepted. Supersedes the intent-retirement portion of
 [0016](0016-generated-spec-product.md) and adds a human-surface rule that
-qualifies [0017](0017-behavior-derived-architecture.md).
+qualifies [0017](0017-behavior-derived-architecture.md). The workbench surface
+portion is superseded by [0022](0022-map-review-workbench.md).
 
 ## Context
 

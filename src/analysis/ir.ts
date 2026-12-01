@@ -52,6 +52,7 @@ export interface IrDataAccess {
   kind: "read" | "write"
   channel: DataChannel
   source: string
+  target?: string
   line: number
 }
 
@@ -138,6 +139,7 @@ export interface IrFlowAccess {
   nodeId: string
   channel: DataChannel
   source: string
+  target?: string
   line: number
 }
 

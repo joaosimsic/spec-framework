@@ -1,0 +1,23 @@
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
+import { attemptAsync, fail, ok, type Result } from "../core/result"
+import type { GeneratedSpec } from "./types"
+
+export class GeneratedSpecWriter {
+  constructor(private readonly root: string) {}
+
+  async write(spec: GeneratedSpec): Promise<Result<string, string>> {
+    const directory = join(this.root, "spec", "generated")
+    const path = join(directory, "spec.gen.json")
+    const [written, writeError] = await attemptAsync(async () => {
+      await mkdir(directory, { recursive: true })
+      await Bun.write(path, `${JSON.stringify(spec, null, 2)}\n`)
+      return path
+    })
+    if (writeError !== null || written === null) {
+      return fail(writeError ?? "generated spec was not written")
+    }
+
+    return ok(written)
+  }
+}

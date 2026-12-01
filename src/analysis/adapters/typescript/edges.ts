@@ -113,11 +113,15 @@ export class TypeScriptEdgeExtractor {
     if (owner === null) return
     const name = node.expression.getText(sourceFile).slice(0, 160)
     const resolved = this.resolveExpression(node.expression, sourceFile)
+    const state: SymbolResolution["state"] =
+      resolved.state === "unresolved" && ts.isPropertyAccessExpression(node.expression)
+        ? "external"
+        : resolved.state
     const call: IrCall = {
       target: resolved.target,
       name,
-      state: resolved.state,
-      confidence: resolved.state === "resolved" ? "observed" : "ambiguous",
+      state,
+      confidence: state === "resolved" ? "observed" : "ambiguous",
       provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
     }
     if (
@@ -132,12 +136,12 @@ export class TypeScriptEdgeExtractor {
         owner.id,
         resolved.target,
         "calls",
-        resolved.state,
+        state,
         `typescript:${file.path}:${this.line(sourceFile, node)}`,
       )
       return
     }
-    if (resolved.state !== "unresolved") return
+    if (state !== "unresolved") return
     this.unresolved(owner.id, name, file.path, this.line(sourceFile, node))
   }
 

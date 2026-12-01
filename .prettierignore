@@ -4,8 +4,8 @@ coverage
 dist
 node_modules
 .spec
-spec
-spec/audit
-spec/evidence
-spec/**/*.gen.*
+/spec
+/spec/audit
+/spec/evidence
+/spec/**/*.gen.*
 src/workbench/web/dist

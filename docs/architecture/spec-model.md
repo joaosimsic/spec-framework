@@ -67,7 +67,7 @@ Every conceptual element contains:
   "label_role": "HTTP",
   "label_anchor": "/config",
   "label_evidence": ["http:/config"],
-  "summary": "Serves 2 observed routes under /config.",
+  "summary": "Registers 2 routes under /config.",
   "confidence": "observed",
   "status": "observed",
   "provenance": "analysis:anchor",

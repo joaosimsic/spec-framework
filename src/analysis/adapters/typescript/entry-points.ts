@@ -57,7 +57,10 @@ export class TypeScriptEntryPointExtractor {
     const binFiles = new Set(manifests.flatMap((manifest) => manifest.bin.map((bin) => bin.path)))
     const hasPackageBehavior =
       commands.entries.length > 0 ||
-      packageEntries.some((entry) => entry.kind === "library_api" || entry.kind === "cli")
+      packageEntries.some(
+        (entry) =>
+          entry.kind === "library_api" || entry.kind === "cli" || entry.kind === "application_main",
+      )
     if (!hasPackageBehavior) {
       for (const element of this.byId.values()) {
         if (DEV_PATH.test(element.filePath)) continue
@@ -89,7 +92,7 @@ export class TypeScriptEntryPointExtractor {
       if (sourceFile === undefined) continue
       this.routes(sourceFile, file, entries)
       if (await this.hasShebang(file.absolutePath)) {
-        if (commands.entries.length > 0 && binFiles.has(file.path)) continue
+        if (binFiles.has(file.path)) continue
         const module = this.byId.get(IrIdentity.file(file.path))
         if (module !== undefined) {
           this.add(entries, module, "application_main", file.path, "typescript:shebang")
@@ -381,7 +384,7 @@ export class TypeScriptEntryPointExtractor {
       kind: "http_route",
       label: `${method.toUpperCase()} ${argument.text}`,
       provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
-      confidence: "inferred",
+      confidence: "observed",
       metadata: { method: method.toUpperCase(), route: argument.text },
     }
     entries.set(entry.id, entry)
@@ -436,9 +439,9 @@ export class TypeScriptEntryPointExtractor {
     const anchor = name ?? normalized.split("/").at(-1) ?? "entry"
     return [
       {
-        id: IrIdentity.entry("cli", normalized),
+        id: IrIdentity.entry("application_main", normalized),
         nodeId: module.id,
-        kind: "cli",
+        kind: "application_main",
         label: anchor,
         provenance: "package.json#bin",
         confidence: "observed",

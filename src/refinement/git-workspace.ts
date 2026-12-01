@@ -1,5 +1,5 @@
 import { cp, mkdir, rm, stat, symlink } from "node:fs/promises"
-import { basename, join, relative } from "node:path"
+import { basename, dirname, join, relative } from "node:path"
 import { tmpdir } from "node:os"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChildProcess } from "./process"
@@ -22,23 +22,68 @@ export class GitToolWorkspaceFactory implements ToolWorkspaceFactory {
     })
     const base = await this.snapshot(path)
     if (base[1] !== null || base[0] === null) return fail(base[1] ?? "tool workspace failed")
-    const [nodeModules] = await attemptAsync(() => stat(join(this.repositoryPath, "node_modules")))
-    if (nodeModules !== null) {
-      const [, linkError] = await attemptAsync(() =>
-        symlink(join(this.repositoryPath, "node_modules"), join(path, "node_modules"), "dir"),
-      )
-      if (linkError !== null) {
-        await rm(path, { recursive: true, force: true })
-        return fail(`cannot link node_modules into the worktree: ${linkError}`)
-      }
-      const [, excludeError] = await attemptAsync(() => this.exclude(path, ["node_modules"]))
-      if (excludeError !== null) {
-        await rm(path, { recursive: true, force: true })
-        return fail(`cannot exclude node_modules: ${excludeError}`)
-      }
+    const linked = await this.linkModules(path)
+    if (linked[1] !== null) {
+      await rm(path, { recursive: true, force: true })
+      return fail(linked[1] ?? "cannot link workspace dependencies")
     }
 
     return ok(new GitToolWorkspace(path, base[0], this.repositoryPath))
+  }
+
+  private async linkModules(path: string): Promise<Result<true, string>> {
+    const modules = await this.modulePaths()
+    if (modules[1] !== null || modules[0] === null) {
+      return fail(modules[1] ?? "workspace modules are unavailable")
+    }
+    let linked = false
+    for (const modulePath of modules[0]) {
+      const source = join(this.repositoryPath, modulePath)
+      const [found] = await attemptAsync(() => stat(source))
+      if (found === null) continue
+      const target = join(path, modulePath)
+      await mkdir(dirname(target), { recursive: true })
+      const [, linkError] = await attemptAsync(() => symlink(source, target, "dir"))
+      if (linkError !== null) {
+        return fail(`cannot link ${modulePath} into the worktree: ${linkError}`)
+      }
+      linked = true
+    }
+    if (!linked) return ok(true)
+    const [, excludeError] = await attemptAsync(() => this.exclude(path, ["node_modules"]))
+
+    return excludeError === null ? ok(true) : fail(`cannot exclude node_modules: ${excludeError}`)
+  }
+
+  private async modulePaths(): Promise<Result<string[], string>> {
+    const [workspaces, workspacesError] = await attemptAsync(async () => {
+      const path = join(this.repositoryPath, "package.json")
+      if (!(await Bun.file(path).exists())) return []
+      const parsed = JSON.parse(await Bun.file(path).text()) as unknown
+      if (!this.isRecord(parsed) || !Array.isArray(parsed["workspaces"])) return []
+
+      return parsed["workspaces"].filter(
+        (value): value is string => typeof value === "string" && value !== "",
+      )
+    })
+    if (workspacesError !== null || workspaces === null) {
+      return fail(workspacesError ?? "workspaces are unavailable")
+    }
+    const paths = ["node_modules"]
+    for (const workspace of workspaces) {
+      const normalized = workspace.replaceAll("\\", "/").replace(/\/$/, "")
+      if (
+        normalized === "" ||
+        normalized.startsWith("/") ||
+        normalized.split("/").includes("..") ||
+        normalized.includes("*")
+      ) {
+        continue
+      }
+      paths.push(`${normalized}/node_modules`)
+    }
+
+    return ok([...new Set(paths)])
   }
 
   private async exclude(path: string, entries: string[]): Promise<void> {
@@ -89,6 +134,10 @@ export class GitToolWorkspaceFactory implements ToolWorkspaceFactory {
     }
 
     return ok(head[0].stdout.trim())
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
   }
 
   private copyable(source: string): boolean {

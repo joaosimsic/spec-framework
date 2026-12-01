@@ -37,9 +37,9 @@ describe("behavior-derived conceptual architecture", () => {
     const architecture = await analyze(fixture)
     const labels = architecture.architecture.components.map((component) => component.label).sort()
     expect(labels).toContain("Health endpoint")
-    expect(labels).toContain("Basic")
     expect(labels).toContain("TypeScript basic")
     expect(labels).toContain("TypeScript basic app")
+    expect(labels).not.toContain("Basic")
     for (const component of architecture.architecture.components) {
       expect(component.label.length).toBeGreaterThan(0)
       expect(component.label_evidence.length).toBeGreaterThan(0)
@@ -71,9 +71,19 @@ describe("behavior-derived conceptual architecture", () => {
     expect(new Set(anchors).size).toBe(anchors.length)
     expect(interfaces.length).toBeLessThanOrEqual(architecture.architecture.components.length)
     expect(interfaces.every((item) => item.parent_id !== null)).toBe(true)
-    const api = interfaces.find((item) => item.label === "TypeScript basic")
+    const api = interfaces.find((item) => item.label_anchor === "typescript-basic")
     expect(api?.public_surface.length).toBeGreaterThan(0)
     expect(api?.summary).toContain("package surface")
+    expect(api?.label.endsWith(" interface")).toBe(true)
+    const componentLabels = new Set(
+      architecture.architecture.components.map((component) => component.label),
+    )
+    expect(interfaces.every((item) => !componentLabels.has(item.label))).toBe(true)
+    expect(
+      architecture.architecture.relationships.every(
+        (relationship) => relationship.source_id !== relationship.target_id,
+      ),
+    ).toBe(true)
   })
 
   test("aggregates data access per channel boundary", async () => {

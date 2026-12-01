@@ -53,10 +53,15 @@ describe("TypeScript analysis", () => {
     expect(save?.dataAccess.map((access) => access.channel)).toContain("network")
 
     const kinds = snapshot.entryPoints.map((entry) => entry.kind)
-    expect(kinds).toContain("cli")
     expect(kinds).toContain("application_main")
     expect(kinds).toContain("http_route")
     expect(kinds).toContain("library_api")
+    expect(kinds).not.toContain("cli")
+    const binEntries = snapshot.entryPoints.filter(
+      (entry) => entry.nodeId === IrIdentity.file("bin/cli.ts"),
+    )
+    expect(binEntries).toHaveLength(1)
+    expect(binEntries[0]?.kind).toBe("application_main")
   })
 
   test("anchors CLI commands and package surfaces without treating every export as public", async () => {
@@ -117,6 +122,46 @@ describe("TypeScript analysis", () => {
     const surfaces = snapshot.entryPoints.filter((entry) => entry.kind === "library_api")
     expect(surfaces.some((entry) => entry.label === "publicApi")).toBe(true)
     expect(surfaces.some((entry) => entry.label === "internalThing")).toBe(false)
+  })
+
+  test("does not flag dynamic member calls as unresolved", async () => {
+    const target = await mkdtemp(join(tmpdir(), "analysis-member-call-"))
+    await mkdir(join(target, "src"), { recursive: true })
+    await writeFile(
+      join(target, "package.json"),
+      JSON.stringify({ name: "member-call", private: true }),
+    )
+    await writeFile(
+      join(target, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { target: "ESNext", module: "ESNext", strict: true } }),
+    )
+    await writeFile(
+      join(target, "src", "register.ts"),
+      [
+        "interface Server {",
+        "  get(path: string, handler: () => void): void",
+        "}",
+        "",
+        "export function register(server: Server): void {",
+        '  server.get("/health", () => {})',
+        "}",
+        "",
+      ].join("\n"),
+    )
+    const [scan, scanError] = await new RepositoryScanner().scan(target)
+    expect(scanError).toBeNull()
+    if (scan === null) throw new Error("scan unavailable")
+    const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(target, scan.files)
+    expect(snapshotError).toBeNull()
+    if (snapshot === null) return
+    const unresolved = snapshot.findings.filter(
+      (finding) => finding.ruleId === "IR-UNRESOLVED-CALL",
+    )
+    expect(unresolved.some((finding) => finding.title.includes("server.get"))).toBe(false)
+    const register = snapshot.elements.find((element) => element.name === "register")
+    expect(
+      register?.calls.some((call) => call.name === "server.get" && call.state !== "unresolved"),
+    ).toBe(true)
   })
 
   test("produces deterministic output", async () => {

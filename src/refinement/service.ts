@@ -293,9 +293,7 @@ export class RefinementService {
         id: target[0].id,
         directory: target[0].directory,
         subjectName: target[0].state.subject_name,
-        ...(target[0].subjectSource === null
-          ? {}
-          : { subjectSource: target[0].subjectSource }),
+        ...(target[0].subjectSource === null ? {} : { subjectSource: target[0].subjectSource }),
       },
       path,
     )

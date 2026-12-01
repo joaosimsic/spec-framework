@@ -134,9 +134,7 @@ export class WorktreeEditor {
     }
     if (executable === "rg" || executable === "ls") {
       if (executable === "rg") {
-        const unsafe = command
-          .slice(1)
-          .find((argument) => this.flag(argument, UNSAFE_RG_FLAGS))
+        const unsafe = command.slice(1).find((argument) => this.flag(argument, UNSAFE_RG_FLAGS))
         if (unsafe !== undefined) return fail(`rg flag is not allowed: ${unsafe}`)
       }
       const paths = command.slice(1)

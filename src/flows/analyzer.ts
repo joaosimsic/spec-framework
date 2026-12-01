@@ -109,6 +109,7 @@ export class FlowAnalyzer {
         nodeId: element.id,
         channel: access.channel,
         source: access.source,
+        ...(access.target === undefined ? {} : { target: access.target }),
         line: access.line,
       }
       if (access.kind === "read") sources.push(value)

@@ -20,7 +20,7 @@ describe("functional flows", () => {
       snapshot.relationships,
       snapshot.entryPoints,
     )
-    const cli = flows.find((flow) => flow.entryPointId === "ENTRY-cli-bin/cli.ts")
+    const cli = flows.find((flow) => flow.entryPointId === "ENTRY-application_main-bin/cli.ts")
     expect(cli).toBeDefined()
     expect(cli?.steps.length).toBeGreaterThan(1)
     expect(cli?.steps.some((step) => step.nodeId.includes("#run"))).toBe(true)
@@ -41,6 +41,7 @@ describe("functional flows", () => {
     const save = flows.find((flow) => flow.entryPointId.includes(":save"))
     expect(save).toBeDefined()
     expect(save?.sinks.map((sink) => sink.channel)).toContain("filesystem")
-    expect(save?.sinks.map((sink) => sink.channel)).toContain("network")
+    expect(save?.sources.map((source) => source.channel)).toContain("network")
+    expect(save?.sinks.map((sink) => sink.channel)).not.toContain("network")
   })
 })

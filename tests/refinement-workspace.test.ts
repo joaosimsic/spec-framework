@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, readFile, writeFile } from "node:fs/promises"
+import { lstat, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { GitToolWorkspaceFactory } from "../src/refinement/git-workspace"
@@ -56,6 +56,32 @@ describe("refinement tool workspace", () => {
     expect(changedError).toBeNull()
     expect(changed).toContain("source.ts")
     expect(changed).toContain("new.ts")
+    await workspace.close()
+  }, 30000)
+
+  test("links root and workspace dependencies into the snapshot", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-workspace-"))
+    await git(["init", "--quiet"], root)
+    await writeFile(
+      join(root, "package.json"),
+      JSON.stringify({ name: "workspace", private: true, workspaces: ["packages/app"] }),
+    )
+    await mkdir(join(root, "node_modules"), { recursive: true })
+    await mkdir(join(root, "packages", "app", "node_modules"), { recursive: true })
+    await git(["add", "-A"], root)
+    await git(
+      ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "base"],
+      root,
+    )
+    const [workspace, workspaceError] = await new GitToolWorkspaceFactory(root).create(
+      join(root, ".spec-run"),
+    )
+    expect(workspaceError).toBeNull()
+    if (workspace === null) throw new Error("workspace unavailable")
+    expect((await lstat(join(workspace.path, "node_modules"))).isSymbolicLink()).toBe(true)
+    expect(
+      (await lstat(join(workspace.path, "packages", "app", "node_modules"))).isSymbolicLink(),
+    ).toBe(true)
     await workspace.close()
   }, 30000)
 })

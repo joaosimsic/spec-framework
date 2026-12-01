@@ -152,10 +152,7 @@ export class PatchApplier {
     )
   }
 
-  private async subjectLiterals(
-    patchPath: string,
-    run: PatchRun,
-  ): Promise<Result<true, string>> {
+  private async subjectLiterals(patchPath: string, run: PatchRun): Promise<Result<true, string>> {
     const [text, readError] = await attemptAsync(() => Bun.file(patchPath).text())
     if (readError !== null || text === null) {
       return fail(readError ?? "cannot read the refinement patch")

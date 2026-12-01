@@ -1,12 +1,7 @@
 export class PatchGuard {
-  static subjectLiterals(
-    patchText: string,
-    subjectName: string,
-    subjectPaths: string[],
-  ): string[] {
+  static subjectLiterals(patchText: string, subjectName: string, subjectPaths: string[]): string[] {
     const name = subjectName.trim()
-    const namePattern =
-      name === "" ? null : new RegExp(`\\b${this.escape(name)}\\b`, "i")
+    const namePattern = name === "" ? null : new RegExp(`\\b${this.escape(name)}\\b`, "i")
     const paths = subjectPaths.map((path) => path.trim()).filter((path) => path !== "")
     for (const line of patchText.split(/\r?\n/)) {
       if (!line.startsWith("+") || line.startsWith("+++")) continue

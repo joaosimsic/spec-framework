@@ -158,6 +158,21 @@ export class SystemProjectionBuilder {
       .sort((left, right) => left.id.localeCompare(right.id))
     const coverage = this.coverage(input)
     const root = input.architecture.find((element) => element.type === "system")
+    const componentIds = new Set(
+      input.architecture
+        .filter((element) => element.type === "component")
+        .map((element) => element.id),
+    )
+    const symbolIds = new Set(symbols.map((symbol) => symbol.id))
+    const mappedSymbolIds = new Set(
+      input.mappings
+        .filter(
+          (mapping) =>
+            symbolIds.has(mapping.implementation_id) && componentIds.has(mapping.conceptual_id),
+        )
+        .map((mapping) => mapping.implementation_id),
+    )
+    const mappedSymbols = mappedSymbolIds.size
 
     return {
       projectId: input.project.id,
@@ -186,7 +201,10 @@ export class SystemProjectionBuilder {
         edges: edges.length,
         files: files.length,
         symbols: symbols.length,
-        mapped: input.architecture.filter((element) => element.type === "component").length,
+        components: componentIds.size,
+        mapped: coverage.mapped.length,
+        mappedSymbols,
+        unmappedSymbols: symbols.length - mappedSymbols,
         unassigned: coverage.unassigned.length,
       },
     }

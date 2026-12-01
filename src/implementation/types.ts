@@ -111,7 +111,10 @@ export interface SystemProjection {
     edges: number
     files: number
     symbols: number
+    components: number
     mapped: number
+    mappedSymbols: number
+    unmappedSymbols: number
     unassigned: number
   }
 }

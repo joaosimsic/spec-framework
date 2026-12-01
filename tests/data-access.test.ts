@@ -34,6 +34,11 @@ describe("data access classifier", () => {
     expect(found).toContain("write:filesystem:Bun.write")
   })
 
+  test("classifies outbound requests as network reads", () => {
+    expect(classify('fetch("https://example.test")')).toContain("read:network:fetch")
+    expect(classify("Bun.serve({})")).toContain("write:network:Bun.serve")
+  })
+
   test("classifies database access through a member call", () => {
     const found = classify('this.database.connection.query("select 1")')
     expect(found.some((value) => value.startsWith("read:database:"))).toBe(true)

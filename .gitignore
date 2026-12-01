@@ -6,9 +6,9 @@ result
 node_modules/
 dist/
 src/workbench/web/dist/
-spec/evidence/
-spec/audit/
-spec/**/*.gen.*
+/spec/evidence/
+/spec/audit/
+/spec/**/*.gen.*
 
 # Generated spec output
-spec/
+/spec/

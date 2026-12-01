@@ -145,5 +145,4 @@ export class RefinementGateRunner implements GateRunner {
 
     return ok(entries)
   }
-
 }

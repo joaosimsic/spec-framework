@@ -75,6 +75,7 @@ export class SystemProjectionBuilder {
       implementation: spec.implementation,
       mappings: spec.mappings,
       hypotheses: spec.hypotheses,
+      unknowns: spec.unknowns,
       coverage: spec.architecture.coverage,
     })
   }
@@ -195,6 +196,7 @@ export class SystemProjectionBuilder {
         })),
       },
       hypotheses: [...hypotheses.values()],
+      unknowns: input.unknowns ?? [],
       coverage,
       summary: {
         nodes: nodes.length,

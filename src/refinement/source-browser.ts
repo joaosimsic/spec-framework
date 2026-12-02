@@ -7,9 +7,13 @@ export class SourceBrowser {
   private constructor(
     private readonly root: string,
     private readonly files: Set<string>,
+    private readonly cache: Map<string, string>,
   ) {}
 
-  static async create(subjectRoot: string): Promise<Result<SourceBrowser, string>> {
+  static async create(
+    subjectRoot: string,
+    cache = new Map<string, string>(),
+  ): Promise<Result<SourceBrowser, string>> {
     const path = join(subjectRoot, "spec", "generated", "spec.gen.json")
     const [text, readError] = await attemptAsync(() => Bun.file(path).text())
     if (readError !== null || text === null) return fail("generated spec is unavailable")
@@ -25,7 +29,7 @@ export class SourceBrowser {
       implementation["files"].filter((file) => this.isFile(file)).map((file) => file.path),
     )
 
-    return ok(new SourceBrowser(resolve(subjectRoot), files))
+    return ok(new SourceBrowser(resolve(subjectRoot), files, cache))
   }
 
   list(query = ""): SourceListView {
@@ -44,7 +48,7 @@ export class SourceBrowser {
     const allowed = this.allowed(path)
     if (allowed[1] !== null || allowed[0] === null)
       return fail(allowed[1] ?? "source is unavailable")
-    const [text, readError] = await attemptAsync(() => Bun.file(allowed[0] ?? "").text())
+    const [text, readError] = await this.text(allowed[0] ?? "")
     if (readError !== null || text === null) return fail(readError ?? "source is unavailable")
     const lines = text.split(/\r?\n/)
     if (startLine < 1 || startLine > lines.length) return fail("start line is outside the file")
@@ -99,7 +103,7 @@ export class SourceBrowser {
     const matches: SourceSearchMatch[] = []
     for (const path of [...this.files].sort()) {
       if (matches.length >= 100) break
-      const [text, readError] = await attemptAsync(() => Bun.file(join(this.root, path)).text())
+      const [text, readError] = await this.text(join(this.root, path))
       if (readError !== null || text === null) continue
       const lines = text.split(/\r?\n/)
       for (let index = 0; index < lines.length && matches.length < 100; index++) {
@@ -121,6 +125,16 @@ export class SourceBrowser {
     const lineNumber = Number(line.slice(first + 1, second))
     if (!Number.isInteger(lineNumber) || lineNumber < 1) return null
     return { path, line: lineNumber, text: line.slice(second + 1).slice(0, 200) }
+  }
+
+  private async text(path: string): Promise<Result<string, string>> {
+    const cached = this.cache.get(path)
+    if (cached !== undefined) return ok(cached)
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) return fail(readError ?? "source is unavailable")
+    this.cache.set(path, text)
+
+    return ok(text)
   }
 
   private allowed(path: string): Result<string, string> {

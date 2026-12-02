@@ -57,12 +57,15 @@ export class DiagnosticsEngine {
             "ARC-001",
             "Circular module dependency",
             [...new Set(path)],
-            path.slice(1).map((id) => ({
-              kind: "edge",
-              reference: `${path[0]} -> ${id}`,
-              file: this.fileOf(elements, id),
-              line: 1,
-            })),
+            path.slice(0, -1).map((id, index) => {
+              const target = path[index + 1] ?? path[0] ?? id
+              return {
+                kind: "edge",
+                reference: `${id} -> ${target}`,
+                file: this.fileOf(elements, target),
+                line: 1,
+              }
+            }),
             "A dependency cycle exists between these modules.",
             "Introduce a shared boundary or invert one dependency.",
           )

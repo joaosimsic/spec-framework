@@ -85,7 +85,11 @@ export class ConceptualArchitectureBuilder {
     const flowByEntry = new Map(input.flows.map((flow) => [flow.entryPointId, flow]))
     const packages = new PackageNameLookup(input.root)
     const groups = await this.groups(input, byId, packages)
-    const adjacency = this.adjacency(input.relationships, byId)
+    const productionRelationships = input.relationships.filter((relationship) => {
+      const source = byId.get(relationship.sourceId)
+      return source === undefined || !TEST_PATH.test(source.filePath)
+    })
+    const adjacency = this.adjacency(productionRelationships, byId)
     for (const group of groups) group.reached = this.reach(group.nodeIds, adjacency, byId)
     const merged = this.merge(groups)
     const implementation = this.implementation(input.elements)
@@ -110,6 +114,7 @@ export class ConceptualArchitectureBuilder {
         flowByEntry,
         ownership,
         implementation,
+        productionRelationships,
         input.relationships,
       ),
     )
@@ -117,8 +122,8 @@ export class ConceptualArchitectureBuilder {
       left.id.localeCompare(right.id),
     )
     const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds)
-    const data = this.dataObservations(merged, byId, componentIds)
-    const externals = this.externalObservations(merged, byId, componentIds)
+    const data = this.dataObservations(merged, byId, componentIds, ownership, interfaces)
+    const externals = this.externalObservations(merged, byId, componentIds, ownership)
     const dataStores = this.dataStores(data, system.id)
     const externalSystems = this.externalSystems(externals, system.id)
     system.summary = this.systemSummary(
@@ -135,7 +140,7 @@ export class ConceptualArchitectureBuilder {
       interfaces,
       data,
       externals,
-      input.relationships,
+      productionRelationships,
     )
     const coverage = this.coverage(
       merged,
@@ -146,12 +151,12 @@ export class ConceptualArchitectureBuilder {
       flowByEntry,
       externalSystems,
     )
-    const componentByEntry = Object.fromEntries(
+    const componentByEntry = this.componentMap(
       merged.flatMap((group) =>
-        group.entries.map((entry) => [entry.id, componentIds.get(group.key) ?? ""]),
+        group.entries.map((entry) => [entry.id, componentIds.get(group.key) ?? ""] as const),
       ),
     )
-    const componentByImplementation = Object.fromEntries(
+    const componentByImplementation = this.componentMap(
       [...ownership.entries()].map(([implementationId, owner]) => [
         implementationId,
         componentIds.get(owner.componentKey) ?? "",
@@ -236,7 +241,10 @@ export class ConceptualArchitectureBuilder {
       }
     }
     if (entry.kind === "application_main") {
-      const packageName = (await packages.nameFor(element?.filePath ?? "")) ?? projectName
+      const packageName =
+        entry.metadata["web"] === "true"
+          ? entry.metadata["name"]
+          : ((await packages.nameFor(element?.filePath ?? "")) ?? projectName)
       return {
         ...base,
         key: `app:${packageName}`,
@@ -371,7 +379,7 @@ export class ConceptualArchitectureBuilder {
       .sort((left, right) => left.id.localeCompare(right.id))
     const reached = new Map<string, number>()
     for (const group of sorted) {
-      for (const [id, distance] of group.reached) {
+      for (const [id, distance] of this.reachedEntries(group.reached)) {
         const current = reached.get(id)
         if (current === undefined || distance < current) reached.set(id, distance)
       }
@@ -440,7 +448,7 @@ export class ConceptualArchitectureBuilder {
     implementation: GeneratedImplementation,
   ): void {
     const fileOwners = new Map<string, Owner>()
-    for (const [implementationId, owner] of ownership) {
+    for (const [implementationId, owner] of this.sortedEntries(ownership)) {
       if (!implementationId.startsWith("FILE-")) continue
       fileOwners.set(implementationId, owner)
     }
@@ -522,13 +530,14 @@ export class ConceptualArchitectureBuilder {
     ownership: Map<string, Owner>,
     implementation: GeneratedImplementation,
     relationships: IrRelationship[],
+    testRelationships: IrRelationship[],
   ): GeneratedConceptualElement {
     const label = ConceptualLabeler.label(group.role, group.anchor)
     const componentId = componentIds.get(group.key) ?? GeneratedSpecIdentity.component(group.keys)
     const subsystem = this.subsystem(group.family, group.keys, subsystemByFamily, systemId)
-    const data = this.componentData(group, byId)
-    const external = this.componentExternal(group, byId)
-    const tests = this.tests(group, byId, relationships)
+    const data = this.componentData(group, byId, ownership)
+    const external = this.componentExternal(group, byId, ownership)
+    const tests = this.tests(group, byId, testRelationships)
     const unknowns = [
       ...new Set(group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])),
     ].sort()
@@ -539,7 +548,9 @@ export class ConceptualArchitectureBuilder {
         : [entry.nodeId, IrIdentity.file(element.filePath)]
     })
     const anchorSet = new Set(anchorIds.filter((id) => this.isImplementation(id)))
-    const mapped = [...ownership.entries()].filter(([, owner]) => owner.componentKey === group.key)
+    const mapped = this.sortedEntries(ownership).filter(
+      ([, owner]) => owner.componentKey === group.key,
+    )
     const mappedIds = new Set([...mapped.map(([id]) => id), ...anchorSet])
     const files = [...mappedIds].filter((id) => id.startsWith("FILE-")).length
     const symbols = [...mappedIds].filter((id) => id.startsWith("SYM-")).length
@@ -560,7 +571,7 @@ export class ConceptualArchitectureBuilder {
             )
           })
           .map((symbol) => symbol.name.trim())
-          .filter((name) => name !== ""),
+          .filter((name) => name !== "" && name !== "constructor"),
       ),
     ].sort()
     const internalCalls = this.internalCalls(group, relationships, ownership, byId)
@@ -735,9 +746,13 @@ export class ConceptualArchitectureBuilder {
     )
   }
 
-  private componentData(group: AnchorGroup, byId: Map<string, IrElement>): GeneratedDataAccess[] {
+  private componentData(
+    group: AnchorGroup,
+    byId: Map<string, IrElement>,
+    ownership: Map<string, Owner>,
+  ): GeneratedDataAccess[] {
     const values = new Map<string, GeneratedDataAccess>()
-    for (const id of [...group.reached.keys()].sort()) {
+    for (const id of this.ownedIds(ownership, group.key, 1)) {
       const element = byId.get(id)
       if (element === undefined) continue
       for (const access of element.dataAccess) {
@@ -764,9 +779,13 @@ export class ConceptualArchitectureBuilder {
     )
   }
 
-  private componentExternal(group: AnchorGroup, byId: Map<string, IrElement>): string[] {
+  private componentExternal(
+    group: AnchorGroup,
+    byId: Map<string, IrElement>,
+    ownership: Map<string, Owner>,
+  ): string[] {
     const values = new Set<string>()
-    for (const id of group.reached.keys()) {
+    for (const id of this.ownedIds(ownership, group.key, 1)) {
       const element = byId.get(id)
       if (element === undefined) continue
       for (const imported of element.imports) {
@@ -807,20 +826,51 @@ export class ConceptualArchitectureBuilder {
     byId: Map<string, IrElement>,
     relationships: IrRelationship[],
   ): string[] {
-    const testIds = new Set(
-      [...byId.values()]
-        .filter((element) => element.type === "module" && TEST_PATH.test(element.filePath))
-        .map((element) => element.id),
-    )
-    const values = new Set<string>()
-    for (const relationship of relationships) {
-      if (!testIds.has(relationship.sourceId)) continue
+    const anchors = new Set<string>()
+    for (const entry of group.entries) {
+      anchors.add(entry.nodeId)
+      const element = byId.get(entry.nodeId)
+      if (element !== undefined) anchors.add(IrIdentity.file(element.filePath))
+    }
+    const reachable = this.reverseReach(anchors, relationships)
+    const testIds = [...byId.values()]
+      .filter((element) => element.type === "module" && TEST_PATH.test(element.filePath))
+      .map((element) => element.id)
+      .sort((left, right) => this.compare(left, right))
+      .filter((id) => reachable.has(id))
+
+    return testIds
+      .map((id) => byId.get(id)?.filePath ?? id)
+      .sort((left, right) => this.compare(left, right))
+  }
+
+  private reverseReach(anchors: Set<string>, relationships: IrRelationship[]): Set<string> {
+    const reverse = new Map<string, string[]>()
+    for (const relationship of [...relationships].sort((left, right) =>
+      left.id.localeCompare(right.id),
+    )) {
+      if (!TRAVERSAL.has(relationship.type)) continue
       if (relationship.resolution !== "resolved") continue
-      if (!group.reached.has(relationship.targetId)) continue
-      values.add(byId.get(relationship.sourceId)?.filePath ?? relationship.sourceId)
+      const values = reverse.get(relationship.targetId) ?? []
+      values.push(relationship.sourceId)
+      reverse.set(relationship.targetId, values)
+    }
+    const reachable = new Set<string>()
+    const pending = [...anchors]
+      .sort((left, right) => this.compare(left, right))
+      .map((id) => ({ id, distance: 0 }))
+    for (let index = 0; index < pending.length; index++) {
+      const current = pending[index]
+      if (current === undefined) continue
+      if (reachable.has(current.id)) continue
+      reachable.add(current.id)
+      if (current.distance >= 12) continue
+      for (const id of this.sortedStrings(reverse.get(current.id) ?? [])) {
+        if (!reachable.has(id)) pending.push({ id, distance: current.distance + 1 })
+      }
     }
 
-    return [...values].sort()
+    return reachable
   }
 
   private surface(entry: IrEntryPoint, byId: Map<string, IrElement>): string {
@@ -829,12 +879,12 @@ export class ConceptualArchitectureBuilder {
     return entry.label
   }
 
-  private accessTarget(access: { source: string; target?: string }): string {
+  private accessTarget(access: { source?: string; target?: string }): string {
     if (access.target !== undefined && access.target.trim() !== "") {
       return ConceptualLabeler.anchor(access.target)
     }
 
-    return ConceptualLabeler.dataTarget(access.source)
+    return ConceptualLabeler.dataTarget(access.source ?? "")
   }
 
   private componentSummary(
@@ -906,48 +956,103 @@ export class ConceptualArchitectureBuilder {
     return parts.length === 0 ? "No deterministic behavior was observed." : parts.join(" ")
   }
 
+  private componentMap(entries: ReadonlyArray<readonly [string, string]>): Record<string, string> {
+    return Object.fromEntries([...entries].sort(([left], [right]) => this.compare(left, right)))
+  }
+
+  private reachedEntries(reached: Map<string, number>): Array<[string, number]> {
+    return [...reached.entries()].sort(([left], [right]) => this.compare(left, right))
+  }
+
+  private sortedEntries<Value>(values: Map<string, Value>): Array<[string, Value]> {
+    return [...values.entries()].sort(([left], [right]) => this.compare(left, right))
+  }
+
+  private sortedKeys(values: Map<string, unknown>): string[] {
+    return [...values.keys()].sort((left, right) => this.compare(left, right))
+  }
+
+  private sortedStrings(values: string[]): string[] {
+    return [...values].sort((left, right) => this.compare(left, right))
+  }
+
+  private ownedIds(
+    ownership: Map<string, Owner>,
+    componentKey: string,
+    maxDistance = Number.POSITIVE_INFINITY,
+  ): string[] {
+    return this.sortedEntries(ownership)
+      .filter(([, owner]) => owner.componentKey === componentKey && owner.distance <= maxDistance)
+      .map(([id]) => id)
+  }
+
+  private compare(left: string, right: string): number {
+    if (left < right) return -1
+    if (left > right) return 1
+
+    return 0
+  }
+
   private dataObservations(
     groups: AnchorGroup[],
     byId: Map<string, IrElement>,
     componentIds: Map<string, string>,
+    ownership: Map<string, Owner>,
+    interfaces: GeneratedConceptualElement[],
   ): DataObservation[] {
     const values = new Map<string, DataObservation>()
     for (const group of groups) {
       const componentId = componentIds.get(group.key) ?? ""
-      for (const id of group.reached.keys()) {
+      for (const id of this.ownedIds(ownership, group.key, 1)) {
         const element = byId.get(id)
         if (element === undefined) continue
         for (const access of element.dataAccess) {
-          const target = this.accessTarget(access)
-          const existing = values.get(access.channel)
-          if (existing !== undefined) {
-            existing.kinds.add(access.kind)
-            existing.elementIds.add(element.id)
-            existing.componentKeys.add(componentId)
-            const kinds = existing.targets.get(target) ?? new Set<"read" | "write">()
-            kinds.add(access.kind)
-            existing.targets.set(target, kinds)
-            continue
-          }
-          values.set(access.channel, {
-            key: access.channel,
-            channel: access.channel,
-            kinds: new Set([access.kind]),
-            targets: new Map([[target, new Set([access.kind])]]),
-            elementIds: new Set([element.id]),
-            componentKeys: new Set([componentId]),
-          })
+          this.observeData(values, access, [element.id], componentId)
         }
+      }
+    }
+    for (const item of interfaces) {
+      if (item.parent_id === null) continue
+      for (const access of item.data_access) {
+        this.observeData(values, access, access.evidence, item.parent_id)
       }
     }
 
     return [...values.values()].sort((left, right) => left.key.localeCompare(right.key))
   }
 
+  private observeData(
+    values: Map<string, DataObservation>,
+    access: { kind: "read" | "write"; channel: string; target?: string; source?: string },
+    elementIds: string[],
+    componentId: string,
+  ): void {
+    const target = this.accessTarget(access)
+    const existing = values.get(access.channel)
+    if (existing !== undefined) {
+      existing.kinds.add(access.kind)
+      for (const id of elementIds) existing.elementIds.add(id)
+      if (componentId !== "") existing.componentKeys.add(componentId)
+      const kinds = existing.targets.get(target) ?? new Set<"read" | "write">()
+      kinds.add(access.kind)
+      existing.targets.set(target, kinds)
+      return
+    }
+    values.set(access.channel, {
+      key: access.channel,
+      channel: access.channel,
+      kinds: new Set([access.kind]),
+      targets: new Map([[target, new Set([access.kind])]]),
+      elementIds: new Set(elementIds),
+      componentKeys: new Set(componentId === "" ? [] : [componentId]),
+    })
+  }
+
   private externalObservations(
     groups: AnchorGroup[],
     byId: Map<string, IrElement>,
     componentIds: Map<string, string>,
+    ownership: Map<string, Owner>,
   ): ExternalObservation[] {
     const values = new Map<string, ExternalObservation>()
     const add = (
@@ -971,7 +1076,7 @@ export class ConceptualArchitectureBuilder {
     }
     for (const group of groups) {
       const componentId = componentIds.get(group.key) ?? ""
-      for (const id of group.reached.keys()) {
+      for (const id of this.ownedIds(ownership, group.key, 1)) {
         const element = byId.get(id)
         if (element === undefined) continue
         for (const imported of element.imports) {
@@ -1110,7 +1215,7 @@ export class ConceptualArchitectureBuilder {
           })
         }
       }
-      for (const [implementationId, owner] of ownership) {
+      for (const [implementationId, owner] of this.sortedEntries(ownership)) {
         if (owner.componentKey !== group.key) continue
         const creating = group.entries.find((entry) => entry.nodeId === implementationId)
         const confidence =
@@ -1239,7 +1344,9 @@ export class ConceptualArchitectureBuilder {
       }
     }
     const roleByKey = new Map(groups.map((group) => [group.key, group.role]))
-    for (const relationship of implementationRelationships) {
+    for (const relationship of [...implementationRelationships].sort((left, right) =>
+      left.id.localeCompare(right.id),
+    )) {
       if (!TRAVERSAL.has(relationship.type)) continue
       if (relationship.resolution !== "resolved") continue
       const sourceOwner = ownership.get(relationship.sourceId)

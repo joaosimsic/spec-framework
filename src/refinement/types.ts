@@ -108,6 +108,7 @@ export interface PacketBuildRequest {
   toolRoot: string
   toolCommit: string
   outputDirectory: string
+  previousDirectory?: string
 }
 
 export interface BlindPacket {
@@ -240,11 +241,31 @@ export interface Scorecard {
   criteria: Record<string, number>
 }
 
+export type UsageRole = "blind" | "judge" | "refiner" | "reviser" | "gate"
+
+export interface DeterminismView {
+  firstHash: string
+  secondHash: string
+  deterministic: boolean
+}
+
+export interface RefinementUsage {
+  input_tokens: number
+  output_tokens: number
+  reasoning_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  cost: number
+  duration_ms: number
+}
+
 export interface IterationRecord {
   iteration: number
   packet: BlindPacket
   judgment: Judgment
   scorecard: Scorecard
+  usage: Partial<Record<UsageRole, RefinementUsage>>
+  determinism: DeterminismView | null
   blindFile: string
   judgmentFile: string
   planFile: string | null
@@ -282,6 +303,9 @@ export interface RefinementStatusView {
   worktree: string
   report_path: string | null
   diff_path: string | null
+  message?: string
+  started_at?: string
+  updated_at?: string
 }
 
 export interface RefinementReport {

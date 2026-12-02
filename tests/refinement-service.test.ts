@@ -140,6 +140,34 @@ function judgment(verdict: "pass" | "needs_refinement"): unknown {
   }
 }
 
+function blockerJudgment(): unknown {
+  return {
+    version: 1,
+    verdict: "needs_refinement",
+    summary: "Blocker remains.",
+    criteria: [{ name: "relationship_fidelity", score: 1, note: "" }],
+    issues: [
+      {
+        id: "J-001",
+        classification: "defect",
+        severity: "blocker",
+        criterion: "relationship_fidelity",
+        output_claim: "Math has no relation.",
+        reality: "The service calls math.",
+        evidence: [{ path: "src/math.ts", start_line: 1, end_line: 2 }],
+        why_it_matters: "The map misses a dependency.",
+        confidence: 0.9,
+      },
+    ],
+  }
+}
+
+const outOfScopePlan = {
+  version: 1,
+  issues: [],
+  out_of_scope: [{ judgment_id: "J-001", reason: "Requires work outside the analyzer scope." }],
+}
+
 const blind = {
   version: 1,
   system_purpose: "A small TypeScript service.",
@@ -232,6 +260,9 @@ function service(
     now: () => "2026-01-01T00:00:00.000Z",
     runId: () => runId,
     assets: new FakeAssets(),
+    preflight: false,
+    determinismRunner: async () =>
+      ok({ firstHash: "hash", secondHash: "hash", deterministic: true }),
   })
 }
 
@@ -260,6 +291,7 @@ describe("refinement service", () => {
     const [judged] = await loop.recordJudgment("RUN-service-a", judgment("needs_refinement"))
     expect(judged?.phase).toBe("refiner")
     expect((await loop.recordPlan("RUN-service-a", plan))[1]).toBeNull()
+    await loop.determinism("RUN-service-a")
     expect((await loop.recordRevision("RUN-service-a", revision))[1]).toBeNull()
     expect((await loop.gate("RUN-service-a"))[0]?.phase).toBe("advanced")
     const [advanced] = await loop.advance("RUN-service-a")
@@ -304,6 +336,7 @@ describe("refinement service", () => {
     await loop.recordBlind("RUN-service-artifact", blind)
     await loop.recordJudgment("RUN-service-artifact", judgment("needs_refinement"))
     await loop.recordPlan("RUN-service-artifact", plan)
+    await loop.determinism("RUN-service-artifact")
     await loop.recordRevision("RUN-service-artifact", revision)
     await loop.gate("RUN-service-artifact")
     await loop.advance("RUN-service-artifact")
@@ -396,6 +429,159 @@ describe("refinement service", () => {
     await second.dispose()
   }, 30000)
 
+  test("requires a passing determinism check before recording a revision", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = service(
+      root,
+      new FakeWorkspaceFactory(await workspace(root)),
+      new FakeGateRunner(true),
+      "RUN-service-determinism-required",
+    )
+    await loop.start(fixture, 2)
+    await loop.recordBlind("RUN-service-determinism-required", blind)
+    await loop.recordJudgment("RUN-service-determinism-required", judgment("needs_refinement"))
+    await loop.recordPlan("RUN-service-determinism-required", plan)
+    const [blocked, blockedError] = await loop.recordRevision(
+      "RUN-service-determinism-required",
+      revision,
+    )
+    expect(blocked).toBeNull()
+    expect(blockedError).toContain("determinism check")
+    expect((await loop.determinism("RUN-service-determinism-required"))[1]).toBeNull()
+    expect((await loop.recordRevision("RUN-service-determinism-required", revision))[1]).toBeNull()
+    await loop.dispose()
+  }, 30000)
+
+  test("does not start a revision after the final judgment", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = service(
+      root,
+      new FakeWorkspaceFactory(await workspace(root)),
+      new FakeGateRunner(true),
+      "RUN-service-final",
+    )
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-final", blind)
+    const [recorded] = await loop.recordJudgment("RUN-service-final", judgment("needs_refinement"))
+    expect(recorded?.phase).toBe("exhausted")
+    expect(recorded?.message).toContain("final judgment")
+    await loop.dispose()
+  }, 30000)
+
+  test("reverts a semantically regressed revision", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const workspaceFactory = new FakeWorkspaceFactory(await workspace(root))
+    const loop = service(root, workspaceFactory, new FakeGateRunner(true), "RUN-service-regression")
+    await loop.start(fixture, 2)
+    await loop.recordBlind("RUN-service-regression", blind)
+    await loop.recordJudgment("RUN-service-regression", judgment("needs_refinement"))
+    await loop.recordPlan("RUN-service-regression", plan)
+    await loop.determinism("RUN-service-regression")
+    await loop.recordRevision("RUN-service-regression", revision)
+    await loop.gate("RUN-service-regression")
+    await loop.advance("RUN-service-regression")
+    await loop.recordBlind("RUN-service-regression", blind)
+    const [recorded] = await loop.recordJudgment("RUN-service-regression", blockerJudgment())
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.message).toContain("semantic regression")
+    expect(workspaceFactory.workspace().reverted).toBe(true)
+    await loop.dispose()
+  }, 30000)
+
+  test("stops when blockers persist across iterations", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = service(
+      root,
+      new FakeWorkspaceFactory(await workspace(root)),
+      new FakeGateRunner(true),
+      "RUN-service-blockers",
+    )
+    await loop.start(fixture, 2)
+    await loop.recordBlind("RUN-service-blockers", blind)
+    await loop.recordJudgment("RUN-service-blockers", blockerJudgment())
+    await loop.recordPlan("RUN-service-blockers", plan)
+    await loop.determinism("RUN-service-blockers")
+    await loop.recordRevision("RUN-service-blockers", revision)
+    await loop.gate("RUN-service-blockers")
+    await loop.advance("RUN-service-blockers")
+    await loop.recordBlind("RUN-service-blockers", blind)
+    const [recorded] = await loop.recordJudgment("RUN-service-blockers", blockerJudgment())
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.message).toContain("blockers persisted")
+    await loop.dispose()
+  }, 30000)
+
+  test("stops when a blocker requires an out-of-scope change", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = service(
+      root,
+      new FakeWorkspaceFactory(await workspace(root)),
+      new FakeGateRunner(true),
+      "RUN-service-out-of-scope",
+    )
+    await loop.start(fixture, 2)
+    await loop.recordBlind("RUN-service-out-of-scope", blind)
+    await loop.recordJudgment("RUN-service-out-of-scope", blockerJudgment())
+    const [recorded] = await loop.recordPlan("RUN-service-out-of-scope", outOfScopePlan)
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.message).toContain("out-of-scope")
+    await loop.dispose()
+  }, 30000)
+
+  test("records role usage in the final report", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = service(
+      root,
+      new FakeWorkspaceFactory(await workspace(root)),
+      new FakeGateRunner(true),
+      "RUN-service-usage",
+    )
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-usage", blind, {
+      input_tokens: 10,
+      output_tokens: 5,
+      reasoning_tokens: 1,
+      cache_read_tokens: 2,
+      cache_write_tokens: 1,
+      cost: 0.25,
+      duration_ms: 0,
+    })
+    await loop.recordJudgment("RUN-service-usage", judgment("pass"), {
+      input_tokens: 20,
+      output_tokens: 8,
+      reasoning_tokens: 2,
+      cache_read_tokens: 4,
+      cache_write_tokens: 1,
+      cost: 0.5,
+      duration_ms: 0,
+    })
+    const [finished] = await loop.finish("RUN-service-usage")
+    const report = await Bun.file(finished?.report_path ?? "").text()
+    expect(report).toContain("usage:")
+    expect(report).toContain("blind")
+    expect(report).toContain("judge")
+    expect(report).toContain("0.5000")
+    await loop.dispose()
+  }, 30000)
+
+  test("stops before refinement when the baseline preflight fails", async () => {
+    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const loop = new RefinementService(root, {
+      workspaceFactory: new FakeWorkspaceFactory(await workspace(root)),
+      packetBuilder: new FakePacketBuilder(),
+      gateRunner: new FakeGateRunner(false),
+      analyzerFactory: () => new FakeAnalyzer(),
+      now: () => "2026-01-01T00:00:00.000Z",
+      runId: () => "RUN-service-preflight",
+      assets: new FakeAssets(),
+      preflight: true,
+    })
+    const [started, startError] = await loop.start(fixture, 1)
+    expect(started).toBeNull()
+    expect(startError).toContain("baseline preflight failed")
+    await loop.dispose()
+  }, 30000)
+
   test("reverts a gate failure", async () => {
     const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
     const workspaceFactory = new FakeWorkspaceFactory(await workspace(root))
@@ -404,6 +590,7 @@ describe("refinement service", () => {
     await loop.recordBlind("RUN-service-c", blind)
     await loop.recordJudgment("RUN-service-c", judgment("needs_refinement"))
     await loop.recordPlan("RUN-service-c", plan)
+    await loop.determinism("RUN-service-c")
     await loop.recordRevision("RUN-service-c", revision)
     const [failed] = await loop.gate("RUN-service-c")
     expect(failed?.phase).toBe("refiner")

@@ -91,6 +91,8 @@ export class TypeScriptEntryPointExtractor {
       const sourceFile = this.typeScript.program.getSourceFile(file.absolutePath)
       if (sourceFile === undefined) continue
       this.routes(sourceFile, file, entries)
+      this.webEntry(sourceFile, file, entries)
+      if (entries.has(IrIdentity.entry("application_main", file.path))) continue
       if (await this.hasShebang(file.absolutePath)) {
         if (binFiles.has(file.path)) continue
         const module = this.byId.get(IrIdentity.file(file.path))
@@ -346,6 +348,28 @@ export class TypeScriptEntryPointExtractor {
     for (const statement of clause.statements) visit(statement)
 
     return value
+  }
+
+  private webEntry(
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    if (!/(^|\/)main\.(tsx|ts)$/.test(file.path)) return
+    const react = sourceFile.statements.some(
+      (statement) =>
+        ts.isImportDeclaration(statement) &&
+        ts.isStringLiteral(statement.moduleSpecifier) &&
+        ["react-dom/client", "react-dom", "react"].includes(statement.moduleSpecifier.text),
+    )
+    if (!react) return
+    const module = this.byId.get(IrIdentity.file(file.path))
+    if (module === undefined) return
+    this.add(entries, module, "application_main", "Web UI", "typescript:web-entry", {
+      path: file.path,
+      name: "Web UI",
+      web: "true",
+    })
   }
 
   private routes(

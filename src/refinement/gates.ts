@@ -15,6 +15,15 @@ export class RefinementGateRunner implements GateRunner {
     if (guard[1] !== null || guard[0] === null) return fail(guard[1] ?? "path guard failed")
     const commands: GateCommandResult[] = []
     const failures: string[] = [...guard[0]]
+    if (failures.length > 0) {
+      return ok({
+        passed: false,
+        commands,
+        deterministic: false,
+        changedPaths: paths[0],
+        failures: [...new Set(failures)],
+      })
+    }
     const gates: Array<{ name: string; command: string[] }> = [
       { name: "format", command: ["bun", "run", "format"] },
       { name: "lint", command: ["bun", "run", "lint"] },
@@ -41,6 +50,15 @@ export class RefinementGateRunner implements GateRunner {
         break
       }
     }
+    if (failures.length > 0) {
+      return ok({
+        passed: false,
+        commands,
+        deterministic: false,
+        changedPaths: paths[0],
+        failures: [...new Set(failures)],
+      })
+    }
     const finalPaths = await request.workspace.changedPaths()
     const changedPaths = finalPaths[0] ?? paths[0]
     if (finalPaths[1] !== null || finalPaths[0] === null) {
@@ -52,6 +70,15 @@ export class RefinementGateRunner implements GateRunner {
       } else {
         failures.push(...finalGuard[0])
       }
+    }
+    if (failures.length > 0) {
+      return ok({
+        passed: false,
+        commands,
+        deterministic: false,
+        changedPaths,
+        failures: [...new Set(failures)],
+      })
     }
     const determinism = await analyzer.deterministic(request.subjectRoot)
     if (determinism[1] !== null || determinism[0] === null) {

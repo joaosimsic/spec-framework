@@ -39,6 +39,9 @@ import type {
   RefinementReviewView,
   RefinementRunSummary,
   RefinementStatusView,
+  RefinementUsage,
+  UsageRole,
+  DeterminismView,
   PersistedRefinementState,
   SourceListView,
   SourceReadView,
@@ -60,6 +63,11 @@ export interface RefinementServiceOptions {
   now?: () => string
   runId?: () => string
   assets?: WorkbenchAssetManager
+  preflight?: boolean
+  determinismRunner?: (
+    workspacePath: string,
+    subjectRoot: string,
+  ) => Promise<Result<DeterminismView, string>>
 }
 
 interface ActiveRun {
@@ -69,6 +77,7 @@ interface ActiveRun {
   workspace: ToolWorkspace
   analyzer: SubjectAnalysis
   source: SourceBrowser
+  sourceCache: Map<string, string>
   worktree: WorktreeEditor
   iterations: number
   iteration: number
@@ -88,6 +97,9 @@ interface ActiveRun {
   finalized: boolean
   reportPath: string | null
   diffPath: string | null
+  usage: Partial<Record<UsageRole, RefinementUsage>>
+  determinism: DeterminismView | null
+  phaseStartedAt: string
 }
 
 export class RefinementService {
@@ -101,6 +113,11 @@ export class RefinementService {
   private readonly now: () => string
   private readonly runId: () => string
   private readonly assets: WorkbenchAssetManager
+  private readonly preflight: boolean
+  private readonly determinismRunner: (
+    workspacePath: string,
+    subjectRoot: string,
+  ) => Promise<Result<DeterminismView, string>>
   private readonly catalog: RunCatalog
   private readonly patches: PatchApplier
   private readonly reviews: RefinementReviewAssembler
@@ -122,6 +139,11 @@ export class RefinementService {
       options.runId ??
       (() => `RUN-${this.now().replaceAll(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`)
     this.assets = options.assets ?? new WorkbenchAssets(this.baseDirectory)
+    this.preflight = options.preflight ?? true
+    this.determinismRunner =
+      options.determinismRunner ??
+      ((workspacePath, subjectRoot) =>
+        new SubjectAnalyzer(workspacePath).deterministic(subjectRoot))
     this.catalog = new RunCatalog(this.baseDirectory)
     this.patches = new PatchApplier(this.baseDirectory)
     this.reviews = new RefinementReviewAssembler(this.patches)
@@ -168,11 +190,29 @@ export class RefinementService {
       await rm(subject.root, { recursive: true, force: true })
       return fail(analysis[1])
     }
-    const [source, sourceError] = await SourceBrowser.create(subject.root)
+    const sourceCache = new Map<string, string>()
+    const [source, sourceError] = await SourceBrowser.create(subject.root, sourceCache)
     if (sourceError !== null || source === null) {
       await workspace.close()
       await rm(subject.root, { recursive: true, force: true })
       return fail(sourceError ?? "source browser failed")
+    }
+    if (this.preflight) {
+      const preflight = await this.gateRunner.run({
+        workspace,
+        subjectRoot: subject.root,
+        iterationDirectory: join(directory, "preflight"),
+      })
+      if (preflight[1] !== null || preflight[0] === null) {
+        await workspace.close()
+        await rm(subject.root, { recursive: true, force: true })
+        return fail(preflight[1] ?? "baseline preflight failed")
+      }
+      if (!preflight[0].passed) {
+        await workspace.close()
+        await rm(subject.root, { recursive: true, force: true })
+        return fail(`baseline preflight failed: ${preflight[0].failures.join("; ")}`)
+      }
     }
     const run: ActiveRun = {
       id,
@@ -181,6 +221,7 @@ export class RefinementService {
       workspace,
       analyzer,
       source,
+      sourceCache,
       worktree,
       iterations,
       iteration: 0,
@@ -200,6 +241,9 @@ export class RefinementService {
       finalized: false,
       reportPath: null,
       diffPath: null,
+      usage: {},
+      determinism: null,
+      phaseStartedAt: this.now(),
     }
     const packet = await this.buildPacket(run, 1)
     if (packet[1] !== null) {
@@ -332,6 +376,7 @@ export class RefinementService {
   async recordBlind(
     runId: string,
     payload: unknown,
+    usage?: RefinementUsage | null,
   ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["blind"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "blind recording failed")
@@ -346,8 +391,10 @@ export class RefinementService {
     const written = await this.writeJson(path, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "blind was not written")
     run[0].blindPath = path
+    this.recordUsage(run[0], "blind", usage)
     run[0].phase = "judge"
     run[0].message = "blind analysis recorded"
+    run[0].phaseStartedAt = this.now()
 
     return this.persist(run[0])
   }
@@ -355,6 +402,7 @@ export class RefinementService {
   async recordJudgment(
     runId: string,
     payload: unknown,
+    usage?: RefinementUsage | null,
   ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["judge"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "judgment recording failed")
@@ -376,6 +424,8 @@ export class RefinementService {
       packet: run[0].packet,
       judgment: validated[0],
       scorecard,
+      usage: {},
+      determinism: null,
       blindFile: run[0].blindPath,
       judgmentFile: judgmentPath,
       planFile: null,
@@ -385,11 +435,11 @@ export class RefinementService {
       reverted: false,
     }
     run[0].records.push(record)
+    this.recordUsage(run[0], "judge", usage)
     run[0].judgment = validated[0]
-    if (
-      run[0].previousScorecard !== null &&
-      !RefinementPolicy.improved(run[0].previousScorecard, scorecard)
-    ) {
+    const previous = run[0].previousScorecard
+    const previousRecord = run[0].records.at(-2)
+    if (previous !== null && !RefinementPolicy.improved(previous, scorecard)) {
       run[0].stagnation++
     } else {
       run[0].stagnation = 0
@@ -401,6 +451,27 @@ export class RefinementService {
         validated[0].verdict === "pass"
           ? "judge passed the representation"
           : "no actionable defects"
+      return this.persist(run[0])
+    }
+    if (previous !== null && RefinementPolicy.regressed(previous, scorecard)) {
+      if (previousRecord?.checkpoint !== null && previousRecord?.checkpoint !== undefined) {
+        const reverted = await run[0].workspace.revert(previousRecord.checkpoint)
+        if (reverted[1] !== null) return fail(reverted[1] ?? "semantic rollback failed")
+        previousRecord.reverted = true
+        run[0].checkpoint = previousRecord.checkpoint
+      }
+      run[0].phase = "stopped"
+      run[0].message = `semantic regression: severity ${RefinementPolicy.severity(previous)} -> ${RefinementPolicy.severity(scorecard)}; previous revision reverted`
+      return this.persist(run[0])
+    }
+    if (previous !== null && RefinementPolicy.repeatedBlockers(previous, scorecard)) {
+      run[0].phase = "stopped"
+      run[0].message = "blockers persisted across iterations"
+      return this.persist(run[0])
+    }
+    if (run[0].iteration >= run[0].iterations) {
+      run[0].phase = "exhausted"
+      run[0].message = "iteration budget exhausted at final judgment"
       return this.persist(run[0])
     }
     if (run[0].stagnation >= 2) {
@@ -419,6 +490,7 @@ export class RefinementService {
     run[0].checkpoint = checkpoint[0]
     run[0].phase = "refiner"
     run[0].message = "judgment needs refinement"
+    run[0].phaseStartedAt = this.now()
 
     return this.persist(run[0])
   }
@@ -472,7 +544,11 @@ export class RefinementService {
     return ok({ kind, text })
   }
 
-  async recordPlan(runId: string, payload: unknown): Promise<Result<RefinementStatusView, string>> {
+  async recordPlan(
+    runId: string,
+    payload: unknown,
+    usage?: RefinementUsage | null,
+  ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["refiner"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "plan recording failed")
     const parsed = PayloadParser.parse(payload)
@@ -487,13 +563,22 @@ export class RefinementService {
     const record = run[0].records.at(-1)
     if (record === undefined) return fail("iteration record is missing")
     record.planFile = path
+    this.recordUsage(run[0], "refiner", usage)
     run[0].plan = validated[0]
-    if (validated[0].issues.length === 0) {
+    const outOfScope = new Set(validated[0].out_of_scope.map((item) => item.judgment_id))
+    const blockers = (run[0].judgment?.issues ?? []).filter(
+      (issue) => issue.severity === "blocker" && outOfScope.has(issue.id),
+    )
+    if (blockers.length > 0) {
+      run[0].phase = "stopped"
+      run[0].message = `blockers require out-of-scope changes: ${blockers.map((issue) => issue.id).join(", ")}`
+    } else if (validated[0].issues.length === 0) {
       run[0].phase = "stopped"
       run[0].message = "refiner found no in-scope analyzer change"
     } else {
       run[0].phase = "reviser"
       run[0].message = "plan recorded"
+      run[0].phaseStartedAt = this.now()
     }
 
     return this.persist(run[0])
@@ -540,9 +625,13 @@ export class RefinementService {
   async recordRevision(
     runId: string,
     payload: unknown,
+    usage?: RefinementUsage | null,
   ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["reviser"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "revision recording failed")
+    if (run[0].determinism === null || !run[0].determinism.deterministic) {
+      return fail("determinism check must pass before recording a revision")
+    }
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
       return fail(parsed[1] ?? "revision payload is invalid")
@@ -556,10 +645,32 @@ export class RefinementService {
     const record = run[0].records.at(-1)
     if (record === undefined) return fail("iteration record is missing")
     record.revisionFile = path
+    record.determinism = run[0].determinism
+    this.recordUsage(run[0], "reviser", usage)
     run[0].phase = "gated"
     run[0].message = "revision recorded"
+    run[0].phaseStartedAt = this.now()
 
     return this.persist(run[0])
+  }
+
+  async determinism(runId: string): Promise<Result<DeterminismView, string>> {
+    const run = this.require(runId, ["reviser"])
+    if (run[1] !== null || run[0] === null) return fail(run[1] ?? "determinism check failed")
+    const checked = await this.determinismRunner(run[0].workspace.path, run[0].subject.root)
+    if (checked[1] !== null || checked[0] === null) {
+      return fail(checked[1] ?? "determinism check failed")
+    }
+    run[0].determinism = checked[0]
+    if (!checked[0].deterministic) {
+      return fail(
+        `generated spec is not deterministic: ${checked[0].firstHash} != ${checked[0].secondHash}`,
+      )
+    }
+    const record = run[0].records.at(-1)
+    if (record !== undefined) record.determinism = checked[0]
+
+    return checked
   }
 
   async gate(runId: string): Promise<Result<RefinementStatusView, string>> {
@@ -579,6 +690,7 @@ export class RefinementService {
       result[0],
     )
     if (written[1] !== null) return fail(written[1] ?? "gate report was not written")
+    this.recordUsage(run[0], "gate", null)
     if (!result[0].passed) {
       if (run[0].checkpoint !== null) {
         const reverted = await run[0].workspace.revert(run[0].checkpoint)
@@ -588,6 +700,7 @@ export class RefinementService {
       run[0].gateFailures++
       run[0].phase = run[0].gateFailures >= 2 ? "failed" : "refiner"
       run[0].message = `gate failure: ${result[0].failures.join("; ")}`
+      run[0].phaseStartedAt = this.now()
       return this.persist(run[0])
     }
     run[0].gateFailures = 0
@@ -607,7 +720,7 @@ export class RefinementService {
     }
     const analysis = await run[0].analyzer.analyze(run[0].subject.root)
     if (analysis[1] !== null) return fail(analysis[1])
-    const source = await SourceBrowser.create(run[0].subject.root)
+    const source = await SourceBrowser.create(run[0].subject.root, run[0].sourceCache)
     if (source[1] !== null || source[0] === null) return fail(source[1] ?? "source browser failed")
     run[0].source = source[0]
     const packet = await this.buildPacket(run[0], run[0].iteration + 1)
@@ -765,6 +878,28 @@ export class RefinementService {
     return typeof source === "string" && source !== "" ? source : null
   }
 
+  private recordUsage(
+    run: ActiveRun,
+    role: UsageRole,
+    usage: RefinementUsage | null | undefined,
+  ): void {
+    const started = Date.parse(run.phaseStartedAt)
+    const current = Date.parse(this.now())
+    const duration =
+      Number.isFinite(started) && Number.isFinite(current) ? Math.max(0, current - started) : 0
+    run.usage[role] = {
+      input_tokens: usage?.input_tokens ?? 0,
+      output_tokens: usage?.output_tokens ?? 0,
+      reasoning_tokens: usage?.reasoning_tokens ?? 0,
+      cache_read_tokens: usage?.cache_read_tokens ?? 0,
+      cache_write_tokens: usage?.cache_write_tokens ?? 0,
+      cost: usage?.cost ?? 0,
+      duration_ms: duration,
+    }
+    const record = run.records.at(-1)
+    if (record !== undefined) record.usage = { ...run.usage }
+  }
+
   private async persist(run: ActiveRun): Promise<Result<RefinementStatusView, string>> {
     run.updatedAt = this.now()
     const written = await this.catalog.write(this.persisted(run))
@@ -825,6 +960,9 @@ export class RefinementService {
       worktree: state.worktree,
       report_path: state.report_path,
       diff_path: state.diff_path,
+      message: state.message,
+      started_at: state.started_at,
+      updated_at: state.updated_at,
     }
   }
 
@@ -856,6 +994,7 @@ export class RefinementService {
       toolRoot: run.workspace.path,
       toolCommit: run.workspace.baseCommit,
       outputDirectory,
+      ...(run.packet === null ? {} : { previousDirectory: run.packet.directory }),
     })
     if (packet[1] !== null || packet[0] === null) return fail(packet[1] ?? "packet failed")
     run.iteration = iteration
@@ -864,8 +1003,11 @@ export class RefinementService {
     run.judgment = null
     run.plan = null
     run.checkpoint = null
+    run.usage = {}
+    run.determinism = null
     run.phase = "blind"
     run.message = `iteration ${iteration} packet ready`
+    run.phaseStartedAt = this.now()
     return ok(packet[0])
   }
 
@@ -908,6 +1050,9 @@ export class RefinementService {
       worktree: run.workspace.path,
       report_path: run.reportPath,
       diff_path: run.diffPath,
+      message: run.message,
+      started_at: run.startedAt,
+      updated_at: run.updatedAt,
     }
   }
 

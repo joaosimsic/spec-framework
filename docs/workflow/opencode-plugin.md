@@ -50,7 +50,7 @@ workbench.
 - `/spec-status`
 - `/spec-review`
 - `/spec-workbench`
-- `/spec-refine <subject>`
+- `/spec`
 - `/spec-refine-list`
 - `/spec-refine-status [run]`
 - `/spec-refine-review [run]`
@@ -65,8 +65,9 @@ latest run.
 
 ## Refinement loop
 
-`/spec-refine <subject>` starts the `spec-refine` primary agent. It delegates
-to four subagents with separate tool boundaries:
+`/spec` starts the `spec-refine` primary agent for the current working
+directory. It accepts no subject path. The agent delegates to four subagents
+with separate tool boundaries:
 
 | Agent               | Sees                                            |
 | ------------------- | ----------------------------------------------- |
@@ -77,9 +78,31 @@ to four subagents with separate tool boundaries:
 
 The primary agent records role output through validating `spec_refine_*` tools.
 The tools enforce phase order, schema checks, evidence paths, worktree path
-containment, and gate rollback. Models are selected per agent in opencode
-config. Workbench assets build automatically on first use; no shell step is
-required.
+containment, and gate rollback. The reviser must pass the real
+double-analysis determinism check before recording a revision. Models are
+selected per agent in opencode config. Workbench assets build automatically on
+first use; no shell step is required. A baseline preflight stops broken
+analyzers before the first model role. The iteration budget counts judgment passes; the final pass is
+judgment-only, so no final revision is accepted without a judgment.
+
+A semantic regression reverts the previous revision and stops. Repeated
+blockers, or blockers that require out-of-scope changes, stop for handoff.
+Gate execution stops at the first path or command failure and runs determinism
+only after the mechanical gates pass. Later packets include a delta section
+against the previous iteration. The report records per-role tokens, cost, and
+duration.
+
+Two primary modes handle the loop:
+
+| Mode                     | Use                                                       |
+| ------------------------ | --------------------------------------------------------- |
+| `spec-refine`            | Starts and runs the loop after `/spec`                    |
+| `spec-refine-maintainer` | Runs `/spec-refine-*` control commands from a new session |
+
+Keep the loop session running. Control runs from a second opencode session
+using `spec-refine-maintainer`, so control does not interrupt the active
+orchestrator. `/spec-status` is generated-spec status, not refinement-run
+status.
 
 `spec-refine-maintainer` handles human control through `/spec-refine-list`,
 `/spec-refine-status`,

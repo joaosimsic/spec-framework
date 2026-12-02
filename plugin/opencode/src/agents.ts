@@ -31,6 +31,7 @@ const refinementTools = {
   spec_refine_worktree_write: false,
   spec_refine_worktree_edit: false,
   spec_refine_worktree_bash: false,
+  spec_refine_determinism: false,
   spec_refine_record_revision: false,
   spec_refine_gate: false,
   spec_refine_advance: false,
@@ -119,12 +120,13 @@ export function pluginAgents(): Agents {
     },
 
     "spec-refine": {
-      description: "Orchestrate closed-loop analyzer refinement.",
+      description: "Run the closed-loop analyzer refinement for the current repository.",
       mode: "primary",
       maxSteps: 120,
       prompt: [
         "You orchestrate a closed-loop refinement of the spec-framework analyzer.",
-        "Start with spec_refine_start using the subject path from the user.",
+        "Start with spec_refine_start for the current working directory. Do not ask for, infer, or pass a subject path.",
+        "The budget counts judgment passes. The final pass is judgment-only; do not revise after it.",
         "Then repeat until the run passes, stops, or exhausts its iteration budget:",
         "1. Call spec_refine_packet.",
         "2. Use the task tool with spec-blind-reader. Give it the run id. Pass its JSON to spec_refine_record_blind.",
@@ -148,7 +150,7 @@ export function pluginAgents(): Agents {
     },
 
     "spec-refine-maintainer": {
-      description: "Review, apply, cancel, and diagnose refinement runs.",
+      description: "Control refinement runs: status, review, patch, apply, cancel, doctor.",
       mode: "primary",
       maxSteps: 20,
       prompt: [
@@ -252,7 +254,8 @@ export function pluginAgents(): Agents {
         "Allowed paths: src/analysis, src/architecture, src/flows, src/spec, src/diagnostics, src/implementation, src/config, and new tests under tests/.",
         "Never edit existing tests, spec/, design/, .spec/, or the main checkout.",
         "Never hardcode subject names, paths, routes, or fixture-specific values.",
-        "Run targeted tests, then bun run typecheck, with spec_refine_worktree_bash.",
+        "Run targeted tests, full bun test, and bun run typecheck with spec_refine_worktree_bash.",
+        "Call spec_refine_determinism and require deterministic true before recording the revision.",
         "Return one JSON object matching the revision schema: version, summary, issues_addressed, tests_run, remaining_risks.",
         "No markdown and no prose outside the JSON.",
       ].join("\n"),

@@ -61,7 +61,33 @@ describe("refinement packet", () => {
     expect(presentError).toBeNull()
     expect(presented?.output).toContain("Generated architecture packet")
     expect(presented?.output).toContain("TypeScript basic")
+    expect(presented?.output).toContain("Tool: tool")
+    expect(presented?.output).toContain("## Flows")
+    expect(presented?.output).toContain("## Unknowns")
+    expect(presented?.output).toContain("## Workbench text view")
+    expect(presented?.output).toContain("## Coverage")
+    expect(presented?.output).toContain("coverage.mapped")
     expect(presented?.output).not.toContain(subject.root)
     expect(presented?.attachments).toHaveLength(3)
+
+    const nextOutput = join(runDirectory, "packet-next")
+    const [next, nextError] = await new WorkbenchPacketBuilder(
+      join(toolRoot, "missing-assets"),
+      new FakeCapture(),
+    ).build({
+      subjectRoot: subject.root,
+      subjectName: subject.name,
+      subjectCommit: subject.commit,
+      toolRoot,
+      toolCommit: "tool",
+      outputDirectory: nextOutput,
+      previousDirectory: output,
+    })
+    expect(nextError).toBeNull()
+    expect(next?.files.some((path) => path.endsWith("delta.json"))).toBe(true)
+    if (next === null) throw new Error("next packet unavailable")
+    const [nextPresented, nextPresentError] = await PacketPresenter.present(next)
+    expect(nextPresentError).toBeNull()
+    expect(nextPresented?.output).toContain("## Changes Since Previous Iteration")
   }, 60000)
 })

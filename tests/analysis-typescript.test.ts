@@ -124,6 +124,34 @@ describe("TypeScript analysis", () => {
     expect(surfaces.some((entry) => entry.label === "internalThing")).toBe(false)
   })
 
+  test("adds a web UI entry for React main modules", async () => {
+    const target = await mkdtemp(join(tmpdir(), "analysis-web-entry-"))
+    await mkdir(join(target, "src", "web"), { recursive: true })
+    await writeFile(
+      join(target, "package.json"),
+      JSON.stringify({ name: "web-entry", private: true }),
+    )
+    await writeFile(
+      join(target, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { target: "ESNext", module: "ESNext", jsx: "react-jsx", strict: true },
+      }),
+    )
+    await writeFile(
+      join(target, "src", "web", "main.tsx"),
+      'import { createRoot } from "react-dom/client"\n\ncreateRoot(document.body)\n',
+    )
+    const [scan, scanError] = await new RepositoryScanner().scan(target)
+    expect(scanError).toBeNull()
+    if (scan === null) throw new Error("scan unavailable")
+    const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(target, scan.files)
+    expect(snapshotError).toBeNull()
+    if (snapshot === null) return
+    const web = snapshot.entryPoints.find((entry) => entry.label === "Web UI")
+    expect(web?.kind).toBe("application_main")
+    expect(web?.metadata["name"]).toBe("Web UI")
+  })
+
   test("does not flag dynamic member calls as unresolved", async () => {
     const target = await mkdtemp(join(tmpdir(), "analysis-member-call-"))
     await mkdir(join(target, "src"), { recursive: true })

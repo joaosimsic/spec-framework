@@ -17,11 +17,13 @@ const context = {
 }
 
 describe("opencode refinement surface", () => {
-  test("registers the spec-refine command and agent boundaries", () => {
+  test("registers the spec command and agent boundaries", () => {
     const agents = pluginAgents()
     const commands = pluginCommands()
 
-    expect(commands["spec-refine"]?.agent).toBe("spec-refine")
+    expect(commands["spec"]?.agent).toBe("spec-refine")
+    expect(commands["spec"]?.template).not.toContain("$ARGUMENTS")
+    expect(commands["spec-refine"]).toBeUndefined()
     for (const command of [
       "spec-refine-status",
       "spec-refine-review",
@@ -66,6 +68,41 @@ describe("opencode refinement surface", () => {
     expect(judgePermission["spec_refine_source"]).toBe("allow")
     expect(reviserPermission["edit"]).toBe("deny")
     expect(reviserPermission["spec_refine_worktree_edit"]).toBe("allow")
+  })
+
+  test("starts refinement for the current working directory", async () => {
+    const starts: Array<{ subject: string; iterations: number }> = []
+    const fake = {
+      async start(subject: string, iterations: number) {
+        starts.push({ subject, iterations })
+        return [
+          {
+            run_id: "RUN-start",
+            phase: "blind",
+            iteration: 1,
+            iterations,
+            subject_name: "tmp",
+            subject_commit: "subject-commit",
+            tool_base_commit: "tool-commit",
+            actionable: 0,
+            blockers: 0,
+            majors: 0,
+            minors: 0,
+            criteria: {},
+            gate_failures: 0,
+            worktree: "/tmp/worktree",
+            report_path: null,
+            diff_path: null,
+          },
+          null,
+        ]
+      },
+    } as unknown as RefinementService
+    const tools = refinementTools({ service: () => fake })
+    const result = await tools["spec_refine_start"]?.execute({}, context)
+
+    expect(result).not.toBeUndefined()
+    expect(starts).toEqual([{ subject: "/tmp", iterations: 3 }])
   })
 
   test("keeps agent prompts and tools when a model is configured", () => {

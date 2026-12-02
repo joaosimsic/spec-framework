@@ -12,8 +12,11 @@ export function pluginCommands(): Commands {
       ].join("\n\n"),
     },
     "spec-status": {
-      description: "Show generated snapshot status",
-      template: ["Show generated spec status.", "Call spec_status."].join("\n\n"),
+      description: "Show generated snapshot status, not refinement-run status",
+      template: [
+        "Show generated snapshot status.",
+        "Call spec_status. This is not refinement-loop status; use /spec-refine-status for a run.",
+      ].join("\n\n"),
     },
     "spec-review": {
       description: "Review generated architecture and findings",
@@ -33,12 +36,12 @@ export function pluginCommands(): Commands {
       description: "Open the architecture Map",
       template: ["Open the architecture Map.", "Call spec_workbench."].join("\n\n"),
     },
-    "spec-refine": {
-      description: "Run closed-loop analyzer refinement against a repository",
+    spec: {
+      description: "Run closed-loop analyzer refinement for the current repository",
       agent: "spec-refine",
       template: [
-        "Refine generated output for subject: $ARGUMENTS",
-        "Call spec_refine_start with that subject path. Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
+        "Refine generated output for the current working directory.",
+        "Call spec_refine_start without arguments. Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
       ].join("\n\n"),
     },
     "spec-refine-list": {

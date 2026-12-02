@@ -13,12 +13,17 @@ import {
   type Result,
 } from "@spec-framework/cli/plugin"
 import { tool, type ToolDefinition } from "./compat"
-import type { DesignOperation, RefinementService } from "@spec-framework/cli/plugin"
+import type {
+  DesignOperation,
+  RefinementService,
+  RefinementUsage,
+} from "@spec-framework/cli/plugin"
 import { refinementTools } from "./refinement-tools"
 
 export interface SpecToolDependencies {
   service(target: string): SpecPluginService
   refinement(target: string): RefinementService
+  usage?: (runId: string, sessionID: string) => Promise<RefinementUsage | null>
   workbench: PluginWorkbenchRegistry
 }
 
@@ -228,7 +233,10 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
-    ...refinementTools({ service: (target) => dependencies.refinement(target) }),
+    ...refinementTools({
+      service: (target) => dependencies.refinement(target),
+      ...(dependencies.usage === undefined ? {} : { usage: dependencies.usage }),
+    }),
   }
 }
 

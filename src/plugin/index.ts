@@ -1,4 +1,4 @@
-export { fail, ok, type Result } from "../core/result"
+export { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 export {
   formatAnalyze,
   formatCheck,
@@ -40,6 +40,7 @@ export type {
   ArtifactKind,
   ArtifactView,
   BlindAnalysis,
+  DeterminismView,
   BlindComponent,
   BlindPacket,
   BlindRelation,
@@ -62,6 +63,8 @@ export type {
   RefinementPatchView,
   RefinementPhase,
   RefinementPlan,
+  RefinementUsage,
+  UsageRole,
   RefinementReport,
   RefinementReviewView,
   RefinementRunSummary,

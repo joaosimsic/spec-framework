@@ -3,6 +3,7 @@ import type { ConceptualArchitecture } from "../architecture"
 import type { SpecFrameworkConfig } from "../config"
 import type { ProjectRecord, SnapshotRecord } from "../persistence"
 import { GENERATED_SPEC_VERSION, type GeneratedHypothesis, type GeneratedSpec } from "../spec"
+import { GeneratedSpecOrder } from "./canonical"
 import { GeneratedRecordFactory } from "./records"
 
 export interface GeneratedSpecInput {
@@ -53,7 +54,7 @@ export class GeneratedSpecBuilder {
       ...verification.evidence,
     ])
 
-    return {
+    return GeneratedSpecOrder.apply({
       version: GENERATED_SPEC_VERSION,
       snapshot: {
         id: input.snapshot.id,
@@ -81,7 +82,7 @@ export class GeneratedSpecBuilder {
       findings,
       evidence,
       unknowns: factory.unknowns(input.findings, input.flows),
-    }
+    })
   }
 
   private language(elements: IrElement[]): string {

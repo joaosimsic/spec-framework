@@ -25,7 +25,8 @@ separate shell to build workbench assets, inspect a run, or apply its patch.
 
 The refinement loop is an opencode feature.
 
-- `/spec-refine <subject>` starts the `spec-refine` primary agent.
+- `/spec` starts the `spec-refine` primary agent for the current working
+  directory. It accepts no subject path.
 - `spec-refine` delegates exactly one role at a time with the task tool.
 - `spec-blind-reader` receives only `spec_refine_packet`. The tool returns a
   compact architecture packet plus workbench screenshots as attachments. It has
@@ -42,7 +43,8 @@ The refinement loop is an opencode feature.
   `/spec-refine-list`, `/spec-refine-status`, `/spec-refine-review`,
   `/spec-refine-patch`, `/spec-refine-apply`, `/spec-refine-cancel`, and
   `/spec-refine-doctor`. It has no source, shell, edit, or orchestration
-  access.
+  access. Control runs from a second opencode session while orchestration is
+  active. `/spec-status` is generated-spec status, not loop status.
 - The maintainer apply tool validates patch paths, runs `git apply --check`,
   applies with `git apply`, and leaves changes unstaged. It never stages or
   commits.
@@ -59,8 +61,23 @@ The refinement loop is an opencode feature.
   `spec/generated/`. Every iteration regenerates output with `spec analyze`.
 - A changed iteration passes only when format, lint, typecheck, tests, allowed
   paths, subject-literal guards, and double-analysis determinism pass.
+- The start gate runs a baseline preflight. A failing baseline stops the run
+  before any model role.
+- The iteration budget counts judgment passes. The final pass is judgment-only,
+  so an accepted revision is never finalized without judgment.
+- A judgment that increases weighted severity reverts the previous revision
+  and stops. Repeated blockers, or blockers that require out-of-scope changes,
+  stop for handoff.
+- Gate execution stops at the first path or command failure and runs
+  determinism only after the mechanical gates pass.
+- The reviser must run the real double-analysis determinism tool before
+  recording a revision. The record step fails without a passing result.
 - Failed iterations are reverted. Accepted changes remain uncommitted in the
   worktree for human review.
+- Reports include severity, stop reason, final-revision judgment state, and
+  per-role token, cost, and duration usage.
+- Packets include a delta against the previous iteration. Source reads are
+  cached for the run.
 - Artifacts live under `.spec/refinement/<run>/`.
 
 The loop is evidence for analyzer improvement. It is not approval, not a

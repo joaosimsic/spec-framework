@@ -96,7 +96,12 @@ describe("architectural diagnostics", () => {
         external_systems: [],
       },
     })
-    expect(findings.some((finding) => finding.ruleId === "ARC-001")).toBe(true)
+    const cycle = findings.find((finding) => finding.ruleId === "ARC-001")
+    expect(cycle).toBeDefined()
+    expect(cycle?.evidence.map((item) => item.reference)).toEqual([
+      "FILE-src/a.ts -> FILE-src/b.ts",
+      "FILE-src/b.ts -> FILE-src/a.ts",
+    ])
   })
 
   test("respects thresholds and boundary configuration", () => {

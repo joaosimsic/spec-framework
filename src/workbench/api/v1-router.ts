@@ -213,6 +213,7 @@ export class AnalysisApiRouter {
         root_id: projection.rootId,
         coverage: projection.coverage,
         summary: projection.summary,
+        unknowns: projection.unknowns ?? [],
       }),
     )
   }

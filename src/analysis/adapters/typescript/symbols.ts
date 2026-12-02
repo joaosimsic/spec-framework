@@ -111,21 +111,7 @@ export class TypeScriptElementExtractor {
     used: Set<string>,
   ): void {
     for (const member of declaration.members) {
-      if (ts.isConstructorDeclaration(member)) {
-        const element = this.element(
-          member,
-          sourceFile,
-          file,
-          parent,
-          "method",
-          "constructor",
-          `${parent.name}.constructor`,
-          used,
-        )
-        elements.push(element)
-        index.add(this.span(element, member, sourceFile, file))
-        continue
-      }
+      if (ts.isConstructorDeclaration(member)) continue
       if (!("name" in member) || member.name === undefined || !ts.isIdentifier(member.name))
         continue
       const name = member.name.text

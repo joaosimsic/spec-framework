@@ -9,6 +9,7 @@ interface GraphNode {
   parent_id: string | null
   summary: string | null
   confidence: string
+  unknowns?: string[]
 }
 
 interface GraphEdge {
@@ -26,15 +27,42 @@ interface GraphData {
 
 interface Finding {
   id: string
+  ruleId: string
   title: string
   severity: string
   status: string
+  affectedElements: string[]
+  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
   explanation: string
+}
+
+interface FlowStep {
+  nodeId: string
+  filePath: string
+  line: number
+  kind: string
+}
+
+interface FlowSource {
+  nodeId: string
+  channel: string
+  source: string
+  line: number
+}
+
+interface Flow {
+  id: string
+  entryPointId: string
+  steps: FlowStep[]
+  sources: FlowSource[]
+  sinks: FlowSource[]
+  unknowns: string[]
 }
 
 interface ArchitectureData {
   coverage?: Record<string, unknown>
   summary?: Record<string, unknown>
+  unknowns?: unknown[]
 }
 
 export class PacketPresenter {
@@ -45,6 +73,12 @@ export class PacketPresenter {
     if (findings[1] !== null || findings[0] === null) {
       return fail(findings[1] ?? "findings are unavailable")
     }
+    const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
+    if (flows[1] !== null || flows[0] === null) {
+      return fail(flows[1] ?? "flows are unavailable")
+    }
+    const delta = await this.readOptional(join(packet.directory, "delta.json"))
+    const viewText = await this.readText(join(packet.directory, "view", "map-text.txt"))
     const architecture = await this.readEnvelope(join(packet.directory, "architecture.json"))
     if (architecture[1] !== null || architecture[0] === null) {
       return fail(architecture[1] ?? "architecture is unavailable")
@@ -52,11 +86,20 @@ export class PacketPresenter {
     const graphData = this.graph(graph[0])
     if (graphData === null) return fail("graph shape is invalid")
     const findingData = this.findings(findings[0])
+    const flowData = this.flows(flows[0])
     const architectureData = this.architecture(architecture[0])
-    if (findingData === null || architectureData === null) {
+    if (findingData === null || flowData === null || architectureData === null) {
       return fail("packet shape is invalid")
     }
-    const output = this.output(packet, graphData, findingData, architectureData)
+    const output = this.output(
+      packet,
+      graphData,
+      findingData,
+      flowData,
+      architectureData,
+      delta,
+      viewText,
+    )
     const attachments = ["map.png", "node.png", "review.png"].map((name) => ({
       path: join(packet.directory, "view", name),
       mime: "image/png",
@@ -70,15 +113,22 @@ export class PacketPresenter {
     packet: BlindPacket,
     graph: GraphData,
     findings: Finding[],
+    flows: Flow[],
     architecture: ArchitectureData,
+    delta: unknown | null,
+    viewText: string | null,
   ): string {
     const byId = new Map(graph.nodes.map((node) => [node.id, node]))
     const lines = [
       "# Generated architecture packet",
       "",
       `Subject: ${packet.subjectName} @ ${packet.subjectCommit}`,
+      `Tool: ${packet.toolCommit}`,
       `Spec hash: ${packet.specHash}`,
       "",
+      ...(delta === null
+        ? []
+        : ["## Changes Since Previous Iteration", "", ...this.deltaLines(delta), ""]),
       "## Architecture",
       "",
       ...graph.nodes.map((node) => this.nodeLine(node, byId)),
@@ -90,21 +140,27 @@ export class PacketPresenter {
           `- ${byId.get(edge.sourceId)?.label ?? edge.sourceId} -> ${byId.get(edge.targetId)?.label ?? edge.targetId}: ${edge.type} (${edge.confidence})`,
       ),
       "",
+      "## Flows",
+      "",
+      ...this.flowLines(flows),
+      "",
+      "## Unknowns",
+      "",
+      ...this.unknownLines(graph.nodes, flows, architecture.unknowns ?? []),
+      "",
       "## Coverage",
       "",
       ...this.coverageLines(architecture),
       "",
       "## Findings",
       "",
-      ...findings.map(
-        (finding) =>
-          `- [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation}`,
-      ),
+      ...findings.map((finding) => this.findingLine(finding)),
       "",
+      ...(viewText === null ? [] : ["## Workbench text view", "", this.limit(viewText, 6000), ""]),
       "## Notes",
       "",
       "- The packet contains no source excerpts.",
-      "- Use only this output and the attached workbench screenshots.",
+      "- Use this output, the workbench text view, and the attached screenshots.",
     ]
 
     return this.limit(lines.join("\n"), 40000)
@@ -117,21 +173,99 @@ export class PacketPresenter {
     return `- [${node.kind}] ${node.label} (${node.confidence})${parent}${summary}`
   }
 
+  private static deltaLines(delta: unknown): string[] {
+    if (!this.isRecord(delta)) return ["- none"]
+    const sections = ["nodes", "edges", "findings"] as const
+    const lines: string[] = []
+    for (const section of sections) {
+      const value = delta[section]
+      if (!this.isRecord(value)) continue
+      for (const kind of ["added", "removed", "changed"] as const) {
+        const values = value[kind]
+        if (!Array.isArray(values) || values.length === 0) continue
+        const visible = values
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 12)
+        const more =
+          values.length > visible.length ? ` and ${values.length - visible.length} more` : ""
+        lines.push(`- ${section}.${kind}: ${visible.join(", ")}${more}`)
+      }
+    }
+
+    return lines.length === 0 ? ["- none"] : lines
+  }
+
+  private static flowLines(flows: Flow[]): string[] {
+    if (flows.length === 0) return ["- none"]
+    return flows.slice(0, 40).map((flow) => {
+      const sources = flow.sources.map((source) => `${source.channel}:${source.source}`)
+      const sinks = flow.sinks.map((sink) => `${sink.channel}:${sink.source}`)
+      const unknowns = flow.unknowns.length === 0 ? "none" : flow.unknowns.join("; ")
+      return `- ${flow.id} entry=${flow.entryPointId} steps=${flow.steps.length} sources=${sources.join(", ") || "none"} sinks=${sinks.join(", ") || "none"} unknowns=${unknowns}`
+    })
+  }
+
+  private static unknownLines(nodes: GraphNode[], flows: Flow[], unknowns: unknown[]): string[] {
+    const values = new Set<string>()
+    for (const node of nodes) {
+      for (const unknown of node.unknowns ?? []) values.add(`${node.label}: ${unknown}`)
+    }
+    for (const flow of flows) {
+      for (const unknown of flow.unknowns) values.add(`${flow.id}: ${unknown}`)
+    }
+    for (const item of unknowns) {
+      if (!this.isRecord(item)) continue
+      const reason = item["reason"]
+      if (typeof reason !== "string") continue
+      const source = typeof item["source"] === "string" ? item["source"] : "unknown"
+      values.add(`${source}: ${reason}`)
+    }
+    if (values.size === 0) return ["- none"]
+
+    return [...values]
+      .sort((left, right) => left.localeCompare(right))
+      .slice(0, 80)
+      .map((value) => `- ${value}`)
+  }
+
+  private static findingLine(finding: Finding): string {
+    const affected =
+      finding.affectedElements.length === 0 ? "none" : finding.affectedElements.join(", ")
+    const evidence =
+      finding.evidence.length === 0
+        ? "none"
+        : finding.evidence
+            .map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`)
+            .join(", ")
+    return `- ${finding.id} [${finding.ruleId}] [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+  }
+
   private static coverageLines(architecture: ArchitectureData): string[] {
     const coverage = architecture.coverage ?? {}
     const lines: string[] = []
     for (const [name, value] of Object.entries(coverage).sort(([left], [right]) =>
       left.localeCompare(right),
     )) {
-      if (Array.isArray(value)) lines.push(`- ${name}: ${value.length}`)
-      else if (typeof value === "number" || typeof value === "string")
-        lines.push(`- ${name}: ${value}`)
+      if (Array.isArray(value)) {
+        const identifiers = value
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 8)
+        const more =
+          value.length > identifiers.length ? ` and ${value.length - identifiers.length} more` : ""
+        lines.push(
+          `- coverage.${name}: ${value.length} ids${identifiers.length === 0 ? "" : ` (${identifiers.join(", ")}${more})`}`,
+        )
+        continue
+      }
+      if (typeof value === "number" || typeof value === "string")
+        lines.push(`- coverage.${name}: ${value}`)
     }
     const summary = architecture.summary ?? {}
     for (const [name, value] of Object.entries(summary).sort(([left], [right]) =>
       left.localeCompare(right),
     )) {
-      if (typeof value === "number" || typeof value === "string") lines.push(`- ${name}: ${value}`)
+      if (typeof value === "number" || typeof value === "string")
+        lines.push(`- summary.${name}: ${value}`)
     }
 
     return lines.length === 0 ? ["- none"] : lines
@@ -139,6 +273,23 @@ export class PacketPresenter {
 
   private static limit(value: string, maximum: number): string {
     return value.length <= maximum ? value : `${value.slice(0, maximum)}\n\n[packet truncated]`
+  }
+
+  private static async readText(path: string): Promise<string | null> {
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) return null
+    const trimmed = text.trim()
+
+    return trimmed === "" ? null : trimmed
+  }
+
+  private static async readOptional(path: string): Promise<unknown | null> {
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) return null
+    const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
+    if (parseError !== null || parsed === null) return null
+
+    return parsed
   }
 
   private static async readEnvelope(path: string): Promise<Result<unknown, string>> {
@@ -165,11 +316,18 @@ export class PacketPresenter {
     return value.filter((finding) => this.isFinding(finding))
   }
 
+  private static flows(value: unknown): Flow[] | null {
+    if (!Array.isArray(value)) return null
+
+    return value.filter((flow) => this.isFlow(flow))
+  }
+
   private static architecture(value: unknown): ArchitectureData | null {
     if (!this.isRecord(value)) return null
     return {
       coverage: this.isRecord(value["coverage"]) ? value["coverage"] : undefined,
       summary: this.isRecord(value["summary"]) ? value["summary"] : undefined,
+      unknowns: Array.isArray(value["unknowns"]) ? value["unknowns"] : undefined,
     }
   }
 
@@ -200,10 +358,25 @@ export class PacketPresenter {
     return (
       this.isRecord(value) &&
       typeof value["id"] === "string" &&
+      typeof value["ruleId"] === "string" &&
       typeof value["title"] === "string" &&
       typeof value["severity"] === "string" &&
       typeof value["status"] === "string" &&
-      typeof value["explanation"] === "string"
+      typeof value["explanation"] === "string" &&
+      Array.isArray(value["affectedElements"]) &&
+      Array.isArray(value["evidence"])
+    )
+  }
+
+  private static isFlow(value: unknown): value is Flow {
+    return (
+      this.isRecord(value) &&
+      typeof value["id"] === "string" &&
+      typeof value["entryPointId"] === "string" &&
+      Array.isArray(value["steps"]) &&
+      Array.isArray(value["sources"]) &&
+      Array.isArray(value["sinks"]) &&
+      Array.isArray(value["unknowns"])
     )
   }
 

@@ -202,13 +202,17 @@ Requirements are opencode, bun, and Chrome/Chromium. From the spec-framework
 checkout, with the opencode plugin loaded:
 
 ```text
-/spec-refine /path/to/repository
+/spec
 ```
 
-Workbench assets are built automatically on first use. The command starts
-`spec-refine`, which delegates to `spec-blind-reader`, `spec-judge`,
-`spec-refiner`, and `spec-reviser`. Select models per role in opencode config,
-for example:
+The command refines the current working directory and accepts no subject path.
+Workbench assets are built automatically on first use. A baseline preflight
+runs before the first model role; a failing analyzer stops the run immediately.
+The command starts `spec-refine`, which delegates to `spec-blind-reader`,
+`spec-judge`, `spec-refiner`, and `spec-reviser`. The reviser must pass the
+real determinism check before recording a revision. The iteration budget counts
+judgment passes. The final pass is judgment-only, so the final patch is always
+judged. Select models per role in opencode config, for example:
 
 ```jsonc
 {
@@ -224,7 +228,7 @@ Control commands run in opencode and default to the latest run:
 
 | Command                     | Purpose                                                   |
 | --------------------------- | --------------------------------------------------------- |
-| `/spec-refine <subject>`    | Start the loop                                            |
+| `/spec`                     | Start the loop for the current working directory          |
 | `/spec-refine-list`         | List refinement runs, newest activity first               |
 | `/spec-refine-status [run]` | Show phase, iteration, score, and paths                   |
 | `/spec-refine-review [run]` | Read the report, scorecard, judgment, and patch summary   |
@@ -232,6 +236,24 @@ Control commands run in opencode and default to the latest run:
 | `/spec-refine-apply [run]`  | Apply the final patch to the working tree, unstaged       |
 | `/spec-refine-cancel [run]` | Stop the latest active run and write its patch and report |
 | `/spec-refine-doctor`       | Check bun, git, opencode, Chrome, assets, and the plugin  |
+
+Two primary modes handle the loop:
+
+| Mode                     | Use                                                          |
+| ------------------------ | ------------------------------------------------------------ |
+| `spec-refine`            | Starts and runs the loop after `/spec`                       |
+| `spec-refine-maintainer` | Runs `/spec-refine-*` control commands from a second session |
+
+Keep the loop session running. Open a second opencode session, select
+`spec-refine-maintainer`, and control the run there. `/spec-status` is
+generated-spec status, not refinement-run status.
+
+A semantic regression reverts the previous revision and stops. Repeated
+blockers, or blockers that require out-of-scope work, stop for handoff. The
+gate stops at the first path or command failure. Reports include severity,
+stop reason, whether the final revision was judged, and per-role token, cost,
+and duration usage. Later packets include a delta section against the previous
+iteration.
 
 Runs persist under `.spec/refinement/<run>/` with a `state.json` record, so
 status, review, patch, apply, and doctor work after an opencode restart. Active

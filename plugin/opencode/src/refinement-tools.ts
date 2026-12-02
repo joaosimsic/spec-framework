@@ -8,11 +8,13 @@ import type {
   RefinementRunSummary,
   RefinementService,
   RefinementStatusView,
+  RefinementUsage,
 } from "@spec-framework/cli/plugin"
 import { tool, type ToolDefinition } from "./compat"
 
 export interface RefinementToolDependencies {
   service(target: string): RefinementService
+  usage?: (runId: string, sessionID: string) => Promise<RefinementUsage | null>
 }
 
 export function refinementTools(
@@ -22,14 +24,20 @@ export function refinementTools(
 
   return {
     spec_refine_start: tool({
-      description: "Start an opencode-native refinement run for a subject repository.",
+      description:
+        "Start an opencode-native refinement run for the current working directory after a baseline preflight.",
       args: {
-        subject: tool.schema.string().describe("Path to the repository to analyze"),
-        iterations: tool.schema.number().int().positive().max(20).optional(),
+        iterations: tool.schema
+          .number()
+          .int()
+          .positive()
+          .max(20)
+          .optional()
+          .describe("Maximum judgment passes; the final pass is judgment-only"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).start(
-          args.subject,
+          context.directory,
           args.iterations ?? 3,
         )
         if (error !== null || view === null) return failure(error)
@@ -206,9 +214,11 @@ export function refinementTools(
         analysis: tool.schema.unknown(),
       },
       async execute(args, context) {
+        const usage = await dependencies.usage?.(args.run_id, context.sessionID)
         const [view, error] = await service(context.directory).recordBlind(
           args.run_id,
           args.analysis,
+          usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
         return { title: "Blind analysis recorded", output: formatStatus(view) }
@@ -222,9 +232,11 @@ export function refinementTools(
         judgment: tool.schema.unknown(),
       },
       async execute(args, context) {
+        const usage = await dependencies.usage?.(args.run_id, context.sessionID)
         const [view, error] = await service(context.directory).recordJudgment(
           args.run_id,
           args.judgment,
+          usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
         return { title: "Judgment recorded", output: formatStatus(view) }
@@ -254,7 +266,12 @@ export function refinementTools(
         plan: tool.schema.unknown(),
       },
       async execute(args, context) {
-        const [view, error] = await service(context.directory).recordPlan(args.run_id, args.plan)
+        const usage = await dependencies.usage?.(args.run_id, context.sessionID)
+        const [view, error] = await service(context.directory).recordPlan(
+          args.run_id,
+          args.plan,
+          usage ?? undefined,
+        )
         if (error !== null || view === null) return failure(error)
         return { title: "Refinement plan recorded", output: formatStatus(view) }
       },
@@ -334,6 +351,16 @@ export function refinementTools(
       },
     }),
 
+    spec_refine_determinism: tool({
+      description: "Run the real double-analysis determinism check before recording a revision.",
+      args: { run_id: tool.schema.string() },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).determinism(args.run_id)
+        if (error !== null || view === null) return failure(error)
+        return { output: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_refine_record_revision: tool({
       description: "Record the reviser result and advance to the gate phase.",
       args: {
@@ -341,9 +368,11 @@ export function refinementTools(
         revision: tool.schema.unknown(),
       },
       async execute(args, context) {
+        const usage = await dependencies.usage?.(args.run_id, context.sessionID)
         const [view, error] = await service(context.directory).recordRevision(
           args.run_id,
           args.revision,
+          usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
         return { title: "Revision recorded", output: formatStatus(view) }

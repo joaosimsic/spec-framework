@@ -3,6 +3,7 @@ import type {
   GeneratedConceptualElement,
   GeneratedDataAccess,
   GeneratedHypothesisEvidence,
+  GeneratedUnknown,
 } from "../spec"
 import type { SnapshotRecord, ProjectRecord } from "../persistence"
 
@@ -106,6 +107,7 @@ export interface SystemProjection {
   implementation: SystemImplementation
   hypotheses: SystemHypothesis[]
   coverage: SystemCoverage
+  unknowns?: GeneratedUnknown[]
   summary: {
     nodes: number
     edges: number
@@ -182,6 +184,7 @@ export interface ConceptualSystemInput {
     prompt_version: string
     status: string
   }>
+  unknowns?: GeneratedUnknown[]
   coverage: {
     mapped: string[]
     partial: string[]

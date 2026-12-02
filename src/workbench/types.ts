@@ -124,6 +124,12 @@ export interface WorkbenchSystemArchitecture {
     behaviorWithoutImplementation: string[]
     externalSystems: string[]
   }
+  unknowns?: Array<{
+    id: string
+    reason: string
+    source: string
+    confidence: string
+  }>
   summary: {
     nodes: number
     edges: number

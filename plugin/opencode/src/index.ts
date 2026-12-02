@@ -14,6 +14,7 @@ import type { Config, Hooks, Plugin, PluginInput } from "./compat"
 import { mergePluginAgents } from "./agents"
 import { pluginCommands } from "./commands"
 import { specTools } from "./tools"
+import { RefinementUsageReader } from "./usage"
 
 export type * from "./compat"
 
@@ -24,6 +25,7 @@ export function createSpecPlugin(
   const services = new Map<string, SpecPluginService>()
   const refinements = new Map<string, RefinementService>()
   const workbench = new PluginWorkbenchRegistry()
+  const usage = new RefinementUsageReader(input.client)
   const contextCache = new Map<string, { at: number; block: string }>()
 
   const serviceFor = (target: string): SpecPluginService => {
@@ -63,7 +65,12 @@ export function createSpecPlugin(
       const skillsPath = join(import.meta.dir, "..", "skills")
       extended.skills = { ...skills, paths: [...new Set([...(skills.paths ?? []), skillsPath])] }
     },
-    tool: specTools({ service: serviceFor, refinement: refinementFor, workbench }),
+    tool: specTools({
+      service: serviceFor,
+      refinement: refinementFor,
+      usage: (runId, sessionID) => usage.capture(runId, sessionID),
+      workbench,
+    }),
     "experimental.chat.system.transform": async (_message, output) => {
       const block = await contextBlock(input.directory)
       if (block !== null) output.system.push(block)

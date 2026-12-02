@@ -35,7 +35,6 @@ const IGNORED_DIRECTORIES = new Set([
   "coverage",
   "dist",
   "node_modules",
-  "spec",
   "target",
   "vendor",
 ])

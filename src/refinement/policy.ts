@@ -31,7 +31,25 @@ export class RefinementPolicy {
     )
     const currentScore = Object.values(current.criteria).reduce((total, value) => total + value, 0)
 
-    return current.actionable < previous.actionable || currentScore > previousScore
+    return (
+      current.actionable < previous.actionable ||
+      currentScore > previousScore ||
+      this.severity(current) < this.severity(previous)
+    )
+  }
+
+  static severity(scorecard: Scorecard): number {
+    return scorecard.blockers * 10 + scorecard.majors * 3 + scorecard.minors
+  }
+
+  static regressed(previous: Scorecard, current: Scorecard): boolean {
+    if (current.blockers > previous.blockers) return true
+
+    return this.severity(current) > this.severity(previous)
+  }
+
+  static repeatedBlockers(previous: Scorecard, current: Scorecard): boolean {
+    return previous.blockers > 0 && current.blockers > 0
   }
 
   static number(value: number): string {

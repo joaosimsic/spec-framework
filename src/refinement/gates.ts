@@ -1,14 +1,28 @@
-import { basename } from "node:path"
+import { basename, join } from "node:path"
 import { fail, ok, type Result } from "../core/result"
 import { PatchGuard } from "./patch-guard"
 import { ChildProcess } from "./process"
 import { isRefinementPath } from "./scope"
-import { SubjectAnalyzer } from "./subject-analyzer"
+import { SubjectAnalyzer, type DeterminismResult } from "./subject-analyzer"
 import type { GateCommandResult, GateReport, GateRequest, GateRunner } from "./types"
 
+export interface GateAnalyzer {
+  deterministic(
+    subjectRoot: string,
+    outputDirectory?: string,
+  ): Promise<Result<DeterminismResult, string>>
+}
+
+export type GateAnalyzerFactory = (toolRoot: string) => GateAnalyzer
+
 export class RefinementGateRunner implements GateRunner {
+  constructor(
+    private readonly analyzerFactory: GateAnalyzerFactory = (toolRoot) =>
+      new SubjectAnalyzer(toolRoot),
+  ) {}
+
   async run(request: GateRequest): Promise<Result<GateReport, string>> {
-    const analyzer = new SubjectAnalyzer(request.workspace.path)
+    const analyzer = this.analyzerFactory(request.workspace.path)
     const paths = await request.workspace.changedPaths()
     if (paths[1] !== null || paths[0] === null) return fail(paths[1] ?? "changed paths failed")
     const guard = await this.guard(request, paths[0])
@@ -25,7 +39,7 @@ export class RefinementGateRunner implements GateRunner {
       })
     }
     const gates: Array<{ name: string; command: string[] }> = [
-      { name: "format", command: ["bun", "run", "format"] },
+      { name: "format", command: ["bun", "run", "format:check"] },
       { name: "lint", command: ["bun", "run", "lint"] },
       { name: "typecheck", command: ["bun", "run", "typecheck"] },
       { name: "tests", command: ["bun", "test"] },
@@ -80,17 +94,36 @@ export class RefinementGateRunner implements GateRunner {
         failures: [...new Set(failures)],
       })
     }
-    const determinism = await analyzer.deterministic(request.subjectRoot)
+    const determinism = await analyzer.deterministic(
+      request.subjectRoot,
+      join(request.evaluationDirectory, "determinism"),
+    )
     if (determinism[1] !== null || determinism[0] === null) {
       failures.push(`determinism: ${determinism[1] ?? "analysis failed"}`)
     } else if (!determinism[0].deterministic) {
       failures.push("generated spec is not deterministic")
     }
+    const hashes =
+      determinism[1] === null && determinism[0] !== null
+        ? {
+            firstHash: determinism[0].firstHash,
+            secondHash: determinism[0].secondHash,
+            ...(determinism[0].firstPath === undefined
+              ? {}
+              : { firstPath: determinism[0].firstPath }),
+            ...(determinism[0].secondPath === undefined
+              ? {}
+              : { secondPath: determinism[0].secondPath }),
+            ...(determinism[0].diffPath === undefined ? {} : { diffPath: determinism[0].diffPath }),
+            ...(determinism[0].diff === undefined ? {} : { diff: determinism[0].diff }),
+          }
+        : null
 
     return ok({
       passed: failures.length === 0,
       commands,
       deterministic: determinism[0]?.deterministic === true,
+      determinism: hashes,
       changedPaths,
       failures: [...new Set(failures)],
     })

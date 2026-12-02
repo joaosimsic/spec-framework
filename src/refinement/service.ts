@@ -1,21 +1,22 @@
 import { mkdir, rm, stat } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChromeViewCapture } from "./chrome-view-capture"
 import { RefinementDoctor } from "./doctor"
 import { RefinementGateRunner } from "./gates"
 import { GitToolWorkspaceFactory } from "./git-workspace"
+import { PacketDeltaBuilder } from "./packet-delta"
 import { PacketPresenter } from "./packet-presenter"
 import { PatchApplier } from "./patch-applier"
 import { PayloadParser } from "./payload"
 import { RefinementPolicy } from "./policy"
 import { RefinementReportWriter } from "./report"
+import { RefinementRunState, type ActiveRun } from "./run-state"
 import { RefinementReviewAssembler } from "./review"
 import { RunCatalog, type CatalogRun } from "./run-catalog"
 import { SourceBrowser } from "./source-browser"
 import { SubjectAnalyzer } from "./subject-analyzer"
 import { SubjectPreparer } from "./subject"
-import type { PreparedSubject } from "./subject"
 import { RefinementValidation } from "./validation"
 import { WorkbenchAssets } from "./workbench-assets"
 import { WorkbenchPacketBuilder } from "./packet-builder"
@@ -24,32 +25,29 @@ import type {
   ArtifactKind,
   ArtifactView,
   BlindPacket,
+  EvaluationRecord,
   GateRunner,
-  IterationRecord,
-  Judgment,
   PacketBuilder,
+  PacketDeltaSectionName,
   PacketView,
+  PersistedRefinementState,
   RefinementApplyView,
+  RefinementCheckView,
   RefinementDoctorView,
-  RefinementManifest,
-  RefinementPhase,
   RefinementPatchView,
-  RefinementPlan,
+  RefinementPhase,
   RefinementReport,
   RefinementReviewView,
   RefinementRunSummary,
   RefinementStatusView,
   RefinementUsage,
-  UsageRole,
-  DeterminismView,
-  PersistedRefinementState,
+  Scorecard,
   SourceListView,
   SourceReadView,
   SourceSearchView,
   SubjectAnalysis,
-  ToolCheckpoint,
-  ToolWorkspace,
   ToolWorkspaceFactory,
+  UsageRole,
   WorkbenchAssetManager,
   WorktreeCommandView,
   WorktreeReadView,
@@ -64,42 +62,6 @@ export interface RefinementServiceOptions {
   runId?: () => string
   assets?: WorkbenchAssetManager
   preflight?: boolean
-  determinismRunner?: (
-    workspacePath: string,
-    subjectRoot: string,
-  ) => Promise<Result<DeterminismView, string>>
-}
-
-interface ActiveRun {
-  id: string
-  directory: string
-  subject: PreparedSubject
-  workspace: ToolWorkspace
-  analyzer: SubjectAnalysis
-  source: SourceBrowser
-  sourceCache: Map<string, string>
-  worktree: WorktreeEditor
-  iterations: number
-  iteration: number
-  phase: RefinementPhase
-  message: string
-  records: IterationRecord[]
-  packet: BlindPacket | null
-  blindPath: string | null
-  judgment: Judgment | null
-  plan: RefinementPlan | null
-  checkpoint: ToolCheckpoint | null
-  gateFailures: number
-  previousScorecard: ReturnType<typeof RefinementPolicy.scorecard> | null
-  stagnation: number
-  startedAt: string
-  updatedAt: string
-  finalized: boolean
-  reportPath: string | null
-  diffPath: string | null
-  usage: Partial<Record<UsageRole, RefinementUsage>>
-  determinism: DeterminismView | null
-  phaseStartedAt: string
 }
 
 export class RefinementService {
@@ -114,11 +76,8 @@ export class RefinementService {
   private readonly runId: () => string
   private readonly assets: WorkbenchAssetManager
   private readonly preflight: boolean
-  private readonly determinismRunner: (
-    workspacePath: string,
-    subjectRoot: string,
-  ) => Promise<Result<DeterminismView, string>>
   private readonly catalog: RunCatalog
+  private readonly runState: RefinementRunState
   private readonly patches: PatchApplier
   private readonly reviews: RefinementReviewAssembler
 
@@ -140,21 +99,30 @@ export class RefinementService {
       (() => `RUN-${this.now().replaceAll(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`)
     this.assets = options.assets ?? new WorkbenchAssets(this.baseDirectory)
     this.preflight = options.preflight ?? true
-    this.determinismRunner =
-      options.determinismRunner ??
-      ((workspacePath, subjectRoot) =>
-        new SubjectAnalyzer(workspacePath).deterministic(subjectRoot))
     this.catalog = new RunCatalog(this.baseDirectory)
+    this.runState = new RefinementRunState(this.catalog, this.now, this.baseDirectory)
     this.patches = new PatchApplier(this.baseDirectory)
     this.reviews = new RefinementReviewAssembler(this.patches)
   }
 
   async start(
     subjectSource: string,
-    iterations = 3,
+    maxRevisions = 1,
+    maxGateRetries = 1,
+    maxVerificationRetries = 1,
   ): Promise<Result<RefinementStatusView, string>> {
-    if (!Number.isInteger(iterations) || iterations < 1 || iterations > 20) {
-      return fail("iterations must be an integer between 1 and 20")
+    if (!Number.isInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 20) {
+      return fail("max revisions must be an integer between 1 and 20")
+    }
+    if (!Number.isInteger(maxGateRetries) || maxGateRetries < 0 || maxGateRetries > 5) {
+      return fail("max gate retries must be an integer between 0 and 5")
+    }
+    if (
+      !Number.isInteger(maxVerificationRetries) ||
+      maxVerificationRetries < 0 ||
+      maxVerificationRetries > 5
+    ) {
+      return fail("max verification retries must be an integer between 0 and 5")
     }
     const assets = await this.assets.ensure()
     if (assets[1] !== null) return fail(`workbench assets are unavailable: ${assets[1]}`)
@@ -175,13 +143,7 @@ export class RefinementService {
     if (workspaceError !== null || workspace === null) {
       await rm(subject.root, { recursive: true, force: true })
       await rm(directory, { recursive: true, force: true })
-      return fail(workspaceError ?? "tool worktree failed")
-    }
-    const [worktree, worktreeError] = await WorktreeEditor.create(workspace)
-    if (worktreeError !== null || worktree === null) {
-      await workspace.close()
-      await rm(subject.root, { recursive: true, force: true })
-      return fail(worktreeError ?? "worktree editor failed")
+      return fail(workspaceError ?? "tool workspace failed")
     }
     const analyzer = this.analyzerFactory(workspace.path)
     const analysis = await analyzer.analyze(subject.root)
@@ -201,7 +163,7 @@ export class RefinementService {
       const preflight = await this.gateRunner.run({
         workspace,
         subjectRoot: subject.root,
-        iterationDirectory: join(directory, "preflight"),
+        evaluationDirectory: join(directory, "preflight"),
       })
       if (preflight[1] !== null || preflight[0] === null) {
         await workspace.close()
@@ -219,42 +181,51 @@ export class RefinementService {
       directory,
       subject,
       workspace,
-      analyzer,
       source,
-      sourceCache,
-      worktree,
-      iterations,
-      iteration: 0,
+      maxRevisions,
+      maxGateRetries,
+      maxVerificationRetries,
+      revision: 0,
+      attempt: 0,
+      verificationRetries: 0,
       phase: "blind",
       message: "started",
-      records: [],
+      evaluations: [],
+      rejections: [],
+      expectedDelta: [],
       packet: null,
+      acceptedPacket: null,
       blindPath: null,
       judgment: null,
-      plan: null,
-      checkpoint: null,
+      planFile: null,
+      revisionFile: null,
+      acceptedRevision: 0,
+      acceptedScorecard: null,
+      candidate: null,
+      candidatePatchFile: null,
+      worktreeEditor: null,
+      gateReport: null,
+      gateFile: null,
       gateFailures: 0,
-      previousScorecard: null,
-      stagnation: 0,
       startedAt: this.now(),
       updatedAt: this.now(),
       finalized: false,
       reportPath: null,
       diffPath: null,
       usage: {},
-      determinism: null,
       phaseStartedAt: this.now(),
     }
-    const packet = await this.buildPacket(run, 1)
+    const packet = await this.buildPacket(run)
     if (packet[1] !== null) {
       await workspace.close()
       await rm(subject.root, { recursive: true, force: true })
       return fail(packet[1])
     }
+    run.acceptedPacket = run.packet
     this.active.set(id, run)
-    await this.writeManifest(run)
+    await this.runState.writeManifest(run)
 
-    return this.persist(run)
+    return this.runState.persist(run)
   }
 
   async listRuns(): Promise<Result<RefinementRunSummary[], string>> {
@@ -262,13 +233,18 @@ export class RefinementService {
     if (disk[1] !== null || disk[0] === null) return fail(disk[1] ?? "run catalog is unavailable")
     const runs = new Map<string, RefinementRunSummary>()
     for (const entry of disk[0]) {
-      runs.set(entry.id, this.summary(entry))
+      runs.set(entry.id, this.runState.summary(entry))
     }
     for (const run of this.active.values()) {
       runs.set(run.id, {
         run_id: run.id,
         phase: run.phase,
-        iteration: run.iteration,
+        revision: run.revision,
+        max_revisions: run.maxRevisions,
+        attempt: run.attempt,
+        max_gate_retries: run.maxGateRetries,
+        verification_retries: run.verificationRetries,
+        max_verification_retries: run.maxVerificationRetries,
         subject_name: run.subject.name,
         updated_at: run.updatedAt,
       })
@@ -287,9 +263,9 @@ export class RefinementService {
     if (resolved[1] !== null || resolved[0] === null) {
       return fail(resolved[1] ?? "refinement run is unavailable")
     }
-    if ("active" in resolved[0]) return ok(this.view(resolved[0].active))
+    if ("active" in resolved[0]) return ok(this.runState.view(resolved[0].active))
 
-    return ok(this.stateView(resolved[0].disk.state))
+    return ok(this.runState.stateView(resolved[0].disk.state))
   }
 
   async review(runId?: string): Promise<Result<RefinementReviewView, string>> {
@@ -310,6 +286,13 @@ export class RefinementService {
     const [text, readError] = await attemptAsync(() => Bun.file(path).text())
     if (readError !== null || text === null) {
       return fail(`refinement patch is unavailable; finish the run first: ${path}`)
+    }
+    if (text.trim() === "") {
+      return ok({
+        run_id: target[0].id,
+        text,
+        summary: { path, files: [], additions: 0, deletions: 0, stat: "no changes" },
+      })
     }
     const summary = await this.patches.inspect(path)
     if (summary[1] !== null || summary[0] === null) {
@@ -352,13 +335,96 @@ export class RefinementService {
     if (run.finalized || run.phase === "finished") {
       return fail(`refinement run is already finished: ${run.id}`)
     }
+    await this.discardCandidate(run)
     run.phase = "stopped"
     run.message = "cancelled by human"
     const finalized = await this.finalizeRun(run, false)
     if (finalized[1] !== null) return fail(finalized[1] ?? "cancel failed")
     run.finalized = true
 
-    return this.persist(run)
+    return this.runState.persist(run)
+  }
+
+  async check(): Promise<Result<RefinementCheckView, string>> {
+    const id = `CHECK-${this.now().replaceAll(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`
+    const directory = join(this.baseDirectory, ".spec", "refinement", "checks", id)
+    await mkdir(directory, { recursive: true })
+    const [subject, subjectError] = await new SubjectPreparer(directory).prepare(this.baseDirectory)
+    if (subjectError !== null || subject === null) {
+      return fail(subjectError ?? "check subject preparation failed")
+    }
+    const [workspace, workspaceError] = await this.workspaceFactory.create(directory)
+    if (workspaceError !== null || workspace === null) {
+      await rm(subject.root, { recursive: true, force: true })
+      return fail(workspaceError ?? "check workspace failed")
+    }
+    const gate = await this.gateRunner.run({
+      workspace,
+      subjectRoot: subject.root,
+      evaluationDirectory: directory,
+    })
+    if (gate[1] !== null || gate[0] === null) {
+      await workspace.close()
+      await rm(subject.root, { recursive: true, force: true })
+      return fail(gate[1] ?? "gate check failed")
+    }
+    const gatePath = join(directory, "gate.json")
+    const written = await this.runState.writeJson(gatePath, gate[0])
+    if (written[1] !== null) {
+      await workspace.close()
+      await rm(subject.root, { recursive: true, force: true })
+      return fail(written[1] ?? "gate check was not written")
+    }
+    const reportPath = join(directory, "report.md")
+    const report = [
+      "# Refinement gate check",
+      "",
+      `Check: ${id}`,
+      `Status: ${gate[0].passed ? "passed" : "failed"}`,
+      `Deterministic: ${gate[0].deterministic ? "yes" : "no"}`,
+      ...(gate[0].determinism === null || gate[0].determinism === undefined
+        ? []
+        : [
+            `First hash: ${gate[0].determinism.firstHash}`,
+            `Second hash: ${gate[0].determinism.secondHash}`,
+            ...(gate[0].determinism.diffPath === undefined
+              ? []
+              : [`Determinism diff: ${gate[0].determinism.diffPath}`]),
+          ]),
+      "",
+      "## Failures",
+      "",
+      ...(gate[0].failures.length === 0
+        ? ["- none"]
+        : gate[0].failures.map((value) => `- ${value}`)),
+      "",
+      "## Commands",
+      "",
+      ...gate[0].commands.map(
+        (command) => `- ${command.name}: exit ${command.exitCode} (${command.command.join(" ")})`,
+      ),
+      "",
+    ].join("\n")
+    const reportWritten = await attemptAsync(() => Bun.write(reportPath, report))
+    if (reportWritten[1] !== null || reportWritten[0] === 0) {
+      await workspace.close()
+      await rm(subject.root, { recursive: true, force: true })
+      return fail(reportWritten[1] ?? "gate check report was not written")
+    }
+    await workspace.close()
+    await rm(subject.root, { recursive: true, force: true })
+
+    return ok({
+      check_id: id,
+      directory,
+      report_path: reportPath,
+      passed: gate[0].passed,
+      deterministic: gate[0].deterministic,
+      determinism: gate[0].determinism ?? null,
+      failures: gate[0].failures,
+      commands: gate[0].commands,
+      changed_paths: gate[0].changedPaths,
+    })
   }
 
   doctor(): Promise<Result<RefinementDoctorView, string>> {
@@ -366,7 +432,7 @@ export class RefinementService {
   }
 
   async packet(runId: string): Promise<Result<PacketView, string>> {
-    const run = this.require(runId, ["blind", "judge"])
+    const run = this.require(runId, ["blind", "judge", "verify-blind", "verify-judge"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "packet is unavailable")
     if (run[0].packet === null) return fail("packet is unavailable")
 
@@ -378,7 +444,7 @@ export class RefinementService {
     payload: unknown,
     usage?: RefinementUsage | null,
   ): Promise<Result<RefinementStatusView, string>> {
-    const run = this.require(runId, ["blind"])
+    const run = this.require(runId, ["blind", "verify-blind"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "blind recording failed")
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
@@ -386,17 +452,17 @@ export class RefinementService {
     const validated = this.validation.validateBlind(parsed[0])
     if (validated[1] !== null || validated[0] === null)
       return fail(validated[1] ?? "blind schema invalid")
-    const directory = join(this.iterationDirectory(run[0]), "blind")
-    const path = join(directory, "analysis.json")
-    const written = await this.writeJson(path, validated[0])
+    const path = join(this.runState.evaluationDirectory(run[0]), "blind", "analysis.json")
+    const written = await this.runState.writeJson(path, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "blind was not written")
     run[0].blindPath = path
     this.recordUsage(run[0], "blind", usage)
-    run[0].phase = "judge"
-    run[0].message = "blind analysis recorded"
+    run[0].phase = run[0].revision === 0 ? "judge" : "verify-judge"
+    run[0].message =
+      run[0].phase === "judge" ? "baseline blind analysis recorded" : "candidate blind recorded"
     run[0].phaseStartedAt = this.now()
 
-    return this.persist(run[0])
+    return this.runState.persist(run[0])
   }
 
   async recordJudgment(
@@ -404,7 +470,7 @@ export class RefinementService {
     payload: unknown,
     usage?: RefinementUsage | null,
   ): Promise<Result<RefinementStatusView, string>> {
-    const run = this.require(runId, ["judge"])
+    const run = this.require(runId, ["judge", "verify-judge"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "judgment recording failed")
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
@@ -415,88 +481,103 @@ export class RefinementService {
     }
     if (run[0].blindPath === null || run[0].packet === null)
       return fail("blind analysis is missing")
-    const judgmentPath = join(this.iterationDirectory(run[0]), "judge", "judgment.json")
-    const written = await this.writeJson(judgmentPath, validated[0])
+    const judgmentPath = join(this.runState.evaluationDirectory(run[0]), "judge", "judgment.json")
+    const written = await this.runState.writeJson(judgmentPath, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "judgment was not written")
-    const scorecard = RefinementPolicy.scorecard(validated[0], run[0].iteration)
-    const record: IterationRecord = {
-      iteration: run[0].iteration,
+    const scorecard = RefinementPolicy.scorecard(validated[0], run[0].revision)
+    this.recordUsage(run[0], "judge", usage)
+    const verification = run[0].revision > 0
+    const record: EvaluationRecord = {
+      revision: run[0].revision,
+      attempt: run[0].attempt,
+      kind: verification ? "verification" : "baseline",
       packet: run[0].packet,
       judgment: validated[0],
       scorecard,
-      usage: {},
-      determinism: null,
+      usage: { ...run[0].usage },
       blindFile: run[0].blindPath,
       judgmentFile: judgmentPath,
-      planFile: null,
-      revisionFile: null,
-      gateReport: null,
-      checkpoint: null,
-      reverted: false,
+      planFile: verification ? run[0].planFile : null,
+      revisionFile: verification ? run[0].revisionFile : null,
+      candidatePatchFile: verification ? run[0].candidatePatchFile : null,
+      gateFile: verification ? run[0].gateFile : null,
+      gateReport: verification ? run[0].gateReport : null,
+      accepted: false,
+      rejection: null,
     }
-    run[0].records.push(record)
-    this.recordUsage(run[0], "judge", usage)
+    run[0].evaluations.push(record)
     run[0].judgment = validated[0]
-    const previous = run[0].previousScorecard
-    const previousRecord = run[0].records.at(-2)
-    if (previous !== null && !RefinementPolicy.improved(previous, scorecard)) {
-      run[0].stagnation++
-    } else {
-      run[0].stagnation = 0
-    }
-    run[0].previousScorecard = scorecard
-    if (RefinementPolicy.actionable(validated[0]).length === 0) {
-      run[0].phase = "passed"
-      run[0].message =
-        validated[0].verdict === "pass"
-          ? "judge passed the representation"
-          : "no actionable defects"
-      return this.persist(run[0])
-    }
-    if (previous !== null && RefinementPolicy.regressed(previous, scorecard)) {
-      if (previousRecord?.checkpoint !== null && previousRecord?.checkpoint !== undefined) {
-        const reverted = await run[0].workspace.revert(previousRecord.checkpoint)
-        if (reverted[1] !== null) return fail(reverted[1] ?? "semantic rollback failed")
-        previousRecord.reverted = true
-        run[0].checkpoint = previousRecord.checkpoint
-      }
-      run[0].phase = "stopped"
-      run[0].message = `semantic regression: severity ${RefinementPolicy.severity(previous)} -> ${RefinementPolicy.severity(scorecard)}; previous revision reverted`
-      return this.persist(run[0])
-    }
-    if (previous !== null && RefinementPolicy.repeatedBlockers(previous, scorecard)) {
-      run[0].phase = "stopped"
-      run[0].message = "blockers persisted across iterations"
-      return this.persist(run[0])
-    }
-    if (run[0].iteration >= run[0].iterations) {
-      run[0].phase = "exhausted"
-      run[0].message = "iteration budget exhausted at final judgment"
-      return this.persist(run[0])
-    }
-    if (run[0].stagnation >= 2) {
-      run[0].phase = "stopped"
-      run[0].message = "score did not improve for two iterations"
-      return this.persist(run[0])
-    }
-    const checkpoint = await run[0].workspace.checkpoint(
-      `iteration-${RefinementPolicy.number(run[0].iteration)}`,
-      this.iterationDirectory(run[0]),
-    )
-    if (checkpoint[1] !== null || checkpoint[0] === null) {
-      return fail(checkpoint[1] ?? "checkpoint failed")
-    }
-    record.checkpoint = checkpoint[0]
-    run[0].checkpoint = checkpoint[0]
-    run[0].phase = "refiner"
-    run[0].message = "judgment needs refinement"
     run[0].phaseStartedAt = this.now()
 
-    return this.persist(run[0])
+    if (!verification) {
+      record.accepted = true
+      run[0].acceptedRevision = 0
+      run[0].acceptedScorecard = scorecard
+      if (RefinementPolicy.actionable(validated[0]).length === 0) {
+        run[0].phase = "passed"
+        run[0].message =
+          validated[0].verdict === "pass"
+            ? "baseline passed the representation"
+            : "baseline has no actionable defects"
+        return this.runState.persist(run[0])
+      }
+      run[0].revision = 1
+      run[0].attempt = 1
+      run[0].usage = {}
+      run[0].phase = "refiner"
+      run[0].message = "baseline needs refinement"
+      return this.runState.persist(run[0])
+    }
+
+    const previous = run[0].acceptedScorecard
+    if (previous === null) return fail("accepted score is missing")
+    if (RefinementPolicy.repeatedBlockers(previous, scorecard)) {
+      record.rejection = "blockers persisted from the accepted representation"
+      await this.discardCandidate(run[0])
+      run[0].phase = "stopped"
+      run[0].message = record.rejection
+      return this.runState.persist(run[0])
+    }
+    if (RefinementPolicy.regressed(previous, scorecard)) {
+      return this.rejectCandidate(run[0], record, "candidate regressed the accepted representation")
+    }
+    if (!RefinementPolicy.improved(previous, scorecard)) {
+      return this.rejectCandidate(
+        run[0],
+        record,
+        "candidate did not improve the accepted representation",
+      )
+    }
+    const promoted = await this.promoteCandidate(run[0], scorecard)
+    if (promoted[1] !== null) return fail(promoted[1] ?? "candidate promotion failed")
+    record.accepted = true
+    if (RefinementPolicy.actionable(validated[0]).length === 0) {
+      run[0].phase = "passed"
+      run[0].message = "candidate passed the representation"
+      return this.runState.persist(run[0])
+    }
+    if (run[0].revision >= run[0].maxRevisions) {
+      run[0].phase = "exhausted"
+      run[0].message = "revision budget exhausted after an accepted improvement"
+      return this.runState.persist(run[0])
+    }
+    run[0].revision++
+    run[0].attempt = 1
+    run[0].verificationRetries = 0
+    run[0].expectedDelta = []
+    run[0].usage = {}
+    run[0].gateFile = null
+    run[0].planFile = null
+    run[0].revisionFile = null
+    run[0].candidatePatchFile = null
+    run[0].gateReport = null
+    run[0].phase = "refiner"
+    run[0].message = "candidate accepted; planning the next revision"
+    return this.runState.persist(run[0])
   }
 
   sourceList(runId: string, query = ""): Result<SourceListView, string> {
-    const run = this.require(runId, ["judge"])
+    const run = this.require(runId, ["judge", "verify-judge"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "source is unavailable")
     return ok(run[0].source.list(query))
   }
@@ -507,36 +588,26 @@ export class RefinementService {
     startLine = 1,
     endLine?: number,
   ): Promise<Result<SourceReadView, string>> {
-    const run = this.require(runId, ["judge"])
+    const run = this.require(runId, ["judge", "verify-judge"])
     if (run[1] !== null || run[0] === null)
       return Promise.resolve(fail(run[1] ?? "source is unavailable"))
     return run[0].source.read(path, startLine, endLine)
   }
 
   sourceSearch(runId: string, query: string): Promise<Result<SourceSearchView, string>> {
-    const run = this.require(runId, ["judge"])
+    const run = this.require(runId, ["judge", "verify-judge"])
     if (run[1] !== null || run[0] === null)
       return Promise.resolve(fail(run[1] ?? "source is unavailable"))
     return run[0].source.search(query)
   }
 
   async artifact(runId: string, kind: ArtifactKind): Promise<Result<ArtifactView, string>> {
-    const run = this.require(runId, ["judge", "refiner", "reviser", "gated"])
+    const run = this.require(runId, ["judge", "verify-judge", "refiner", "reviser", "gated"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "artifact is unavailable")
-    if (run[0].phase === "judge" && kind !== "blind") {
+    if ((run[0].phase === "judge" || run[0].phase === "verify-judge") && kind !== "blind") {
       return fail("judge may read only the blind artifact")
     }
-    if (kind === "blind") {
-      if (run[0].blindPath === null) return fail("blind artifact is unavailable")
-      const blindPath = run[0].blindPath
-      const [text, readError] = await attemptAsync(() => Bun.file(blindPath).text())
-      if (readError !== null || text === null)
-        return fail(readError ?? "blind artifact is unavailable")
-      return ok({ kind, text })
-    }
-    const record = run[0].records.at(-1)
-    if (record === undefined) return fail("artifact is unavailable")
-    const path = this.artifactPath(record, kind)
+    const path = this.runState.artifactPath(run[0], kind)
     if (path === null) return fail(`${kind} artifact is unavailable`)
     const [text, readError] = await attemptAsync(() => Bun.file(path).text())
     if (readError !== null || text === null)
@@ -554,17 +625,21 @@ export class RefinementService {
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
       return fail(parsed[1] ?? "plan payload is invalid")
-    const validated = this.validation.validatePlan(parsed[0])
+    const validated = this.validation.validatePlan(parsed[0], {
+      judgment: run[0].judgment,
+      allowGate: run[0].gateReport !== null && !run[0].gateReport.passed,
+    })
     if (validated[1] !== null || validated[0] === null)
       return fail(validated[1] ?? "plan schema invalid")
-    const path = join(this.iterationDirectory(run[0]), "refine", "plan.json")
-    const written = await this.writeJson(path, validated[0])
+    run[0].expectedDelta = [...new Set(validated[0].issues.flatMap((item) => item.expected_delta))]
+    const path = join(this.runState.evaluationDirectory(run[0]), "refine", "plan.json")
+    const written = await this.runState.writeJson(path, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "plan was not written")
-    const record = run[0].records.at(-1)
-    if (record === undefined) return fail("iteration record is missing")
-    record.planFile = path
     this.recordUsage(run[0], "refiner", usage)
-    run[0].plan = validated[0]
+    run[0].planFile = path
+    run[0].revisionFile = null
+    run[0].candidatePatchFile = null
+    run[0].gateReport = null
     const outOfScope = new Set(validated[0].out_of_scope.map((item) => item.judgment_id))
     const blockers = (run[0].judgment?.issues ?? []).filter(
       (issue) => issue.severity === "blocker" && outOfScope.has(issue.id),
@@ -572,16 +647,31 @@ export class RefinementService {
     if (blockers.length > 0) {
       run[0].phase = "stopped"
       run[0].message = `blockers require out-of-scope changes: ${blockers.map((issue) => issue.id).join(", ")}`
-    } else if (validated[0].issues.length === 0) {
+      return this.runState.persist(run[0])
+    }
+    if (validated[0].issues.length === 0) {
       run[0].phase = "stopped"
       run[0].message = "refiner found no in-scope analyzer change"
-    } else {
-      run[0].phase = "reviser"
-      run[0].message = "plan recorded"
-      run[0].phaseStartedAt = this.now()
+      return this.runState.persist(run[0])
     }
+    const candidate = await run[0].workspace.createCandidate(
+      `revision-${RefinementPolicy.number(run[0].revision)}`,
+    )
+    if (candidate[1] !== null || candidate[0] === null) {
+      return fail(candidate[1] ?? "candidate workspace failed")
+    }
+    const editor = await WorktreeEditor.create(candidate[0])
+    if (editor[1] !== null || editor[0] === null) {
+      await run[0].workspace.discard(candidate[0])
+      return fail(editor[1] ?? "candidate editor failed")
+    }
+    run[0].candidate = candidate[0]
+    run[0].worktreeEditor = editor[0]
+    run[0].phase = "reviser"
+    run[0].message = "plan recorded"
+    run[0].phaseStartedAt = this.now()
 
-    return this.persist(run[0])
+    return this.runState.persist(run[0])
   }
 
   readWorktree(
@@ -591,16 +681,16 @@ export class RefinementService {
     endLine?: number,
   ): Promise<Result<WorktreeReadView, string>> {
     const run = this.require(runId, ["reviser"])
-    if (run[1] !== null || run[0] === null)
+    if (run[1] !== null || run[0] === null || run[0].worktreeEditor === null)
       return Promise.resolve(fail(run[1] ?? "worktree is unavailable"))
-    return run[0].worktree.read(path, startLine, endLine)
+    return run[0].worktreeEditor.read(path, startLine, endLine)
   }
 
   writeWorktree(runId: string, path: string, content: string): Promise<Result<true, string>> {
     const run = this.require(runId, ["reviser"])
-    if (run[1] !== null || run[0] === null)
+    if (run[1] !== null || run[0] === null || run[0].worktreeEditor === null)
       return Promise.resolve(fail(run[1] ?? "worktree is unavailable"))
-    return run[0].worktree.write(path, content)
+    return run[0].worktreeEditor.write(path, content)
   }
 
   editWorktree(
@@ -610,16 +700,16 @@ export class RefinementService {
     newText: string,
   ): Promise<Result<true, string>> {
     const run = this.require(runId, ["reviser"])
-    if (run[1] !== null || run[0] === null)
+    if (run[1] !== null || run[0] === null || run[0].worktreeEditor === null)
       return Promise.resolve(fail(run[1] ?? "worktree is unavailable"))
-    return run[0].worktree.edit(path, oldText, newText)
+    return run[0].worktreeEditor.edit(path, oldText, newText)
   }
 
   bashWorktree(runId: string, command: string[]): Promise<Result<WorktreeCommandView, string>> {
     const run = this.require(runId, ["reviser"])
-    if (run[1] !== null || run[0] === null)
+    if (run[1] !== null || run[0] === null || run[0].worktreeEditor === null)
       return Promise.resolve(fail(run[1] ?? "worktree is unavailable"))
-    return run[0].worktree.bash(command)
+    return run[0].worktreeEditor.bash(command)
   }
 
   async recordRevision(
@@ -629,110 +719,110 @@ export class RefinementService {
   ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["reviser"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "revision recording failed")
-    if (run[0].determinism === null || !run[0].determinism.deterministic) {
-      return fail("determinism check must pass before recording a revision")
-    }
+    if (run[0].candidate === null) return fail("candidate workspace is missing")
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
       return fail(parsed[1] ?? "revision payload is invalid")
     const validated = this.validation.validateRevision(parsed[0])
-    if (validated[1] !== null || validated[0] === null) {
+    if (validated[1] !== null || validated[0] === null)
       return fail(validated[1] ?? "revision schema invalid")
+    const committed = await run[0].candidate.commit(
+      `refinement revision ${RefinementPolicy.number(run[0].revision)}`,
+    )
+    if (committed[1] !== null || committed[0] === null) {
+      return fail(committed[1] ?? "candidate commit failed")
     }
-    const path = join(this.iterationDirectory(run[0]), "revise", "result.json")
-    const written = await this.writeJson(path, validated[0])
+    const path = join(this.runState.evaluationDirectory(run[0]), "revise", "result.json")
+    const written = await this.runState.writeJson(path, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "revision was not written")
-    const record = run[0].records.at(-1)
-    if (record === undefined) return fail("iteration record is missing")
-    record.revisionFile = path
-    record.determinism = run[0].determinism
+    const diff = await run[0].candidate.diff()
+    if (diff[1] !== null || diff[0] === null) return fail(diff[1] ?? "candidate patch failed")
+    const patchPath = join(this.runState.evaluationDirectory(run[0]), "candidate.patch")
+    const patchWritten = await attemptAsync(() => Bun.write(patchPath, diff[0]))
+    if (patchWritten[1] !== null || patchWritten[0] === 0) {
+      return fail(patchWritten[1] ?? "candidate patch was not written")
+    }
+    run[0].revisionFile = path
+    run[0].candidatePatchFile = patchPath
     this.recordUsage(run[0], "reviser", usage)
     run[0].phase = "gated"
     run[0].message = "revision recorded"
     run[0].phaseStartedAt = this.now()
 
-    return this.persist(run[0])
-  }
-
-  async determinism(runId: string): Promise<Result<DeterminismView, string>> {
-    const run = this.require(runId, ["reviser"])
-    if (run[1] !== null || run[0] === null) return fail(run[1] ?? "determinism check failed")
-    const checked = await this.determinismRunner(run[0].workspace.path, run[0].subject.root)
-    if (checked[1] !== null || checked[0] === null) {
-      return fail(checked[1] ?? "determinism check failed")
-    }
-    run[0].determinism = checked[0]
-    if (!checked[0].deterministic) {
-      return fail(
-        `generated spec is not deterministic: ${checked[0].firstHash} != ${checked[0].secondHash}`,
-      )
-    }
-    const record = run[0].records.at(-1)
-    if (record !== undefined) record.determinism = checked[0]
-
-    return checked
+    return this.runState.persist(run[0])
   }
 
   async gate(runId: string): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["gated"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "gate failed")
+    if (run[0].candidate === null) return fail("candidate workspace is missing")
     const result = await this.gateRunner.run({
-      workspace: run[0].workspace,
+      workspace: run[0].candidate,
       subjectRoot: run[0].subject.root,
-      iterationDirectory: this.iterationDirectory(run[0]),
+      evaluationDirectory: this.runState.evaluationDirectory(run[0]),
     })
     if (result[1] !== null || result[0] === null) return fail(result[1] ?? "gate failed")
-    const record = run[0].records.at(-1)
-    if (record === undefined) return fail("iteration record is missing")
-    record.gateReport = result[0]
-    const written = await this.writeJson(
-      join(this.iterationDirectory(run[0]), "gate.json"),
-      result[0],
-    )
+    run[0].gateReport = result[0]
+    const gatePath = join(this.runState.evaluationDirectory(run[0]), "gate.json")
+    const written = await this.runState.writeJson(gatePath, result[0])
     if (written[1] !== null) return fail(written[1] ?? "gate report was not written")
+    run[0].gateFile = gatePath
     this.recordUsage(run[0], "gate", null)
     if (!result[0].passed) {
-      if (run[0].checkpoint !== null) {
-        const reverted = await run[0].workspace.revert(run[0].checkpoint)
-        if (reverted[1] !== null) return fail(reverted[1])
-        record.reverted = true
-      }
+      await this.discardCandidate(run[0])
       run[0].gateFailures++
-      run[0].phase = run[0].gateFailures >= 2 ? "failed" : "refiner"
+      if (run[0].gateFailures > run[0].maxGateRetries) {
+        run[0].phase = "failed"
+        run[0].message = `gate failure: ${result[0].failures.join("; ")}`
+        run[0].phaseStartedAt = this.now()
+        return this.runState.persist(run[0])
+      }
+      run[0].attempt++
+      run[0].usage = {}
+      run[0].phase = "refiner"
       run[0].message = `gate failure: ${result[0].failures.join("; ")}`
       run[0].phaseStartedAt = this.now()
-      return this.persist(run[0])
+      return this.runState.persist(run[0])
     }
     run[0].gateFailures = 0
-    run[0].phase = "advanced"
-    run[0].message = "gates passed"
-
-    return this.persist(run[0])
-  }
-
-  async advance(runId: string): Promise<Result<RefinementStatusView, string>> {
-    const run = this.require(runId, ["advanced"])
-    if (run[1] !== null || run[0] === null) return fail(run[1] ?? "advance failed")
-    if (run[0].iteration >= run[0].iterations) {
-      run[0].phase = "exhausted"
-      run[0].message = "iteration budget exhausted"
-      return this.persist(run[0])
+    const packet = await this.buildPacket(run[0])
+    if (packet[1] !== null) {
+      run[0].phase = "failed"
+      run[0].message = packet[1] ?? "candidate packet failed"
+      return this.runState.persist(run[0])
     }
-    const analysis = await run[0].analyzer.analyze(run[0].subject.root)
-    if (analysis[1] !== null) return fail(analysis[1])
-    const source = await SourceBrowser.create(run[0].subject.root, run[0].sourceCache)
-    if (source[1] !== null || source[0] === null) return fail(source[1] ?? "source browser failed")
-    run[0].source = source[0]
-    const packet = await this.buildPacket(run[0], run[0].iteration + 1)
-    if (packet[1] !== null) return fail(packet[1] ?? "packet failed")
+    const candidatePacket = packet[0]
+    const delta = await PacketDeltaBuilder.read(candidatePacket.directory)
+    if (delta[1] !== null || delta[0] === null) {
+      run[0].phase = "failed"
+      run[0].message = delta[1] ?? "candidate delta failed"
+      return this.runState.persist(run[0])
+    }
+    const changed = delta[0].changed_sections
+    const expected = run[0].expectedDelta
+    const reason = this.deltaRejection(changed, expected)
+    if (reason !== null) {
+      run[0].rejections.push({
+        revision: run[0].revision,
+        attempt: run[0].attempt,
+        reason,
+        planFile: run[0].planFile,
+        candidatePatchFile: run[0].candidatePatchFile,
+        gateFile: run[0].gateFile,
+        deltaFile: join(candidatePacket.directory, "delta.json"),
+        expectedDelta: expected,
+        changedSections: changed,
+      })
+      return this.retryOrStopCandidate(run[0], reason)
+    }
+    run[0].message = "candidate gates passed"
 
-    return this.persist(run[0])
+    return this.runState.persist(run[0])
   }
 
   async dispose(): Promise<void> {
     for (const run of this.active.values()) {
       if (!run.finalized) await this.finish(run.id, false)
-      await run.workspace.close()
       await rm(run.subject.root, { recursive: true, force: true })
     }
     this.active.clear()
@@ -744,29 +834,101 @@ export class RefinementService {
     if (run.finalized || run.phase === "finished") {
       return fail(`refinement run is already finished: ${runId}`)
     }
+    await this.discardCandidate(run)
     const finalized = await this.finalizeRun(run, keepWorktree)
     if (finalized[1] !== null) return fail(finalized[1] ?? "finish failed")
     run.finalized = true
     run.phase = "finished"
     run.message = "finished for human review"
+    run.phaseStartedAt = this.now()
 
-    return this.persist(run)
+    return this.runState.persist(run)
+  }
+
+  private async discardCandidate(run: ActiveRun): Promise<void> {
+    if (run.candidate === null) return
+    await run.workspace.discard(run.candidate)
+    run.candidate = null
+    run.worktreeEditor = null
+  }
+
+  private deltaRejection(
+    changed: PacketDeltaSectionName[],
+    expected: PacketDeltaSectionName[],
+  ): string | null {
+    if (changed.length === 0) return "candidate produced no generated-output change"
+    if (expected.length === 0) return null
+    if (expected.some((section) => changed.includes(section))) return null
+
+    return `candidate changed ${changed.join(", ")} but planned ${expected.join(", ")}`
+  }
+
+  private async rejectCandidate(
+    run: ActiveRun,
+    record: EvaluationRecord,
+    reason: string,
+  ): Promise<Result<RefinementStatusView, string>> {
+    record.rejection = reason
+
+    return this.retryOrStopCandidate(run, reason)
+  }
+
+  private async retryOrStopCandidate(
+    run: ActiveRun,
+    reason: string,
+  ): Promise<Result<RefinementStatusView, string>> {
+    await this.discardCandidate(run)
+    if (run.verificationRetries >= run.maxVerificationRetries) {
+      run.phase = "stopped"
+      run.message = `${reason}; verification retries exhausted`
+      run.phaseStartedAt = this.now()
+      return this.runState.persist(run)
+    }
+    run.verificationRetries++
+    run.attempt++
+    run.usage = {}
+    run.phase = "refiner"
+    run.message = `${reason}; verification retry ${run.verificationRetries}/${run.maxVerificationRetries}`
+    run.phaseStartedAt = this.now()
+
+    return this.runState.persist(run)
+  }
+
+  private async promoteCandidate(
+    run: ActiveRun,
+    scorecard: Scorecard,
+  ): Promise<Result<true, string>> {
+    if (run.candidate === null || run.candidate.headCommit === null) {
+      return fail("candidate is not committed")
+    }
+    const promoted = await run.workspace.promote(run.candidate)
+    if (promoted[1] !== null) return promoted
+    run.acceptedRevision = run.revision
+    run.acceptedScorecard = scorecard
+    run.acceptedPacket = run.packet
+    run.candidate = null
+    run.worktreeEditor = null
+
+    return ok(true)
   }
 
   private async finalizeRun(run: ActiveRun, keepWorktree: boolean): Promise<Result<void, string>> {
-    const diff = await run.workspace.diff()
+    const diff = await run.workspace.acceptedDiff()
+    if (diff[1] !== null || diff[0] === null) {
+      return fail(diff[1] ?? "accepted diff failed")
+    }
     const diffPath = join(run.directory, "final.patch")
-    const diffWritten = await attemptAsync(() =>
-      Bun.write(diffPath, diff[1] === null && diff[0] !== null ? diff[0] : ""),
-    )
+    const diffWritten = await attemptAsync(() => Bun.write(diffPath, diff[0]))
     if (diffWritten[1] !== null) return fail(diffWritten[1] ?? "diff was not written")
     run.diffPath = diffPath
     const report: RefinementReport = {
       runId: run.id,
       phase: run.phase,
       message: run.message,
-      manifest: this.manifest(run),
-      iterations: run.records,
+      manifest: this.runState.manifest(run),
+      evaluations: run.evaluations,
+      rejections: run.rejections,
+      acceptedRevision: run.acceptedRevision,
       reportPath: "",
       diffPath,
       worktreePath: run.workspace.path,
@@ -776,7 +938,7 @@ export class RefinementService {
       return fail(written[1] ?? "report was not written")
     }
     run.reportPath = written[0]
-    await this.writeManifest(run)
+    await this.runState.writeManifest(run)
     if (!keepWorktree) await run.workspace.close()
     await rm(run.subject.root, { recursive: true, force: true })
 
@@ -852,7 +1014,7 @@ export class RefinementService {
       return ok({
         id: run.id,
         directory: run.directory,
-        state: this.persisted(run),
+        state: this.runState.persisted(run),
         finalized: run.finalized,
         subjectSource: run.subject.source,
       })
@@ -896,117 +1058,30 @@ export class RefinementService {
       cost: usage?.cost ?? 0,
       duration_ms: duration,
     }
-    const record = run.records.at(-1)
-    if (record !== undefined) record.usage = { ...run.usage }
   }
 
-  private async persist(run: ActiveRun): Promise<Result<RefinementStatusView, string>> {
-    run.updatedAt = this.now()
-    const written = await this.catalog.write(this.persisted(run))
-    if (written[1] !== null) return fail(written[1])
-
-    return ok(this.view(run))
-  }
-
-  private persisted(run: ActiveRun): PersistedRefinementState {
-    const view = this.view(run)
-    const record = run.records.at(-1)
-
-    return {
-      version: 1,
-      run_id: view.run_id,
-      phase: view.phase,
-      iteration: view.iteration,
-      iterations: view.iterations,
-      subject_name: view.subject_name,
-      subject_commit: view.subject_commit,
-      tool_base_commit: view.tool_base_commit,
-      actionable: view.actionable,
-      blockers: view.blockers,
-      majors: view.majors,
-      minors: view.minors,
-      criteria: view.criteria,
-      gate_failures: view.gate_failures,
-      worktree: view.worktree,
-      report_path: view.report_path,
-      diff_path: view.diff_path,
-      started_at: run.startedAt,
-      updated_at: run.updatedAt,
-      message: run.message,
-      latest_artifacts: {
-        blind: record?.blindFile ?? run.blindPath,
-        judgment: record?.judgmentFile ?? null,
-        plan: record?.planFile ?? null,
-        revision: record?.revisionFile ?? null,
-      },
-    }
-  }
-
-  private stateView(state: PersistedRefinementState): RefinementStatusView {
-    return {
-      run_id: state.run_id,
-      phase: state.phase,
-      iteration: state.iteration,
-      iterations: state.iterations,
-      subject_name: state.subject_name,
-      subject_commit: state.subject_commit,
-      tool_base_commit: state.tool_base_commit,
-      actionable: state.actionable,
-      blockers: state.blockers,
-      majors: state.majors,
-      minors: state.minors,
-      criteria: state.criteria,
-      gate_failures: state.gate_failures,
-      worktree: state.worktree,
-      report_path: state.report_path,
-      diff_path: state.diff_path,
-      message: state.message,
-      started_at: state.started_at,
-      updated_at: state.updated_at,
-    }
-  }
-
-  private summary(entry: CatalogRun): RefinementRunSummary {
-    return {
-      run_id: entry.id,
-      phase: entry.state.phase,
-      iteration: entry.state.iteration,
-      subject_name: entry.state.subject_name,
-      updated_at: entry.state.updated_at,
-    }
-  }
-
-  private async buildPacket(
-    run: ActiveRun,
-    iteration: number,
-  ): Promise<Result<BlindPacket, string>> {
-    const outputDirectory = join(
-      run.directory,
-      "iterations",
-      RefinementPolicy.number(iteration),
-      "packet",
-    )
+  private async buildPacket(run: ActiveRun): Promise<Result<BlindPacket, string>> {
+    const outputDirectory = join(this.runState.evaluationDirectory(run), "packet")
     await mkdir(outputDirectory, { recursive: true })
+    const candidate = run.candidate
+    const toolRoot = candidate === null ? run.workspace.path : candidate.path
+    const toolCommit =
+      candidate === null ? run.workspace.baseCommit : (candidate.headCommit ?? candidate.baseCommit)
     const packet = await this.packetBuilder.build({
       subjectRoot: run.subject.root,
       subjectName: run.subject.name,
       subjectCommit: run.subject.commit,
-      toolRoot: run.workspace.path,
-      toolCommit: run.workspace.baseCommit,
+      toolRoot,
+      toolCommit,
       outputDirectory,
-      ...(run.packet === null ? {} : { previousDirectory: run.packet.directory }),
+      ...(run.acceptedPacket === null ? {} : { previousDirectory: run.acceptedPacket.directory }),
     })
     if (packet[1] !== null || packet[0] === null) return fail(packet[1] ?? "packet failed")
-    run.iteration = iteration
     run.packet = packet[0]
     run.blindPath = null
     run.judgment = null
-    run.plan = null
-    run.checkpoint = null
-    run.usage = {}
-    run.determinism = null
-    run.phase = "blind"
-    run.message = `iteration ${iteration} packet ready`
+    run.phase = run.revision === 0 ? "blind" : "verify-blind"
+    run.message = `${run.revision === 0 ? "baseline" : "candidate"} packet ready`
     run.phaseStartedAt = this.now()
     return ok(packet[0])
   }
@@ -1018,67 +1093,5 @@ export class RefinementService {
       return fail(`run is in phase ${run.phase}; expected ${phases.join(" or ")}`)
     }
     return ok(run)
-  }
-
-  private iterationDirectory(run: ActiveRun): string {
-    return join(run.directory, "iterations", RefinementPolicy.number(run.iteration))
-  }
-
-  private artifactPath(record: IterationRecord, kind: ArtifactKind): string | null {
-    if (kind === "blind") return record.blindFile
-    if (kind === "judgment") return record.judgmentFile
-    if (kind === "plan") return record.planFile
-    return record.revisionFile
-  }
-
-  private view(run: ActiveRun): RefinementStatusView {
-    const scorecard = run.records.at(-1)?.scorecard
-    return {
-      run_id: run.id,
-      phase: run.phase,
-      iteration: run.iteration,
-      iterations: run.iterations,
-      subject_name: run.subject.name,
-      subject_commit: run.subject.commit,
-      tool_base_commit: run.workspace.baseCommit,
-      actionable: scorecard?.actionable ?? 0,
-      blockers: scorecard?.blockers ?? 0,
-      majors: scorecard?.majors ?? 0,
-      minors: scorecard?.minors ?? 0,
-      criteria: scorecard?.criteria ?? {},
-      gate_failures: run.gateFailures,
-      worktree: run.workspace.path,
-      report_path: run.reportPath,
-      diff_path: run.diffPath,
-      message: run.message,
-      started_at: run.startedAt,
-      updated_at: run.updatedAt,
-    }
-  }
-
-  private manifest(run: ActiveRun): RefinementManifest {
-    return {
-      version: 1,
-      startedAt: run.startedAt,
-      toolRoot: this.baseDirectory,
-      subjectSource: run.subject.source,
-      subjectName: run.subject.name,
-      subjectCommit: run.subject.commit,
-      toolBaseCommit: run.workspace.baseCommit,
-      iterationsRequested: run.iterations,
-    }
-  }
-
-  private async writeManifest(run: ActiveRun): Promise<void> {
-    await this.writeJson(join(run.directory, "manifest.json"), this.manifest(run))
-  }
-
-  private async writeJson(path: string, value: unknown): Promise<Result<true, string>> {
-    await mkdir(dirname(path), { recursive: true })
-    const [written, writeError] = await attemptAsync(() =>
-      Bun.write(path, `${JSON.stringify(value, null, 2)}\n`),
-    )
-    if (writeError !== null || written === 0) return fail(writeError ?? "write failed")
-    return ok(true)
   }
 }

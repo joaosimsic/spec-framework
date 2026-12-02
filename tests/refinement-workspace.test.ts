@@ -12,50 +12,49 @@ async function git(args: string[], cwd: string): Promise<void> {
 }
 
 describe("refinement tool workspace", () => {
-  test("restores a checkpoint after a failed iteration", async () => {
+  test("isolates, promotes, and discards candidate revisions", async () => {
     const root = await mkdtemp(join(tmpdir(), "refinement-workspace-"))
     await git(["init", "--quiet"], root)
-    await git(
-      [
-        "-c",
-        "user.name=test",
-        "-c",
-        "user.email=test@example.invalid",
-        "commit",
-        "--allow-empty",
-        "-m",
-        "base",
-      ],
-      root,
-    )
     await writeFile(join(root, "source.ts"), "const value = 1\n")
     await git(["add", "-A"], root)
     await git(
-      ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "source"],
+      ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "base"],
       root,
     )
     const runDirectory = join(root, ".spec-run")
     const [workspace, workspaceError] = await new GitToolWorkspaceFactory(root).create(runDirectory)
-
     expect(workspaceError).toBeNull()
     if (workspace === null) throw new Error("workspace unavailable")
-    await writeFile(join(workspace.path, "source.ts"), "const value = 2\n")
-    await writeFile(join(workspace.path, "new.ts"), "export const added = true\n")
-    const [checkpoint, checkpointError] = await workspace.checkpoint("iteration-1", runDirectory)
-    expect(checkpointError).toBeNull()
-    if (checkpoint === null) throw new Error("checkpoint unavailable")
-    await writeFile(join(workspace.path, "source.ts"), "const value = 3\n")
-    const [reverted, revertError] = await workspace.revert(checkpoint)
-    expect(revertError).toBeNull()
-    expect(reverted).toBeUndefined()
+
+    const [candidate, candidateError] = await workspace.createCandidate("revision-001")
+    expect(candidateError).toBeNull()
+    if (candidate === null) throw new Error("candidate unavailable")
+    await writeFile(join(candidate.path, "source.ts"), "const value = 2\n")
+    const [committed, commitError] = await candidate.commit("candidate one")
+    expect(commitError).toBeNull()
+    expect(committed).not.toBeNull()
+    const candidateDiff = await candidate.diff()
+    expect(candidateDiff[1]).toBeNull()
+    expect(candidateDiff[0]).toContain("const value = 2")
+    expect(await readFile(join(workspace.path, "source.ts"), "utf8")).toBe("const value = 1\n")
+
+    const [promoted, promoteError] = await workspace.promote(candidate)
+    expect(promoteError).toBeNull()
+    expect(promoted).toBe(true)
     expect(await readFile(join(workspace.path, "source.ts"), "utf8")).toBe("const value = 2\n")
-    expect(await readFile(join(workspace.path, "new.ts"), "utf8")).toBe(
-      "export const added = true\n",
-    )
-    const [changed, changedError] = await workspace.changedPaths()
-    expect(changedError).toBeNull()
-    expect(changed).toContain("source.ts")
-    expect(changed).toContain("new.ts")
+    const accepted = await workspace.acceptedDiff()
+    expect(accepted[1]).toBeNull()
+    expect(accepted[0]).toContain("const value = 2")
+
+    const [discarded, discardError] = await workspace.createCandidate("revision-002")
+    expect(discardError).toBeNull()
+    if (discarded === null) throw new Error("discarded candidate unavailable")
+    await writeFile(join(discarded.path, "source.ts"), "const value = 3\n")
+    await discarded.commit("candidate two")
+    const [removed, removeError] = await workspace.discard(discarded)
+    expect(removeError).toBeNull()
+    expect(removed).toBe(true)
+    expect(await readFile(join(workspace.path, "source.ts"), "utf8")).toBe("const value = 2\n")
     await workspace.close()
   }, 30000)
 

@@ -88,11 +88,16 @@ async function patch(root: string, path: string, before: string, after: string):
 
 function state(runId: string, updatedAt: string): PersistedRefinementState {
   return {
-    version: 1,
+    version: 3,
     run_id: runId,
     phase: "finished",
-    iteration: 1,
-    iterations: 3,
+    revision: 1,
+    max_revisions: 3,
+    attempt: 1,
+    max_gate_retries: 1,
+    verification_retries: 0,
+    max_verification_retries: 1,
+    accepted_revision: 1,
     subject_name: "subject",
     subject_commit: "subject-commit",
     tool_base_commit: "tool-commit",
@@ -100,15 +105,17 @@ function state(runId: string, updatedAt: string): PersistedRefinementState {
     blockers: 0,
     majors: 0,
     minors: 0,
-    criteria: { relationship_fidelity: 4 },
+    criteria: { "component-model": 4 },
     gate_failures: 0,
     worktree: "/tmp/worktree",
     report_path: null,
     diff_path: null,
     started_at: "2026-01-01T00:00:00.000Z",
     updated_at: updatedAt,
+    phase_started_at: updatedAt,
     message: "finished",
-    latest_artifacts: { blind: null, judgment: null, plan: null, revision: null },
+    latest_usage: {},
+    latest_artifacts: { blind: null, judgment: null, plan: null, revision: null, gate: null },
   }
 }
 
@@ -307,6 +314,77 @@ describe("patch applier", () => {
   })
 })
 
+describe("refinement run catalog", () => {
+  test("adds verification retry defaults when reading version 2 state", async () => {
+    const root = await repository()
+    const directory = join(root, ".spec", "refinement", "RUN-v2")
+    await mkdir(directory, { recursive: true })
+    const previous = state("RUN-v2", "2026-01-02T00:00:00.000Z")
+    await writeFile(
+      join(directory, "state.json"),
+      `${JSON.stringify(
+        {
+          ...previous,
+          version: 2,
+          verification_retries: undefined,
+          max_verification_retries: undefined,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    const [run, error] = await new RunCatalog(root).read("RUN-v2")
+
+    expect(error).toBeNull()
+    expect(run?.state.version).toBe(3)
+    expect(run?.state.verification_retries).toBe(0)
+    expect(run?.state.max_verification_retries).toBe(0)
+  })
+
+  test("reads legacy state without resuming it", async () => {
+    const root = await repository()
+    const directory = join(root, ".spec", "refinement", "RUN-legacy")
+    await mkdir(directory, { recursive: true })
+    await writeFile(
+      join(directory, "state.json"),
+      `${JSON.stringify(
+        {
+          version: 1,
+          run_id: "RUN-legacy",
+          phase: "advanced",
+          iteration: 2,
+          iterations: 3,
+          subject_name: "subject",
+          subject_commit: "subject-commit",
+          tool_base_commit: "tool-commit",
+          actionable: 1,
+          blockers: 0,
+          majors: 1,
+          minors: 0,
+          criteria: { "component-model": 2 },
+          gate_failures: 0,
+          worktree: "/tmp/worktree",
+          report_path: null,
+          diff_path: null,
+          started_at: "2026-01-01T00:00:00.000Z",
+          updated_at: "2026-01-02T00:00:00.000Z",
+          message: "legacy",
+          latest_artifacts: { blind: null, judgment: null, plan: null, revision: null, gate: null },
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    const [run, error] = await new RunCatalog(root).read("RUN-legacy")
+    expect(error).toBeNull()
+    expect(run?.state.version).toBe(3)
+    expect(run?.state.phase).toBe("finished")
+    expect(run?.state.revision).toBe(2)
+    expect(run?.state.max_revisions).toBe(3)
+    expect(run?.state.phase_started_at).toBe("2026-01-02T00:00:00.000Z")
+  })
+})
+
 describe("refinement review", () => {
   test("returns the report, scorecard, judgment, and patch summary", async () => {
     const root = await repository()
@@ -327,7 +405,7 @@ describe("refinement review", () => {
           version: 1,
           verdict: "pass",
           summary: "Representation is faithful.",
-          criteria: [{ name: "relationship_fidelity", score: 4, note: "" }],
+          criteria: [{ name: "component-model", score: 4, note: "" }],
           issues: [],
         },
         null,
@@ -343,6 +421,7 @@ describe("refinement review", () => {
         judgment: judgmentPath,
         plan: null,
         revision: null,
+        gate: null,
       },
     }
     const [review, reviewError] = await new RefinementReviewAssembler(new PatchApplier(root)).build(
@@ -350,10 +429,83 @@ describe("refinement review", () => {
     )
     expect(reviewError).toBeNull()
     expect(review?.report).toContain("Refinement report")
-    expect(review?.scorecard).toContain("relationship_fidelity")
+    expect(review?.scorecard).toContain("component-model")
     expect(review?.judgment?.summary).toBe("Representation is faithful.")
     expect(review?.patch?.files).toEqual(["src/architecture/graph.ts"])
     expect(review?.artifacts.patch).toBe(patchPath)
     expect(review?.applied).toBe(false)
+  })
+
+  test("shows rejected candidate patches when there are no accepted changes", async () => {
+    const root = await repository()
+    const runDirectory = join(root, ".spec", "refinement", "RUN-rejected")
+    await mkdir(runDirectory, { recursive: true })
+    const candidatePatch = join(runDirectory, "candidate.patch")
+    const noopPatch = join(runDirectory, "noop.patch")
+    await writeFile(candidatePatch, "diff --git a/src/analysis/value.ts b/src/analysis/value.ts\n")
+    await writeFile(
+      noopPatch,
+      "diff --git a/src/architecture/builder.ts b/src/architecture/builder.ts\n",
+    )
+    await writeFile(
+      join(runDirectory, "scorecard.json"),
+      `${JSON.stringify(
+        {
+          evaluations: [
+            {
+              revision: 1,
+              attempt: 2,
+              accepted: false,
+              candidatePatchFile: candidatePatch,
+              rejection: "candidate regressed the accepted representation",
+            },
+          ],
+          rejections: [
+            {
+              revision: 1,
+              attempt: 1,
+              reason: "candidate produced no generated-output change",
+              candidatePatchFile: noopPatch,
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    const reviewState = {
+      ...state("RUN-rejected", "2026-01-03T00:00:00.000Z"),
+      accepted_revision: 0,
+      diff_path: null,
+      latest_artifacts: {
+        blind: null,
+        judgment: null,
+        plan: null,
+        revision: null,
+        gate: null,
+      },
+    }
+    const [review, reviewError] = await new RefinementReviewAssembler(new PatchApplier(root)).build(
+      { id: "RUN-rejected", directory: runDirectory, state: reviewState },
+    )
+
+    expect(reviewError).toBeNull()
+    expect(review?.accepted_revision).toBe(0)
+    expect(review?.patch).toBeNull()
+    expect(review?.rejected_patches).toEqual([
+      {
+        revision: 1,
+        attempt: 1,
+        path: noopPatch,
+        rejection: "candidate produced no generated-output change",
+      },
+      {
+        revision: 1,
+        attempt: 2,
+        path: candidatePatch,
+        rejection: "candidate regressed the accepted representation",
+      },
+    ])
+    expect(review?.scorecard).toContain("Max verification retries")
   })
 })

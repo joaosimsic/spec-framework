@@ -1,3 +1,6 @@
+import { REFINEMENT_CRITERIA } from "./criteria"
+import { PACKET_DELTA_SECTIONS } from "./packet-delta"
+
 const nonEmptyString = { type: "string", minLength: 1 } as const
 
 const evidenceSchema = {
@@ -17,8 +20,8 @@ const criterionSchema = {
   additionalProperties: false,
   required: ["name", "score", "note"],
   properties: {
-    name: nonEmptyString,
-    score: { type: "number", minimum: 0, maximum: 4 },
+    name: { type: "string", enum: [...REFINEMENT_CRITERIA] },
+    score: { type: "integer", minimum: 0, maximum: 4 },
     note: { type: "string" },
   },
 } as const
@@ -44,7 +47,7 @@ const issueSchema = {
       enum: ["defect", "limitation", "design_tradeoff", "handoff"],
     },
     severity: { type: "string", enum: ["blocker", "major", "minor"] },
-    criterion: nonEmptyString,
+    criterion: { type: "string", enum: [...REFINEMENT_CRITERIA] },
     output_claim: nonEmptyString,
     reality: nonEmptyString,
     evidence: { type: "array", minItems: 1, items: evidenceSchema },
@@ -99,7 +102,12 @@ export const JUDGMENT_SCHEMA = {
     version: { const: 1 },
     verdict: { type: "string", enum: ["pass", "needs_refinement"] },
     summary: nonEmptyString,
-    criteria: { type: "array", minItems: 1, items: criterionSchema },
+    criteria: {
+      type: "array",
+      minItems: REFINEMENT_CRITERIA.length,
+      maxItems: REFINEMENT_CRITERIA.length,
+      items: criterionSchema,
+    },
     issues: { type: "array", maxItems: 50, items: issueSchema },
   },
 } as const
@@ -115,7 +123,15 @@ export const PLAN_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["judgment_id", "root_cause", "change", "tests", "risk"],
+        required: [
+          "judgment_id",
+          "root_cause",
+          "change",
+          "reproduction",
+          "expected_delta",
+          "tests",
+          "risk",
+        ],
         properties: {
           judgment_id: nonEmptyString,
           root_cause: {
@@ -129,6 +145,13 @@ export const PLAN_SCHEMA = {
             },
           },
           change: nonEmptyString,
+          reproduction: nonEmptyString,
+          expected_delta: {
+            type: "array",
+            minItems: 1,
+            uniqueItems: true,
+            items: { type: "string", enum: [...PACKET_DELTA_SECTIONS] },
+          },
           tests: { type: "array", items: nonEmptyString },
           risk: nonEmptyString,
         },

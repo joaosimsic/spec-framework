@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto"
-import { rm } from "node:fs/promises"
+import { mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChildProcess } from "./process"
+
+const MAX_DIFF_LINES = 240
 
 export interface AnalysisRun {
   exitCode: number
@@ -13,6 +15,10 @@ export interface DeterminismResult {
   firstHash: string
   secondHash: string
   deterministic: boolean
+  firstPath?: string
+  secondPath?: string
+  diffPath?: string
+  diff?: string
 }
 
 export class SubjectAnalyzer {
@@ -36,31 +42,77 @@ export class SubjectAnalyzer {
     return ok({ exitCode: result.exitCode, output: result.stdout })
   }
 
-  async hash(subjectRoot: string): Promise<Result<string, string>> {
-    const path = join(subjectRoot, "spec", "generated", "spec.gen.json")
-    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
-    if (readError !== null || text === null) return fail("generated spec is unavailable")
-
-    return ok(createHash("sha256").update(text, "utf8").digest("hex"))
-  }
-
-  async deterministic(subjectRoot: string): Promise<Result<DeterminismResult, string>> {
+  async deterministic(
+    subjectRoot: string,
+    outputDirectory?: string,
+  ): Promise<Result<DeterminismResult, string>> {
     const first = await this.analyze(subjectRoot)
     if (first[1] !== null) return fail(first[1])
-    const firstHash = await this.hash(subjectRoot)
-    if (firstHash[1] !== null || firstHash[0] === null) return fail(firstHash[1] ?? "hash failed")
+    const firstText = await this.generatedSpec(subjectRoot)
+    if (firstText[1] !== null || firstText[0] === null)
+      return fail(firstText[1] ?? "generated spec is unavailable")
+    const firstHash = this.hash(firstText[0])
     await rm(join(subjectRoot, ".spec"), { recursive: true, force: true })
     await rm(join(subjectRoot, "spec"), { recursive: true, force: true })
     const second = await this.analyze(subjectRoot)
     if (second[1] !== null) return fail(second[1])
-    const secondHash = await this.hash(subjectRoot)
-    if (secondHash[1] !== null || secondHash[0] === null)
-      return fail(secondHash[1] ?? "hash failed")
+    const secondText = await this.generatedSpec(subjectRoot)
+    if (secondText[1] !== null || secondText[0] === null)
+      return fail(secondText[1] ?? "generated spec is unavailable")
+    const secondHash = this.hash(secondText[0])
+    const artifacts =
+      outputDirectory === undefined
+        ? {}
+        : await this.determinismArtifacts(outputDirectory, firstText[0], secondText[0])
 
     return ok({
-      firstHash: firstHash[0],
-      secondHash: secondHash[0],
-      deterministic: firstHash[0] === secondHash[0],
+      firstHash,
+      secondHash,
+      deterministic: firstHash === secondHash,
+      ...artifacts,
     })
+  }
+
+  private async generatedSpec(subjectRoot: string): Promise<Result<string, string>> {
+    const path = join(subjectRoot, "spec", "generated", "spec.gen.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) return fail("generated spec is unavailable")
+
+    return ok(text)
+  }
+
+  private hash(text: string): string {
+    return createHash("sha256").update(text, "utf8").digest("hex")
+  }
+
+  private async determinismArtifacts(
+    outputDirectory: string,
+    first: string,
+    second: string,
+  ): Promise<Pick<DeterminismResult, "firstPath" | "secondPath" | "diffPath" | "diff">> {
+    await mkdir(outputDirectory, { recursive: true })
+    const firstPath = join(outputDirectory, "first.json")
+    const secondPath = join(outputDirectory, "second.json")
+    await Bun.write(firstPath, first)
+    await Bun.write(secondPath, second)
+    if (first === second) return { firstPath, secondPath }
+    const diff = await ChildProcess.run(
+      ["git", "diff", "--no-index", "--no-color", "--unified=3", "--", firstPath, secondPath],
+      { cwd: outputDirectory, timeoutMs: 30000 },
+    )
+    if (diff[1] !== null || diff[0] === null) {
+      return { firstPath, secondPath }
+    }
+    const text = diff[0].stdout.trim()
+    if (text === "") return { firstPath, secondPath }
+    const diffPath = join(outputDirectory, "determinism.diff")
+    await Bun.write(diffPath, `${text}\n`)
+
+    return {
+      firstPath,
+      secondPath,
+      diffPath,
+      diff: text.split(/\r?\n/).slice(0, MAX_DIFF_LINES).join("\n"),
+    }
   }
 }

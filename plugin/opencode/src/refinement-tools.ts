@@ -27,18 +27,34 @@ export function refinementTools(
       description:
         "Start an opencode-native refinement run for the current working directory after a baseline preflight.",
       args: {
-        iterations: tool.schema
+        max_revisions: tool.schema
           .number()
           .int()
           .positive()
           .max(20)
           .optional()
-          .describe("Maximum judgment passes; the final pass is judgment-only"),
+          .describe("Maximum isolated candidate revisions; each accepted revision is verified"),
+        max_gate_retries: tool.schema
+          .number()
+          .int()
+          .min(0)
+          .max(5)
+          .optional()
+          .describe("Extra candidate attempts allowed after gate failures"),
+        max_verification_retries: tool.schema
+          .number()
+          .int()
+          .min(0)
+          .max(5)
+          .optional()
+          .describe("Extra candidate attempts allowed after judged candidate rejection"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).start(
           context.directory,
-          args.iterations ?? 3,
+          args.max_revisions ?? 1,
+          args.max_gate_retries ?? 1,
+          args.max_verification_retries ?? 1,
         )
         if (error !== null || view === null) return failure(error)
         return { title: `Refinement ${view.run_id}`, output: formatStatus(view) }
@@ -56,7 +72,7 @@ export function refinementTools(
     }),
 
     spec_refine_status: tool({
-      description: "Show refinement phase, iteration, score, and artifact paths.",
+      description: "Show refinement phase, revision, score, timing, and artifact paths.",
       args: {
         run_id: tool.schema
           .string()
@@ -128,6 +144,17 @@ export function refinementTools(
         const [view, error] = await service(context.directory).cancel(args.run_id)
         if (error !== null || view === null) return failure(error)
         return { title: `Cancelled ${view.run_id}`, output: formatStatus(view) }
+      },
+    }),
+
+    spec_refine_check: tool({
+      description:
+        "Run deterministic gates only for the current repository; no blind, judge, refiner, or reviser.",
+      args: {},
+      async execute(_args, context) {
+        const [view, error] = await service(context.directory).check()
+        if (error !== null || view === null) return failure(error)
+        return { title: "Gate check complete", output: JSON.stringify(view, null, 2) }
       },
     }),
 
@@ -208,7 +235,7 @@ export function refinementTools(
     }),
 
     spec_refine_record_blind: tool({
-      description: "Record the blind analyst JSON and advance to the judge phase.",
+      description: "Record the blind analyst JSON for the current packet and advance to judgment.",
       args: {
         run_id: tool.schema.string(),
         analysis: tool.schema.unknown(),
@@ -244,10 +271,11 @@ export function refinementTools(
     }),
 
     spec_refine_artifact: tool({
-      description: "Read a recorded blind analysis, judgment, plan, or revision.",
+      description:
+        "Read a recorded blind analysis, judgment, plan, revision, gate report, or candidate patch.",
       args: {
         run_id: tool.schema.string(),
-        kind: tool.schema.enum(["blind", "judgment", "plan", "revision"]),
+        kind: tool.schema.enum(["blind", "judgment", "plan", "revision", "gate", "patch"]),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).artifact(
@@ -351,18 +379,8 @@ export function refinementTools(
       },
     }),
 
-    spec_refine_determinism: tool({
-      description: "Run the real double-analysis determinism check before recording a revision.",
-      args: { run_id: tool.schema.string() },
-      async execute(args, context) {
-        const [view, error] = await service(context.directory).determinism(args.run_id)
-        if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
-      },
-    }),
-
     spec_refine_record_revision: tool({
-      description: "Record the reviser result and advance to the gate phase.",
+      description: "Commit the candidate revision, save its patch, and advance to the gate phase.",
       args: {
         run_id: tool.schema.string(),
         revision: tool.schema.unknown(),
@@ -380,22 +398,13 @@ export function refinementTools(
     }),
 
     spec_refine_gate: tool({
-      description: "Run format, lint, typecheck, tests, path guards, and determinism gates.",
+      description:
+        "Run format check, lint, typecheck, tests, path guards, and determinism gates on the candidate.",
       args: { run_id: tool.schema.string() },
       async execute(args, context) {
         const [view, error] = await service(context.directory).gate(args.run_id)
         if (error !== null || view === null) return failure(error)
         return { title: "Gate complete", output: formatStatus(view) }
-      },
-    }),
-
-    spec_refine_advance: tool({
-      description: "Advance to the next iteration and build a fresh blind packet.",
-      args: { run_id: tool.schema.string() },
-      async execute(args, context) {
-        const [view, error] = await service(context.directory).advance(args.run_id)
-        if (error !== null || view === null) return failure(error)
-        return { title: "Iteration advanced", output: formatStatus(view) }
       },
     }),
 
@@ -426,7 +435,7 @@ function formatRuns(runs: RefinementRunSummary[]): string {
   return runs
     .map(
       (run) =>
-        `${run.run_id}  ${run.phase}  iteration ${run.iteration}  ${run.subject_name}  ${run.updated_at}`,
+        `${run.run_id}  ${run.phase}  revision ${run.revision}/${run.max_revisions} attempt ${run.attempt} verification ${run.verification_retries}/${run.max_verification_retries}  ${run.subject_name}  ${run.updated_at}`,
     )
     .join("\n")
 }
@@ -435,6 +444,7 @@ function formatReview(view: RefinementReviewView): string {
   const lines = [
     `Run: ${view.run_id}`,
     `Phase: ${view.phase}`,
+    `Accepted revision: ${view.accepted_revision}`,
     `Applied: ${view.applied ? "yes" : "no"}`,
     "",
     "## Scorecard",
@@ -450,7 +460,18 @@ function formatReview(view: RefinementReviewView): string {
     "## Patch",
     "",
     view.patch === null
-      ? "none"
+      ? [
+          "No accepted changes.",
+          ...(view.rejected_patches.length === 0
+            ? []
+            : [
+                "Rejected candidate patches:",
+                ...view.rejected_patches.map(
+                  (patch) =>
+                    `- revision ${patch.revision} attempt ${patch.attempt}: ${patch.path} (${patch.rejection})`,
+                ),
+              ]),
+        ].join("\n")
       : [
           `${view.patch.files.length} ${view.patch.files.length === 1 ? "file" : "files"}, +${view.patch.additions} -${view.patch.deletions}`,
           ...view.patch.files.map((path) => `- ${path}`),
@@ -470,6 +491,9 @@ function formatReview(view: RefinementReviewView): string {
 }
 
 function formatPatch(view: RefinementPatchView): string {
+  if (view.text.trim() === "") {
+    return "No accepted changes. Use /spec-refine-review to list rejected candidate patches."
+  }
   const summary = [
     `${view.summary.files.length} ${view.summary.files.length === 1 ? "file" : "files"}, +${view.summary.additions} -${view.summary.deletions}`,
     ...view.summary.files.map((path) => `- ${path}`),

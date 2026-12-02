@@ -86,6 +86,10 @@ describe("refinement packet", () => {
     expect(nextError).toBeNull()
     expect(next?.files.some((path) => path.endsWith("delta.json"))).toBe(true)
     if (next === null) throw new Error("next packet unavailable")
+    const delta = JSON.parse(await Bun.file(join(nextOutput, "delta.json")).text()) as {
+      changed_sections: string[]
+    }
+    expect(delta.changed_sections).toEqual([])
     const [nextPresented, nextPresentError] = await PacketPresenter.present(next)
     expect(nextPresentError).toBeNull()
     expect(nextPresented?.output).toContain("## Changes Since Previous Iteration")

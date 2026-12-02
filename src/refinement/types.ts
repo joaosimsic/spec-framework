@@ -1,4 +1,5 @@
 import type { Result } from "../core/result"
+import type { CriterionName } from "./criteria"
 
 export type IssueClassification = "defect" | "limitation" | "design_tradeoff" | "handoff"
 
@@ -6,13 +7,16 @@ export type IssueSeverity = "blocker" | "major" | "minor"
 
 export type JudgmentVerdict = "pass" | "needs_refinement"
 
+export type EvaluationKind = "baseline" | "verification"
+
 export type RefinementPhase =
   | "blind"
   | "judge"
   | "refiner"
   | "reviser"
   | "gated"
-  | "advanced"
+  | "verify-blind"
+  | "verify-judge"
   | "passed"
   | "stopped"
   | "exhausted"
@@ -30,7 +34,7 @@ export interface JudgmentIssue {
   id: string
   classification: IssueClassification
   severity: IssueSeverity
-  criterion: string
+  criterion: CriterionName
   output_claim: string
   reality: string
   evidence: JudgmentEvidence[]
@@ -39,7 +43,7 @@ export interface JudgmentIssue {
 }
 
 export interface CriterionScore {
-  name: string
+  name: CriterionName
   score: number
   note: string
 }
@@ -79,10 +83,33 @@ export interface RefinementRootCause {
   explanation: string
 }
 
+export type PacketDeltaSectionName =
+  "components" | "relations" | "boundaries" | "flows" | "findings" | "unknowns" | "coverage"
+
+export interface PacketDeltaSection {
+  added: string[]
+  removed: string[]
+  changed: string[]
+}
+
+export interface PacketDelta {
+  version: 2
+  components: PacketDeltaSection
+  relations: PacketDeltaSection
+  boundaries: PacketDeltaSection
+  flows: PacketDeltaSection
+  findings: PacketDeltaSection
+  unknowns: PacketDeltaSection
+  coverage: PacketDeltaSection
+  changed_sections: PacketDeltaSectionName[]
+}
+
 export interface RefinementPlanItem {
   judgment_id: string
   root_cause: RefinementRootCause
   change: string
+  reproduction: string
+  expected_delta: PacketDeltaSectionName[]
   tests: string[]
   risk: string
 }
@@ -164,7 +191,7 @@ export interface ArtifactView {
   text: string
 }
 
-export type ArtifactKind = "blind" | "judgment" | "plan" | "revision"
+export type ArtifactKind = "blind" | "judgment" | "plan" | "revision" | "gate" | "patch"
 
 export interface WorktreeReadView {
   path: string
@@ -197,57 +224,79 @@ export interface GateCommandResult {
 export interface GateRequest {
   workspace: ToolWorkspace
   subjectRoot: string
-  iterationDirectory: string
+  evaluationDirectory: string
+}
+
+export interface GateDeterminism {
+  firstHash: string
+  secondHash: string
+  firstPath?: string
+  secondPath?: string
+  diffPath?: string
+  diff?: string
 }
 
 export interface GateReport {
   passed: boolean
   commands: GateCommandResult[]
   deterministic: boolean
+  determinism?: GateDeterminism | null
   changedPaths: string[]
   failures: string[]
+}
+
+export interface RefinementCheckView {
+  check_id: string
+  directory: string
+  report_path: string
+  passed: boolean
+  deterministic: boolean
+  determinism?: GateDeterminism | null
+  failures: string[]
+  commands: GateCommandResult[]
+  changed_paths: string[]
 }
 
 export interface GateRunner {
   run(request: GateRequest): Promise<Result<GateReport, string>>
 }
 
-export interface ToolCheckpoint {
-  path: string
-  label: string
-}
-
 export interface ToolWorkspace {
   readonly path: string
   readonly baseCommit: string
-  checkpoint(label: string, outputDirectory: string): Promise<Result<ToolCheckpoint, string>>
-  revert(checkpoint: ToolCheckpoint): Promise<Result<void, string>>
   diff(): Promise<Result<string, string>>
   changedPaths(): Promise<Result<string[], string>>
   close(): Promise<Result<void, string>>
 }
 
+export interface CandidateWorkspace extends ToolWorkspace {
+  readonly headCommit: string | null
+  commit(label: string): Promise<Result<string, string>>
+}
+
+export interface RunWorkspace extends ToolWorkspace {
+  readonly acceptedCommit: string
+  createCandidate(label: string): Promise<Result<CandidateWorkspace, string>>
+  promote(candidate: CandidateWorkspace): Promise<Result<true, string>>
+  discard(candidate: CandidateWorkspace): Promise<Result<true, string>>
+  acceptedDiff(): Promise<Result<string, string>>
+}
+
 export interface ToolWorkspaceFactory {
-  create(runDirectory: string): Promise<Result<ToolWorkspace, string>>
+  create(runDirectory: string): Promise<Result<RunWorkspace, string>>
 }
 
 export interface Scorecard {
-  iteration: number
+  revision: number
   verdict: JudgmentVerdict
   actionable: number
   blockers: number
   majors: number
   minors: number
-  criteria: Record<string, number>
+  criteria: Record<CriterionName, number>
 }
 
 export type UsageRole = "blind" | "judge" | "refiner" | "reviser" | "gate"
-
-export interface DeterminismView {
-  firstHash: string
-  secondHash: string
-  deterministic: boolean
-}
 
 export interface RefinementUsage {
   input_tokens: number
@@ -259,38 +308,60 @@ export interface RefinementUsage {
   duration_ms: number
 }
 
-export interface IterationRecord {
-  iteration: number
+export interface EvaluationRecord {
+  revision: number
+  attempt: number
+  kind: EvaluationKind
   packet: BlindPacket
   judgment: Judgment
   scorecard: Scorecard
   usage: Partial<Record<UsageRole, RefinementUsage>>
-  determinism: DeterminismView | null
   blindFile: string
   judgmentFile: string
   planFile: string | null
   revisionFile: string | null
+  candidatePatchFile: string | null
+  gateFile: string | null
   gateReport: GateReport | null
-  checkpoint: ToolCheckpoint | null
-  reverted: boolean
+  accepted: boolean
+  rejection: string | null
+}
+
+export interface CandidateRejection {
+  revision: number
+  attempt: number
+  reason: string
+  planFile: string | null
+  candidatePatchFile: string | null
+  gateFile: string | null
+  deltaFile: string | null
+  expectedDelta: PacketDeltaSectionName[]
+  changedSections: PacketDeltaSectionName[]
 }
 
 export interface RefinementManifest {
-  version: 1
+  version: 3
   startedAt: string
   toolRoot: string
   subjectSource: string
   subjectName: string
   subjectCommit: string
   toolBaseCommit: string
-  iterationsRequested: number
+  maxRevisions: number
+  maxGateRetries: number
+  maxVerificationRetries: number
 }
 
 export interface RefinementStatusView {
   run_id: string
   phase: RefinementPhase
-  iteration: number
-  iterations: number
+  revision: number
+  max_revisions: number
+  attempt: number
+  max_gate_retries: number
+  verification_retries: number
+  max_verification_retries: number
+  accepted_revision: number
   subject_name: string
   subject_commit: string
   tool_base_commit: string
@@ -306,6 +377,9 @@ export interface RefinementStatusView {
   message?: string
   started_at?: string
   updated_at?: string
+  phase_started_at?: string
+  phase_elapsed_ms?: number
+  latest_usage?: Partial<Record<UsageRole, RefinementUsage>>
 }
 
 export interface RefinementReport {
@@ -313,7 +387,9 @@ export interface RefinementReport {
   phase: RefinementPhase
   message: string
   manifest: RefinementManifest
-  iterations: IterationRecord[]
+  evaluations: EvaluationRecord[]
+  rejections: CandidateRejection[]
+  acceptedRevision: number
   reportPath: string
   diffPath: string
   worktreePath: string
@@ -336,14 +412,20 @@ export interface RefinementArtifactPaths {
   judgment: string | null
   plan: string | null
   revision: string | null
+  gate: string | null
 }
 
 export interface PersistedRefinementState {
-  version: 1
+  version: 3
   run_id: string
   phase: RefinementPhase
-  iteration: number
-  iterations: number
+  revision: number
+  max_revisions: number
+  attempt: number
+  max_gate_retries: number
+  verification_retries: number
+  max_verification_retries: number
+  accepted_revision: number
   subject_name: string
   subject_commit: string
   tool_base_commit: string
@@ -358,14 +440,21 @@ export interface PersistedRefinementState {
   diff_path: string | null
   started_at: string
   updated_at: string
+  phase_started_at: string
   message: string
+  latest_usage: Partial<Record<UsageRole, RefinementUsage>>
   latest_artifacts: RefinementArtifactPaths
 }
 
 export interface RefinementRunSummary {
   run_id: string
   phase: RefinementPhase
-  iteration: number
+  revision: number
+  max_revisions: number
+  attempt: number
+  max_gate_retries: number
+  verification_retries: number
+  max_verification_retries: number
   subject_name: string
   updated_at: string
 }
@@ -390,6 +479,13 @@ export interface RefinementPatchView {
   summary: RefinementPatchSummary
 }
 
+export interface RefinementRejectedPatch {
+  revision: number
+  attempt: number
+  path: string
+  rejection: string
+}
+
 export interface RefinementReviewView {
   run_id: string
   phase: RefinementPhase
@@ -397,6 +493,8 @@ export interface RefinementReviewView {
   scorecard: string
   judgment: JudgmentSummary | null
   patch: RefinementPatchSummary | null
+  accepted_revision: number
+  rejected_patches: RefinementRejectedPatch[]
   artifacts: RefinementArtifactPaths & {
     report: string | null
     patch: string | null

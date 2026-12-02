@@ -2,6 +2,7 @@ import { sep } from "node:path"
 import { resolve } from "node:path"
 import Ajv from "ajv"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
+import { REFINEMENT_CRITERIA } from "./criteria"
 import { BLIND_ANALYSIS_SCHEMA, JUDGMENT_SCHEMA, PLAN_SCHEMA, REVISION_SCHEMA } from "./schemas"
 import type { BlindAnalysis, Judgment, RefinementPlan, RevisionResult } from "./types"
 
@@ -15,14 +16,27 @@ export class RefinementValidation {
   validateBlind(value: unknown): Result<BlindAnalysis, string> {
     const [, error] = this.check(this.blind, value)
     if (error !== null) return fail(error)
+    const blind = value as BlindAnalysis
+    if (blind.components.length === 0) {
+      return fail("blind analysis is empty: at least one component is required")
+    }
 
-    return ok(value as BlindAnalysis)
+    return ok(blind)
   }
 
   async validateJudgment(value: unknown, subjectRoot: string): Promise<Result<Judgment, string>> {
     const [, error] = this.check(this.judgment, value)
     if (error !== null) return fail(error)
     const judgment = value as Judgment
+    const criteria = judgment.criteria.map((criterion) => criterion.name)
+    if (new Set(criteria).size !== criteria.length) {
+      return fail("judgment criteria contain duplicates")
+    }
+    for (const criterion of REFINEMENT_CRITERIA) {
+      if (!criteria.includes(criterion)) {
+        return fail(`judgment criteria are missing ${criterion}`)
+      }
+    }
     for (const issue of judgment.issues) {
       for (const evidence of issue.evidence) {
         const [checked, evidenceError] = await this.checkEvidence(evidence, subjectRoot)
@@ -35,11 +49,33 @@ export class RefinementValidation {
     return ok(judgment)
   }
 
-  validatePlan(value: unknown): Result<RefinementPlan, string> {
+  validatePlan(
+    value: unknown,
+    context: { judgment?: Judgment | null; allowGate?: boolean } = {},
+  ): Result<RefinementPlan, string> {
     const [, error] = this.check(this.plan, value)
     if (error !== null) return fail(error)
+    const plan = value as RefinementPlan
+    const judgment = context.judgment ?? null
+    if (judgment === null) return ok(plan)
+    const known = new Set(judgment.issues.map((issue) => issue.id))
+    const seen = new Set<string>()
+    for (const item of plan.issues) {
+      if (seen.has(item.judgment_id)) {
+        return fail(`plan contains duplicate judgment issue: ${item.judgment_id}`)
+      }
+      seen.add(item.judgment_id)
+      if (known.has(item.judgment_id)) continue
+      if (context.allowGate === true && item.judgment_id.startsWith("GATE-")) continue
+      return fail(`plan cites an issue that is not in the current judgment: ${item.judgment_id}`)
+    }
+    for (const item of plan.out_of_scope) {
+      if (!known.has(item.judgment_id)) {
+        return fail(`plan defers an issue that is not in the current judgment: ${item.judgment_id}`)
+      }
+    }
 
-    return ok(value as RefinementPlan)
+    return ok(plan)
   }
 
   validateRevision(value: unknown): Result<RevisionResult, string> {

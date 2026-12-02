@@ -1,5 +1,6 @@
 import { join } from "node:path"
-import type { RefinementReport } from "./types"
+import { RefinementPolicy } from "./policy"
+import type { CandidateRejection, EvaluationRecord, RefinementReport } from "./types"
 
 export class RefinementReportWriter {
   static async write(runDirectory: string, report: RefinementReport): Promise<string> {
@@ -21,41 +22,49 @@ export class RefinementReportWriter {
       `Worktree: ${report.worktreePath}`,
       `Diff: ${report.diffPath}`,
       "",
-      "## Iterations",
+      "## Evaluations",
       "",
-      "| Iteration | Verdict | Blockers | Majors | Minors | Actionable | Severity | Reverted |",
-      "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |",
-      ...report.iterations.map(
-        (iteration) =>
-          `| ${iteration.iteration} | ${iteration.scorecard.verdict} | ${iteration.scorecard.blockers} | ${iteration.scorecard.majors} | ${iteration.scorecard.minors} | ${iteration.scorecard.actionable} | ${this.severity(iteration.scorecard)} | ${iteration.reverted ? "yes" : "no"} |`,
-      ),
+      "| Revision | Attempt | Kind | Verdict | Accepted | Blockers | Majors | Minors | Actionable | Severity |",
+      "| ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+      ...this.evaluations(report),
+      "",
+      "## Rejected Candidates",
+      "",
+      ...this.rejections(report.rejections),
       "",
       "## Convergence",
       "",
-      `Requested evaluations: ${report.manifest.iterationsRequested}`,
-      `Completed evaluations: ${report.iterations.length}`,
+      `Max revisions: ${report.manifest.maxRevisions}`,
+      `Max gate retries: ${report.manifest.maxGateRetries}`,
+      `Max verification retries: ${report.manifest.maxVerificationRetries}`,
+      `Completed evaluations: ${report.evaluations.length}`,
+      `Pre-judgment rejections: ${report.rejections.length}`,
+      `Accepted revision: ${report.acceptedRevision}`,
+      `Accepted changes: ${report.acceptedRevision > 0 ? "yes" : "no"}`,
       `Final judgment: ${this.finalJudgment(report)}`,
-      `Final revision judged: ${this.revisionJudged(report) ? "yes" : "no"}`,
       `Stop reason: ${report.message}`,
       "",
     ]
-    for (const iteration of report.iterations) {
+    for (const evaluation of report.evaluations) {
       lines.push(
-        `### Iteration ${iteration.iteration}`,
+        `### Revision ${evaluation.revision} attempt ${evaluation.attempt} (${evaluation.kind})`,
         "",
-        `- blind analysis: ${iteration.blindFile}`,
-        `- judgment: ${iteration.judgmentFile}`,
-        `- plan: ${iteration.planFile ?? "none"}`,
-        `- revision: ${iteration.revisionFile ?? "none"}`,
-        `- checkpoint: ${iteration.checkpoint?.path ?? "none"}`,
-        `- summary: ${iteration.judgment.summary}`,
-        ...this.usageLines(iteration),
+        `- blind analysis: ${evaluation.blindFile}`,
+        `- judgment: ${evaluation.judgmentFile}`,
+        `- plan: ${evaluation.planFile ?? "none"}`,
+        `- revision: ${evaluation.revisionFile ?? "none"}`,
+        `- candidate patch: ${evaluation.candidatePatchFile ?? "none"}`,
+        `- gate: ${evaluation.gateReport === null ? "none" : evaluation.gateReport.passed ? "passed" : "failed"}`,
+        `- accepted: ${evaluation.accepted ? "yes" : "no"}`,
+        ...(evaluation.rejection === null ? [] : [`- rejection: ${evaluation.rejection}`]),
+        `- summary: ${evaluation.judgment.summary}`,
+        ...this.usageLines(evaluation),
         "",
         "Issues:",
       )
-      if (iteration.judgment.issues.length === 0) lines.push("- none")
+      if (evaluation.judgment.issues.length === 0) lines.push("- none")
       else {
-        for (const issue of iteration.judgment.issues) {
+        for (const issue of evaluation.judgment.issues) {
           lines.push(
             `- ${issue.id} [${issue.classification}/${issue.severity}] ${issue.criterion}: ${issue.reality}`,
           )
@@ -67,8 +76,46 @@ export class RefinementReportWriter {
     return lines.join("\n")
   }
 
-  private static usageLines(iteration: RefinementReport["iterations"][number]): string[] {
-    const values = Object.entries(iteration.usage)
+  private static rejections(rejections: CandidateRejection[]): string[] {
+    if (rejections.length === 0) return ["- none"]
+    const lines = [
+      "| Revision | Attempt | Reason | Expected delta | Changed delta |",
+      "| ---: | ---: | --- | --- | --- |",
+      ...rejections.map(
+        (rejection) =>
+          `| ${rejection.revision} | ${rejection.attempt} | ${rejection.reason} | ${rejection.expectedDelta.join(", ") || "none"} | ${rejection.changedSections.join(", ") || "none"} |`,
+      ),
+      "",
+    ]
+    for (const rejection of rejections) {
+      lines.push(
+        `### Rejected revision ${rejection.revision} attempt ${rejection.attempt}`,
+        "",
+        `- candidate patch: ${rejection.candidatePatchFile ?? "none"}`,
+        `- plan: ${rejection.planFile ?? "none"}`,
+        `- gate: ${rejection.gateFile ?? "none"}`,
+        `- delta: ${rejection.deltaFile ?? "none"}`,
+        `- reason: ${rejection.reason}`,
+        "",
+      )
+    }
+
+    return lines
+  }
+
+  private static evaluations(report: RefinementReport): string[] {
+    if (report.evaluations.length === 0) {
+      return ["| 0 | 0 | baseline | none | no | 0 | 0 | 0 | 0 | 0 |"]
+    }
+
+    return report.evaluations.map(
+      (evaluation) =>
+        `| ${evaluation.revision} | ${evaluation.attempt} | ${evaluation.kind} | ${evaluation.scorecard.verdict} | ${evaluation.accepted ? "yes" : "no"} | ${evaluation.scorecard.blockers} | ${evaluation.scorecard.majors} | ${evaluation.scorecard.minors} | ${evaluation.scorecard.actionable} | ${RefinementPolicy.severity(evaluation.scorecard)} |`,
+    )
+  }
+
+  private static usageLines(evaluation: EvaluationRecord): string[] {
+    const values = Object.entries(evaluation.usage)
     if (values.length === 0) return []
 
     return [
@@ -81,23 +128,12 @@ export class RefinementReportWriter {
   }
 
   private static finalJudgment(report: RefinementReport): string {
-    const last = report.iterations.at(-1)
+    const accepted = report.evaluations.find(
+      (evaluation) => evaluation.revision === report.acceptedRevision,
+    )
+    const last = accepted ?? report.evaluations.at(-1)
     if (last === undefined) return "none"
 
     return `${last.scorecard.verdict} (${last.scorecard.blockers} blockers, ${last.scorecard.majors} majors, ${last.scorecard.minors} minors)`
-  }
-
-  private static revisionJudged(report: RefinementReport): boolean {
-    const lastRevision = [...report.iterations]
-      .reverse()
-      .find((iteration) => iteration.revisionFile !== null)
-    if (lastRevision === undefined) return true
-    const lastJudgment = report.iterations.at(-1)
-
-    return lastJudgment !== undefined && lastJudgment.iteration > lastRevision.iteration
-  }
-
-  private static severity(scorecard: RefinementReport["iterations"][number]["scorecard"]): number {
-    return scorecard.blockers * 10 + scorecard.majors * 3 + scorecard.minors
   }
 }

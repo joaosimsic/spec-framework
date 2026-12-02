@@ -1,6 +1,7 @@
 # 0024 — Opencode-native refinement loop
 
-Status: accepted.
+Status: accepted; loop mechanics superseded by
+[0025](0025-refinement-candidate-loop.md).
 
 ## Context
 

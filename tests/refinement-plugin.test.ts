@@ -22,8 +22,9 @@ describe("opencode refinement surface", () => {
     const commands = pluginCommands()
 
     expect(commands["spec"]?.agent).toBe("spec-refine")
-    expect(commands["spec"]?.template).not.toContain("$ARGUMENTS")
+    expect(commands["spec"]?.template).toContain("$ARGUMENTS")
     expect(commands["spec-refine"]).toBeUndefined()
+    expect(commands["spec-check"]?.agent).toBe("spec-refine-maintainer")
     for (const command of [
       "spec-refine-status",
       "spec-refine-review",
@@ -42,6 +43,7 @@ describe("opencode refinement surface", () => {
     expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_apply"]).toBe(true)
     expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_cancel"]).toBe(true)
     expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_review"]).toBe(true)
+    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_check"]).toBe(true)
     expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_start"]).toBe(false)
     expect(agents["spec-refine-maintainer"]?.tools?.["read"]).toBe(false)
     const maintainerPermission = agents["spec-refine-maintainer"]?.permission as Record<
@@ -71,16 +73,31 @@ describe("opencode refinement surface", () => {
   })
 
   test("starts refinement for the current working directory", async () => {
-    const starts: Array<{ subject: string; iterations: number }> = []
+    const starts: Array<{
+      subject: string
+      maxRevisions: number
+      maxGateRetries: number
+      maxVerificationRetries: number
+    }> = []
     const fake = {
-      async start(subject: string, iterations: number) {
-        starts.push({ subject, iterations })
+      async start(
+        subject: string,
+        maxRevisions: number,
+        maxGateRetries: number,
+        maxVerificationRetries: number,
+      ) {
+        starts.push({ subject, maxRevisions, maxGateRetries, maxVerificationRetries })
         return [
           {
             run_id: "RUN-start",
             phase: "blind",
-            iteration: 1,
-            iterations,
+            revision: 0,
+            max_revisions: maxRevisions,
+            attempt: 0,
+            max_gate_retries: maxGateRetries,
+            verification_retries: 0,
+            max_verification_retries: maxVerificationRetries,
+            accepted_revision: 0,
             subject_name: "tmp",
             subject_commit: "subject-commit",
             tool_base_commit: "tool-commit",
@@ -100,9 +117,68 @@ describe("opencode refinement surface", () => {
     } as unknown as RefinementService
     const tools = refinementTools({ service: () => fake })
     const result = await tools["spec_refine_start"]?.execute({}, context)
+    await tools["spec_refine_start"]?.execute(
+      { max_revisions: 2, max_gate_retries: 0, max_verification_retries: 3 },
+      context,
+    )
 
     expect(result).not.toBeUndefined()
-    expect(starts).toEqual([{ subject: "/tmp", iterations: 3 }])
+    expect(starts).toEqual([
+      { subject: "/tmp", maxRevisions: 1, maxGateRetries: 1, maxVerificationRetries: 1 },
+      { subject: "/tmp", maxRevisions: 2, maxGateRetries: 0, maxVerificationRetries: 3 },
+    ])
+  })
+
+  test("shows no accepted changes for an empty final patch", async () => {
+    const fake = {
+      async patch() {
+        return [
+          {
+            run_id: "RUN-empty",
+            text: "",
+            summary: {
+              path: "/tmp/final.patch",
+              files: [],
+              additions: 0,
+              deletions: 0,
+              stat: "no changes",
+            },
+          },
+          null,
+        ]
+      },
+    } as unknown as RefinementService
+    const tools = refinementTools({ service: () => fake })
+    const result = await tools["spec_refine_patch"]?.execute({}, context)
+    expect(result).not.toBeUndefined()
+    if (result === undefined || typeof result === "string") throw new Error("patch missing")
+    expect(result.output).toContain("No accepted changes.")
+  })
+
+  test("runs a gate-only check", async () => {
+    const fake = {
+      async check() {
+        return [
+          {
+            check_id: "CHECK-1",
+            directory: "/tmp/check",
+            report_path: "/tmp/check/report.md",
+            passed: true,
+            deterministic: true,
+            determinism: { firstHash: "same", secondHash: "same" },
+            failures: [],
+            commands: [],
+            changed_paths: [],
+          },
+          null,
+        ]
+      },
+    } as unknown as RefinementService
+    const tools = refinementTools({ service: () => fake })
+    const result = await tools["spec_refine_check"]?.execute({}, context)
+    expect(result).not.toBeUndefined()
+    if (result === undefined || typeof result === "string") throw new Error("check missing")
+    expect(result.output).toContain('"passed": true')
   })
 
   test("keeps agent prompts and tools when a model is configured", () => {
@@ -121,8 +197,13 @@ describe("opencode refinement surface", () => {
           {
             run_id: runId ?? "RUN-latest",
             phase: "finished",
-            iteration: 1,
-            iterations: 1,
+            revision: 1,
+            max_revisions: 1,
+            attempt: 1,
+            max_gate_retries: 1,
+            verification_retries: 0,
+            max_verification_retries: 1,
+            accepted_revision: 1,
             subject_name: "subject",
             subject_commit: "subject-commit",
             tool_base_commit: "tool-commit",
@@ -154,6 +235,8 @@ describe("opencode refinement surface", () => {
               deletions: 1,
               stat: "1 file changed",
             },
+            accepted_revision: 1,
+            rejected_patches: [],
             artifacts: {
               blind: null,
               judgment: null,
@@ -178,6 +261,50 @@ describe("opencode refinement surface", () => {
     if (review === undefined || typeof review === "string") throw new Error("review missing")
     expect(review.output).toContain("1 file changed")
     expect(review.output).toContain("src/analysis/value.ts")
+  })
+
+  test("shows no accepted changes and rejected candidate patches", async () => {
+    const fake = {
+      async review() {
+        return [
+          {
+            run_id: "RUN-rejected",
+            phase: "finished",
+            report: "# Report",
+            scorecard: "| Criterion | Score |",
+            judgment: { verdict: "needs_refinement", summary: "Still wrong", issue_count: 1 },
+            patch: null,
+            accepted_revision: 0,
+            rejected_patches: [
+              {
+                revision: 1,
+                attempt: 2,
+                path: "/tmp/candidate.patch",
+                rejection: "candidate regressed the accepted representation",
+              },
+            ],
+            artifacts: {
+              blind: null,
+              judgment: null,
+              plan: null,
+              revision: null,
+              gate: null,
+              report: "/tmp/report.md",
+              patch: null,
+            },
+            applied: false,
+          },
+          null,
+        ]
+      },
+    } as unknown as RefinementService
+    const tools = refinementTools({ service: () => fake })
+    const review = await tools["spec_refine_review"]?.execute({}, context)
+    expect(review).not.toBeUndefined()
+    if (review === undefined || typeof review === "string") throw new Error("review missing")
+    expect(review.output).toContain("Accepted revision: 0")
+    expect(review.output).toContain("No accepted changes.")
+    expect(review.output).toContain("/tmp/candidate.patch")
   })
 
   test("returns packet screenshots as attachments", async () => {

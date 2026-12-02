@@ -87,4 +87,8 @@ proposals, and hash-locked approval are retired by decision record
 - [0021 Architecture-level gaps](design-decisions/0021-architecture-level-gaps.md)
 - [0022 Map and Review workbench surface](design-decisions/0022-map-review-workbench.md)
 - [0023 Human-readable derived labels](design-decisions/0023-human-readable-derived-labels.md)
-- [0024 Opencode-native refinement loop](design-decisions/0024-refinement-loop.md)
+- [0024 Opencode-native refinement loop](design-decisions/0024-refinement-loop.md) — loop mechanics superseded by 0025
+- [0025 Refinement candidate loop](design-decisions/0025-refinement-candidate-loop.md)
+- [0026 Gate-only checks and retry budgets](design-decisions/0026-gate-only-check-and-retry-budget.md)
+- [0027 Verification retries and candidate evidence](design-decisions/0027-refinement-verification-retries.md)
+- [0028 Candidate delta guard and expected deltas](design-decisions/0028-candidate-delta-guard.md)

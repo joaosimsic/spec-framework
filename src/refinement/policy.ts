@@ -1,3 +1,4 @@
+import { REFINEMENT_CRITERIA, type CriterionName } from "./criteria"
 import type { Judgment, Scorecard } from "./types"
 
 export class RefinementPolicy {
@@ -9,32 +10,32 @@ export class RefinementPolicy {
     )
   }
 
-  static scorecard(judgment: Judgment, iteration: number): Scorecard {
+  static scorecard(judgment: Judgment, revision: number): Scorecard {
     const issues = judgment.issues
+    const criteria = Object.fromEntries(
+      REFINEMENT_CRITERIA.map((name) => [
+        name,
+        judgment.criteria.find((criterion) => criterion.name === name)?.score ?? 0,
+      ]),
+    ) as Record<CriterionName, number>
+
     return {
-      iteration,
+      revision,
       verdict: judgment.verdict,
       actionable: this.actionable(judgment).length,
       blockers: issues.filter((issue) => issue.severity === "blocker").length,
       majors: issues.filter((issue) => issue.severity === "major").length,
       minors: issues.filter((issue) => issue.severity === "minor").length,
-      criteria: Object.fromEntries(
-        judgment.criteria.map((criterion) => [criterion.name, criterion.score]),
-      ),
+      criteria,
     }
   }
 
   static improved(previous: Scorecard, current: Scorecard): boolean {
-    const previousScore = Object.values(previous.criteria).reduce(
-      (total, value) => total + value,
-      0,
-    )
-    const currentScore = Object.values(current.criteria).reduce((total, value) => total + value, 0)
+    if (current.blockers < previous.blockers) return true
+    if (current.actionable < previous.actionable) return true
 
     return (
-      current.actionable < previous.actionable ||
-      currentScore > previousScore ||
-      this.severity(current) < this.severity(previous)
+      current.actionable === previous.actionable && this.severity(current) < this.severity(previous)
     )
   }
 
@@ -45,7 +46,7 @@ export class RefinementPolicy {
   static regressed(previous: Scorecard, current: Scorecard): boolean {
     if (current.blockers > previous.blockers) return true
 
-    return this.severity(current) > this.severity(previous)
+    return current.actionable > previous.actionable
   }
 
   static repeatedBlockers(previous: Scorecard, current: Scorecard): boolean {

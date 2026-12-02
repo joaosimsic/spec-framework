@@ -41,7 +41,9 @@ export function pluginCommands(): Commands {
       agent: "spec-refine",
       template: [
         "Refine generated output for the current working directory.",
-        "Call spec_refine_start without arguments. Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
+        "Arguments: $ARGUMENTS",
+        "If the first argument is a positive integer, call spec_refine_start with that max_revisions value; if a second non-negative integer is present, use it as max_gate_retries; if a third non-negative integer is present, use it as max_verification_retries. Otherwise call spec_refine_start without arguments.",
+        "Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
       ].join("\n\n"),
     },
     "spec-refine-list": {
@@ -49,11 +51,11 @@ export function pluginCommands(): Commands {
       agent: "spec-refine-maintainer",
       template: [
         "List refinement runs.",
-        "Call spec_refine_list. Show each run id, phase, iteration, subject, and last update time.",
+        "Call spec_refine_list. Show each run id, phase, revision, subject, and last update time.",
       ].join("\n\n"),
     },
     "spec-refine-status": {
-      description: "Show refinement phase, iteration, score, and artifact paths",
+      description: "Show refinement phase, revision, score, timing, and artifact paths",
       agent: "spec-refine-maintainer",
       template: [
         "Show refinement status for run: $ARGUMENTS",
@@ -90,6 +92,14 @@ export function pluginCommands(): Commands {
       template: [
         "Cancel refinement run: $ARGUMENTS",
         "Call spec_refine_status to confirm the active run, then call spec_refine_cancel. Omit the run id to cancel the latest active run. Report the written patch and report paths.",
+      ].join("\n\n"),
+    },
+    "spec-check": {
+      description: "Run deterministic gates only, without a model loop",
+      agent: "spec-refine-maintainer",
+      template: [
+        "Run a gate-only check for the current repository.",
+        "Call spec_refine_check. Report pass or fail, failures, determinism hashes, and the report path. Do not start or advance a run.",
       ].join("\n\n"),
     },
     "spec-refine-doctor": {

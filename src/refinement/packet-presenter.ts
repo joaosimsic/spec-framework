@@ -175,7 +175,17 @@ export class PacketPresenter {
 
   private static deltaLines(delta: unknown): string[] {
     if (!this.isRecord(delta)) return ["- none"]
-    const sections = ["nodes", "edges", "findings"] as const
+    const sections = [
+      "components",
+      "relations",
+      "boundaries",
+      "flows",
+      "findings",
+      "unknowns",
+      "coverage",
+      "nodes",
+      "edges",
+    ] as const
     const lines: string[] = []
     for (const section of sections) {
       const value = delta[section]
@@ -190,6 +200,12 @@ export class PacketPresenter {
           values.length > visible.length ? ` and ${values.length - visible.length} more` : ""
         lines.push(`- ${section}.${kind}: ${visible.join(", ")}${more}`)
       }
+    }
+    const changedSections = delta["changed_sections"]
+    if (Array.isArray(changedSections) && changedSections.length > 0) {
+      lines.unshift(
+        `- sections: ${changedSections.filter((item): item is string => typeof item === "string").join(", ")}`,
+      )
     }
 
     return lines.length === 0 ? ["- none"] : lines

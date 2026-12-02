@@ -28,6 +28,23 @@ export class RefinementUsageReader {
   constructor(private readonly client: Client) {}
 
   async capture(runId: string, sessionID: string): Promise<RefinementUsage | null> {
+    const previous = this.totals.get(runId) ?? ZERO
+    let total = await this.captureTotal(sessionID)
+    if (total === null) return null
+    let delta = this.subtract(total, previous)
+    if (this.hasUsage(delta) === false) {
+      await Bun.sleep(250)
+      this.sessions.clear()
+      total = await this.captureTotal(sessionID)
+      if (total === null) return null
+      delta = this.subtract(total, previous)
+    }
+    this.totals.set(runId, total)
+
+    return { ...delta, duration_ms: 0 }
+  }
+
+  private async captureTotal(sessionID: string): Promise<UsageTotals | null> {
     const [sessions, sessionsError] = await attemptAsync(() => this.descendants(sessionID))
     if (sessionsError !== null || sessions === null) return null
     let total = { ...ZERO }
@@ -36,10 +53,19 @@ export class RefinementUsageReader {
       if (usage === null) continue
       total = this.add(total, usage)
     }
-    const previous = this.totals.get(runId) ?? ZERO
-    this.totals.set(runId, total)
 
-    return { ...this.subtract(total, previous), duration_ms: 0 }
+    return total
+  }
+
+  private hasUsage(value: UsageTotals): boolean {
+    return (
+      value.input_tokens > 0 ||
+      value.output_tokens > 0 ||
+      value.reasoning_tokens > 0 ||
+      value.cache_read_tokens > 0 ||
+      value.cache_write_tokens > 0 ||
+      value.cost > 0
+    )
   }
 
   private async descendants(sessionID: string): Promise<string[]> {

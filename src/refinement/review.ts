@@ -6,6 +6,7 @@ import type {
   JudgmentSummary,
   PersistedRefinementState,
   RefinementPatchSummary,
+  RefinementRejectedPatch,
   RefinementReviewView,
 } from "./types"
 
@@ -33,6 +34,7 @@ export class RefinementReviewAssembler {
     const [applied] = await attemptAsync(() =>
       Bun.file(join(run.directory, "applied.json")).exists(),
     )
+    const rejectedPatches = await this.rejectedPatches(run.directory)
 
     return ok({
       run_id: run.id,
@@ -41,6 +43,8 @@ export class RefinementReviewAssembler {
       scorecard: this.scorecard(run.state),
       judgment: judgment[0],
       patch: patch[0] as RefinementPatchSummary | null,
+      accepted_revision: run.state.accepted_revision,
+      rejected_patches: rejectedPatches,
       artifacts: {
         ...run.state.latest_artifacts,
         report: report === null ? null : reportPath,
@@ -81,11 +85,60 @@ export class RefinementReviewAssembler {
     })
   }
 
+  private async rejectedPatches(directory: string): Promise<RefinementRejectedPatch[]> {
+    const path = join(directory, "scorecard.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) return []
+    const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
+    if (parseError !== null || parsed === null || typeof parsed !== "object") return []
+    const report = parsed as Record<string, unknown>
+    const evaluations = report["evaluations"]
+    const preJudgment = report["rejections"]
+    const patches = new Map<string, RefinementRejectedPatch>()
+    if (Array.isArray(evaluations)) {
+      for (const value of evaluations) {
+        const patch = this.rejectedPatch(value)
+        if (patch !== null) patches.set(patch.path, patch)
+      }
+    }
+    if (Array.isArray(preJudgment)) {
+      for (const value of preJudgment) {
+        const patch = this.rejectedPatch(value)
+        if (patch !== null) patches.set(patch.path, patch)
+      }
+    }
+
+    return [...patches.values()].sort(
+      (left, right) =>
+        left.revision - right.revision ||
+        left.attempt - right.attempt ||
+        left.path.localeCompare(right.path),
+    )
+  }
+
+  private rejectedPatch(value: unknown): RefinementRejectedPatch | null {
+    if (typeof value !== "object" || value === null) return null
+    const record = value as Record<string, unknown>
+    if (record["accepted"] === true) return null
+    const patch = record["candidatePatchFile"]
+    if (typeof patch !== "string" || patch === "") return null
+    const revision = typeof record["revision"] === "number" ? record["revision"] : 0
+    const attemptNumber = typeof record["attempt"] === "number" ? record["attempt"] : 0
+    const rejection =
+      typeof record["rejection"] === "string"
+        ? record["rejection"]
+        : typeof record["reason"] === "string"
+          ? record["reason"]
+          : "rejected"
+
+    return { revision, attempt: attemptNumber, path: patch, rejection }
+  }
+
   private scorecard(state: PersistedRefinementState): string {
     const lines = [
-      `| Iteration | Actionable | Blockers | Majors | Minors | Gate failures |`,
-      `| ---: | ---: | ---: | ---: | ---: | ---: |`,
-      `| ${state.iteration} | ${state.actionable} | ${state.blockers} | ${state.majors} | ${state.minors} | ${state.gate_failures} |`,
+      `| Revision | Attempt | Max gate retries | Max verification retries | Accepted revision | Actionable | Blockers | Majors | Minors | Gate failures | Verification retries |`,
+      `| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`,
+      `| ${state.revision} | ${state.attempt} | ${state.max_gate_retries} | ${state.max_verification_retries} | ${state.accepted_revision} | ${state.actionable} | ${state.blockers} | ${state.majors} | ${state.minors} | ${state.gate_failures} | ${state.verification_retries} |`,
       "",
       "| Criterion | Score |",
       "| --- | ---: |",

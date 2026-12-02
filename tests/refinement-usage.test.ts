@@ -60,4 +60,33 @@ describe("refinement usage reader", () => {
     expect(judged?.input_tokens).toBe(20)
     expect(judged?.output_tokens).toBe(8)
   })
+
+  test("retries a zero role delta once a child session reports usage", async () => {
+    const children: Record<string, FakeSession[]> = {
+      primary: [{ id: "blind" }],
+      blind: [],
+    }
+    const messages: Record<string, FakeMessage[]> = {
+      blind: [message(1, 10, 5)],
+    }
+    const client = {
+      session: {
+        children: async ({ path }: { path: { id: string } }) => ({ data: children[path.id] ?? [] }),
+        messages: async ({ path }: { path: { id: string } }) => ({ data: messages[path.id] ?? [] }),
+      },
+    } as unknown as PluginInput["client"]
+    const reader = new RefinementUsageReader(client)
+    await reader.capture("RUN-usage-delay", "primary")
+
+    children.primary = [{ id: "blind" }, { id: "reviser" }]
+    children.reviser = []
+    messages.reviser = []
+    setTimeout(() => {
+      messages.reviser = [message(2, 20, 8)]
+    }, 100)
+    const captured = await reader.capture("RUN-usage-delay", "primary")
+    expect(captured?.cost).toBe(2)
+    expect(captured?.input_tokens).toBe(20)
+    expect(captured?.output_tokens).toBe(8)
+  })
 })

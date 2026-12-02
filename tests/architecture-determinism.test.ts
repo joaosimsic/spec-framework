@@ -49,8 +49,15 @@ describe("architecture determinism", () => {
     const [subject, prepareError] = await new SubjectPreparer(run).prepare(fixture)
     expect(prepareError).toBeNull()
     if (subject === null) throw new Error("subject unavailable")
-    const [result, analysisError] = await new SubjectAnalyzer(toolRoot).deterministic(subject.root)
+    const output = join(run, "determinism")
+    const [result, analysisError] = await new SubjectAnalyzer(toolRoot).deterministic(
+      subject.root,
+      output,
+    )
     expect(analysisError).toBeNull()
     expect(result?.deterministic).toBe(true)
+    expect(await Bun.file(result?.firstPath ?? "").exists()).toBe(true)
+    expect(await Bun.file(result?.secondPath ?? "").exists()).toBe(true)
+    expect(result?.diffPath).toBeUndefined()
   }, 60000)
 })

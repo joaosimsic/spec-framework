@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ok, type Result } from "../src/core/result"
+import { REFINEMENT_CRITERIA } from "../src/refinement/criteria"
+import { GitToolWorkspaceFactory } from "../src/refinement/git-workspace"
 import { ChildProcess } from "../src/refinement/process"
 import { RefinementService } from "../src/refinement/service"
 import type {
@@ -12,78 +14,60 @@ import type {
   GateRunner,
   PacketBuildRequest,
   PacketBuilder,
+  PacketDelta,
+  PacketDeltaSection,
+  PacketDeltaSectionName,
   SubjectAnalysis,
   WorkbenchAssetManager,
   WorkbenchAssetsView,
-  ToolCheckpoint,
-  ToolWorkspace,
-  ToolWorkspaceFactory,
 } from "../src/refinement/types"
 
-class FakeWorkspace implements ToolWorkspace {
-  readonly path: string
-  readonly baseCommit: string
-  reverted = false
-
-  constructor(path: string, baseCommit: string) {
-    this.path = path
-    this.baseCommit = baseCommit
-  }
-
-  async checkpoint(
-    label: string,
-    outputDirectory: string,
-  ): Promise<Result<ToolCheckpoint, string>> {
-    await mkdir(outputDirectory, { recursive: true })
-    const path = join(outputDirectory, `${label}.patch`)
-    await writeFile(path, "")
-    return ok({ path, label })
-  }
-
-  async revert(): Promise<Result<void, string>> {
-    this.reverted = true
-    return ok(undefined)
-  }
-
-  async diff(): Promise<Result<string, string>> {
-    return ok("")
-  }
-
-  async changedPaths(): Promise<Result<string[], string>> {
-    return ok([])
-  }
-
-  async close(): Promise<Result<void, string>> {
-    return ok(undefined)
-  }
-}
-
-class FakeWorkspaceFactory implements ToolWorkspaceFactory {
-  constructor(private readonly target: FakeWorkspace) {}
-
-  async create(): Promise<Result<ToolWorkspace, string>> {
-    return ok(this.target)
-  }
-
-  workspace(): FakeWorkspace {
-    return this.target
-  }
-}
-
 class FakePacketBuilder implements PacketBuilder {
+  constructor(private readonly changedSections: PacketDeltaSectionName[] = ["components"]) {}
+
   async build(request: PacketBuildRequest): Promise<Result<BlindPacket, string>> {
     await mkdir(request.outputDirectory, { recursive: true })
     const manifestPath = join(request.outputDirectory, "packet.json")
     await writeFile(manifestPath, "{}\n")
+    const files = [manifestPath]
+    if (request.previousDirectory !== undefined) {
+      const path = join(request.outputDirectory, "delta.json")
+      await writeFile(path, `${JSON.stringify(this.delta(), null, 2)}\n`)
+      files.push(path)
+    }
     return ok({
       directory: request.outputDirectory,
       manifestPath,
-      files: [manifestPath],
+      files,
       subjectName: request.subjectName,
       subjectCommit: request.subjectCommit,
       toolCommit: request.toolCommit,
       specHash: "hash",
     })
+  }
+
+  private delta(): PacketDelta {
+    const empty = (): PacketDeltaSection => ({ added: [], removed: [], changed: [] })
+    const section = (name: PacketDeltaSectionName): PacketDeltaSection =>
+      this.changedSections.includes(name)
+        ? {
+            added: [],
+            removed: [],
+            changed: name === "coverage" ? ["coverage"] : [`${name}-candidate`],
+          }
+        : empty()
+
+    return {
+      version: 2,
+      components: section("components"),
+      relations: section("relations"),
+      boundaries: section("boundaries"),
+      flows: section("flows"),
+      findings: section("findings"),
+      unknowns: section("unknowns"),
+      coverage: section("coverage"),
+      changed_sections: [...this.changedSections],
+    }
   }
 }
 
@@ -113,14 +97,41 @@ class FakeGateRunner implements GateRunner {
   }
 }
 
+class SequenceGateRunner implements GateRunner {
+  private index = 0
+
+  constructor(private readonly outcomes: boolean[]) {}
+
+  async run(_request: GateRequest): Promise<Result<GateReport, string>> {
+    const passed = this.outcomes[this.index] ?? false
+    this.index++
+
+    return ok({
+      passed,
+      commands: [],
+      deterministic: passed,
+      changedPaths: [],
+      failures: passed ? [] : ["tests exited 1"],
+    })
+  }
+}
+
 const fixture = join(import.meta.dir, "fixtures", "repositories", "typescript-basic")
 
-function judgment(verdict: "pass" | "needs_refinement"): unknown {
+function criteria(score: number): Array<{ name: string; score: number; note: string }> {
+  return REFINEMENT_CRITERIA.map((name) => ({ name, score, note: "" }))
+}
+
+function judgment(
+  verdict: "pass" | "needs_refinement",
+  severity: "blocker" | "major" | "minor" = "major",
+  score = verdict === "pass" ? 4 : 2,
+): unknown {
   return {
     version: 1,
     verdict,
     summary: verdict === "pass" ? "Representation is good." : "Missing relation.",
-    criteria: [{ name: "relationship_fidelity", score: verdict === "pass" ? 4 : 2, note: "" }],
+    criteria: criteria(score),
     issues:
       verdict === "pass"
         ? []
@@ -128,8 +139,8 @@ function judgment(verdict: "pass" | "needs_refinement"): unknown {
             {
               id: "J-001",
               classification: "defect",
-              severity: "major",
-              criterion: "relationship_fidelity",
+              severity,
+              criterion: "component-model",
               output_claim: "Math has no relation.",
               reality: "The service calls math.",
               evidence: [{ path: "src/math.ts", start_line: 1, end_line: 2 }],
@@ -137,28 +148,6 @@ function judgment(verdict: "pass" | "needs_refinement"): unknown {
               confidence: 0.9,
             },
           ],
-  }
-}
-
-function blockerJudgment(): unknown {
-  return {
-    version: 1,
-    verdict: "needs_refinement",
-    summary: "Blocker remains.",
-    criteria: [{ name: "relationship_fidelity", score: 1, note: "" }],
-    issues: [
-      {
-        id: "J-001",
-        classification: "defect",
-        severity: "blocker",
-        criterion: "relationship_fidelity",
-        output_claim: "Math has no relation.",
-        reality: "The service calls math.",
-        evidence: [{ path: "src/math.ts", start_line: 1, end_line: 2 }],
-        why_it_matters: "The map misses a dependency.",
-        confidence: 0.9,
-      },
-    ],
   }
 }
 
@@ -188,6 +177,8 @@ const plan = {
         explanation: "Missing relation.",
       },
       change: "Emit the relation.",
+      reproduction: "The generated relation is missing before the change and present afterward.",
+      expected_delta: ["components"],
       tests: ["bun test tests/conceptual-architecture.test.ts"],
       risk: "More inferred edges.",
     },
@@ -199,36 +190,36 @@ const revision = {
   version: 1,
   summary: "Changed the relation builder.",
   issues_addressed: ["J-001"],
-  tests_run: [{ command: "bun test", exit_code: 0 }],
+  tests_run: [{ command: "bun test tests/conceptual-architecture.test.ts", exit_code: 0 }],
   remaining_risks: [],
 }
 
-async function workspace(root: string): Promise<FakeWorkspace> {
+async function git(args: string[], cwd: string): Promise<void> {
+  const [result] = await ChildProcess.run(["git", ...args], { cwd, timeoutMs: 30000 })
+  if (result === null || result.exitCode !== 0) throw new Error(result?.stderr ?? "git failed")
+}
+
+async function toolRepository(root: string): Promise<string> {
   const path = join(root, "tool")
   await mkdir(path, { recursive: true })
-  await ChildProcess.run(["git", "init", "--quiet"], { cwd: path, timeoutMs: 30000 })
-  await ChildProcess.run(["git", "add", "-A"], { cwd: path, timeoutMs: 30000 })
-  await ChildProcess.run(
+  await git(["init", "--quiet"], path)
+  await writeFile(join(path, "README.md"), "tool\n")
+  await git(["add", "-A"], path)
+  await git(
     [
-      "git",
       "-c",
       "user.name=test",
       "-c",
       "user.email=test@example.invalid",
       "commit",
-      "--allow-empty",
       "--quiet",
       "-m",
       "base",
     ],
-    { cwd: path, timeoutMs: 30000 },
+    path,
   )
-  const [head] = await ChildProcess.run(["git", "rev-parse", "HEAD"], {
-    cwd: path,
-    timeoutMs: 30000,
-  })
-  if (head === null || head.exitCode !== 0) throw new Error("base commit unavailable")
-  return new FakeWorkspace(path, head.stdout.trim())
+
+  return path
 }
 
 class FakeAssets implements WorkbenchAssetManager {
@@ -246,35 +237,39 @@ class FakeAssets implements WorkbenchAssetManager {
   }
 }
 
-function service(
-  root: string,
-  workspaceFactory: FakeWorkspaceFactory,
+async function service(
   gateRunner: GateRunner,
   runId: string,
-): RefinementService {
-  return new RefinementService(root, {
-    workspaceFactory,
-    packetBuilder: new FakePacketBuilder(),
+  packetBuilder: PacketBuilder = new FakePacketBuilder(),
+): Promise<{ root: string; loop: RefinementService }> {
+  const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+  const repository = await toolRepository(root)
+  const loop = new RefinementService(root, {
+    workspaceFactory: new GitToolWorkspaceFactory(repository),
+    packetBuilder,
     gateRunner,
     analyzerFactory: () => new FakeAnalyzer(),
     now: () => "2026-01-01T00:00:00.000Z",
     runId: () => runId,
     assets: new FakeAssets(),
     preflight: false,
-    determinismRunner: async () =>
-      ok({ firstHash: "hash", secondHash: "hash", deterministic: true }),
   })
+
+  return { root, loop }
+}
+
+async function candidateRevision(loop: RefinementService, runId: string, value = 1): Promise<void> {
+  await loop.writeWorktree(runId, "src/analysis/value.ts", `export const value = ${value}\n`)
+  await loop.recordRevision(runId, revision)
 }
 
 describe("refinement service", () => {
-  test("runs the opencode state machine to a reviewed patch", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const workspaceFactory = new FakeWorkspaceFactory(await workspace(root))
-    const loop = service(root, workspaceFactory, new FakeGateRunner(true), "RUN-service-a")
-    const [started, startError] = await loop.start(fixture, 2)
+  test("runs a baseline and one isolated candidate to a reviewed patch", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-a")
+    const [started, startError] = await loop.start(fixture, 1)
     expect(startError).toBeNull()
     expect(started?.phase).toBe("blind")
-    expect(started?.iteration).toBe(1)
+    expect(started?.revision).toBe(0)
 
     expect((await loop.recordBlind("RUN-service-a", blind))[1]).toBeNull()
     const [files, filesError] = loop.sourceList("RUN-service-a")
@@ -288,75 +283,289 @@ describe("refinement service", () => {
     const [literal, literalError] = await loop.sourceSearch("RUN-service-a", "--not-an-rg-flag")
     expect(literalError).toBeNull()
     expect(literal?.matches).toEqual([])
-    const [judged] = await loop.recordJudgment("RUN-service-a", judgment("needs_refinement"))
-    expect(judged?.phase).toBe("refiner")
+    const [refining] = await loop.recordJudgment("RUN-service-a", judgment("needs_refinement"))
+    expect(refining?.phase).toBe("refiner")
+    expect(refining?.revision).toBe(1)
     expect((await loop.recordPlan("RUN-service-a", plan))[1]).toBeNull()
-    await loop.determinism("RUN-service-a")
-    expect((await loop.recordRevision("RUN-service-a", revision))[1]).toBeNull()
-    expect((await loop.gate("RUN-service-a"))[0]?.phase).toBe("advanced")
-    const [advanced] = await loop.advance("RUN-service-a")
-    expect(advanced?.iteration).toBe(2)
-    expect(advanced?.phase).toBe("blind")
+    await candidateRevision(loop, "RUN-service-a")
+    const [gated] = await loop.gate("RUN-service-a")
+    expect(gated?.phase).toBe("verify-blind")
 
     expect((await loop.recordBlind("RUN-service-a", blind))[1]).toBeNull()
     const [passed] = await loop.recordJudgment("RUN-service-a", judgment("pass"))
     expect(passed?.phase).toBe("passed")
+    expect(passed?.accepted_revision).toBe(1)
     const [finished, finishError] = await loop.finish("RUN-service-a")
     expect(finishError).toBeNull()
     expect(finished?.phase).toBe("finished")
     expect(await Bun.file(finished?.report_path ?? "").exists()).toBe(true)
     expect(await Bun.file(finished?.diff_path ?? "").exists()).toBe(true)
+    const patch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(patch).toContain("src/analysis/value.ts")
+    const report = await Bun.file(finished?.report_path ?? "").text()
+    expect(report).toContain("Revision 1 attempt 1 (verification)")
+    expect(report).toContain("accepted: yes")
     await loop.dispose()
   }, 30000)
 
-  test("resolves a relative subject path against the service base directory", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    await cp(fixture, join(root, "subject"), { recursive: true })
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-relative",
+  test("promotes a verified improvement and exhausts a one-revision budget", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-improve")
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-improve", blind)
+    await loop.recordJudgment("RUN-service-improve", judgment("needs_refinement", "blocker"))
+    await loop.recordPlan("RUN-service-improve", plan)
+    await candidateRevision(loop, "RUN-service-improve")
+    await loop.gate("RUN-service-improve")
+    await loop.recordBlind("RUN-service-improve", blind)
+    const [recorded] = await loop.recordJudgment(
+      "RUN-service-improve",
+      judgment("needs_refinement", "major"),
     )
-    const [started, startError] = await loop.start("subject", 1)
-    expect(startError).toBeNull()
-    expect(started?.subject_name).toBe("subject")
+    expect(recorded?.phase).toBe("exhausted")
+    expect(recorded?.accepted_revision).toBe(1)
+    const [finished] = await loop.finish("RUN-service-improve")
+    const patch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(patch).toContain("src/analysis/value.ts")
     await loop.dispose()
   }, 30000)
 
-  test("returns the current iteration blind artifact after advancing", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-artifact",
-    )
+  test("cancel keeps the last accepted candidate and discards the active one", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-accepted")
     await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-artifact", blind)
-    await loop.recordJudgment("RUN-service-artifact", judgment("needs_refinement"))
-    await loop.recordPlan("RUN-service-artifact", plan)
-    await loop.determinism("RUN-service-artifact")
-    await loop.recordRevision("RUN-service-artifact", revision)
-    await loop.gate("RUN-service-artifact")
-    await loop.advance("RUN-service-artifact")
-    const current = { ...blind, system_purpose: "Current iteration purpose." }
-    await loop.recordBlind("RUN-service-artifact", current)
-    const [artifact, artifactError] = await loop.artifact("RUN-service-artifact", "blind")
-    expect(artifactError).toBeNull()
-    expect(artifact?.text).toContain("Current iteration purpose.")
-    expect(artifact?.text).not.toContain("A small TypeScript service.")
+    await loop.recordBlind("RUN-service-accepted", blind)
+    await loop.recordJudgment("RUN-service-accepted", judgment("needs_refinement", "blocker"))
+    await loop.recordPlan("RUN-service-accepted", plan)
+    await candidateRevision(loop, "RUN-service-accepted", 1)
+    await loop.gate("RUN-service-accepted")
+    await loop.recordBlind("RUN-service-accepted", blind)
+    const [accepted] = await loop.recordJudgment(
+      "RUN-service-accepted",
+      judgment("needs_refinement", "major"),
+    )
+    expect(accepted?.phase).toBe("refiner")
+    expect(accepted?.accepted_revision).toBe(1)
+    expect((await loop.recordPlan("RUN-service-accepted", plan))[1]).toBeNull()
+    await loop.writeWorktree(
+      "RUN-service-accepted",
+      "src/analysis/value.ts",
+      "export const value = 2\n",
+    )
+    const [canceled] = await loop.cancel("RUN-service-accepted")
+    expect(canceled?.accepted_revision).toBe(1)
+    const patch = await Bun.file(canceled?.diff_path ?? "").text()
+    expect(patch).toContain("src/analysis/value.ts")
+    expect(patch).toContain("value = 1")
+    expect(patch).not.toContain("value = 2")
+    await loop.dispose()
+  }, 30000)
+
+  test("discards a semantically regressed candidate", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-regression")
+    await loop.start(fixture, 1, 1, 0)
+    await loop.recordBlind("RUN-service-regression", blind)
+    await loop.recordJudgment("RUN-service-regression", judgment("needs_refinement", "major"))
+    await loop.recordPlan("RUN-service-regression", plan)
+    await candidateRevision(loop, "RUN-service-regression")
+    await loop.gate("RUN-service-regression")
+    await loop.recordBlind("RUN-service-regression", blind)
+    const [recorded] = await loop.recordJudgment(
+      "RUN-service-regression",
+      judgment("needs_refinement", "blocker"),
+    )
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.verification_retries).toBe(0)
+    expect(recorded?.accepted_revision).toBe(0)
+    const [finished] = await loop.finish("RUN-service-regression")
+    const patch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(patch).toBe("")
+    await loop.dispose()
+  }, 30000)
+
+  test("retries a judged rejection with the rejected evidence", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-verification-retry")
+    await loop.start(fixture, 1, 1, 1)
+    await loop.recordBlind("RUN-service-verification-retry", blind)
+    await loop.recordJudgment(
+      "RUN-service-verification-retry",
+      judgment("needs_refinement", "major"),
+    )
+    await loop.recordPlan("RUN-service-verification-retry", plan)
+    await candidateRevision(loop, "RUN-service-verification-retry", 1)
+    await loop.gate("RUN-service-verification-retry")
+    await loop.recordBlind("RUN-service-verification-retry", blind)
+    const [retry] = await loop.recordJudgment(
+      "RUN-service-verification-retry",
+      judgment("needs_refinement", "blocker"),
+    )
+    expect(retry?.phase).toBe("refiner")
+    expect(retry?.revision).toBe(1)
+    expect(retry?.attempt).toBe(2)
+    expect(retry?.verification_retries).toBe(1)
+    expect(retry?.accepted_revision).toBe(0)
+    const [rejectedPatch, patchError] = await loop.artifact(
+      "RUN-service-verification-retry",
+      "patch",
+    )
+    expect(patchError).toBeNull()
+    expect(rejectedPatch?.text).toContain("value = 1")
+    expect(retry?.message).toContain("candidate regressed")
+    await loop.recordPlan("RUN-service-verification-retry", plan)
+    await candidateRevision(loop, "RUN-service-verification-retry", 2)
+    await loop.gate("RUN-service-verification-retry")
+    await loop.recordBlind("RUN-service-verification-retry", blind)
+    const [passed] = await loop.recordJudgment("RUN-service-verification-retry", judgment("pass"))
+    expect(passed?.phase).toBe("passed")
+    expect(passed?.accepted_revision).toBe(1)
+    const [finished] = await loop.finish("RUN-service-verification-retry")
+    const finalPatch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(finalPatch).toContain("value = 2")
+    expect(finalPatch).not.toContain("value = 1")
+    await loop.dispose()
+  }, 30000)
+
+  test("stops after verification retries are exhausted", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-verification-exhausted")
+    await loop.start(fixture, 1, 1, 1)
+    await loop.recordBlind("RUN-service-verification-exhausted", blind)
+    await loop.recordJudgment(
+      "RUN-service-verification-exhausted",
+      judgment("needs_refinement", "major"),
+    )
+    await loop.recordPlan("RUN-service-verification-exhausted", plan)
+    await candidateRevision(loop, "RUN-service-verification-exhausted", 1)
+    await loop.gate("RUN-service-verification-exhausted")
+    await loop.recordBlind("RUN-service-verification-exhausted", blind)
+    await loop.recordJudgment(
+      "RUN-service-verification-exhausted",
+      judgment("needs_refinement", "blocker"),
+    )
+    await loop.recordPlan("RUN-service-verification-exhausted", plan)
+    await candidateRevision(loop, "RUN-service-verification-exhausted", 2)
+    await loop.gate("RUN-service-verification-exhausted")
+    await loop.recordBlind("RUN-service-verification-exhausted", blind)
+    const [stopped] = await loop.recordJudgment(
+      "RUN-service-verification-exhausted",
+      judgment("needs_refinement", "blocker"),
+    )
+
+    expect(stopped?.phase).toBe("stopped")
+    expect(stopped?.verification_retries).toBe(1)
+    expect(stopped?.accepted_revision).toBe(0)
+    expect(stopped?.message).toContain("verification retries exhausted")
+    const [finished] = await loop.finish("RUN-service-verification-exhausted")
+    expect(await Bun.file(finished?.diff_path ?? "").text()).toBe("")
+    await loop.dispose()
+  }, 30000)
+
+  test("rejects a gate-passed candidate with no generated-output change", async () => {
+    const { loop } = await service(
+      new FakeGateRunner(true),
+      "RUN-service-noop",
+      new FakePacketBuilder([]),
+    )
+    await loop.start(fixture, 1, 1, 1)
+    await loop.recordBlind("RUN-service-noop", blind)
+    await loop.recordJudgment("RUN-service-noop", judgment("needs_refinement", "major"))
+    await loop.recordPlan("RUN-service-noop", plan)
+    await candidateRevision(loop, "RUN-service-noop")
+    const [retry] = await loop.gate("RUN-service-noop")
+
+    expect(retry?.phase).toBe("refiner")
+    expect(retry?.attempt).toBe(2)
+    expect(retry?.verification_retries).toBe(1)
+    expect(retry?.message).toContain("no generated-output change")
+    expect((await loop.recordBlind("RUN-service-noop", blind))[1]).not.toBeNull()
+    const [finished] = await loop.finish("RUN-service-noop")
+    const report = await Bun.file(finished?.report_path ?? "").text()
+    expect(report).toContain("candidate produced no generated-output change")
+    expect(report).toContain("Pre-judgment rejections: 1")
+    await loop.dispose()
+  }, 30000)
+
+  test("rejects a candidate that misses the planned delta sections", async () => {
+    const { loop } = await service(
+      new FakeGateRunner(true),
+      "RUN-service-delta-mismatch",
+      new FakePacketBuilder(["findings"]),
+    )
+    await loop.start(fixture, 1, 1, 0)
+    await loop.recordBlind("RUN-service-delta-mismatch", blind)
+    await loop.recordJudgment("RUN-service-delta-mismatch", judgment("needs_refinement", "major"))
+    await loop.recordPlan("RUN-service-delta-mismatch", plan)
+    await candidateRevision(loop, "RUN-service-delta-mismatch")
+    const [stopped] = await loop.gate("RUN-service-delta-mismatch")
+
+    expect(stopped?.phase).toBe("stopped")
+    expect(stopped?.message).toContain("changed findings but planned components")
+    const [finished] = await loop.finish("RUN-service-delta-mismatch")
+    const report = await Bun.file(finished?.report_path ?? "").text()
+    expect(report).toContain("planned components")
+    await loop.dispose()
+  }, 30000)
+
+  test("rejects an empty blind analysis and keeps the blind phase usable", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-empty-blind")
+    await loop.start(fixture, 1)
+    const [recorded, error] = await loop.recordBlind("RUN-service-empty-blind", {
+      ...blind,
+      components: [],
+    })
+    expect(recorded).toBeNull()
+    expect(error).toContain("empty")
+    expect((await loop.status("RUN-service-empty-blind"))[0]?.phase).toBe("blind")
+    expect((await loop.recordBlind("RUN-service-empty-blind", blind))[1]).toBeNull()
+    await loop.finish("RUN-service-empty-blind")
+    await loop.dispose()
+  }, 30000)
+
+  test("stops when blockers persist across candidates", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-blockers")
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-blockers", blind)
+    await loop.recordJudgment("RUN-service-blockers", judgment("needs_refinement", "blocker"))
+    await loop.recordPlan("RUN-service-blockers", plan)
+    await candidateRevision(loop, "RUN-service-blockers")
+    await loop.gate("RUN-service-blockers")
+    await loop.recordBlind("RUN-service-blockers", blind)
+    const [recorded] = await loop.recordJudgment(
+      "RUN-service-blockers",
+      judgment("needs_refinement", "blocker"),
+    )
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.message).toContain("blockers persisted")
+    await loop.dispose()
+  }, 30000)
+
+  test("stops when a blocker requires an out-of-scope change", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-out-of-scope")
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-out-of-scope", blind)
+    await loop.recordJudgment("RUN-service-out-of-scope", judgment("needs_refinement", "blocker"))
+    const [recorded] = await loop.recordPlan("RUN-service-out-of-scope", outOfScopePlan)
+    expect(recorded?.phase).toBe("stopped")
+    expect(recorded?.message).toContain("out-of-scope")
+    await loop.dispose()
+  }, 30000)
+
+  test("cancels without promoting partial candidate edits", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-cancel")
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-cancel", blind)
+    await loop.recordJudgment("RUN-service-cancel", judgment("needs_refinement"))
+    await loop.recordPlan("RUN-service-cancel", plan)
+    await loop.writeWorktree("RUN-service-cancel", "src/analysis/value.ts", "partial\n")
+    const [cancelled, cancelError] = await loop.cancel()
+    expect(cancelError).toBeNull()
+    expect(cancelled?.phase).toBe("stopped")
+    const patch = await Bun.file(cancelled?.diff_path ?? "").text()
+    expect(patch).toBe("")
+    expect((await loop.recordBlind("RUN-service-cancel", blind))[1]).not.toBeNull()
+    expect((await loop.finish("RUN-service-cancel"))[1]).not.toBeNull()
     await loop.dispose()
   }, 30000)
 
   test("requires a finalized run before applying its patch", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-apply",
-    )
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-apply")
     await loop.start(fixture, 1)
     const [applied, applyError] = await loop.apply("RUN-service-apply")
     expect(applied).toBeNull()
@@ -365,13 +574,7 @@ describe("refinement service", () => {
   }, 30000)
 
   test("rejects tools used in the wrong phase", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-b",
-    )
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-b")
     const [started] = await loop.start(fixture, 1)
     expect(started?.phase).toBe("blind")
     expect(loop.sourceList("RUN-service-b")[1]).not.toBeNull()
@@ -380,38 +583,13 @@ describe("refinement service", () => {
     await loop.dispose()
   }, 30000)
 
-  test("cancels an active run and blocks further phases", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-d",
-    )
-    await loop.start(fixture, 2)
-    const [cancelled, cancelError] = await loop.cancel()
-    expect(cancelError).toBeNull()
-    expect(cancelled?.phase).toBe("stopped")
-    expect(await Bun.file(cancelled?.report_path ?? "").exists()).toBe(true)
-    expect(await Bun.file(cancelled?.diff_path ?? "").exists()).toBe(true)
-    expect((await loop.recordBlind("RUN-service-d", blind))[1]).not.toBeNull()
-    expect((await loop.finish("RUN-service-d"))[1]).not.toBeNull()
-    await loop.dispose()
-  }, 30000)
-
   test("status and review survive a service restart", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const first = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-e",
-    )
-    await first.start(fixture, 1)
-    await first.recordBlind("RUN-service-e", blind)
-    await first.recordJudgment("RUN-service-e", judgment("pass"))
-    await first.finish("RUN-service-e")
-    await first.dispose()
+    const { root, loop } = await service(new FakeGateRunner(true), "RUN-service-e")
+    await loop.start(fixture, 1)
+    await loop.recordBlind("RUN-service-e", blind)
+    await loop.recordJudgment("RUN-service-e", judgment("pass"))
+    await loop.finish("RUN-service-e")
+    await loop.dispose()
 
     const second = new RefinementService(root, { assets: new FakeAssets() })
     const [status, statusError] = await second.status()
@@ -424,118 +602,13 @@ describe("refinement service", () => {
     const [review, reviewError] = await second.review()
     expect(reviewError).toBeNull()
     expect(review?.run_id).toBe("RUN-service-e")
-    expect(review?.scorecard).toContain("relationship_fidelity")
+    expect(review?.scorecard).toContain("component-model")
     expect(review?.report).toContain("Refinement loop report")
     await second.dispose()
   }, 30000)
 
-  test("requires a passing determinism check before recording a revision", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-determinism-required",
-    )
-    await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-determinism-required", blind)
-    await loop.recordJudgment("RUN-service-determinism-required", judgment("needs_refinement"))
-    await loop.recordPlan("RUN-service-determinism-required", plan)
-    const [blocked, blockedError] = await loop.recordRevision(
-      "RUN-service-determinism-required",
-      revision,
-    )
-    expect(blocked).toBeNull()
-    expect(blockedError).toContain("determinism check")
-    expect((await loop.determinism("RUN-service-determinism-required"))[1]).toBeNull()
-    expect((await loop.recordRevision("RUN-service-determinism-required", revision))[1]).toBeNull()
-    await loop.dispose()
-  }, 30000)
-
-  test("does not start a revision after the final judgment", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-final",
-    )
-    await loop.start(fixture, 1)
-    await loop.recordBlind("RUN-service-final", blind)
-    const [recorded] = await loop.recordJudgment("RUN-service-final", judgment("needs_refinement"))
-    expect(recorded?.phase).toBe("exhausted")
-    expect(recorded?.message).toContain("final judgment")
-    await loop.dispose()
-  }, 30000)
-
-  test("reverts a semantically regressed revision", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const workspaceFactory = new FakeWorkspaceFactory(await workspace(root))
-    const loop = service(root, workspaceFactory, new FakeGateRunner(true), "RUN-service-regression")
-    await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-regression", blind)
-    await loop.recordJudgment("RUN-service-regression", judgment("needs_refinement"))
-    await loop.recordPlan("RUN-service-regression", plan)
-    await loop.determinism("RUN-service-regression")
-    await loop.recordRevision("RUN-service-regression", revision)
-    await loop.gate("RUN-service-regression")
-    await loop.advance("RUN-service-regression")
-    await loop.recordBlind("RUN-service-regression", blind)
-    const [recorded] = await loop.recordJudgment("RUN-service-regression", blockerJudgment())
-    expect(recorded?.phase).toBe("stopped")
-    expect(recorded?.message).toContain("semantic regression")
-    expect(workspaceFactory.workspace().reverted).toBe(true)
-    await loop.dispose()
-  }, 30000)
-
-  test("stops when blockers persist across iterations", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-blockers",
-    )
-    await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-blockers", blind)
-    await loop.recordJudgment("RUN-service-blockers", blockerJudgment())
-    await loop.recordPlan("RUN-service-blockers", plan)
-    await loop.determinism("RUN-service-blockers")
-    await loop.recordRevision("RUN-service-blockers", revision)
-    await loop.gate("RUN-service-blockers")
-    await loop.advance("RUN-service-blockers")
-    await loop.recordBlind("RUN-service-blockers", blind)
-    const [recorded] = await loop.recordJudgment("RUN-service-blockers", blockerJudgment())
-    expect(recorded?.phase).toBe("stopped")
-    expect(recorded?.message).toContain("blockers persisted")
-    await loop.dispose()
-  }, 30000)
-
-  test("stops when a blocker requires an out-of-scope change", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-out-of-scope",
-    )
-    await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-out-of-scope", blind)
-    await loop.recordJudgment("RUN-service-out-of-scope", blockerJudgment())
-    const [recorded] = await loop.recordPlan("RUN-service-out-of-scope", outOfScopePlan)
-    expect(recorded?.phase).toBe("stopped")
-    expect(recorded?.message).toContain("out-of-scope")
-    await loop.dispose()
-  }, 30000)
-
   test("records role usage in the final report", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const loop = service(
-      root,
-      new FakeWorkspaceFactory(await workspace(root)),
-      new FakeGateRunner(true),
-      "RUN-service-usage",
-    )
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-usage")
     await loop.start(fixture, 1)
     await loop.recordBlind("RUN-service-usage", blind, {
       input_tokens: 10,
@@ -566,8 +639,9 @@ describe("refinement service", () => {
 
   test("stops before refinement when the baseline preflight fails", async () => {
     const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
+    const repository = await toolRepository(root)
     const loop = new RefinementService(root, {
-      workspaceFactory: new FakeWorkspaceFactory(await workspace(root)),
+      workspaceFactory: new GitToolWorkspaceFactory(repository),
       packetBuilder: new FakePacketBuilder(),
       gateRunner: new FakeGateRunner(false),
       analyzerFactory: () => new FakeAnalyzer(),
@@ -582,20 +656,63 @@ describe("refinement service", () => {
     await loop.dispose()
   }, 30000)
 
-  test("reverts a gate failure", async () => {
-    const root = await mkdtemp(join(tmpdir(), "refinement-service-"))
-    const workspaceFactory = new FakeWorkspaceFactory(await workspace(root))
-    const loop = service(root, workspaceFactory, new FakeGateRunner(false), "RUN-service-c")
-    await loop.start(fixture, 2)
-    await loop.recordBlind("RUN-service-c", blind)
-    await loop.recordJudgment("RUN-service-c", judgment("needs_refinement"))
-    await loop.recordPlan("RUN-service-c", plan)
-    await loop.determinism("RUN-service-c")
-    await loop.recordRevision("RUN-service-c", revision)
-    const [failed] = await loop.gate("RUN-service-c")
-    expect(failed?.phase).toBe("refiner")
-    expect(failed?.gate_failures).toBe(1)
-    expect(workspaceFactory.workspace().reverted).toBe(true)
+  test("retries a failed gate without consuming the revision budget", async () => {
+    const gates = new SequenceGateRunner([false, true])
+    const { loop } = await service(gates, "RUN-service-retry")
+    await loop.start(fixture, 1, 1)
+    await loop.recordBlind("RUN-service-retry", blind)
+    await loop.recordJudgment("RUN-service-retry", judgment("needs_refinement"))
+    await loop.recordPlan("RUN-service-retry", plan)
+    await candidateRevision(loop, "RUN-service-retry", 1)
+    const [retry] = await loop.gate("RUN-service-retry")
+    expect(retry?.phase).toBe("refiner")
+    expect(retry?.revision).toBe(1)
+    expect(retry?.attempt).toBe(2)
+    expect(retry?.gate_failures).toBe(1)
+    const [gateArtifact, gateError] = await loop.artifact("RUN-service-retry", "gate")
+    expect(gateError).toBeNull()
+    expect(gateArtifact?.text).toContain("tests exited 1")
+    await loop.recordPlan("RUN-service-retry", plan)
+    await candidateRevision(loop, "RUN-service-retry", 2)
+    const [passing] = await loop.gate("RUN-service-retry")
+    expect(passing?.phase).toBe("verify-blind")
+    await loop.recordBlind("RUN-service-retry", blind)
+    const [passed] = await loop.recordJudgment("RUN-service-retry", judgment("pass"))
+    expect(passed?.phase).toBe("passed")
+    expect(passed?.accepted_revision).toBe(1)
+    const [finished] = await loop.finish("RUN-service-retry")
+    const patch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(patch).toContain("value = 2")
+    await loop.dispose()
+  }, 30000)
+
+  test("runs a gate-only check without creating a run", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-check")
+    const [check, checkError] = await loop.check()
+    expect(checkError).toBeNull()
+    expect(check?.passed).toBe(true)
+    expect(check?.deterministic).toBe(true)
+    expect(await Bun.file(check?.report_path ?? "").exists()).toBe(true)
+    expect(await Bun.file(join(check?.directory ?? "", "gate.json")).exists()).toBe(true)
+    expect((await loop.listRuns())[0]?.some((run) => run.run_id === "RUN-service-check")).toBe(
+      false,
+    )
+    await loop.dispose()
+  }, 30000)
+
+  test("fails without promoting when the candidate gate fails", async () => {
+    const { loop } = await service(new FakeGateRunner(false), "RUN-service-gate")
+    await loop.start(fixture, 1, 0)
+    await loop.recordBlind("RUN-service-gate", blind)
+    await loop.recordJudgment("RUN-service-gate", judgment("needs_refinement"))
+    await loop.recordPlan("RUN-service-gate", plan)
+    await candidateRevision(loop, "RUN-service-gate")
+    const [failed] = await loop.gate("RUN-service-gate")
+    expect(failed?.phase).toBe("failed")
+    expect(failed?.accepted_revision).toBe(0)
+    const [finished] = await loop.finish("RUN-service-gate")
+    const patch = await Bun.file(finished?.diff_path ?? "").text()
+    expect(patch).toBe("")
     await loop.dispose()
   }, 30000)
 })

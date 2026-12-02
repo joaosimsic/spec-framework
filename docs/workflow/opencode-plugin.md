@@ -57,40 +57,60 @@ workbench.
 - `/spec-refine-patch [run]`
 - `/spec-refine-apply [run]`
 - `/spec-refine-cancel [run]`
+- `/spec-check`
 - `/spec-refine-doctor`
 
-Commands load generated context. The refinement command edits only its isolated
-analyzer worktree and never the main checkout. Control commands default to the
-latest run.
+`/spec-check` runs deterministic gates only against an isolated snapshot. It
+never starts or advances a run, and it is the fast validation path for gate and
+analyzer changes.
+
+Commands load generated context. The refinement command edits only an isolated
+candidate worktree and never the main checkout. A candidate is promoted only
+after gates and a full blind judgment verify it. Control commands default to
+the latest run.
 
 ## Refinement loop
 
-`/spec` starts the `spec-refine` primary agent for the current working
-directory. It accepts no subject path. The agent delegates to four subagents
-with separate tool boundaries:
+`/spec [revisions] [gate-retries] [verify-retries]` starts the `spec-refine`
+primary agent for the current working directory. It accepts no subject path.
+The first optional positive integer is the maximum accepted candidate revisions
+and defaults to 1. The second is the maximum gate retries after a failed
+candidate gate and defaults to 1. The third is the maximum verification retries
+after a judged candidate rejection and defaults to 1. The agent delegates to
+four subagents with separate tool boundaries:
 
-| Agent               | Sees                                            |
-| ------------------- | ----------------------------------------------- |
-| `spec-blind-reader` | Generated packet and workbench screenshots only |
-| `spec-judge`        | Packet plus snapshot-bounded subject source     |
-| `spec-refiner`      | Judgment, blind analysis, and analyzer source   |
-| `spec-reviser`      | Plan and isolated analyzer worktree tools only  |
+| Agent               | Sees                                                                |
+| ------------------- | ------------------------------------------------------------------- |
+| `spec-blind-reader` | Generated packet and workbench screenshots only                     |
+| `spec-judge`        | Packet plus snapshot-bounded subject source                         |
+| `spec-refiner`      | Judgment, blind analysis, gate/patch artifacts, and analyzer source |
+| `spec-reviser`      | Plan and isolated analyzer worktree tools only                      |
 
 The primary agent records role output through validating `spec_refine_*` tools.
-The tools enforce phase order, schema checks, evidence paths, worktree path
-containment, and gate rollback. The reviser must pass the real
-double-analysis determinism check before recording a revision. Models are
-selected per agent in opencode config. Workbench assets build automatically on
-first use; no shell step is required. A baseline preflight stops broken
-analyzers before the first model role. The iteration budget counts judgment passes; the final pass is
-judgment-only, so no final revision is accepted without a judgment.
+The tools enforce phase order, schema checks, evidence paths, and candidate
+path containment. Each candidate starts from the last accepted commit in a
+separate worktree. The reviser runs targeted checks and formatting; the gate
+owns format checking, lint, typecheck, the full test suite, path guards,
+subject-literal guards, and double-analysis determinism. A candidate is
+promoted only after a full blind judgment verifies it.
 
-A semantic regression reverts the previous revision and stops. Repeated
-blockers, or blockers that require out-of-scope changes, stop for handoff.
-Gate execution stops at the first path or command failure and runs determinism
-only after the mechanical gates pass. Later packets include a delta section
-against the previous iteration. The report records per-role tokens, cost, and
-duration.
+A candidate that regresses the accepted representation or does not improve it
+is discarded. Up to the verification-retry budget, the refiner receives the
+rejected judgment, blind analysis, and candidate patch, then attempts another
+isolated candidate from the accepted commit. Repeated blockers and blockers
+that require out-of-scope changes stop for handoff. A gate failure discards the
+candidate and exposes the gate artifact to the refiner and reviser. Up to the
+gate-retry budget, another isolated candidate is attempted without consuming a
+candidate revision. Before blind judgment, the candidate delta must change at
+least one section the plan declared as `expected_delta`; no-op candidates are
+rejected without spending blind/judge. An empty blind analysis is rejected and
+keeps the run in the blind phase. A nondeterministic gate stores both generated
+specs and a bounded diff. Gate execution stops at the first path or command
+failure and runs determinism only after the mechanical gates pass. Later
+packets include a delta against the last accepted evaluation. The report
+records per-role token, cost, and duration usage plus the accepted revision,
+attempts, verification retries, and pre-judgment rejections. Status includes
+live phase timing.
 
 Two primary modes handle the loop:
 
@@ -107,15 +127,19 @@ status.
 `spec-refine-maintainer` handles human control through `/spec-refine-list`,
 `/spec-refine-status`,
 `/spec-refine-review`, `/spec-refine-patch`, `/spec-refine-apply`,
-`/spec-refine-cancel`, and `/spec-refine-doctor`. It cannot start or advance a
-run, read source, or edit files. Apply validates the patch paths, runs
+`/spec-refine-cancel`, `/spec-check`, and `/spec-refine-doctor`. It cannot
+start a run, read source, or edit files. `/spec-check` writes only check
+artifacts and never changes run state. Cancel discards any in-progress candidate and keeps the
+last accepted revision. Apply validates the accepted patch paths, runs
 `git apply --check`, applies with `git apply`, and leaves the result unstaged.
 It never stages or commits.
 
 Run state persists in `.spec/refinement/<run>/state.json`, so status, review,
 patch, apply, and doctor work after an opencode restart. Active orchestration
-does not resume after restart. Artifacts live under
-`.spec/refinement/<run>/`; the final patch waits for human review.
+does not resume after restart. Review shows the accepted revision and rejected
+candidate patches; when nothing is accepted it reports no accepted changes.
+Artifacts live under `.spec/refinement/<run>/`; the final patch waits for human
+review.
 
 ## Context injection
 

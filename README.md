@@ -206,13 +206,18 @@ checkout, with the opencode plugin loaded:
 ```
 
 The command refines the current working directory and accepts no subject path.
-Workbench assets are built automatically on first use. A baseline preflight
-runs before the first model role; a failing analyzer stops the run immediately.
-The command starts `spec-refine`, which delegates to `spec-blind-reader`,
-`spec-judge`, `spec-refiner`, and `spec-reviser`. The reviser must pass the
-real determinism check before recording a revision. The iteration budget counts
-judgment passes. The final pass is judgment-only, so the final patch is always
-judged. Select models per role in opencode config, for example:
+An optional positive integer after `/spec` sets the maximum accepted candidate
+revisions; the default is 1. A second optional integer sets gate retries after
+a failed candidate gate; the default is 1. A third optional integer sets
+verification retries after a judged candidate rejection; the default is 1.
+Workbench assets are built automatically on first use. A baseline preflight runs
+before the first model role; a failing analyzer stops the run immediately. The
+command starts `spec-refine`, which delegates to `spec-blind-reader`,
+`spec-judge`, `spec-refiner`, and `spec-reviser`. Each candidate revision is
+built in an isolated worktree from the last accepted candidate. Gate checks run
+on the candidate, and a full blind judgment verifies it before promotion. The
+reviser runs targeted checks; the gate owns the full suite and determinism.
+Select models per role in opencode config, for example:
 
 ```jsonc
 {
@@ -226,43 +231,64 @@ judged. Select models per role in opencode config, for example:
 
 Control commands run in opencode and default to the latest run:
 
-| Command                     | Purpose                                                   |
-| --------------------------- | --------------------------------------------------------- |
-| `/spec`                     | Start the loop for the current working directory          |
-| `/spec-refine-list`         | List refinement runs, newest activity first               |
-| `/spec-refine-status [run]` | Show phase, iteration, score, and paths                   |
-| `/spec-refine-review [run]` | Read the report, scorecard, judgment, and patch summary   |
-| `/spec-refine-patch [run]`  | Show the final patch text                                 |
-| `/spec-refine-apply [run]`  | Apply the final patch to the working tree, unstaged       |
-| `/spec-refine-cancel [run]` | Stop the latest active run and write its patch and report |
-| `/spec-refine-doctor`       | Check bun, git, opencode, Chrome, assets, and the plugin  |
+| Command                                             | Purpose                                                   |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| `/spec [revisions] [gate-retries] [verify-retries]` | Start the loop with optional budgets                      |
+| `/spec-refine-list`                                 | List refinement runs, newest activity first               |
+| `/spec-check`                                       | Run deterministic gates only, with no model loop          |
+| `/spec-refine-status [run]`                         | Show phase, revision, attempt, score, timing, and paths   |
+| `/spec-refine-review [run]`                         | Read the report, scorecard, judgment, and patch summary   |
+| `/spec-refine-patch [run]`                          | Show the final patch text                                 |
+| `/spec-refine-apply [run]`                          | Apply the final patch to the working tree, unstaged       |
+| `/spec-refine-cancel [run]`                         | Stop the latest active run and write its patch and report |
+| `/spec-refine-doctor`                               | Check bun, git, opencode, Chrome, assets, and the plugin  |
+
+`/spec-check` runs format checking, lint, typecheck, the full test suite, path
+guards, and determinism against an isolated snapshot. It never starts or
+advances a refinement run. Use it to validate gate or analyzer changes in about
+a minute instead of running the full model loop.
 
 Two primary modes handle the loop:
 
-| Mode                     | Use                                                          |
-| ------------------------ | ------------------------------------------------------------ |
-| `spec-refine`            | Starts and runs the loop after `/spec`                       |
-| `spec-refine-maintainer` | Runs `/spec-refine-*` control commands from a second session |
+| Mode                     | Use                                                                    |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `spec-refine`            | Starts and runs the loop after `/spec`                                 |
+| `spec-refine-maintainer` | Runs `/spec-refine-*` control and check commands from a second session |
 
 Keep the loop session running. Open a second opencode session, select
 `spec-refine-maintainer`, and control the run there. `/spec-status` is
 generated-spec status, not refinement-run status.
 
-A semantic regression reverts the previous revision and stops. Repeated
-blockers, or blockers that require out-of-scope work, stop for handoff. The
-gate stops at the first path or command failure. Reports include severity,
-stop reason, whether the final revision was judged, and per-role token, cost,
-and duration usage. Later packets include a delta section against the previous
-iteration.
+A candidate that regresses the accepted representation or does not improve it is
+discarded. Up to the verification-retry budget, the refiner gets the rejected
+judgment, blind analysis, and candidate patch, then tries another isolated
+candidate from the accepted commit. Repeated blockers and blockers that require
+out-of-scope work stop for handoff. A gate failure discards the candidate; up to
+the gate-retry budget, the refiner gets the gate report and tries another
+isolated candidate. Before blind judgment, the candidate delta must change at
+least one packet section the plan declared as `expected_delta`. A no-op
+candidate is rejected before blind/judge and consumes a verification retry. An
+empty blind analysis is rejected and keeps the run in the blind phase. A
+nondeterministic gate records both generated specs and a bounded diff. The gate
+stops at the first path or command failure. Reports include severity, accepted
+revision, attempts, verification retries, pre-judgment rejections, stop reason,
+and per-role token, cost, and duration usage. Status includes live phase timing.
+Later packets include a delta against the last accepted evaluation.
 
 Runs persist under `.spec/refinement/<run>/` with a `state.json` record, so
 status, review, patch, apply, and doctor work after an opencode restart. Active
 orchestration itself does not resume after restart.
 
-The final patch is left uncommitted in an isolated worktree for human review.
-`/spec-refine-apply` writes an approved patch into the main working tree,
-unstaged. It never stages or commits. See decision record
-[0024](docs/design-decisions/0024-refinement-loop.md).
+The final patch is generated from the accepted candidate and written to the run
+directory for human review. A run with no accepted candidate shows "no accepted
+changes" and lists rejected candidate patches instead of an empty success.
+`/spec-refine-cancel` discards an in-progress candidate and finalizes the last
+accepted revision; `/spec-refine-apply` writes an approved patch into the main
+working tree, unstaged. It never stages or commits. See decision records
+[0025](docs/design-decisions/0025-refinement-candidate-loop.md),
+[0026](docs/design-decisions/0026-gate-only-check-and-retry-budget.md),
+[0027](docs/design-decisions/0027-refinement-verification-retries.md), and
+[0028](docs/design-decisions/0028-candidate-delta-guard.md).
 
 ## Verification
 

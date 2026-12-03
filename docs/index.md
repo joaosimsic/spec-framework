@@ -92,3 +92,4 @@ proposals, and hash-locked approval are retired by decision record
 - [0026 Gate-only checks and retry budgets](design-decisions/0026-gate-only-check-and-retry-budget.md)
 - [0027 Verification retries and candidate evidence](design-decisions/0027-refinement-verification-retries.md)
 - [0028 Candidate delta guard and expected deltas](design-decisions/0028-candidate-delta-guard.md)
+- [0029 Comprehensible capability graph](design-decisions/0029-comprehensible-capability-graph.md)

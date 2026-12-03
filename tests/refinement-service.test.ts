@@ -160,6 +160,13 @@ const outOfScopePlan = {
 const blind = {
   version: 1,
   system_purpose: "A small TypeScript service.",
+  answers: [
+    { question: "purpose", answer: "Add numbers.", clear: true },
+    { question: "composition", answer: "Math.", clear: true },
+    { question: "responsibilities", answer: "Math adds numbers.", clear: true },
+    { question: "interactions", answer: "It has no interactions.", clear: true },
+    { question: "boundaries", answer: "Filesystem.", clear: true },
+  ],
   components: [{ name: "Math", responsibility: "Adds numbers.", confidence: "observed" }],
   relations: [],
   boundaries: ["Filesystem"],

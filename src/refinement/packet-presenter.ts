@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "./comprehension"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import type { BlindPacket, PacketView } from "./types"
 
@@ -65,6 +66,10 @@ interface ArchitectureData {
   unknowns?: unknown[]
 }
 
+interface ImplementationData {
+  mappings: Array<{ conceptual_id: string; implementation_id: string }>
+}
+
 export class PacketPresenter {
   static async present(packet: BlindPacket): Promise<Result<PacketView, string>> {
     const graph = await this.readEnvelope(join(packet.directory, "graph-depth-4.json"))
@@ -83,12 +88,19 @@ export class PacketPresenter {
     if (architecture[1] !== null || architecture[0] === null) {
       return fail(architecture[1] ?? "architecture is unavailable")
     }
+    const implementation = await this.readOptional(join(packet.directory, "implementation.json"))
     const graphData = this.graph(graph[0])
     if (graphData === null) return fail("graph shape is invalid")
     const findingData = this.findings(findings[0])
     const flowData = this.flows(flows[0])
     const architectureData = this.architecture(architecture[0])
-    if (findingData === null || flowData === null || architectureData === null) {
+    const implementationData = this.implementation(implementation)
+    if (
+      findingData === null ||
+      flowData === null ||
+      architectureData === null ||
+      implementationData === null
+    ) {
       return fail("packet shape is invalid")
     }
     const output = this.output(
@@ -97,6 +109,7 @@ export class PacketPresenter {
       findingData,
       flowData,
       architectureData,
+      implementationData,
       delta,
       viewText,
     )
@@ -115,6 +128,7 @@ export class PacketPresenter {
     findings: Finding[],
     flows: Flow[],
     architecture: ArchitectureData,
+    implementation: ImplementationData | null,
     delta: unknown | null,
     viewText: string | null,
   ): string {
@@ -129,6 +143,12 @@ export class PacketPresenter {
       ...(delta === null
         ? []
         : ["## Changes Since Previous Iteration", "", ...this.deltaLines(delta), ""]),
+      "## Questions To Answer",
+      "",
+      ...COMPREHENSION_QUESTIONS.map(
+        (question) => `- ${question}: ${COMPREHENSION_PROMPTS[question]}`,
+      ),
+      "",
       "## Architecture",
       "",
       ...graph.nodes.map((node) => this.nodeLine(node, byId)),
@@ -141,6 +161,12 @@ export class PacketPresenter {
       ),
       "",
       "## Flows",
+      "",
+      "### Capability Sequences",
+      "",
+      ...this.capabilityFlowLines(flows, graph, implementation),
+      "",
+      "### Symbol Detail",
       "",
       ...this.flowLines(flows),
       "",
@@ -211,6 +237,40 @@ export class PacketPresenter {
     return lines.length === 0 ? ["- none"] : lines
   }
 
+  private static capabilityFlowLines(
+    flows: Flow[],
+    graph: GraphData,
+    implementation: ImplementationData | null,
+  ): string[] {
+    if (implementation === null) return ["- mappings are unavailable"]
+    const componentByImplementation = new Map(
+      implementation.mappings.map((mapping) => [mapping.implementation_id, mapping.conceptual_id]),
+    )
+    const labelById = new Map(graph.nodes.map((node) => [node.id, node.label]))
+    const lines: string[] = []
+    for (const flow of flows) {
+      const sequence: string[] = []
+      for (const step of flow.steps) {
+        const componentId = componentByImplementation.get(step.nodeId)
+        if (componentId === undefined) continue
+        const label = labelById.get(componentId)
+        if (label === undefined) continue
+        if (sequence.at(-1) === label) continue
+        sequence.push(label)
+      }
+      if (sequence.length === 0) continue
+      const sources = flow.sources.map((source) => source.channel)
+      const sinks = flow.sinks.map((sink) => sink.channel)
+      const boundaries =
+        sources.length === 0 && sinks.length === 0
+          ? ""
+          : ` [reads: ${[...new Set(sources)].sort().join(", ") || "none"}; writes: ${[...new Set(sinks)].sort().join(", ") || "none"}]`
+      lines.push(`- ${flow.id}: ${sequence.join(" -> ")}${boundaries}`)
+    }
+
+    return lines.length === 0 ? ["- none"] : lines.slice(0, 40)
+  }
+
   private static flowLines(flows: Flow[]): string[] {
     if (flows.length === 0) return ["- none"]
     return flows.slice(0, 40).map((flow) => {
@@ -242,6 +302,21 @@ export class PacketPresenter {
       .sort((left, right) => left.localeCompare(right))
       .slice(0, 80)
       .map((value) => `- ${value}`)
+  }
+
+  private static implementation(value: unknown | null): ImplementationData | null {
+    if (value === null) return { mappings: [] }
+    const data = this.isRecord(value) && this.isRecord(value["data"]) ? value["data"] : value
+    if (!this.isRecord(data) || !Array.isArray(data["mappings"])) return null
+    const mappings = data["mappings"].flatMap((item) => {
+      if (!this.isRecord(item)) return []
+      const conceptual = item["conceptual_id"]
+      const implementation = item["implementation_id"]
+      if (typeof conceptual !== "string" || typeof implementation !== "string") return []
+      return [{ conceptual_id: conceptual, implementation_id: implementation }]
+    })
+
+    return { mappings }
   }
 
   private static findingLine(finding: Finding): string {

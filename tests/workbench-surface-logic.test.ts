@@ -13,6 +13,7 @@ import { CodeHighlighter } from "../src/workbench/web/lib/code-highlighter"
 import { MapFocus } from "../src/workbench/web/lib/map-focus"
 import { MapGraphFilter } from "../src/workbench/web/lib/map-filter"
 import { MapTreeModel } from "../src/workbench/web/lib/map-tree"
+import { MapCanvasGraph } from "../src/workbench/web/map/MapCanvas"
 import { NodeImplementation } from "../src/workbench/web/lib/node-implementation"
 import { ReviewPresentation, ReviewQueueModel } from "../src/workbench/web/lib/review"
 import { WorkbenchNavigation } from "../src/workbench/web/state/navigation"
@@ -193,6 +194,9 @@ describe("map models", () => {
 
   test("filters graph kinds and focuses a selected node", () => {
     const visibleKinds = MapGraphFilter.initial()
+    expect(visibleKinds.has("system")).toBe(false)
+    expect(visibleKinds.has("subsystem")).toBe(false)
+    expect(visibleKinds.has("component")).toBe(true)
     expect(visibleKinds.has("external_system")).toBe(false)
     expect(visibleKinds.has("interface")).toBe(false)
     expect(visibleKinds.has("data_store")).toBe(false)
@@ -207,6 +211,30 @@ describe("map models", () => {
       "node:navigator",
       "system",
     ])
+  })
+
+  test("shows capability interactions by default and narrows them on selection", () => {
+    const links = [
+      {
+        ref: "contains:a",
+        sourceRef: "system",
+        targetRef: "a",
+        label: "contains",
+        type: "contains",
+      },
+      { ref: "calls:a-b", sourceRef: "a", targetRef: "b", label: "calls", type: "calls" },
+      { ref: "reads:a-data", sourceRef: "a", targetRef: "data", label: "reads", type: "reads" },
+    ]
+
+    expect(MapCanvasGraph.visibleLinks(links, null, false).map((link) => link.ref)).toEqual([
+      "contains:a",
+      "calls:a-b",
+      "reads:a-data",
+    ])
+    expect(MapCanvasGraph.visibleLinks(links, "unrelated", false).map((link) => link.ref)).toEqual([
+      "contains:a",
+    ])
+    expect(MapCanvasGraph.visibleLinks(links, "unrelated", true)).toHaveLength(3)
   })
 
   test("resolves mapped files and the source target", () => {

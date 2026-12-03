@@ -70,6 +70,7 @@ export class WorkbenchPacketBuilder implements PacketBuilder {
       { name: "graph-depth-4.json", path: "/api/v1/projects/current/graph?depth=4&limit=2000" },
       { name: "findings.json", path: "/api/v1/projects/current/findings" },
       { name: "flows.json", path: "/api/v1/projects/current/flows" },
+      { name: "implementation.json", path: "/api/v1/projects/current/implementation" },
     ]
     for (const section of sections) {
       const data = await this.get(url, section.path)

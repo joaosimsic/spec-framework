@@ -18,10 +18,11 @@ capabilities and one audience, the human engineer:
   design does not have.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
-[0017](docs/design-decisions/0017-behavior-derived-architecture.md), and
-[0020](docs/design-decisions/0020-target-design-human-surface.md), and
-[0022](docs/design-decisions/0022-map-review-workbench.md) define the product
-boundary. The workbench has two human surfaces: Map for architecture, node
+[0017](docs/design-decisions/0017-behavior-derived-architecture.md),
+[0020](docs/design-decisions/0020-target-design-human-surface.md),
+[0022](docs/design-decisions/0022-map-review-workbench.md), and
+[0029](docs/design-decisions/0029-comprehensible-capability-graph.md) define the
+product boundary. The workbench has two human surfaces: Map for architecture, node
 detail, and source; Review for proposals, gaps, and findings. Evidence classes,
 provenance strings, and analyzer bookkeeping stay behind explicit drill-down.
 Machine-facing data stays reachable through the CLI and plugin.
@@ -31,8 +32,11 @@ Machine-facing data stays reachable through the CLI and plugin.
 - Scans registered local repository roots without executing code.
 - Builds a language-neutral implementation graph: files, symbols, imports,
   calls, inheritance, entry points, and data access.
-- Reconstructs a conceptual system from behavior. Directories and files are
-  implementation evidence.
+- Reconstructs a conceptual system from behavior. Entry points seed services;
+  shared exported services become capability components; directories and files
+  are implementation evidence.
+- Shows capability interactions by default so the Map answers composition and
+  dependency questions without source.
 - Generates observed behavior and contract records with source evidence.
 - Traces bounded static flows from entry points to sources and sinks.
 - Runs deterministic architectural diagnostics.

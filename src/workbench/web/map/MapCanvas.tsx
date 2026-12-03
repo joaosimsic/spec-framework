@@ -118,15 +118,34 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
       source: link.sourceRef,
       target: link.targetRef,
     }))
+    const hasHierarchy = [...depths.values()].some((depth) => depth > 0)
     const simulation = forceSimulation<SimulationNode>(simulationNodes)
       .force(
         "link",
         forceLink<SimulationNode, SimulationLink>(simulationLinks)
           .id((node) => node.ref)
-          .distance((link) => (link.type === "contains" ? 150 : 210))
-          .strength(0.2),
+          .distance((link) => (link.type === "contains" ? 170 : 300))
+          .strength(0.18),
       )
       .force(
+        "charge",
+        forceManyBody<SimulationNode>().strength((node) =>
+          node.radius >= 28 ? -1400 : node.radius >= 20 ? -1100 : -850,
+        ),
+      )
+      .force(
+        "collide",
+        forceCollide<SimulationNode>()
+          .radius((node) => node.radius + 52)
+          .iterations(2),
+      )
+      .force("center", forceCenter<SimulationNode>(CENTER_X, CENTER_Y).strength(0.04))
+      .force("x", forceX<SimulationNode>(CENTER_X).strength(0.008))
+      .force("y", forceY<SimulationNode>(CENTER_Y).strength(0.008))
+      .alphaDecay(0.025)
+      .velocityDecay(0.35)
+    if (hasHierarchy) {
+      simulation.force(
         "radial",
         forceRadial<SimulationNode>(
           (node) => MapCanvasGraph.ring(node.depth, focused),
@@ -134,23 +153,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
           CENTER_Y,
         ).strength(0.85),
       )
-      .force(
-        "charge",
-        forceManyBody<SimulationNode>().strength((node) =>
-          node.radius >= 28 ? -700 : node.radius >= 20 ? -450 : -250,
-        ),
-      )
-      .force(
-        "collide",
-        forceCollide<SimulationNode>()
-          .radius((node) => node.radius + 42)
-          .iterations(2),
-      )
-      .force("center", forceCenter<SimulationNode>(CENTER_X, CENTER_Y).strength(0.01))
-      .force("x", forceX<SimulationNode>(CENTER_X).strength(0.003))
-      .force("y", forceY<SimulationNode>(CENTER_Y).strength(0.003))
-      .alphaDecay(0.03)
-      .velocityDecay(0.35)
+    }
 
     const savePositions = (): void => {
       for (const node of simulation.nodes()) {
@@ -177,14 +180,10 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
     }
   }, [data])
 
-  const visibleLinks = useMemo(() => {
-    if (focused) return data.links
-    if (selectedId === null) return data.links.filter((link) => link.type === "contains")
-    return data.links.filter(
-      (link) =>
-        link.type === "contains" || link.sourceRef === selectedId || link.targetRef === selectedId,
-    )
-  }, [data.links, focused, selectedId])
+  const visibleLinks = useMemo(
+    () => MapCanvasGraph.visibleLinks(data.links, selectedId, focused),
+    [data.links, selectedId, focused],
+  )
 
   const labels = useMemo(() => {
     const candidates = data.nodes.flatMap((node) => {
@@ -220,6 +219,19 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
         onPointerCancel={graph.onPointerCancel}
       >
         <g transform={graph.transform}>
+          <defs>
+            <marker
+              id="map-edge-arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" className="map-edge-arrow" />
+            </marker>
+          </defs>
           {visibleLinks.map((link) => {
             const source = positions.current.get(link.sourceRef)
             const target = positions.current.get(link.targetRef)
@@ -227,7 +239,14 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
             const showLabel = selectedId === link.sourceRef || selectedId === link.targetRef
             return (
               <g key={link.ref} className={`map-edge map-edge-${link.type}`}>
-                <line x1={source.x} y1={source.y} x2={target.x} y2={target.y} />
+                <line
+                  x1={source.x}
+                  y1={source.y}
+                  x2={target.x}
+                  y2={target.y}
+                  vectorEffect="non-scaling-stroke"
+                  markerEnd={link.type === "contains" ? undefined : "url(#map-edge-arrow)"}
+                />
                 {showLabel ? (
                   <text x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 7}>
                     {link.label}
@@ -335,7 +354,18 @@ function NodeShape({ kind, radius }: { kind: string; radius: number }) {
   return <circle className="map-node-shape" r={radius} />
 }
 
-class MapCanvasGraph {
+export class MapCanvasGraph {
+  static visibleLinks(
+    links: ForceGraphLink[],
+    selectedId: string | null,
+    focused: boolean,
+  ): ForceGraphLink[] {
+    if (focused || selectedId === null) return links
+    return links.filter(
+      (link) =>
+        link.type === "contains" || link.sourceRef === selectedId || link.targetRef === selectedId,
+    )
+  }
   static depths(nodes: ForceGraphNode[]): Map<string, number> {
     const byRef = new Map(nodes.map((node) => [node.ref, node] as const))
     const depths = new Map<string, number>()

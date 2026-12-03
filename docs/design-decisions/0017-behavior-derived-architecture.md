@@ -1,6 +1,7 @@
 # 0017 — Behavior-derived conceptual architecture
 
-Status: accepted.
+Status: accepted. Capability boundaries and the human comprehension test are
+refined by [0029](0029-comprehensible-capability-graph.md).
 
 ## Context
 
@@ -152,7 +153,8 @@ remains in force.
 ## Rules
 
 - Never generate a conceptual component whose only evidence is a directory.
-- Never use a directory name as a component label when behavioral evidence exists.
+- Prefer behavior labels. A capability module name may label a boundary only
+  when exported service behavior anchors it; a path alone is never enough.
 - Never hide unassigned implementation.
 - Never mix file or directory nodes into the conceptual hierarchy.
 - Never present a deterministic summary as complete behavior.

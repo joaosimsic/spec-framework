@@ -2,7 +2,9 @@ import { sep } from "node:path"
 import { resolve } from "node:path"
 import Ajv from "ajv"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
+import { COMPREHENSION_QUESTIONS } from "./comprehension"
 import { REFINEMENT_CRITERIA } from "./criteria"
+import { isRefinementPath } from "./scope"
 import { BLIND_ANALYSIS_SCHEMA, JUDGMENT_SCHEMA, PLAN_SCHEMA, REVISION_SCHEMA } from "./schemas"
 import type { BlindAnalysis, Judgment, RefinementPlan, RevisionResult } from "./types"
 
@@ -19,6 +21,15 @@ export class RefinementValidation {
     const blind = value as BlindAnalysis
     if (blind.components.length === 0) {
       return fail("blind analysis is empty: at least one component is required")
+    }
+    const questions = blind.answers.map((answer) => answer.question)
+    if (new Set(questions).size !== questions.length) {
+      return fail("blind analysis answers contain duplicate questions")
+    }
+    for (const question of COMPREHENSION_QUESTIONS) {
+      if (!questions.includes(question)) {
+        return fail(`blind analysis is missing the ${question} answer`)
+      }
     }
 
     return ok(blind)
@@ -65,8 +76,22 @@ export class RefinementValidation {
         return fail(`plan contains duplicate judgment issue: ${item.judgment_id}`)
       }
       seen.add(item.judgment_id)
-      if (known.has(item.judgment_id)) continue
-      if (context.allowGate === true && item.judgment_id.startsWith("GATE-")) continue
+      if (known.has(item.judgment_id)) {
+        if (!isRefinementPath(item.root_cause.module)) {
+          return fail(
+            `plan targets a module outside the refinement scope: ${item.root_cause.module}`,
+          )
+        }
+        continue
+      }
+      if (context.allowGate === true && item.judgment_id.startsWith("GATE-")) {
+        if (!isRefinementPath(item.root_cause.module)) {
+          return fail(
+            `plan targets a module outside the refinement scope: ${item.root_cause.module}`,
+          )
+        }
+        continue
+      }
       return fail(`plan cites an issue that is not in the current judgment: ${item.judgment_id}`)
     }
     for (const item of plan.out_of_scope) {

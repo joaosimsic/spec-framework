@@ -11,7 +11,7 @@ export const MAP_KINDS = [
 
 export class MapGraphFilter {
   static initial(): Set<string> {
-    return new Set(["system", "subsystem", "component"])
+    return new Set(["component"])
   }
 
   static filter(

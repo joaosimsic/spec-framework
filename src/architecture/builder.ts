@@ -84,13 +84,24 @@ export class ConceptualArchitectureBuilder {
     const byId = new Map(input.elements.map((element) => [element.id, element]))
     const flowByEntry = new Map(input.flows.map((flow) => [flow.entryPointId, flow]))
     const packages = new PackageNameLookup(input.root)
-    const groups = await this.groups(input, byId, packages)
+    const entryGroups = await this.groups(input, byId, packages)
     const productionRelationships = input.relationships.filter((relationship) => {
       const source = byId.get(relationship.sourceId)
       return source === undefined || !TEST_PATH.test(source.filePath)
     })
     const adjacency = this.adjacency(productionRelationships, byId)
-    for (const group of groups) group.reached = this.reach(group.nodeIds, adjacency, byId)
+    for (const group of entryGroups) group.reached = this.reach(group.nodeIds, adjacency, byId)
+    const capabilities = this.capabilityGroups(entryGroups, input.elements)
+    const groups =
+      capabilities.length === 0
+        ? entryGroups
+        : [...entryGroups.filter((group) => group.role !== "CLI"), ...capabilities]
+    if (capabilities.length > 0) {
+      for (const group of groups) {
+        if (group.role === "API") group.reached = new Map()
+      }
+    }
+    for (const group of capabilities) group.reached = this.reach(group.nodeIds, adjacency, byId)
     const merged = this.merge(groups)
     const implementation = this.implementation(input.elements)
     const implementationIds = new Set([
@@ -202,6 +213,125 @@ export class ConceptualArchitectureBuilder {
     }
 
     return [...values.values()].sort((left, right) => left.key.localeCompare(right.key))
+  }
+
+  private capabilityGroups(entryGroups: AnchorGroup[], elements: IrElement[]): AnchorGroup[] {
+    const entryNodes = new Set(entryGroups.flatMap((group) => [...group.nodeIds]))
+    const entriesByElement = new Map<string, AnchorGroup[]>()
+    for (const group of entryGroups) {
+      for (const id of group.reached.keys()) {
+        const values = entriesByElement.get(id) ?? []
+        values.push(group)
+        entriesByElement.set(id, values)
+      }
+    }
+    const modules = new Map<string, Array<{ element: IrElement; entryGroups: Set<string> }>>()
+    for (const element of [...elements].sort((left, right) => left.id.localeCompare(right.id))) {
+      if (element.type !== "class" || !element.exported) continue
+      if (TEST_PATH.test(element.filePath)) continue
+      if (entryNodes.has(element.id)) continue
+      if (!this.capabilityClass(element.name)) continue
+      const moduleKey = this.capabilityModule(element.filePath)
+      if (moduleKey === null) continue
+      const achieving = entriesByElement.get(element.id) ?? []
+      if (achieving.length === 0) continue
+      const values = modules.get(moduleKey) ?? []
+      values.push({
+        element,
+        entryGroups: new Set(achieving.map((group) => group.key)),
+      })
+      modules.set(moduleKey, values)
+    }
+    const entryByKey = new Map(entryGroups.map((group) => [group.key, group] as const))
+    const values: AnchorGroup[] = []
+    for (const [moduleKey, candidates] of [...modules.entries()].sort(([left], [right]) =>
+      left.localeCompare(right),
+    )) {
+      const groupKeys = new Set(candidates.flatMap((candidate) => [...candidate.entryGroups]))
+      const entries = [
+        ...new Set(
+          [...groupKeys].flatMap((key) =>
+            (entryByKey.get(key)?.entries ?? []).map((entry) => entry),
+          ),
+        ),
+      ].sort((left, right) => left.id.localeCompare(right.id))
+      const anchor = this.capabilityModuleName(moduleKey)
+      const key = `capability:${moduleKey}`
+      const nodeIds = new Set(candidates.map((candidate) => candidate.element.id))
+      values.push({
+        key,
+        keys: [key],
+        role: "CAPABILITY",
+        anchor,
+        family: "CAPABILITY",
+        entries,
+        nodeIds,
+        evidence: [
+          ...new Set([...entries.map((entry) => entry.id), ...[...nodeIds].sort()]),
+        ].sort(),
+        reached: new Map(),
+      })
+    }
+
+    return values.sort((left, right) => left.key.localeCompare(right.key))
+  }
+
+  private capabilityModule(path: string): string | null {
+    const parts = path.replaceAll("\\", "/").split("/")
+    if (parts[0] === "packages" && parts.length >= 3) return `${parts[0]}/${parts[1]}`
+    if (!["src", "lib", "app", "server", "client"].includes(parts[0] ?? "")) return null
+    const second = parts[1]
+    if (second === undefined || second.includes(".")) return null
+    return `${parts[0]}/${second}`
+  }
+
+  private capabilityModuleName(moduleKey: string): string {
+    const parts = moduleKey.split("/")
+    return ConceptualLabeler.anchor(parts.at(-1) ?? moduleKey)
+  }
+
+  private capabilityClass(name: string): boolean {
+    return [
+      "Service",
+      "Manager",
+      "Factory",
+      "Engine",
+      "Executor",
+      "Analyzer",
+      "Scanner",
+      "Builder",
+      "Controller",
+      "Router",
+      "Server",
+      "Runtime",
+      "Repository",
+      "Database",
+      "Store",
+      "Loader",
+      "Provider",
+      "Validator",
+      "Interpreter",
+      "Presenter",
+      "Assembler",
+      "Catalog",
+      "Applier",
+      "Editor",
+      "Doctor",
+      "Registry",
+      "Policy",
+      "State",
+      "Reader",
+      "Writer",
+      "Planner",
+      "Guard",
+      "Parser",
+      "Linker",
+      "Redactor",
+      "Preparer",
+      "Capture",
+      "Bus",
+      "Order",
+    ].some((suffix) => name.endsWith(suffix))
   }
 
   private async group(

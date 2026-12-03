@@ -5,6 +5,11 @@ export const REFINEMENT_ALLOWED_PREFIXES = [
   "src/spec/",
   "src/diagnostics/",
   "src/implementation/",
+  "src/generation/",
+  "src/workbench/",
+  "src/design/",
+  "src/gap/",
+  "src/query/",
   "src/config/",
   "tests/",
 ] as const

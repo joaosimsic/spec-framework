@@ -12,7 +12,7 @@ conceptual system from its implementation.
 | ----------------- | ------------------------------------------------------ |
 | `system`          | Generated project boundary                             |
 | `subsystem`       | Behavior family                                        |
-| `component`       | Behavior unit                                          |
+| `component`       | Capability or behavior unit                            |
 | `interface`       | CLI, HTTP, library, event, or configured entry surface |
 | `data_store`      | Observed data boundary                                 |
 | `external_system` | External package or service                            |
@@ -79,7 +79,9 @@ Mapping evidence includes:
 - test references;
 - package metadata.
 
-Directory similarity is supporting evidence only.
+Module and directory similarity are supporting evidence only. Capability
+boundaries are named only when exported service behavior anchors them. See
+[0029](../design-decisions/0029-comprehensible-capability-graph.md).
 
 ## Identity
 
@@ -107,8 +109,11 @@ The behavior graph starts from:
 - events and jobs;
 - configured entry points.
 
-Reached implementation is grouped by behavior. Components with no behavior
-anchor are not generated.
+Entry points seed behavior. Exported service classes reached by that behavior
+anchor capability components. CLI commands and routes become entry points
+inside those capabilities instead of primary components. Capability segments
+are grouped by implementation module, but a module without exported service
+behavior never creates a component.
 
 Code not reached by any anchor remains unassigned implementation.
 
@@ -152,10 +157,23 @@ The System projection reads:
 The primary graph contains conceptual nodes only. Implementation is exposed
 through the inspector, overlay, and source drill-down.
 
+## Comprehension
+
+The graph must answer, without source:
+
+- what the system is for;
+- which capabilities compose it;
+- what each capability is responsible for;
+- how capabilities interact and what flows through them;
+- which data stores, external systems, and unknowns bound it.
+
+The Map shows capability interactions by default. Data and external boundaries
+remain a context layer.
+
 ## Invariants
 
 - No conceptual component whose only evidence is a directory.
-- No directory name as a conceptual label when behavior evidence exists.
+- No capability label without exported service or public behavior evidence.
 - No file or symbol nodes in the conceptual hierarchy.
 - No hidden unassigned implementation.
 - No AI hypothesis presented as deterministic architecture.

@@ -46,6 +46,8 @@ export class SubjectAnalyzer {
     subjectRoot: string,
     outputDirectory?: string,
   ): Promise<Result<DeterminismResult, string>> {
+    await rm(join(subjectRoot, ".spec"), { recursive: true, force: true })
+    await rm(join(subjectRoot, "spec"), { recursive: true, force: true })
     const first = await this.analyze(subjectRoot)
     if (first[1] !== null) return fail(first[1])
     const firstText = await this.generatedSpec(subjectRoot)

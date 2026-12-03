@@ -695,22 +695,34 @@ kbd {
   stroke-linecap: round;
 }
 
+.map-edge-contains line {
+  stroke-dasharray: 3 7;
+  opacity: 0.18;
+}
+
 .map-edge-depends_on line,
 .map-edge-part_of line {
   stroke: var(--color-ink-secondary);
-  stroke-dasharray: 4 5;
-  opacity: 0.55;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
 }
 
 .map-edge-calls line,
 .map-edge-reads line,
 .map-edge-writes line {
   stroke: var(--color-accent);
+  stroke-width: 1.8;
+  opacity: 0.9;
 }
 
 .map-edge-mapped line {
   stroke: var(--color-ink-secondary);
   stroke-dasharray: 4 5;
+}
+
+.map-edge-arrow {
+  fill: var(--color-accent);
 }
 
 .map-edge text {

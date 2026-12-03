@@ -212,6 +212,9 @@ function MainMapBody({
   onCopyPath(path: string): void
 }) {
   const system = data.graph.nodes.find((node) => node.kind === "system") ?? null
+  const interactionCount = data.graph.edges.filter(
+    (edge) => edge.type === "calls" || edge.type === "depends_on",
+  ).length
   if (source.failure !== null && view.kind === "source") {
     return (
       <main id="main" className="surface-main">
@@ -290,6 +293,10 @@ function MainMapBody({
         <div className="map-overview">
           <strong>{HumanLabel.of(system.label)}</strong>
           <p>{system.summary}</p>
+          <p>
+            {interactionCount} capability interaction{interactionCount === 1 ? "" : "s"} shown. Data
+            stores and external systems are available from Filter.
+          </p>
         </div>
       )}
       <MapCanvas

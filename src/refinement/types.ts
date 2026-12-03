@@ -1,5 +1,6 @@
 import type { Result } from "../core/result"
 import type { CriterionName } from "./criteria"
+import type { ComprehensionQuestion } from "./comprehension"
 
 export type IssueClassification = "defect" | "limitation" | "design_tradeoff" | "handoff"
 
@@ -68,9 +69,16 @@ export interface BlindRelation {
   kind: string
 }
 
+export interface ComprehensionAnswer {
+  question: ComprehensionQuestion
+  answer: string
+  clear: boolean
+}
+
 export interface BlindAnalysis {
   version: 1
   system_purpose: string
+  answers: ComprehensionAnswer[]
   components: BlindComponent[]
   relations: BlindRelation[]
   boundaries: string[]

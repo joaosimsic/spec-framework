@@ -87,9 +87,10 @@ four subagents with separate tool boundaries:
 | `spec-reviser`      | Plan and isolated analyzer worktree tools only                      |
 
 The primary agent records role output through validating `spec_refine_*` tools.
-The tools enforce phase order, schema checks, evidence paths, and candidate
-path containment. Each candidate starts from the last accepted commit in a
-separate worktree. The reviser runs targeted checks and formatting; the gate
+The tools enforce phase order, schema checks, evidence paths, comprehension
+answers, and candidate path containment. Each candidate starts from the last
+accepted commit in a separate worktree. Plans are checked against the allowed
+scope before a candidate worktree is created. The reviser runs targeted checks and formatting; the gate
 owns format checking, lint, typecheck, the full test suite, path guards,
 subject-literal guards, and double-analysis determinism. A candidate is
 promoted only after a full blind judgment verifies it.
@@ -107,7 +108,11 @@ rejected without spending blind/judge. An empty blind analysis is rejected and
 keeps the run in the blind phase. A nondeterministic gate stores both generated
 specs and a bounded diff. Gate execution stops at the first path or command
 failure and runs determinism only after the mechanical gates pass. Later
-packets include a delta against the last accepted evaluation. The report
+packets include a delta against the last accepted evaluation. The blind reader
+answers the five comprehension questions: purpose, composition,
+responsibilities, interactions, and boundaries. The judge reports missing or
+misleading answers as defects. Candidate scope includes derivation, generation,
+and workbench presentation; `src/refinement` remains outside candidate scope. The report
 records per-role token, cost, and duration usage plus the accepted revision,
 attempts, verification retries, and pre-judgment rejections. Status includes
 live phase timing.

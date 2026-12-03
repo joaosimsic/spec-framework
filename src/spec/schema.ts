@@ -13,6 +13,7 @@ const LABEL_ROLE = [
   "APP",
   "JOBS",
   "ENTRY",
+  "CAPABILITY",
   "DATA",
   "EXTERNAL",
   "UNCLASSIFIED",

@@ -45,7 +45,8 @@ direction. The tool has three capabilities and one audience, the human engineer:
   workbench never shows evidence classes, provenance strings, analyzer
   bookkeeping, or generated-document listings on the primary surface.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
-  Directories and file names are implementation evidence only.
+  Directories and file names are implementation evidence only and never create
+  a component alone. Capability module labels require exported service behavior.
 - AI is evidence-bound, never decides a proposal, and never approves, rejects,
   passes, or fails a check.
 - Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and

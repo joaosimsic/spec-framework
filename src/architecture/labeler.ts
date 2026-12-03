@@ -80,6 +80,7 @@ export class ConceptualLabeler {
     if (role === "HTTP") return this.endpoint(anchor)
     if (role === "JOBS") return this.words(anchor)
     if (role === "ENTRY") return this.words(anchor)
+    if (role === "CAPABILITY") return this.words(anchor)
     if (role === "DATA") return this.channel(anchor)
     if (role === "EXTERNAL") return this.external(anchor)
 
@@ -93,6 +94,7 @@ export class ConceptualLabeler {
     if (family === "HTTP") return "HTTP interfaces"
     if (family === "JOBS") return "Background jobs"
     if (family === "ENTRY") return "Configured entry points"
+    if (family === "CAPABILITY") return "Capabilities"
 
     return "Behavior"
   }
@@ -133,6 +135,7 @@ export class ConceptualLabeler {
 
   private static words(value: string): string {
     const values = value
+      .replaceAll("TypeScript", "typescript")
       .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
       .replaceAll(/[_-]+/g, " ")
       .split(" ")

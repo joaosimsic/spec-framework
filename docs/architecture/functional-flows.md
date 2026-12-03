@@ -43,6 +43,11 @@ Entry-point overrides live in `spec-framework.json`:
 
 Every detected entry point records provenance and confidence.
 
+The human graph also presents a capability sequence for each flow. Symbol steps
+are mapped to their owning capability, consecutive duplicates collapse, and the
+sequence is rendered as `Workbench -> Jobs -> Persistence`. The full symbol
+trace remains available in the packet, CLI, and plugin.
+
 ## Flow model
 
 A flow contains:

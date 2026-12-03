@@ -1,0 +1,8 @@
+{
+  "name": "capabilities",
+  "private": true,
+  "bin": {
+    "report": "./bin/report.ts",
+    "archive": "./bin/archive.ts"
+  }
+}

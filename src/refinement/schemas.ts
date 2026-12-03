@@ -1,4 +1,5 @@
 import { REFINEMENT_CRITERIA } from "./criteria"
+import { COMPREHENSION_QUESTIONS } from "./comprehension"
 import { PACKET_DELTA_SECTIONS } from "./packet-delta"
 
 const nonEmptyString = { type: "string", minLength: 1 } as const
@@ -59,10 +60,33 @@ const issueSchema = {
 export const BLIND_ANALYSIS_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["version", "system_purpose", "components", "relations", "boundaries", "confusions"],
+  required: [
+    "version",
+    "system_purpose",
+    "answers",
+    "components",
+    "relations",
+    "boundaries",
+    "confusions",
+  ],
   properties: {
     version: { const: 1 },
     system_purpose: nonEmptyString,
+    answers: {
+      type: "array",
+      minItems: 0,
+      maxItems: COMPREHENSION_QUESTIONS.length,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["question", "answer", "clear"],
+        properties: {
+          question: { type: "string", enum: [...COMPREHENSION_QUESTIONS] },
+          answer: nonEmptyString,
+          clear: { type: "boolean" },
+        },
+      },
+    },
     components: {
       type: "array",
       items: {

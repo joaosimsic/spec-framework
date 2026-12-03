@@ -127,6 +127,42 @@ describe("refinement validation", () => {
     expect(missingError).not.toBeNull()
   })
 
+  test("requires every comprehension answer", () => {
+    const validation = new RefinementValidation()
+    const blind = {
+      version: 1,
+      system_purpose: "A small service.",
+      answers: [
+        { question: "purpose", answer: "It reports values.", clear: true },
+        { question: "composition", answer: "One service.", clear: true },
+        { question: "responsibilities", answer: "It reports.", clear: true },
+        { question: "interactions", answer: "None.", clear: true },
+        { question: "boundaries", answer: "Filesystem.", clear: true },
+      ],
+      components: [{ name: "Reporting", responsibility: "Reports.", confidence: "observed" }],
+      relations: [],
+      boundaries: ["Filesystem"],
+      confusions: [],
+    }
+
+    expect(validation.validateBlind(blind)[1]).toBeNull()
+    expect(validation.validateBlind({ ...blind, answers: blind.answers.slice(1) })[1]).toContain(
+      "missing",
+    )
+    expect(
+      validation.validateBlind({
+        ...blind,
+        answers: [
+          blind.answers[0],
+          blind.answers[0],
+          blind.answers[2],
+          blind.answers[3],
+          blind.answers[4],
+        ],
+      })[1],
+    ).toContain("duplicate")
+  })
+
   test("rejects malformed plans and revisions", () => {
     const validation = new RefinementValidation()
 
@@ -259,5 +295,22 @@ describe("refinement validation", () => {
 
     expect(validation.validatePlan(plan)[1]).toBeNull()
     expect(validation.validateRevision(revision)[1]).toBeNull()
+    expect(
+      validation.validatePlan(
+        {
+          ...plan,
+          issues: [
+            {
+              ...plan.issues[0],
+              root_cause: {
+                ...plan.issues[0]?.root_cause,
+                module: "src/refinement/service.ts",
+              },
+            },
+          ],
+        },
+        { judgment: judgment("source.ts") },
+      )[1],
+    ).toContain("outside the refinement scope")
   })
 })

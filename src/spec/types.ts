@@ -19,6 +19,7 @@ export type GeneratedLabelRole =
   | "HTTP"
   | "JOBS"
   | "ENTRY"
+  | "CAPABILITY"
   | "DATA"
   | "EXTERNAL"
   | "UNCLASSIFIED"

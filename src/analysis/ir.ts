@@ -26,7 +26,14 @@ export type IrRelationshipType =
   | "writes"
 
 export type DataChannel =
-  "filesystem" | "network" | "environment" | "database" | "queue" | "standard_stream" | "external"
+  | "filesystem"
+  | "network"
+  | "environment"
+  | "database"
+  | "queue"
+  | "event_stream"
+  | "standard_stream"
+  | "external"
 
 export interface IrCall {
   target: string | null

@@ -2,7 +2,13 @@ import ts from "typescript"
 import type { DataChannel, IrDataAccess } from "../../ir"
 
 const TARGET_LIMIT = 200
-const TARGET_CHANNELS = new Set<DataChannel>(["filesystem", "network", "database"])
+const TARGET_CHANNELS = new Set<DataChannel>([
+  "filesystem",
+  "network",
+  "database",
+  "environment",
+  "external",
+])
 const FILESYSTEM_READ = new Set([
   "Bun.file",
   "readFile",
@@ -44,6 +50,10 @@ const NETWORK_READ_TERMINALS = new Set(["fetch", "axios", "got", "request"])
 const NETWORK_READ_RECEIVERS = new Set(["", "window", "globalThis", "self", "http", "https"])
 const QUEUE_WRITE = new Set(["publish", "enqueue", "send"])
 const QUEUE_READ = new Set(["consume", "subscribe", "receive"])
+const QUEUE_RECEIVER = /(?:event.?bus|events?|emitter|bus|queue|channel|topic|publisher)$/i
+const STREAM_RECEIVER = /(?:stream|controller|writer|sink)$/i
+const SOCKET_RECEIVER = /(?:websocket|socket|ws)$/i
+const ENVIRONMENT_PROPERTY = /^(?:process|Bun)\.env(?:\.([A-Za-z_][A-Za-z0-9_]*))?$/
 const CONSOLE_WRITE = new Set(["log", "error", "warn", "info"])
 const EXTERNAL_WRITE = new Set(["spawn", "execSync", "spawnSync"])
 
@@ -88,17 +98,16 @@ export class DataAccessClassifier {
     if (database !== null) {
       accesses.push(this.access(database, "database", source, target, line))
     }
-    if (QUEUE_WRITE.has(callee.terminal)) {
-      accesses.push(this.access("write", "queue", source, null, line))
-    }
-    if (QUEUE_READ.has(callee.terminal)) {
-      accesses.push(this.access("read", "queue", source, null, line))
+    const messaging = this.messaging(callee, source)
+    if (messaging !== null) {
+      accesses.push(this.access(messaging.kind, messaging.channel, source, null, line))
     }
     if (this.standardStream(callee)) {
       accesses.push(this.access("write", "standard_stream", source, null, line))
     }
-    if (this.external(callee)) {
-      accesses.push(this.access("write", "external", source, null, line))
+    const external = this.externalTarget(node, callee)
+    if (external !== null) {
+      accesses.push(this.access("write", "external", source, external.target, line))
     }
 
     return accesses
@@ -125,10 +134,13 @@ export class DataAccessClassifier {
     sourceFile: ts.SourceFile,
   ): IrDataAccess[] {
     const text = node.getText(sourceFile).trim()
-    if (text !== "process.env" && text !== "Bun.env") return []
+    const match = ENVIRONMENT_PROPERTY.exec(text)
+    if (match === null) return []
+    if (ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node) return []
     const line = this.line(node, sourceFile)
+    const key = match[1] ?? null
 
-    return [this.access("read", "environment", text, null, line)]
+    return [this.access("read", "environment", text, key, line)]
   }
 
   private static filesystem(callee: Callee): "read" | "write" | null {
@@ -160,6 +172,25 @@ export class DataAccessClassifier {
     return sql !== null && SQL_WRITE.test(sql) ? "write" : "read"
   }
 
+  private static messaging(
+    callee: Callee,
+    source: string,
+  ): { kind: "read" | "write"; channel: DataChannel } | null {
+    if (!QUEUE_WRITE.has(callee.terminal) && !QUEUE_READ.has(callee.terminal)) return null
+    const kind = QUEUE_WRITE.has(callee.terminal) ? "write" : "read"
+    if (callee.terminal === "enqueue" && STREAM_RECEIVER.test(callee.receiver)) {
+      return { kind, channel: "event_stream" }
+    }
+    if (callee.terminal === "send" && SOCKET_RECEIVER.test(callee.receiver)) {
+      return { kind, channel: "network" }
+    }
+    if (QUEUE_RECEIVER.test(callee.receiver) || QUEUE_RECEIVER.test(source)) {
+      return { kind, channel: "queue" }
+    }
+
+    return null
+  }
+
   private static standardStream(callee: Callee): boolean {
     if (callee.receiver === "console" && CONSOLE_WRITE.has(callee.terminal)) return true
 
@@ -171,10 +202,51 @@ export class DataAccessClassifier {
     )
   }
 
-  private static external(callee: Callee): boolean {
-    if (EXTERNAL_WRITE.has(callee.terminal)) return true
+  private static externalTarget(
+    node: ts.CallExpression,
+    callee: Callee,
+  ): { target: string | null } | null {
+    const external =
+      EXTERNAL_WRITE.has(callee.terminal) ||
+      callee.receiver === "child_process" ||
+      callee.receiver.startsWith("child_process.")
+    if (!external) return null
 
-    return callee.receiver === "child_process" || callee.receiver.startsWith("child_process.")
+    return { target: this.processTarget(node) }
+  }
+
+  private static processTarget(node: ts.CallExpression): string | null {
+    const argument = node.arguments?.[0]
+    if (argument === undefined) return null
+
+    return this.processArgument(argument)
+  }
+
+  private static processArgument(node: ts.Node): string | null {
+    const literal = this.literalValue(node)
+    if (literal !== null) return literal
+    if (ts.isArrayLiteralExpression(node)) {
+      const first = node.elements[0]
+      if (first === undefined) return null
+
+      return this.literalValue(first)
+    }
+    if (!ts.isObjectLiteralExpression(node)) return null
+    const property = node.properties.find(
+      (item): item is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(item) && ts.isIdentifier(item.name) && item.name.text === "cmd",
+    )
+    if (property === undefined) return null
+
+    return this.processArgument(property.initializer)
+  }
+
+  private static literalValue(node: ts.Node): string | null {
+    if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return null
+    const value = node.text.trim()
+    if (value === "") return null
+
+    return value.slice(0, TARGET_LIMIT)
   }
 
   private static filesystemReceiver(receiver: string): boolean {

@@ -111,6 +111,7 @@ export class ConceptualLabeler {
     if (value === "network") return "Network"
     if (value === "environment") return "Environment"
     if (value === "queue") return "Queue"
+    if (value === "event_stream") return "Event stream"
     if (value === "external") return "External channel"
 
     return this.words(value)

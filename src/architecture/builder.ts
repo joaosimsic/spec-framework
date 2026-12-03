@@ -42,6 +42,12 @@ const SUMMARY_EVIDENCE_LIMIT = 3
 const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"])
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"])
 const TEST_PATH = /(?:^tests?\/|\.test\.|\.spec\.)/
+const SUPPORT_PATH = /^(?:tests?|scripts)\//
+const SHARED_COMPONENT_KEY = "shared:utilities"
+const SHARED_COMPONENT_ANCHOR = "shared utilities"
+const DATABASE_FILE = /(?:^|[/\\])[^/\\]+\.(?:db|sqlite|sqlite3)$|\.(?:db|sqlite|sqlite3)$/i
+const SQL_STATEMENT =
+  /^\s*(?:select|insert|update|delete|create|alter|drop|replace|truncate|vacuum|attach|detach|pragma|with)\b/i
 const DATA_CHANNEL_CATEGORIES: Record<string, string> = {
   database: "storage",
   filesystem: "storage",
@@ -49,6 +55,7 @@ const DATA_CHANNEL_CATEGORIES: Record<string, string> = {
   external: "process spawn",
   network: "network transport",
   queue: "event queue",
+  event_stream: "event stream",
   standard_stream: "standard stream",
 }
 
@@ -73,6 +80,7 @@ interface Owner {
 
 interface DataObservation {
   key: string
+  identity: string
   channel: string
   kinds: Set<"read" | "write">
   targets: Map<string, Set<"read" | "write">>
@@ -80,7 +88,12 @@ interface DataObservation {
   componentKeys: Set<string>
 }
 
-type ExternalKind = "runtime" | "package" | "network"
+interface OwnershipResult {
+  owners: Map<string, Owner>
+  shared: Set<string>
+}
+
+type ExternalKind = "runtime" | "package" | "network" | "process"
 
 interface ExternalObservation {
   name: string
@@ -112,26 +125,30 @@ export class ConceptualArchitectureBuilder {
     const adjacency = this.adjacency(productionRelationships, byId)
     for (const group of entryGroups) group.reached = this.reach(group.nodeIds, adjacency, byId)
     const capabilities = this.capabilityGroups(entryGroups, input.elements)
-    const groups =
-      capabilities.length === 0
-        ? entryGroups
-        : [...entryGroups.filter((group) => group.role !== "CLI"), ...capabilities]
+    const baseGroups = [...entryGroups, ...capabilities]
     if (capabilities.length > 0) {
-      for (const group of groups) {
+      for (const group of baseGroups) {
         if (group.role === "API") group.reached = new Map()
       }
     }
     for (const group of capabilities) group.reached = this.reach(group.nodeIds, adjacency, byId)
-    const merged = this.merge(groups)
     const implementation = this.implementation(input.elements)
     const implementationIds = new Set([
       ...implementation.files.map((file) => file.id),
       ...implementation.symbols.map((symbol) => symbol.id),
     ])
+    const mergedBase = this.merge(baseGroups)
+    const ownershipResult = this.ownership(mergedBase, implementation, implementationIds, byId)
+    const merged =
+      ownershipResult.shared.size === 0
+        ? mergedBase
+        : [...mergedBase, this.sharedGroup(ownershipResult.shared)].sort((left, right) =>
+            left.key.localeCompare(right.key),
+          )
     const componentIds = new Map(
       merged.map((group) => [group.key, GeneratedSpecIdentity.component(group.keys)]),
     )
-    const ownership = this.ownership(merged, implementationIds)
+    const ownership = ownershipResult.owners
     this.closeOwnership(ownership, implementation)
     const subsystemByFamily = new Map<string, GeneratedConceptualElement>()
     const system = this.system(input.projectName, merged.length)
@@ -230,7 +247,7 @@ export class ConceptualArchitectureBuilder {
         continue
       }
       existing.entries.push(entry)
-      existing.nodeIds.add(entry.nodeId)
+      for (const nodeId of group.nodeIds) existing.nodeIds.add(nodeId)
       existing.evidence = [...new Set([...existing.evidence, entry.id])].sort()
     }
 
@@ -256,7 +273,6 @@ export class ConceptualArchitectureBuilder {
       const moduleKey = this.capabilityModule(element.filePath)
       if (moduleKey === null) continue
       const achieving = entriesByElement.get(element.id) ?? []
-      if (achieving.length === 0) continue
       const values = modules.get(moduleKey) ?? []
       values.push({
         element,
@@ -353,6 +369,8 @@ export class ConceptualArchitectureBuilder {
       "Capture",
       "Bus",
       "Order",
+      "Query",
+      "Check",
     ].some((suffix) => name.endsWith(suffix))
   }
 
@@ -383,8 +401,14 @@ export class ConceptualArchitectureBuilder {
     if (entry.kind === "library_api") {
       const packageName =
         entry.metadata["anchor"] ?? (await packages.nameFor(element?.filePath ?? "")) ?? projectName
+      const modulePath = entry.metadata["module"] ?? entry.metadata["path"]
+      const nodeIds =
+        modulePath === undefined || modulePath === ""
+          ? base.nodeIds
+          : new Set([IrIdentity.file(modulePath)])
       return {
         ...base,
+        nodeIds,
         key: `api:${packageName}`,
         keys: [`api:${packageName}`],
         role: "API",
@@ -417,8 +441,21 @@ export class ConceptualArchitectureBuilder {
         family: "JOBS",
       }
     }
-    const name = entry.metadata["name"] ?? (entry.kind === "cli" ? "entry" : entry.kind)
-    const role: GeneratedLabelRole = entry.kind === "cli" ? "CLI" : "ENTRY"
+    if (entry.kind === "cli") {
+      const source = entry.metadata["bin"] ?? entry.metadata["path"] ?? element?.filePath ?? ""
+      const packageName = source === "" ? null : await packages.nameFor(source)
+      const identity = packageName ?? (source === "" ? "entry" : source)
+      return {
+        ...base,
+        key: `cli:${identity}`,
+        keys: [`cli:${identity}`],
+        role: "CLI",
+        anchor: `${identity} CLI`,
+        family: "CLI",
+      }
+    }
+    const name = entry.metadata["name"] ?? entry.kind
+    const role: GeneratedLabelRole = "ENTRY"
     return {
       ...base,
       key: `${role.toLowerCase()}:${name}`,
@@ -563,36 +600,406 @@ export class ConceptualArchitectureBuilder {
     return intersection / (leftNear.size + rightNear.size - intersection)
   }
 
-  private ownership(groups: AnchorGroup[], implementationIds: Set<string>): Map<string, Owner> {
+  private ownership(
+    groups: AnchorGroup[],
+    implementation: GeneratedImplementation,
+    implementationIds: Set<string>,
+    byId: Map<string, IrElement>,
+  ): OwnershipResult {
     const owners = new Map<string, Owner>()
+    const shared = new Set<string>()
     const ordered = [...groups].sort((left, right) => left.key.localeCompare(right.key))
-    for (const group of ordered) {
+    const anchorClaims = this.claims(ordered, implementationIds, 0, () => true, 0)
+    for (const [implementationId, claims] of anchorClaims) {
+      if (claims.size === 1) {
+        this.assign(owners, implementationId, claims, 0, false)
+        continue
+      }
+      this.markShared(owners, shared, implementationId, 0, false)
+    }
+    this.assignMembers(owners, shared, implementation, byId)
+    const capabilityClaims = this.claims(ordered, implementationIds, 1, (group) => {
+      return group.role === "CAPABILITY"
+    })
+    for (const [implementationId, claims] of capabilityClaims) {
+      if (owners.has(implementationId) || anchorClaims.has(implementationId)) continue
+      if (claims.size === 1) {
+        this.assign(owners, implementationId, claims, 1, false)
+        continue
+      }
+      this.markShared(owners, shared, implementationId, 1, false)
+    }
+    this.assignByScope(owners, implementation, groups)
+    const entryClaims = this.claims(ordered, implementationIds, 1)
+    const roles = new Map(groups.map((group) => [group.key, group.role] as const))
+    for (const [implementationId, claims] of entryClaims) {
+      if (owners.has(implementationId) || anchorClaims.has(implementationId)) continue
+      const cliOnly = [...claims.keys()].every((key) => roles.get(key) === "CLI")
+      if (claims.size === 1 && cliOnly) continue
+      if (claims.size === 1) {
+        this.assign(owners, implementationId, claims, 1, false)
+        continue
+      }
+      const family = this.claimFamilies(groups, claims)
+      if (family.size === 1) {
+        this.assign(owners, implementationId, claims, 1, false)
+        continue
+      }
+      this.markShared(owners, shared, implementationId, 1, false)
+    }
+    this.assignFileSymbols(owners, shared, implementation)
+    this.assignFiles(owners, shared, implementation)
+    this.assignSymbols(owners, shared, implementation)
+    this.normalizeSymbols(owners, implementation, byId)
+    for (const implementationId of implementationIds) {
+      if (owners.has(implementationId)) continue
+      const path = this.implementationPath(implementationId, implementation)
+      if (path !== null && SUPPORT_PATH.test(path)) continue
+      this.markShared(owners, shared, implementationId, 1, true)
+    }
+
+    const sharedIds = new Set(
+      [...owners.entries()]
+        .filter(([, owner]) => owner.componentKey === SHARED_COMPONENT_KEY)
+        .map(([implementationId]) => implementationId),
+    )
+
+    return { owners, shared: sharedIds }
+  }
+
+  private claims(
+    groups: AnchorGroup[],
+    implementationIds: Set<string>,
+    minimumDistance: number,
+    predicate: (group: AnchorGroup) => boolean = () => true,
+    maximumDistance = Number.POSITIVE_INFINITY,
+  ): Map<string, Map<string, number>> {
+    const values = new Map<string, Map<string, number>>()
+    for (const group of groups) {
+      if (!predicate(group)) continue
       for (const [implementationId, distance] of group.reached) {
+        if (distance < minimumDistance || distance > maximumDistance) continue
         if (!implementationIds.has(implementationId)) continue
-        const existing = owners.get(implementationId)
-        if (existing === undefined) {
-          owners.set(implementationId, {
-            componentKey: group.key,
-            distance,
-            ambiguous: new Set(),
-            fallback: false,
-          })
-          continue
-        }
-        if (distance < existing.distance) {
-          owners.set(implementationId, {
-            componentKey: group.key,
-            distance,
-            ambiguous: new Set(),
-            fallback: false,
-          })
-          continue
-        }
-        if (distance === existing.distance) existing.ambiguous.add(group.key)
+        const claims = values.get(implementationId) ?? new Map<string, number>()
+        claims.set(group.key, distance)
+        values.set(implementationId, claims)
       }
     }
 
-    return owners
+    return values
+  }
+
+  private assign(
+    owners: Map<string, Owner>,
+    implementationId: string,
+    claims: Map<string, number>,
+    minimumDistance: number,
+    fallback: boolean,
+  ): void {
+    const ordered = [...claims.entries()].sort(
+      ([leftKey, leftDistance], [rightKey, rightDistance]) =>
+        leftDistance - rightDistance || leftKey.localeCompare(rightKey),
+    )
+    const first = ordered[0]
+    if (first === undefined) return
+    owners.set(implementationId, {
+      componentKey: first[0],
+      distance: Math.max(minimumDistance, first[1]),
+      ambiguous: new Set(),
+      fallback,
+    })
+  }
+
+  private claimFamilies(groups: AnchorGroup[], claims: Map<string, number>): Set<string> {
+    const families = new Set<string>()
+    for (const key of claims.keys()) {
+      const group = groups.find((item) => item.key === key)
+      if (group !== undefined) families.add(group.family)
+    }
+
+    return families
+  }
+
+  private normalizeSymbols(
+    owners: Map<string, Owner>,
+    implementation: GeneratedImplementation,
+    byId: Map<string, IrElement>,
+  ): void {
+    for (const symbol of implementation.symbols) {
+      const element = byId.get(symbol.id)
+      const parentOwner =
+        element?.parentId === undefined || element.parentId === null
+          ? undefined
+          : owners.get(element.parentId)
+      const fileOwner = owners.get(symbol.file_id)
+      const owner = parentOwner ?? fileOwner
+      if (owner === undefined) continue
+      owners.set(symbol.id, {
+        componentKey: owner.componentKey,
+        distance: owner.distance,
+        ambiguous: new Set(owner.ambiguous),
+        fallback: owner.fallback,
+      })
+    }
+  }
+
+  private implementationPath(
+    implementationId: string,
+    implementation: GeneratedImplementation,
+  ): string | null {
+    if (implementationId.startsWith("FILE-")) {
+      return implementation.files.find((file) => file.id === implementationId)?.path ?? null
+    }
+    const symbol = implementation.symbols.find((item) => item.id === implementationId)
+    if (symbol === undefined) return null
+
+    return implementation.files.find((file) => file.id === symbol.file_id)?.path ?? null
+  }
+
+  private assignByScope(
+    owners: Map<string, Owner>,
+    implementation: GeneratedImplementation,
+    groups: AnchorGroup[],
+  ): void {
+    const roots = this.scopeRoots(groups)
+    const ordered = [...roots.entries()].sort(
+      ([leftRoot], [rightRoot]) => rightRoot.length - leftRoot.length,
+    )
+    const pathByFile = new Map(implementation.files.map((file) => [file.id, file.path] as const))
+    for (const file of implementation.files) {
+      if (SUPPORT_PATH.test(file.path)) continue
+      const exact = roots.get(file.path)
+      const existing = owners.get(file.id)
+      if (
+        exact === undefined &&
+        existing !== undefined &&
+        existing.componentKey !== SHARED_COMPONENT_KEY
+      ) {
+        continue
+      }
+      const componentKey = exact ?? this.scopeOwner(file.path, ordered)
+      if (componentKey === undefined) continue
+      owners.set(file.id, {
+        componentKey,
+        distance: 1,
+        ambiguous: new Set(),
+        fallback: false,
+      })
+    }
+    for (const symbol of implementation.symbols) {
+      const filePath = pathByFile.get(symbol.file_id)
+      if (filePath === undefined || SUPPORT_PATH.test(filePath)) continue
+      const exact = roots.get(filePath)
+      const existing = owners.get(symbol.id)
+      if (
+        exact === undefined &&
+        existing !== undefined &&
+        existing.componentKey !== SHARED_COMPONENT_KEY
+      ) {
+        continue
+      }
+      const componentKey = exact ?? this.scopeOwner(filePath, ordered)
+      if (componentKey === undefined) continue
+      owners.set(symbol.id, {
+        componentKey,
+        distance: 1,
+        ambiguous: new Set(),
+        fallback: false,
+      })
+    }
+  }
+
+  private scopeRoots(groups: AnchorGroup[]): Map<string, string> {
+    const values = new Map<string, string>()
+    const roles = new Map<string, string>()
+    const ordered = [...groups].sort((left, right) => {
+      const priority = Number(right.role === "CAPABILITY") - Number(left.role === "CAPABILITY")
+      return priority || left.key.localeCompare(right.key)
+    })
+    for (const group of ordered) {
+      const anchorPaths = [...group.reached.entries()]
+        .filter(([implementationId, distance]) => {
+          return distance === 0 && implementationId.startsWith("FILE-")
+        })
+        .map(([implementationId]) => implementationId.slice("FILE-".length))
+      for (const path of anchorPaths) {
+        this.addScopeRoot(values, roles, group, path)
+      }
+      if (group.role === "CAPABILITY") continue
+      for (const entry of group.entries) {
+        const path = entry.metadata["bin"] ?? entry.metadata["module"] ?? entry.metadata["path"]
+        if (path === undefined || path === "") continue
+        this.addScopeRoot(values, roles, group, path)
+      }
+    }
+
+    return values
+  }
+
+  private addScopeRoot(
+    values: Map<string, string>,
+    roles: Map<string, string>,
+    group: AnchorGroup,
+    path: string,
+  ): void {
+    let root =
+      group.role === "CLI"
+        ? path
+        : group.role === "CAPABILITY"
+          ? (this.capabilityModule(path) ?? this.directoryOf(path))
+          : this.directoryOf(path)
+    const existing = roles.get(root)
+    if (existing === "CAPABILITY" && group.role !== "CAPABILITY") {
+      if (group.role !== "HTTP" && group.role !== "API") return
+      root = path
+    }
+    values.set(root, group.key)
+    roles.set(root, group.role)
+  }
+
+  private scopeOwner(path: string, orderedRoots: Array<[string, string]>): string | undefined {
+    for (const [root, componentKey] of orderedRoots) {
+      if (path === root || path.startsWith(`${root}/`)) return componentKey
+    }
+
+    return undefined
+  }
+
+  private directoryOf(path: string): string {
+    const parts = path.replaceAll("\\", "/").split("/")
+    parts.pop()
+
+    return parts.join("/")
+  }
+
+  private assignMembers(
+    owners: Map<string, Owner>,
+    shared: Set<string>,
+    implementation: GeneratedImplementation,
+    byId: Map<string, IrElement>,
+  ): void {
+    for (const symbol of implementation.symbols) {
+      if (owners.has(symbol.id)) continue
+      const element = byId.get(symbol.id)
+      if (element?.parentId === undefined) continue
+      const parentOwner = element.parentId === null ? undefined : owners.get(element.parentId)
+      if (parentOwner === undefined) continue
+      if (parentOwner.componentKey === SHARED_COMPONENT_KEY) {
+        this.markShared(owners, shared, symbol.id, parentOwner.distance, false)
+        continue
+      }
+      owners.set(symbol.id, {
+        componentKey: parentOwner.componentKey,
+        distance: parentOwner.distance,
+        ambiguous: new Set(parentOwner.ambiguous),
+        fallback: false,
+      })
+    }
+  }
+
+  private assignFileSymbols(
+    owners: Map<string, Owner>,
+    shared: Set<string>,
+    implementation: GeneratedImplementation,
+  ): void {
+    for (const symbol of implementation.symbols) {
+      if (owners.has(symbol.id)) continue
+      const fileOwner = owners.get(symbol.file_id)
+      if (fileOwner === undefined) continue
+      if (fileOwner.componentKey === SHARED_COMPONENT_KEY) {
+        this.markShared(owners, shared, symbol.id, fileOwner.distance, false)
+        continue
+      }
+      owners.set(symbol.id, {
+        componentKey: fileOwner.componentKey,
+        distance: fileOwner.distance,
+        ambiguous: new Set(fileOwner.ambiguous),
+        fallback: false,
+      })
+    }
+  }
+
+  private assignFiles(
+    owners: Map<string, Owner>,
+    shared: Set<string>,
+    implementation: GeneratedImplementation,
+  ): void {
+    for (const file of implementation.files) {
+      if (owners.has(file.id)) continue
+      if (SUPPORT_PATH.test(file.path)) continue
+      const claims = new Set<string>()
+      for (const symbol of implementation.symbols) {
+        if (symbol.file_id !== file.id) continue
+        const owner = owners.get(symbol.id)
+        if (owner !== undefined) claims.add(owner.componentKey)
+      }
+      if (claims.size === 1) {
+        const [componentKey] = claims
+        if (componentKey === undefined) continue
+        owners.set(file.id, {
+          componentKey,
+          distance: 1,
+          ambiguous: new Set(),
+          fallback: false,
+        })
+        continue
+      }
+      this.markShared(owners, shared, file.id, 1, false)
+    }
+  }
+
+  private assignSymbols(
+    owners: Map<string, Owner>,
+    shared: Set<string>,
+    implementation: GeneratedImplementation,
+  ): void {
+    for (const symbol of implementation.symbols) {
+      if (owners.has(symbol.id)) continue
+      const path = this.implementationPath(symbol.id, implementation)
+      if (path !== null && SUPPORT_PATH.test(path)) continue
+      const fileOwner = owners.get(symbol.file_id)
+      if (fileOwner === undefined) continue
+      if (fileOwner.componentKey === SHARED_COMPONENT_KEY) {
+        this.markShared(owners, shared, symbol.id, fileOwner.distance, false)
+        continue
+      }
+      owners.set(symbol.id, {
+        componentKey: fileOwner.componentKey,
+        distance: fileOwner.distance + 1,
+        ambiguous: new Set(fileOwner.ambiguous),
+        fallback: true,
+      })
+    }
+  }
+
+  private markShared(
+    owners: Map<string, Owner>,
+    shared: Set<string>,
+    implementationId: string,
+    distance: number,
+    fallback: boolean,
+  ): void {
+    owners.set(implementationId, {
+      componentKey: SHARED_COMPONENT_KEY,
+      distance,
+      ambiguous: new Set(),
+      fallback,
+    })
+    shared.add(implementationId)
+  }
+
+  private sharedGroup(ids: Set<string>): AnchorGroup {
+    return {
+      key: SHARED_COMPONENT_KEY,
+      keys: [SHARED_COMPONENT_KEY],
+      role: "CAPABILITY",
+      anchor: SHARED_COMPONENT_ANCHOR,
+      family: "CAPABILITY",
+      entries: [],
+      nodeIds: new Set(),
+      evidence: ["analysis:shared-utilities", ...[...ids].sort()],
+      reached: new Map(),
+    }
   }
 
   private closeOwnership(
@@ -693,11 +1100,9 @@ export class ConceptualArchitectureBuilder {
     const unknowns = [
       ...new Set(group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])),
     ].sort()
-    const anchorIds = group.entries.flatMap((entry) => {
-      const element = byId.get(entry.nodeId)
-      return element === undefined
-        ? [entry.nodeId]
-        : [entry.nodeId, IrIdentity.file(element.filePath)]
+    const anchorIds = [...group.nodeIds].flatMap((nodeId) => {
+      const element = byId.get(nodeId)
+      return element === undefined ? [nodeId] : [nodeId, IrIdentity.file(element.filePath)]
     })
     const anchorSet = new Set(anchorIds.filter((id) => this.isImplementation(id)))
     const mapped = this.sortedEntries(ownership).filter(
@@ -731,7 +1136,7 @@ export class ConceptualArchitectureBuilder {
     ].sort()
     const internalCalls = this.internalCalls(group, relationships, ownership, byId)
     const publicSurface = [
-      ...new Set([...group.entries.map((entry) => this.surface(entry, byId)), ...exposed]),
+      ...new Set([...group.entries.map((entry) => this.surface(entry)), ...exposed]),
     ]
       .sort()
       .slice(0, PUBLIC_SURFACE_LIMIT)
@@ -783,6 +1188,11 @@ export class ConceptualArchitectureBuilder {
     const parts: string[] = []
     if (input.description !== null) {
       parts.push(`Purpose (authored): ${this.sentence(input.description)}`)
+      if (capabilityLabels.length > 0) {
+        parts.push(
+          `Observed capabilities: ${this.summaryList(capabilityLabels, SUMMARY_LIST_LIMIT)}.`,
+        )
+      }
     } else {
       const behavior = [...new Set([...capabilityLabels, ...entryLabels])]
       const subject =
@@ -846,6 +1256,12 @@ export class ConceptualArchitectureBuilder {
     if (roles.has("HTTP")) values.push("HTTP routes")
     if (roles.has("APP")) values.push("application entry points")
     if (roles.has("API")) values.push("published package")
+    const labels = new Set(components.map((component) => component.label.toLowerCase()))
+    if (labels.has("workbench") || labels.has("web ui app")) values.push("workbench")
+    if (labels.has("design") || labels.has("gap")) values.push("design comparison")
+    if (labels.has("refinement")) values.push("refinement")
+    if (labels.has("ai")) values.push("AI interpretation")
+    if (labels.has("plugin")) values.push("plugin tools")
 
     return values
   }
@@ -917,7 +1333,7 @@ export class ConceptualArchitectureBuilder {
             access.set(`${item.kind}:${item.channel}:${item.target}`, item)
           }
         }
-        const surface = [...new Set(group.entries.map((entry) => this.surface(entry, byId)))].sort()
+        const surface = [...new Set(group.entries.map((entry) => this.surface(entry)))].sort()
         const confidence: GeneratedConfidence = group.entries.some(
           (entry) => entry.confidence === "observed",
         )
@@ -1120,18 +1536,61 @@ export class ConceptualArchitectureBuilder {
     return reachable
   }
 
-  private surface(entry: IrEntryPoint, byId: Map<string, IrElement>): string {
-    const element = byId.get(entry.nodeId)
-    if (entry.kind === "library_api") return element?.qualifiedName ?? entry.label
+  private surface(entry: IrEntryPoint): string {
+    if (entry.kind === "library_api") return entry.metadata["name"] ?? entry.label
     return entry.label
   }
 
-  private accessTarget(access: { source?: string; target?: string }): string {
+  private accessTarget(access: { channel?: string; source?: string; target?: string }): string {
     if (access.target !== undefined && access.target.trim() !== "") {
       return ConceptualLabeler.anchor(access.target)
     }
 
-    return ConceptualLabeler.dataTarget(access.source ?? "")
+    return "unresolved"
+  }
+
+  private storeIdentity(access: { channel: string; target?: string; source?: string }): string {
+    if (access.channel === "filesystem") return this.filesystemIdentity(access.target)
+    if (access.channel === "database") return this.databaseIdentity(access)
+    if (access.channel === "network") return this.networkHost(access.target) ?? "unresolved"
+    if (access.channel === "environment" || access.channel === "external") {
+      return access.target?.trim() || "unresolved"
+    }
+
+    return access.channel
+  }
+
+  private filesystemIdentity(target: string | undefined): string {
+    const normalized = (target ?? "").trim().replaceAll("\\", "/")
+    if (normalized === "") return "unresolved"
+    const parts = normalized
+      .replace(/^\.\//, "")
+      .split("/")
+      .filter((part) => part !== "" && part !== ".")
+    if (parts.length === 0) return "unresolved"
+
+    return parts[0] ?? "unresolved"
+  }
+
+  private databaseIdentity(access: { target?: string; source?: string }): string {
+    const target = (access.target ?? "").trim()
+    if (target !== "" && !SQL_STATEMENT.test(target) && DATABASE_FILE.test(target)) {
+      return target.replaceAll("\\", "/")
+    }
+    const source =
+      (access.source ?? "")
+        .replace(/^new\s+/, "")
+        .split("(")[0]
+        ?.trim() ?? ""
+    if (source.endsWith(".db") || source.endsWith(".sqlite") || source.endsWith(".sqlite3")) {
+      return source
+    }
+
+    return "unresolved"
+  }
+
+  private dataStoreId(value: DataObservation): string {
+    return GeneratedSpecIdentity.dataStore(value.channel, value.identity)
   }
 
   private componentSummary(
@@ -1302,7 +1761,44 @@ export class ConceptualArchitectureBuilder {
       }
     }
 
-    return [...values.values()].sort((left, right) => left.key.localeCompare(right.key))
+    return this.normalizeNetwork([...values.values()]).sort((left, right) =>
+      left.key.localeCompare(right.key),
+    )
+  }
+
+  private normalizeNetwork(values: DataObservation[]): DataObservation[] {
+    const network = values.filter((value) => value.channel === "network")
+    if (network.length <= 1) return values
+    const hosts = network.filter((value) => value.identity !== "unresolved")
+    if (hosts.length >= 2) return values
+    const merged = network.reduce<DataObservation | null>((current, value) => {
+      if (current === null) {
+        return {
+          key: "network\u0000unresolved",
+          identity: "unresolved",
+          channel: "network",
+          kinds: new Set(value.kinds),
+          targets: new Map(
+            [...value.targets.entries()].map(([target, kinds]) => [target, new Set(kinds)]),
+          ),
+          elementIds: new Set(value.elementIds),
+          componentKeys: new Set(value.componentKeys),
+        }
+      }
+      for (const kind of value.kinds) current.kinds.add(kind)
+      for (const id of value.elementIds) current.elementIds.add(id)
+      for (const component of value.componentKeys) current.componentKeys.add(component)
+      for (const [target, kinds] of value.targets) {
+        const existing = current.targets.get(target) ?? new Set<"read" | "write">()
+        for (const kind of kinds) existing.add(kind)
+        current.targets.set(target, existing)
+      }
+
+      return current
+    }, null)
+    if (merged === null) return values
+
+    return [...values.filter((value) => value.channel !== "network"), merged]
   }
 
   private sortedById<Value extends { id: string }>(values: Value[]): Value[] {
@@ -1315,8 +1811,10 @@ export class ConceptualArchitectureBuilder {
     elementIds: string[],
     componentId: string,
   ): void {
+    const identity = this.storeIdentity(access)
+    const key = `${access.channel}\u0000${identity}`
     const target = this.accessTarget(access)
-    const existing = values.get(access.channel)
+    const existing = values.get(key)
     if (existing !== undefined) {
       existing.kinds.add(access.kind)
       for (const id of elementIds) existing.elementIds.add(id)
@@ -1326,8 +1824,9 @@ export class ConceptualArchitectureBuilder {
       existing.targets.set(target, kinds)
       return
     }
-    values.set(access.channel, {
-      key: access.channel,
+    values.set(key, {
+      key,
+      identity,
       channel: access.channel,
       kinds: new Set([access.kind]),
       targets: new Map([[target, new Set([access.kind])]]),
@@ -1364,9 +1863,11 @@ export class ConceptualArchitectureBuilder {
     }
     for (const group of groups) {
       const componentId = componentIds.get(group.key) ?? ""
-      for (const id of this.ownedIds(ownership, group.key, 1)) {
+      let dynamicNetwork: string | null = null
+      for (const id of this.ownedIds(ownership, group.key)) {
         const element = byId.get(id)
         if (element === undefined) continue
+        if (TEST_PATH.test(element.filePath)) continue
         for (const imported of element.imports) {
           if (!imported.external) continue
           const packageName = ConceptualLabeler.externalPackage(imported.specifier)
@@ -1378,15 +1879,44 @@ export class ConceptualArchitectureBuilder {
           add(packageName, kind, element.id, componentId)
         }
         for (const access of element.dataAccess) {
-          if (access.channel !== "network") continue
-          const host = this.networkHost(access.target)
-          if (host === null) continue
-          add(host, "network", element.id, componentId)
+          if (access.channel === "network") {
+            const host = this.networkHost(access.target)
+            if (host === null) {
+              if (access.target === undefined) dynamicNetwork = element.id
+              continue
+            }
+            add(host, "network", element.id, componentId)
+            continue
+          }
+          if (access.channel !== "external") continue
+          const command = this.commandName(access.target)
+          if (command !== null) add(command, "process", element.id, componentId)
         }
+      }
+      if (dynamicNetwork !== null) {
+        add(this.configuredNetworkName(group), "network", dynamicNetwork, componentId)
       }
     }
 
     return [...values.values()].sort((left, right) => left.name.localeCompare(right.name))
+  }
+
+  private configuredNetworkName(group: AnchorGroup): string {
+    const normalized = group.anchor.toLowerCase()
+
+    return normalized.includes("ai") ? "AI provider" : "Configured network endpoint"
+  }
+
+  private commandName(target: string | undefined): string | null {
+    const value = (target ?? "").trim()
+    if (value === "") return null
+    const parts = value
+      .replaceAll("\\", "/")
+      .split("/")
+      .filter((part) => part !== "")
+    if (parts.length === 0) return null
+
+    return parts.at(-1) ?? null
   }
 
   private networkHost(target: string | undefined): string | null {
@@ -1401,12 +1931,12 @@ export class ConceptualArchitectureBuilder {
     const host = url.hostname.trim().toLowerCase()
     if (host === "" || LOCAL_HOSTS.has(host) || host.endsWith(".localhost")) return null
 
-    return url.host.toLowerCase()
+    return url.hostname.trim().toLowerCase()
   }
 
   private dataStores(values: DataObservation[], systemId: string): GeneratedConceptualElement[] {
     return values.map((value) => {
-      const label = ConceptualLabeler.label("DATA", value.channel)
+      const base = ConceptualLabeler.label("DATA", value.channel)
       const category = DATA_CHANNEL_CATEGORIES[value.channel] ?? "data channel"
       const targets = [...value.targets.keys()].sort()
       const accesses = targets.flatMap((target) =>
@@ -1423,12 +1953,16 @@ export class ConceptualArchitectureBuilder {
       })
       const more =
         targets.length > visible.length ? ` and ${targets.length - visible.length} more` : ""
+      const identity =
+        value.identity === value.channel || value.identity === "unresolved"
+          ? ""
+          : ConceptualLabeler.anchor(value.identity.replaceAll(":", " "))
       return {
-        id: GeneratedSpecIdentity.dataStore(value.channel, value.channel),
+        id: this.dataStoreId(value),
         type: "data_store" as const,
-        label: label.label,
-        label_role: label.role,
-        label_anchor: label.anchor,
+        label: identity === "" ? base.label : `${base.label} ${identity}`,
+        label_role: base.role,
+        label_anchor: value.channel,
         label_evidence: [value.channel],
         parent_id: systemId,
         summary: `${category}: ${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points: ${visible.join(", ")}${more}.`,
@@ -1452,12 +1986,8 @@ export class ConceptualArchitectureBuilder {
     return values.map((value) => {
       const label = ConceptualLabeler.label("EXTERNAL", value.name)
       const network = value.kind === "network"
-      const summary =
-        value.kind === "network"
-          ? `Contacted by ${value.elementIds.size} modules as a network host.`
-          : value.kind === "runtime"
-            ? `Imported by ${value.elementIds.size} modules as a runtime built-in import and dependency, not a service boundary.`
-            : `Imported by ${value.elementIds.size} modules as a package import and dependency, not a service boundary.`
+      const summary = this.externalSummary(value)
+      const confidence: GeneratedConfidence = network ? "inferred" : "observed"
       return {
         id: GeneratedSpecIdentity.externalSystem(value.name),
         type: "external_system" as const,
@@ -1467,9 +1997,9 @@ export class ConceptualArchitectureBuilder {
         label_evidence: [value.name],
         parent_id: systemId,
         summary,
-        confidence: network ? "inferred" : "observed",
-        status: network ? "inferred" : "observed",
-        provenance: network ? "analysis:external-network" : "analysis:external-import",
+        confidence,
+        status: confidence,
+        provenance: this.externalProvenance(value.kind),
         evidence: [...value.elementIds].sort(),
         entry_points: [],
         public_surface: [value.name],
@@ -1478,6 +2008,27 @@ export class ConceptualArchitectureBuilder {
         unknowns: [],
       }
     })
+  }
+
+  private externalSummary(value: ExternalObservation): string {
+    if (value.kind === "network") {
+      return `Contacted by ${value.elementIds.size} modules as a network host.`
+    }
+    if (value.kind === "process") {
+      return `Spawned by ${value.elementIds.size} modules as a process command dependency.`
+    }
+    if (value.kind === "runtime") {
+      return `Imported by ${value.elementIds.size} modules as a runtime built-in import and dependency, not a service boundary.`
+    }
+
+    return `Imported by ${value.elementIds.size} modules as a package import and dependency, not a service boundary.`
+  }
+
+  private externalProvenance(kind: ExternalKind): string {
+    if (kind === "network") return "analysis:external-network"
+    if (kind === "process") return "analysis:external-process"
+
+    return "analysis:external-import"
   }
 
   private isImplementation(id: string): boolean {
@@ -1498,20 +2049,26 @@ export class ConceptualArchitectureBuilder {
     }
     for (const group of groups) {
       const componentId = componentIds.get(group.key) ?? ""
-      for (const entry of group.entries) {
-        const element = byId.get(entry.nodeId)
-        const ids =
-          element === undefined ? [entry.nodeId] : [entry.nodeId, IrIdentity.file(element.filePath)]
-        for (const implementationId of ids) {
-          if (!this.isImplementation(implementationId)) continue
-          add({
-            id: GeneratedSpecIdentity.mapping(componentId, implementationId),
-            conceptual_id: componentId,
-            implementation_id: implementationId,
-            confidence: entry.confidence,
-            evidence: [entry.id],
-            provenance: "analysis:entry-surface",
-          })
+      if (group.role !== "CAPABILITY") {
+        for (const entry of group.entries) {
+          const owner = ownership.get(entry.nodeId)
+          if (owner !== undefined && owner.componentKey !== group.key) continue
+          const element = byId.get(entry.nodeId)
+          const ids =
+            element === undefined
+              ? [entry.nodeId]
+              : [entry.nodeId, IrIdentity.file(element.filePath)]
+          for (const implementationId of ids) {
+            if (!this.isImplementation(implementationId)) continue
+            add({
+              id: GeneratedSpecIdentity.mapping(componentId, implementationId),
+              conceptual_id: componentId,
+              implementation_id: implementationId,
+              confidence: entry.confidence,
+              evidence: [entry.id],
+              provenance: "analysis:entry-surface",
+            })
+          }
         }
       }
       for (const [implementationId, owner] of this.sortedEntries(ownership)) {
@@ -1550,7 +2107,7 @@ export class ConceptualArchitectureBuilder {
       }
     }
     for (const item of data) {
-      const dataId = GeneratedSpecIdentity.dataStore(item.channel, item.channel)
+      const dataId = this.dataStoreId(item)
       for (const elementId of [...item.elementIds].sort()) {
         add({
           id: GeneratedSpecIdentity.mapping(dataId, elementId),
@@ -1564,15 +2121,15 @@ export class ConceptualArchitectureBuilder {
     }
     for (const item of externals) {
       const externalId = GeneratedSpecIdentity.externalSystem(item.name)
-      const network = item.kind === "network"
+      const confidence: GeneratedConfidence = item.kind === "network" ? "inferred" : "observed"
       for (const elementId of [...item.elementIds].sort()) {
         add({
           id: GeneratedSpecIdentity.mapping(externalId, elementId),
           conceptual_id: externalId,
           implementation_id: elementId,
-          confidence: network ? "inferred" : "observed",
+          confidence,
           evidence: [item.name],
-          provenance: network ? "analysis:external-network" : "analysis:external-import",
+          provenance: this.externalProvenance(item.kind),
         })
       }
     }
@@ -1616,7 +2173,7 @@ export class ConceptualArchitectureBuilder {
       }
     }
     for (const item of data) {
-      const targetId = GeneratedSpecIdentity.dataStore(item.channel, item.channel)
+      const targetId = this.dataStoreId(item)
       for (const componentId of [...item.componentKeys].sort()) {
         for (const kind of [...item.kinds].sort()) {
           add(
@@ -1631,15 +2188,9 @@ export class ConceptualArchitectureBuilder {
     }
     for (const item of externals) {
       const targetId = GeneratedSpecIdentity.externalSystem(item.name)
-      const network = item.kind === "network"
+      const confidence: GeneratedConfidence = item.kind === "network" ? "inferred" : "observed"
       for (const componentId of [...item.componentKeys].sort()) {
-        add(
-          componentId,
-          targetId,
-          "uses_external",
-          network ? "inferred" : "observed",
-          network ? "analysis:external-network" : "analysis:external-import",
-        )
+        add(componentId, targetId, "uses_external", confidence, this.externalProvenance(item.kind))
       }
     }
     const roleByKey = new Map(groups.map((group) => [group.key, group.role]))

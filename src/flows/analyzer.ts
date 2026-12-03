@@ -168,8 +168,13 @@ export class FlowAnalyzer {
         line: access.line,
       }
       const values = access.kind === "read" ? sources : sinks
-      values.set(this.accessKey(value), value)
+      const key = this.accessIdentity(value)
+      if (!values.has(key)) values.set(key, value)
     }
+  }
+
+  private accessIdentity(value: IrFlowAccess): string {
+    return `${value.channel}\u0000${value.source}\u0000${value.target ?? ""}`
   }
 
   private accessKey(value: IrFlowAccess): string {

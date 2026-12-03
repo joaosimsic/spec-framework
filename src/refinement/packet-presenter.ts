@@ -142,54 +142,75 @@ export class PacketPresenter {
       "",
       ...(delta === null
         ? []
-        : ["## Changes Since Previous Iteration", "", ...this.deltaLines(delta), ""]),
-      "## Questions To Answer",
-      "",
-      ...COMPREHENSION_QUESTIONS.map(
-        (question) => `- ${question}: ${COMPREHENSION_PROMPTS[question]}`,
+        : this.section("Changes Since Previous Iteration", this.deltaLines(delta), 2000)),
+      ...this.section(
+        "Questions To Answer",
+        COMPREHENSION_QUESTIONS.map(
+          (question) => `- ${question}: ${COMPREHENSION_PROMPTS[question]}`,
+        ),
+        2500,
       ),
-      "",
-      "## Architecture",
-      "",
-      ...graph.nodes.map((node) => this.nodeLine(node, byId)),
-      "",
-      "## Relations",
-      "",
-      ...graph.edges.map(
-        (edge) =>
-          `- ${byId.get(edge.sourceId)?.label ?? edge.sourceId} -> ${byId.get(edge.targetId)?.label ?? edge.targetId}: ${edge.type} (${edge.confidence})`,
+      ...this.section(
+        "Architecture",
+        graph.nodes.map((node) => this.nodeLine(node, byId)),
+        6000,
       ),
-      "",
-      "## Flows",
-      "",
-      "### Capability Sequences",
-      "",
-      ...this.capabilityFlowLines(flows, graph, implementation),
-      "",
-      "### Symbol Detail",
-      "",
-      ...this.flowLines(flows),
-      "",
-      "## Unknowns",
-      "",
-      ...this.unknownLines(graph.nodes, flows, architecture.unknowns ?? []),
-      "",
-      "## Coverage",
-      "",
-      ...this.coverageLines(architecture),
-      "",
-      "## Findings",
-      "",
-      ...findings.map((finding) => this.findingLine(finding)),
-      "",
-      ...(viewText === null ? [] : ["## Workbench text view", "", this.limit(viewText, 6000), ""]),
-      "## Notes",
-      "",
-      "- The packet contains no source excerpts.",
-      "- Use this output, the workbench text view, and the attached screenshots.",
+      ...this.section(
+        "Relations",
+        graph.edges.map(
+          (edge) =>
+            `- ${byId.get(edge.sourceId)?.label ?? edge.sourceId} -> ${byId.get(edge.targetId)?.label ?? edge.targetId}: ${edge.type} (${edge.confidence})`,
+        ),
+        4000,
+      ),
+      ...this.section(
+        "Findings",
+        findings.map((finding) => this.findingLine(finding)),
+        7000,
+      ),
+      ...this.section(
+        "Unknowns",
+        this.unknownLines(graph.nodes, flows, architecture.unknowns ?? []),
+        3000,
+      ),
+      ...this.section("Coverage", this.coverageLines(architecture), 3000),
+      ...this.section(
+        "Flows",
+        [
+          "### Capability Sequences",
+          "",
+          ...this.capabilityFlowLines(flows, graph, implementation),
+          "",
+          "### Symbol Detail",
+          "",
+          ...this.flowLines(flows),
+        ],
+        7000,
+      ),
+      ...(viewText === null
+        ? []
+        : this.section("Workbench text view", [this.limit(viewText, 3000)], 3500)),
+      ...this.section(
+        "Notes",
+        [
+          "- The packet contains no source excerpts.",
+          "- Use this output, the workbench text view, and the attached screenshots.",
+        ],
+        500,
+      ),
     ]
 
     return this.limit(lines.join("\n"), 40000)
+  }
+
+  private static section(title: string, lines: string[], maximum: number): string[] {
+    const content = lines.length === 0 ? ["- none"] : lines
+    const body = content.join("\n")
+    const available = Math.max(0, maximum - title.length - 4)
+    if (body.length <= available) return [`## ${title}`, "", ...content, ""]
+    const truncated = this.limit(body, available).split("\n")
+
+    return [`## ${title}`, "", ...truncated, ""]
   }
 
   private static nodeLine(node: GraphNode, byId: Map<string, GraphNode>): string {

@@ -30,6 +30,7 @@ const HELP_COMMANDS = new Set(["help", "--help", "-h"])
 
 export class TypeScriptEntryPointExtractor {
   private readonly byId: Map<string, IrElement>
+  private readonly pathByAbsolute = new Map<string, string>()
 
   constructor(
     private readonly root: string,
@@ -40,6 +41,7 @@ export class TypeScriptEntryPointExtractor {
     private readonly options: EntryPointOptions = { include: [], exclude: [] },
   ) {
     this.byId = new Map(elements.map((element) => [element.id, element]))
+    for (const file of files) this.pathByAbsolute.set(this.normalize(file.absolutePath), file.path)
   }
 
   async extract(): Promise<Result<IrEntryPoint[], string>> {
@@ -91,6 +93,8 @@ export class TypeScriptEntryPointExtractor {
       const sourceFile = this.typeScript.program.getSourceFile(file.absolutePath)
       if (sourceFile === undefined) continue
       this.routes(sourceFile, file, entries)
+      this.manualRoutes(sourceFile, file, entries)
+      this.toolEntries(sourceFile, file, manifests, entries)
       this.webEntry(sourceFile, file, entries)
       if (entries.has(IrIdentity.entry("application_main", file.path))) continue
       if (await this.hasShebang(file.absolutePath)) {
@@ -215,11 +219,11 @@ export class TypeScriptEntryPointExtractor {
     manifests: PackageManifest[],
     includeBin: boolean,
   ): Promise<Result<IrEntryPoint[], string>> {
-    const entries: IrEntryPoint[] = []
+    const entries = new Map<string, IrEntryPoint>()
     for (const manifest of manifests) {
       if (includeBin) {
         for (const bin of manifest.bin) {
-          entries.push(...this.packageEntry(bin.path, bin.name))
+          for (const entry of this.packageEntry(bin.path, bin.name)) entries.set(entry.id, entry)
         }
       }
       for (const surface of manifest.surfaces) {
@@ -227,7 +231,7 @@ export class TypeScriptEntryPointExtractor {
         if (module === undefined) continue
         const anchor =
           surface.key === "." ? manifest.name : `${manifest.name}${surface.key.slice(1)}`
-        entries.push({
+        const moduleEntry: IrEntryPoint = {
           id: IrIdentity.entry("library_api", `${manifest.name}:${surface.key}`),
           nodeId: module.id,
           kind: "library_api",
@@ -241,21 +245,26 @@ export class TypeScriptEntryPointExtractor {
             package: manifest.name,
             export: surface.key,
           },
-        })
-        for (const element of this.byId.values()) {
-          if (element.parentId !== module.id) continue
-          if (!element.exported) continue
-          if (element.type !== "function" && element.type !== "class") continue
-          entries.push({
-            id: IrIdentity.entry("library_api", `${manifest.name}:${surface.key}:${element.name}`),
-            nodeId: element.id,
+        }
+        entries.set(moduleEntry.id, moduleEntry)
+        for (const exported of this.surfaceExports(surface.path)) {
+          const id = IrIdentity.entry(
+            "library_api",
+            `${manifest.name}:${surface.key}:${exported.name}`,
+          )
+          if (entries.has(id)) continue
+          entries.set(id, {
+            id,
+            nodeId: exported.element?.id ?? module.id,
             kind: "library_api",
-            label: element.name,
+            label: exported.name,
             provenance: "package.json#exports",
             confidence: "observed",
             metadata: {
-              path: element.filePath,
-              name: element.name,
+              path: exported.element?.filePath ?? module.filePath,
+              module: module.filePath,
+              target: exported.element?.id ?? module.id,
+              name: exported.name,
               anchor,
               package: manifest.name,
               export: surface.key,
@@ -265,7 +274,42 @@ export class TypeScriptEntryPointExtractor {
       }
     }
 
-    return ok(entries)
+    return ok([...entries.values()].sort((left, right) => left.id.localeCompare(right.id)))
+  }
+
+  private surfaceExports(path: string): Array<{ name: string; element: IrElement | undefined }> {
+    const scanned = this.files.find((file) => file.path === path)
+    if (scanned === undefined) return []
+    const sourceFile = this.typeScript.program.getSourceFile(scanned.absolutePath)
+    if (sourceFile === undefined) return []
+    const symbol = this.typeScript.checker.getSymbolAtLocation(sourceFile)
+    if (symbol === undefined) return []
+    const values: Array<{ name: string; element: IrElement | undefined }> = []
+    const seen = new Set<string>()
+    for (const exported of this.typeScript.checker.getExportsOfModule(symbol)) {
+      const name = exported.getName()
+      if (name === "" || seen.has(name)) continue
+      seen.add(name)
+      let target = exported
+      if ((target.flags & ts.SymbolFlags.Alias) !== 0) {
+        target = this.typeScript.checker.getAliasedSymbol(target)
+      }
+      const declarations = target.declarations ?? exported.declarations ?? []
+      const element = declarations.reduce<IrElement | undefined>((found, declaration) => {
+        if (found !== undefined) return found
+        const filePath = this.pathByAbsolute.get(
+          this.normalize(declaration.getSourceFile().fileName),
+        )
+        if (filePath === undefined) return undefined
+        const id = this.index.find(filePath, declaration.getStart())
+        if (id === null) return undefined
+
+        return this.byId.get(id)
+      }, undefined)
+      values.push({ name, element })
+    }
+
+    return values
   }
 
   private commandEntries(manifests: PackageManifest[]): CommandExtraction {
@@ -386,6 +430,165 @@ export class TypeScriptEntryPointExtractor {
     visit(sourceFile)
   }
 
+  private manualRoutes(
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    const prefix = this.routePrefix(file.path)
+    if (prefix === null) return
+    const visit = (node: ts.Node): void => {
+      if (ts.isIfStatement(node)) this.manualRoute(node, sourceFile, file, prefix, entries)
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+  }
+
+  private toolEntries(
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    manifests: PackageManifest[],
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    if (!file.path.startsWith("plugin/opencode/src/")) return
+    const manifest = manifests.find((item) => {
+      return item.directory !== "" && file.path.startsWith(`${item.directory}/`)
+    })
+    if (manifest === undefined) return
+    const visit = (node: ts.Node): void => {
+      if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+        if (node.name.text.startsWith("spec_") && this.toolCall(node.initializer)) {
+          this.addToolEntry(node, sourceFile, file, manifest, entries)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+  }
+
+  private toolCall(node: ts.Node): boolean {
+    if (!ts.isCallExpression(node)) return false
+    const expression = node.expression
+    if (ts.isIdentifier(expression)) return expression.text === "tool"
+    if (!ts.isPropertyAccessExpression(expression)) return false
+
+    return expression.name.text === "tool"
+  }
+
+  private addToolEntry(
+    node: ts.PropertyAssignment,
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    manifest: PackageManifest,
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    const name = ts.isIdentifier(node.name) ? node.name.text : ""
+    if (name === "") return
+    const nodeId = this.index.find(file.path, node.getStart()) ?? IrIdentity.file(file.path)
+    const id = IrIdentity.entry("library_api", `${manifest.name}:tool:${name}`)
+    entries.set(id, {
+      id,
+      nodeId,
+      kind: "library_api",
+      label: name,
+      provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
+      confidence: "observed",
+      metadata: {
+        path: file.path,
+        module: file.path,
+        name,
+        anchor: manifest.name,
+        package: manifest.name,
+        export: "tools",
+      },
+    })
+  }
+
+  private routePrefix(path: string): string[] | null {
+    const normalized = path.replaceAll("\\", "/")
+    if (normalized.endsWith("/workbench/api/design-router.ts")) return ["api", "v1", "design"]
+    if (normalized.endsWith("/workbench/api/v1-router.ts")) return ["api", "v1"]
+    if (normalized.endsWith("/workbench/router.ts")) return ["api"]
+
+    return null
+  }
+
+  private manualRoute(
+    node: ts.IfStatement,
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    prefix: string[],
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    const literals = new Map<number, string>()
+    let method = "ANY"
+    const visit = (expression: ts.Node): void => {
+      if (ts.isBinaryExpression(expression)) {
+        const segment = this.pathSegment(expression, sourceFile)
+        if (segment !== null) literals.set(segment.index, segment.value)
+        const detected = this.methodValue(expression, sourceFile)
+        if (detected !== null) method = detected
+      }
+      ts.forEachChild(expression, visit)
+    }
+    visit(node.expression)
+    if (literals.size === 0) return
+    const reference = this.index.find(file.path, node.getStart()) ?? IrIdentity.file(file.path)
+    const element = this.byId.get(reference)
+    if (element !== undefined && element.name !== "handle") return
+    const route = this.manualRoutePath(prefix, literals)
+    if (prefix.length === 1 && route === "/api/v1") return
+    const id = IrIdentity.entry("http", `${file.path}#${method}:${route}`)
+    const entry: IrEntryPoint = {
+      id,
+      nodeId: reference,
+      kind: "http_route",
+      label: `${method} ${route}`,
+      provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
+      confidence: "observed",
+      metadata: { method, route },
+    }
+    entries.set(entry.id, entry)
+  }
+
+  private pathSegment(
+    expression: ts.BinaryExpression,
+    sourceFile: ts.SourceFile,
+  ): { index: number; value: string } | null {
+    if (expression.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null
+    const left = expression.left.getText(sourceFile).trim()
+    const match = /^(?:path|segments)\[(\d+)\]$/.exec(left)
+    if (match === null || !ts.isStringLiteral(expression.right)) return null
+    const index = Number.parseInt(match[1] ?? "", 10)
+    if (!Number.isInteger(index)) return null
+
+    return { index, value: expression.right.text }
+  }
+
+  private methodValue(expression: ts.BinaryExpression, sourceFile: ts.SourceFile): string | null {
+    if (expression.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null
+    const left = expression.left.getText(sourceFile).trim()
+    if (!left.endsWith("method")) return null
+    if (!ts.isStringLiteral(expression.right)) return null
+    const value = expression.right.text.trim().toUpperCase()
+    if (value === "") return null
+
+    return value
+  }
+
+  private manualRoutePath(prefix: string[], literals: Map<number, string>): string {
+    const segments = [...prefix]
+    const offset = prefix.length === 2 ? 0 : 1
+    for (const [index, value] of [...literals.entries()].sort(([left], [right]) => left - right)) {
+      if (index === 0 && offset === 1) continue
+      const length = prefix.length + index - offset
+      while (segments.length < length) segments.push(":id")
+      segments.push(value)
+    }
+
+    return `/${segments.join("/")}`
+  }
+
   private route(
     node: ts.CallExpression,
     sourceFile: ts.SourceFile,
@@ -502,5 +705,9 @@ export class TypeScriptEntryPointExtractor {
 
   private line(sourceFile: ts.SourceFile, node: ts.Node): number {
     return sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
+  }
+
+  private normalize(path: string): string {
+    return path.split("\\").join("/")
   }
 }

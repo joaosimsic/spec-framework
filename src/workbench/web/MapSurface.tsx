@@ -18,6 +18,15 @@ import { WorkbenchNavigation as Navigation } from "./state/navigation"
 import type { WorkbenchData } from "./state/workbench-data"
 import type { WorkbenchSession, WorkbenchSourceFile } from "../types"
 
+const INTERACTION_TYPES = new Set([
+  "calls",
+  "imports",
+  "references",
+  "inherits",
+  "implements",
+  "depends_on",
+])
+
 export function MapSurface({
   data,
   session,
@@ -212,8 +221,8 @@ function MainMapBody({
   onCopyPath(path: string): void
 }) {
   const system = data.graph.nodes.find((node) => node.kind === "system") ?? null
-  const interactionCount = data.graph.edges.filter(
-    (edge) => edge.type === "calls" || edge.type === "depends_on",
+  const interactionCount = data.graph.edges.filter((edge) =>
+    INTERACTION_TYPES.has(edge.type),
   ).length
   if (source.failure !== null && view.kind === "source") {
     return (

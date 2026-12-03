@@ -38,9 +38,19 @@ const MERGE_THRESHOLD = 0.9
 const MERGE_DEPTH = 2
 const PUBLIC_SURFACE_LIMIT = 24
 const SUMMARY_LIST_LIMIT = 6
+const SUMMARY_EVIDENCE_LIMIT = 3
 const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"])
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"])
 const TEST_PATH = /(?:^tests?\/|\.test\.|\.spec\.)/
+const DATA_CHANNEL_CATEGORIES: Record<string, string> = {
+  database: "storage",
+  filesystem: "storage",
+  environment: "configuration input",
+  external: "process spawn",
+  network: "network transport",
+  queue: "event queue",
+  standard_stream: "standard stream",
+}
 
 interface AnchorGroup {
   key: string
@@ -70,7 +80,7 @@ interface DataObservation {
   componentKeys: Set<string>
 }
 
-type ExternalKind = "import" | "network"
+type ExternalKind = "runtime" | "package" | "network"
 
 interface ExternalObservation {
   name: string
@@ -79,11 +89,21 @@ interface ExternalObservation {
   componentKeys: Set<string>
 }
 
+interface SystemSummaryInput {
+  components: GeneratedConceptualElement[]
+  subsystems: GeneratedConceptualElement[]
+  interfaces: GeneratedConceptualElement[]
+  dataStores: GeneratedConceptualElement[]
+  externalSystems: GeneratedConceptualElement[]
+  description: string | null
+}
+
 export class ConceptualArchitectureBuilder {
   async build(input: ConceptualBuildInput): Promise<ConceptualArchitecture> {
     const byId = new Map(input.elements.map((element) => [element.id, element]))
     const flowByEntry = new Map(input.flows.map((flow) => [flow.entryPointId, flow]))
     const packages = new PackageNameLookup(input.root)
+    const description = await packages.description()
     const entryGroups = await this.groups(input, byId, packages)
     const productionRelationships = input.relationships.filter((relationship) => {
       const source = byId.get(relationship.sourceId)
@@ -132,17 +152,19 @@ export class ConceptualArchitectureBuilder {
     const subsystems = [...subsystemByFamily.values()].sort((left, right) =>
       left.id.localeCompare(right.id),
     )
-    const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds)
-    const data = this.dataObservations(merged, byId, componentIds, ownership, interfaces)
+    const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds, implementation)
+    const data = this.dataObservations(input.elements, componentIds, ownership, interfaces)
     const externals = this.externalObservations(merged, byId, componentIds, ownership)
     const dataStores = this.dataStores(data, system.id)
     const externalSystems = this.externalSystems(externals, system.id)
-    system.summary = this.systemSummary(
+    system.summary = this.systemSummary({
       components,
-      subsystemByFamily.size,
+      subsystems,
+      interfaces,
       dataStores,
       externalSystems,
-    )
+      description,
+    })
     const mappings = this.mappings(merged, componentIds, ownership, byId, data, externals)
     const relationships = this.relationships(
       merged,
@@ -685,11 +707,14 @@ export class ConceptualArchitectureBuilder {
     const files = [...mappedIds].filter((id) => id.startsWith("FILE-")).length
     const symbols = [...mappedIds].filter((id) => id.startsWith("SYM-")).length
     const ambiguous = mapped.some(([, owner]) => owner.ambiguous.size > 0)
+    const ambiguousElements = mapped.filter(([, owner]) => owner.ambiguous.size > 0).length
     const confidence = ambiguous
       ? "ambiguous"
-      : group.entries.some((entry) => entry.confidence === "observed")
-        ? "observed"
-        : "inferred"
+      : group.role === "CAPABILITY"
+        ? "inferred"
+        : group.entries.some((entry) => entry.confidence === "observed")
+          ? "observed"
+          : "inferred"
     const exposed = [
       ...new Set(
         implementation.symbols
@@ -720,6 +745,9 @@ export class ConceptualArchitectureBuilder {
       files,
       symbols,
       unknowns,
+      implementation,
+      [...mappedIds].sort(),
+      ambiguousElements,
     )
 
     return {
@@ -743,25 +771,97 @@ export class ConceptualArchitectureBuilder {
     }
   }
 
-  private systemSummary(
-    components: GeneratedConceptualElement[],
-    subsystemCount: number,
-    dataStores: GeneratedConceptualElement[],
-    externalSystems: GeneratedConceptualElement[],
-  ): string {
-    const labels = components.map((component) => component.label)
-    const visible = labels.slice(0, 8)
-    const more = labels.length > visible.length ? ` and ${labels.length - visible.length} more` : ""
-    const data = dataStores.map((store) => store.label).join(", ")
-    const parts = [
-      `${labels.length} components across ${subsystemCount} subsystems: ${visible.join(", ")}${more}.`,
-    ]
-    if (data !== "") parts.push(`Data boundaries: ${data}.`)
-    if (externalSystems.length > 0) {
-      parts.push(`${externalSystems.length} external dependencies.`)
+  private systemSummary(input: SystemSummaryInput): string {
+    const componentLabels = input.components.map((component) => component.label)
+    const capabilityLabels = input.components
+      .filter((component) => component.label_role === "CAPABILITY")
+      .map((component) => component.label)
+    const entryLabels = input.components
+      .filter((component) => component.label_role !== "CAPABILITY")
+      .map((component) => component.label)
+    const surfaces = this.consumerSurfaces(input.components, input.interfaces)
+    const parts: string[] = []
+    if (input.description !== null) {
+      parts.push(`Purpose (authored): ${this.sentence(input.description)}`)
+    } else {
+      const behavior = [...new Set([...capabilityLabels, ...entryLabels])]
+      const subject =
+        behavior.length > 0
+          ? this.summaryList(behavior, SUMMARY_LIST_LIMIT)
+          : this.summaryList(
+              input.interfaces.map((item) => item.label),
+              SUMMARY_LIST_LIMIT,
+            )
+      const through = surfaces.length === 0 ? "" : ` through ${surfaces.join(", ")}`
+      parts.push(`Purpose (derived from observed behavior): provides ${subject}${through}.`)
+      parts.push("The authored audience and success criteria are absent.")
     }
+    parts.push(
+      surfaces.length === 0
+        ? "Consumer surfaces: none observed."
+        : `Consumer surfaces: ${surfaces.join(", ")}.`,
+    )
+    if (input.subsystems.length > 0) {
+      parts.push(
+        `Subsystems (${input.subsystems.length}): ${this.summaryList(
+          input.subsystems.map((item) => item.label),
+          SUMMARY_LIST_LIMIT,
+        )}.`,
+      )
+    }
+    parts.push(`Components (${componentLabels.length}): ${this.summaryList(componentLabels, 8)}.`)
+    if (input.dataStores.length > 0) {
+      parts.push(
+        `Data boundaries: ${this.summaryList(
+          input.dataStores.map((item) => item.label),
+          8,
+        )}.`,
+      )
+    }
+    if (input.externalSystems.length > 0) {
+      parts.push(
+        `External dependencies (${input.externalSystems.length}): ${this.summaryList(
+          input.externalSystems.map((item) => item.label),
+          SUMMARY_LIST_LIMIT,
+        )}.`,
+      )
+    }
+    parts.push(
+      "Confidence: observed means anchored to observed entry evidence; inferred means grouped from call reachability; ambiguous means ownership distances tie between components.",
+    )
 
     return parts.join(" ")
+  }
+
+  private consumerSurfaces(
+    components: GeneratedConceptualElement[],
+    interfaces: GeneratedConceptualElement[],
+  ): string[] {
+    const roles = new Set([
+      ...components.map((component) => component.label_role),
+      ...interfaces.map((item) => item.label_role),
+    ])
+    const values: string[] = []
+    if (roles.has("CLI")) values.push("CLI commands")
+    if (roles.has("HTTP")) values.push("HTTP routes")
+    if (roles.has("APP")) values.push("application entry points")
+    if (roles.has("API")) values.push("published package")
+
+    return values
+  }
+
+  private summaryList(values: string[], limit: number): string {
+    if (values.length === 0) return "none"
+    const visible = values.slice(0, limit)
+    const more = values.length > visible.length ? ` and ${values.length - visible.length} more` : ""
+
+    return `${visible.join(", ")}${more}`
+  }
+
+  private sentence(value: string): string {
+    const trimmed = value.trim()
+
+    return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`
   }
 
   private subsystem(
@@ -805,6 +905,7 @@ export class ConceptualArchitectureBuilder {
     byId: Map<string, IrElement>,
     flowByEntry: Map<string, IrFlow>,
     componentIds: Map<string, string>,
+    implementation: GeneratedImplementation,
   ): GeneratedConceptualElement[] {
     return groups
       .filter((group) => group.role === "API" || group.role === "HTTP")
@@ -822,6 +923,25 @@ export class ConceptualArchitectureBuilder {
         )
           ? "observed"
           : "inferred"
+        const entryIds = group.entries.flatMap((entry) => {
+          const element = byId.get(entry.nodeId)
+          return element === undefined
+            ? [entry.nodeId]
+            : [entry.nodeId, IrIdentity.file(element.filePath)]
+        })
+        const parts = [
+          group.role === "HTTP"
+            ? `Registers ${group.entries.length} route${group.entries.length === 1 ? "" : "s"} under ${group.anchor}.`
+            : `Publishes the ${ConceptualLabeler.label("API", group.anchor).label} package surface.`,
+        ]
+        if (surface.length > 0) {
+          parts.push(`Observed surface: ${this.summaryList(surface, SUMMARY_LIST_LIMIT)}.`)
+        }
+        if (access.size > 0) {
+          parts.push(`${access.size} data access point${access.size === 1 ? "" : "s"} are mapped.`)
+        }
+        const evidence = this.evidenceClause(entryIds, implementation)
+        if (evidence !== "") parts.push(evidence)
         return {
           id: GeneratedSpecIdentity.interface(group.role.toLowerCase(), group.key),
           type: "interface" as const,
@@ -830,10 +950,7 @@ export class ConceptualArchitectureBuilder {
           label_anchor: label.anchor,
           label_evidence: group.keys,
           parent_id: componentIds.get(group.key) ?? null,
-          summary:
-            group.role === "HTTP"
-              ? `Registers ${group.entries.length} route${group.entries.length === 1 ? "" : "s"} under ${group.anchor}.`
-              : `Publishes the ${ConceptualLabeler.label("API", group.anchor).label} package surface.`,
+          summary: parts.join(" "),
           confidence,
           status: confidence,
           provenance: "analysis:entry-surface",
@@ -1027,10 +1144,21 @@ export class ConceptualArchitectureBuilder {
     files: number,
     symbols: number,
     unknowns: string[],
+    implementation: GeneratedImplementation,
+    mappingIds: string[],
+    ambiguousElements: number,
   ): string {
     const parts: string[] = []
     const surfaces = [...new Set(group.entries.map((entry) => entry.label))].sort()
-    if (group.role === "API") {
+    if (group.role === "CAPABILITY") {
+      const owns =
+        exposed.length > 0
+          ? `Owns exported symbols ${this.summaryList(exposed, SUMMARY_LIST_LIMIT)}.`
+          : "Owns implementation behavior without exported symbol names."
+      const mapped =
+        files > 0 || symbols > 0 ? ` ${files} files and ${symbols} symbols are mapped.` : ""
+      parts.push(`${owns}${mapped}`)
+    } else if (group.role === "API") {
       parts.push(`Publishes ${ConceptualLabeler.label("API", group.anchor).label}.`)
     } else if (surfaces.length > 0) {
       const visible = surfaces.slice(0, 4)
@@ -1042,7 +1170,7 @@ export class ConceptualArchitectureBuilder {
           : `Handles ${visible.map((surface) => ConceptualLabeler.label(group.role, surface).label).join(", ")}${more}.`,
       )
     }
-    if (exposed.length > 0) {
+    if (group.role !== "CAPABILITY" && exposed.length > 0) {
       const visible = exposed.slice(0, SUMMARY_LIST_LIMIT)
       const more =
         exposed.length > visible.length ? ` and ${exposed.length - visible.length} more` : ""
@@ -1078,12 +1206,41 @@ export class ConceptualArchitectureBuilder {
     }
     if (tests.length > 0)
       parts.push(`Covered by ${tests.length} test module${tests.length === 1 ? "" : "s"}.`)
-    if (files > 0 || symbols > 0) {
+    if (group.role !== "CAPABILITY" && (files > 0 || symbols > 0)) {
       parts.push(`${files} files and ${symbols} symbols are mapped.`)
     }
+    if (ambiguousElements > 0) {
+      parts.push(
+        `Ambiguous: ${ambiguousElements} mapped element${ambiguousElements === 1 ? "" : "s"} have ownership ties with other components.`,
+      )
+    }
     if (unknowns.length > 0) parts.push(`${unknowns.length} static unknowns were observed.`)
+    const evidence = this.evidenceClause(mappingIds, implementation)
+    if (evidence !== "") parts.push(evidence)
 
     return parts.length === 0 ? "No deterministic behavior was observed." : parts.join(" ")
+  }
+
+  private evidenceClause(ids: string[], implementation: GeneratedImplementation): string {
+    const files = new Map(implementation.files.map((file) => [file.id, file] as const))
+    const symbols = new Map(implementation.symbols.map((symbol) => [symbol.id, symbol] as const))
+    const references = new Set<string>()
+    for (const id of this.sortedStrings(ids)) {
+      const symbol = symbols.get(id)
+      if (symbol !== undefined) {
+        const file = files.get(symbol.file_id)
+        if (file !== undefined) references.add(`${file.path}:${symbol.start_line}`)
+        continue
+      }
+      const file = files.get(id)
+      if (file !== undefined) references.add(`${file.path}:1`)
+    }
+    if (references.size === 0) return ""
+    const visible = this.sortedStrings([...references]).slice(0, SUMMARY_EVIDENCE_LIMIT)
+    const more =
+      references.size > visible.length ? ` and ${references.size - visible.length} more` : ""
+
+    return `Evidence (${ids.length} mapping${ids.length === 1 ? "" : "s"}): ${visible.join(", ")}${more}.`
   }
 
   private componentMap(entries: ReadonlyArray<readonly [string, string]>): Record<string, string> {
@@ -1124,21 +1281,18 @@ export class ConceptualArchitectureBuilder {
   }
 
   private dataObservations(
-    groups: AnchorGroup[],
-    byId: Map<string, IrElement>,
+    elements: IrElement[],
     componentIds: Map<string, string>,
     ownership: Map<string, Owner>,
     interfaces: GeneratedConceptualElement[],
   ): DataObservation[] {
     const values = new Map<string, DataObservation>()
-    for (const group of groups) {
-      const componentId = componentIds.get(group.key) ?? ""
-      for (const id of this.ownedIds(ownership, group.key, 1)) {
-        const element = byId.get(id)
-        if (element === undefined) continue
-        for (const access of element.dataAccess) {
-          this.observeData(values, access, [element.id], componentId)
-        }
+    for (const element of this.sortedById(elements)) {
+      if (TEST_PATH.test(element.filePath)) continue
+      const owner = ownership.get(element.id)
+      const componentId = owner === undefined ? "" : (componentIds.get(owner.componentKey) ?? "")
+      for (const access of element.dataAccess) {
+        this.observeData(values, access, [element.id], componentId)
       }
     }
     for (const item of interfaces) {
@@ -1149,6 +1303,10 @@ export class ConceptualArchitectureBuilder {
     }
 
     return [...values.values()].sort((left, right) => left.key.localeCompare(right.key))
+  }
+
+  private sortedById<Value extends { id: string }>(values: Value[]): Value[] {
+    return [...values].sort((left, right) => this.compare(left.id, right.id))
   }
 
   private observeData(
@@ -1213,7 +1371,11 @@ export class ConceptualArchitectureBuilder {
           if (!imported.external) continue
           const packageName = ConceptualLabeler.externalPackage(imported.specifier)
           if (packageName === null) continue
-          add(packageName, "import", element.id, componentId)
+          const kind: ExternalKind =
+            imported.specifier.startsWith("node:") || imported.specifier.startsWith("bun:")
+              ? "runtime"
+              : "package"
+          add(packageName, kind, element.id, componentId)
         }
         for (const access of element.dataAccess) {
           if (access.channel !== "network") continue
@@ -1245,6 +1407,7 @@ export class ConceptualArchitectureBuilder {
   private dataStores(values: DataObservation[], systemId: string): GeneratedConceptualElement[] {
     return values.map((value) => {
       const label = ConceptualLabeler.label("DATA", value.channel)
+      const category = DATA_CHANNEL_CATEGORIES[value.channel] ?? "data channel"
       const targets = [...value.targets.keys()].sort()
       const accesses = targets.flatMap((target) =>
         [...(value.targets.get(target) ?? [])].sort().map((kind) => ({
@@ -1268,7 +1431,7 @@ export class ConceptualArchitectureBuilder {
         label_anchor: label.anchor,
         label_evidence: [value.channel],
         parent_id: systemId,
-        summary: `${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points: ${visible.join(", ")}${more}.`,
+        summary: `${category}: ${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points: ${visible.join(", ")}${more}.`,
         confidence: "inferred",
         status: "inferred",
         provenance: "analysis:data-access",
@@ -1289,6 +1452,12 @@ export class ConceptualArchitectureBuilder {
     return values.map((value) => {
       const label = ConceptualLabeler.label("EXTERNAL", value.name)
       const network = value.kind === "network"
+      const summary =
+        value.kind === "network"
+          ? `Contacted by ${value.elementIds.size} modules as a network host.`
+          : value.kind === "runtime"
+            ? `Imported by ${value.elementIds.size} modules as a runtime built-in import and dependency, not a service boundary.`
+            : `Imported by ${value.elementIds.size} modules as a package import and dependency, not a service boundary.`
       return {
         id: GeneratedSpecIdentity.externalSystem(value.name),
         type: "external_system" as const,
@@ -1297,7 +1466,7 @@ export class ConceptualArchitectureBuilder {
         label_anchor: label.anchor,
         label_evidence: [value.name],
         parent_id: systemId,
-        summary: `${network ? "Contacted by" : "Imported by"} ${value.elementIds.size} modules.`,
+        summary,
         confidence: network ? "inferred" : "observed",
         status: network ? "inferred" : "observed",
         provenance: network ? "analysis:external-network" : "analysis:external-import",
@@ -1491,8 +1660,13 @@ export class ConceptualArchitectureBuilder {
       }
       const sourceId = componentIds.get(sourceOwner.componentKey) ?? ""
       const targetId = componentIds.get(targetOwner.componentKey) ?? ""
-      const type = relationship.type === "calls" ? "calls" : "depends_on"
-      add(sourceId, targetId, type, relationship.confidence, "analysis:behavior-coupling")
+      add(
+        sourceId,
+        targetId,
+        relationship.type,
+        relationship.confidence,
+        "analysis:behavior-coupling",
+      )
     }
 
     return [...values.values()].sort((left, right) => left.id.localeCompare(right.id))

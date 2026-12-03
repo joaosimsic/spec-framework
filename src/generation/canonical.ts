@@ -114,12 +114,7 @@ export class GeneratedSpecOrder {
   private static flow(flow: IrFlow): IrFlow {
     return {
       ...flow,
-      steps: [...flow.steps].sort((left, right) =>
-        this.compare(
-          `${left.nodeId}\u0000${left.kind}\u0000${left.filePath}\u0000${left.line}`,
-          `${right.nodeId}\u0000${right.kind}\u0000${right.filePath}\u0000${right.line}`,
-        ),
-      ),
+      steps: flow.steps.map((step) => ({ ...step })),
       sources: [...flow.sources].sort((left, right) =>
         this.compare(
           `${left.nodeId}\u0000${left.channel}\u0000${left.source}\u0000${left.line}`,

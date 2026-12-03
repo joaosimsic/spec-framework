@@ -30,6 +30,7 @@ export class TypeScriptEdgeExtractor {
   private readonly pathByAbsolute = new Map<string, string>()
   private readonly relationships = new Map<string, IrRelationship>()
   private readonly findings = new Map<string, IrFinding>()
+  private readonly unresolvedOccurrences = new Map<string, number>()
 
   constructor(
     private readonly typeScript: TypeScriptProgram,
@@ -305,10 +306,39 @@ export class TypeScriptEdgeExtractor {
   }
 
   private unresolved(ownerId: string, name: string, path: string, line: number): void {
-    const id = IrIdentity.finding("IR-UNRESOLVED-CALL", ownerId, name)
-    if (this.findings.has(id)) return
-    this.findings.set(id, {
-      id,
+    const key = "IR-UNRESOLVED-CALL"
+    const occurrences = (this.unresolvedOccurrences.get(key) ?? 0) + 1
+    this.unresolvedOccurrences.set(key, occurrences)
+    const existing = this.findings.get(key)
+    if (existing !== undefined) {
+      if (!existing.affectedElements.includes(ownerId)) {
+        existing.affectedElements = [...existing.affectedElements, ownerId].sort()
+      }
+      if (
+        !existing.evidence.some(
+          (item) =>
+            item.kind === "source" &&
+            item.reference === name &&
+            item.file === path &&
+            item.line === line,
+        )
+      ) {
+        existing.evidence = [
+          ...existing.evidence,
+          { kind: "source", reference: name, file: path, line },
+        ]
+          .sort((left, right) =>
+            `${left.file}\u0000${left.line}\u0000${left.reference}`.localeCompare(
+              `${right.file}\u0000${right.line}\u0000${right.reference}`,
+            ),
+          )
+          .slice(0, 20)
+      }
+      existing.explanation = `The call target cannot be resolved statically. ${occurrences} unresolved call occurrences were aggregated across ${existing.affectedElements.length} affected elements.`
+      return
+    }
+    this.findings.set(key, {
+      id: IrIdentity.finding("IR-UNRESOLVED-CALL", "aggregate", "unresolved"),
       ruleId: "IR-UNRESOLVED-CALL",
       family: "deterministic",
       title: "Unresolved call target",
@@ -316,7 +346,8 @@ export class TypeScriptEdgeExtractor {
       status: "open",
       affectedElements: [ownerId],
       evidence: [{ kind: "source", reference: name, file: path, line }],
-      explanation: "The call target cannot be resolved statically.",
+      explanation:
+        "The call target cannot be resolved statically. 1 unresolved call occurrence was aggregated across 1 affected element.",
       recommendation: "Inspect dynamic dispatch or add an explicit type annotation.",
       confidence: 0.5,
     })

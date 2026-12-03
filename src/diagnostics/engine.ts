@@ -14,6 +14,8 @@ export interface DiagnosticsInput {
 
 export class DiagnosticsEngine {
   private readonly findings = new Map<string, IrFinding>()
+  private readonly occurrences = new Map<string, number>()
+  private readonly explanations = new Map<string, string>()
 
   run(input: DiagnosticsInput): IrFinding[] {
     const config = input.config ?? DEFAULT_DIAGNOSTICS
@@ -275,21 +277,59 @@ export class DiagnosticsEngine {
     explanation: string,
     recommendation: string,
   ): void {
-    const id = `FIND-${ruleId}-${affected.join("|")}`
-    if (this.findings.has(id) || evidence.length === 0) return
-    this.findings.set(id, {
+    if (evidence.length === 0) return
+    const key = `${ruleId}\u0000${title}`
+    const existing = this.findings.get(key)
+    const occurrences = (this.occurrences.get(key) ?? 0) + 1
+    this.occurrences.set(key, occurrences)
+    if (!this.explanations.has(key)) this.explanations.set(key, explanation)
+    const affectedElements = this.unique([
+      ...(existing?.affectedElements ?? []),
+      ...affected,
+    ]).sort()
+    const mergedEvidence = this.evidence([...(existing?.evidence ?? []), ...evidence])
+    const id = existing?.id ?? `FIND-${ruleId}-${this.slug(title)}`
+    const occurrencesText = `${occurrences} occurrence${occurrences === 1 ? "" : "s"} ${
+      occurrences === 1 ? "was" : "were"
+    } aggregated`
+    this.findings.set(key, {
       id,
       ruleId,
       family: "deterministic",
       title,
       severity: "warning",
       status: "open",
-      affectedElements: affected,
-      evidence,
-      explanation,
+      affectedElements: affectedElements.slice(0, 20),
+      evidence: mergedEvidence.slice(0, 20),
+      explanation: `${this.explanations.get(key) ?? explanation} ${occurrencesText} across ${affectedElements.length} affected elements and ${mergedEvidence.length} evidence references; representative lists are bounded.`,
       recommendation,
       confidence: 1,
     })
+  }
+
+  private unique(values: string[]): string[] {
+    return [...new Set(values)]
+  }
+
+  private evidence(values: IrFinding["evidence"]): IrFinding["evidence"] {
+    const byKey = new Map<string, IrFinding["evidence"][number]>()
+    for (const item of values) {
+      byKey.set(`${item.kind}\u0000${item.reference}\u0000${item.file}\u0000${item.line}`, item)
+    }
+
+    return [...byKey.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([, item]) => item)
+  }
+
+  private slug(value: string): string {
+    const slug = value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48)
+
+    return slug === "" ? "finding" : slug
   }
 
   private fileOf(elements: IrElement[], id: string): string {

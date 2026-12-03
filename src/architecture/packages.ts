@@ -2,8 +2,28 @@ import { dirname, join } from "node:path"
 
 export class PackageNameLookup {
   private readonly cache = new Map<string, string | null>()
+  private descriptionValue: string | null | undefined = undefined
 
   constructor(private readonly root: string) {}
+
+  async description(): Promise<string | null> {
+    if (this.descriptionValue !== undefined) return this.descriptionValue
+    const file = Bun.file(join(this.root, "package.json"))
+    if (!(await file.exists())) {
+      this.descriptionValue = null
+      return null
+    }
+    try {
+      const parsed = (await file.json()) as Record<string, unknown>
+      const description = parsed["description"]
+      this.descriptionValue =
+        typeof description === "string" && description.trim() !== "" ? description.trim() : null
+    } catch {
+      this.descriptionValue = null
+    }
+
+    return this.descriptionValue
+  }
 
   async nameFor(filePath: string): Promise<string | null> {
     let directory = dirname(filePath)

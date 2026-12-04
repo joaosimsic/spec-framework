@@ -1,7 +1,8 @@
 # 0022 — Map and Review workbench surface
 
 Status: accepted. Supersedes the workbench surface portion of
-[0020](0020-target-design-human-surface.md).
+[0020](0020-target-design-human-surface.md). The flows exclusion and source
+layout are superseded by [0030](0030-workbench-pipeline-surface.md).
 
 ## Context
 
@@ -40,7 +41,8 @@ Positive:
 
 Negative:
 
-- Flows are no longer visible in the workbench until a later surface decision.
+- Flows are not visible in this two-surface version. The later Pipeline
+  surface in [0030](0030-workbench-pipeline-surface.md) adds them back.
 - The Review queue hides decided proposals and closed findings.
 - Source reading adds a read-only server endpoint with a path-containment
   boundary.

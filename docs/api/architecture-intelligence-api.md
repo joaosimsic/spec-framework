@@ -95,11 +95,12 @@ writes `design/architecture.json` only after schema validation.
 
 ## Flows
 
-| Method | Endpoint                     | Purpose       |
-| ------ | ---------------------------- | ------------- |
-| GET    | `/projects/:id/flows`        | List flows    |
-| GET    | `/flows/:id`                 | Flow details  |
-| GET    | `/flows/:id/trace-to-origin` | Reverse trace |
+| Method | Endpoint                     | Purpose           |
+| ------ | ---------------------------- | ----------------- |
+| GET    | `/projects/:id/flows`        | List flows        |
+| GET    | `/projects/:id/entry-points` | List entry points |
+| GET    | `/flows/:id`                 | Flow details      |
+| GET    | `/flows/:id/trace-to-origin` | Reverse trace     |
 
 ## Findings
 

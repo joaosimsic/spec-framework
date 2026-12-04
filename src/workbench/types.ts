@@ -176,12 +176,30 @@ export interface WorkbenchFlowStep {
   kind: string
 }
 
+export interface WorkbenchFlowAccess {
+  nodeId: string
+  channel: string
+  source: string
+  target?: string
+  line: number
+}
+
+export interface WorkbenchEntryPoint {
+  id: string
+  node_id: string
+  kind: "cli" | "http_route" | "application_main" | "library_api" | "event_handler"
+  label: string
+  provenance: string
+  confidence: string
+  metadata: Record<string, string>
+}
+
 export interface WorkbenchFlow {
   id: string
   entryPointId: string
   steps: WorkbenchFlowStep[]
-  sources: Array<{ nodeId: string; channel: string; source: string; line: number }>
-  sinks: Array<{ nodeId: string; channel: string; source: string; line: number }>
+  sources: WorkbenchFlowAccess[]
+  sinks: WorkbenchFlowAccess[]
   returns: string[]
   errors: string[]
   evidence: string

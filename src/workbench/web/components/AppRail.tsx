@@ -21,6 +21,15 @@ export function AppRail({
         </button>
         <button
           type="button"
+          className={surface === "pipeline" ? "rail-item rail-item-active" : "rail-item"}
+          aria-current={surface === "pipeline" ? "page" : undefined}
+          onClick={() => onChange("pipeline")}
+        >
+          <PipelineIcon />
+          <span>Pipeline</span>
+        </button>
+        <button
+          type="button"
           className={surface === "review" ? "rail-item rail-item-active" : "rail-item"}
           aria-current={surface === "review" ? "page" : undefined}
           onClick={() => onChange("review")}
@@ -42,6 +51,22 @@ function MapIcon() {
       <circle cx="16.2" cy="14.5" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <path
         d="M10 7.4V4.6M7.9 11.7l-2.8 1.9M12.1 11.7l2.8 1.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+function PipelineIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="4" cy="5" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="16" cy="5" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="10" cy="15" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M5.8 5h8.4M5.2 6.5l3.6 7M14.8 6.5l-3.6 7"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

@@ -118,6 +118,18 @@ export class AnalysisApiRouter {
 
       return ok(this.envelope(this.runtime.flows.list(snapshot.id)))
     }
+    if (path.length === 3 && path[2] === "entry-points" && method === "GET") {
+      const snapshot = this.runtime.snapshots.latest(project.id)
+      if (snapshot === null) return fail(this.missing("ANALYSIS-NOT-FOUND", "analysis unavailable"))
+
+      return ok(
+        this.envelope(
+          this.runtime.entryPoints
+            .list(snapshot.id)
+            .map((entryPoint) => this.entryPoint(entryPoint)),
+        ),
+      )
+    }
 
     return fail(WorkbenchFailureFactory.notFound("unknown project endpoint"))
   }
@@ -382,6 +394,26 @@ export class AnalysisApiRouter {
         })),
       ),
     )
+  }
+
+  private entryPoint(entryPoint: {
+    id: string
+    nodeId: string
+    kind: string
+    label: string
+    provenance: string
+    confidence: string
+    metadata: Record<string, string>
+  }): unknown {
+    return {
+      id: entryPoint.id,
+      node_id: entryPoint.nodeId,
+      kind: entryPoint.kind,
+      label: entryPoint.label,
+      provenance: entryPoint.provenance,
+      confidence: entryPoint.confidence,
+      metadata: entryPoint.metadata,
+    }
   }
 
   private mapping(mapping: {

@@ -14,17 +14,13 @@ export function FindingReader({
 
   return (
     <div className="review-reader finding-reader">
-      <section className="reader-card">
-        <div className="reader-card-meta">
-          <span className={`severity-chip severity-${finding.severity}`}>{finding.severity}</span>
-          <span>
-            {finding.family === "deterministic"
-              ? "Deterministic · rule"
-              : "AI-assisted · hypothesis"}
-          </span>
-        </div>
-        <p className="reader-card-text">{finding.explanation}</p>
-      </section>
+      <header className="reader-header">
+        <span className={`reader-eyebrow reader-eyebrow-${finding.severity}`}>
+          {finding.severity}
+        </span>
+        <h1>{finding.title}</h1>
+        <p>{finding.explanation}</p>
+      </header>
       <section className="reader-card">
         {evidence === null ? null : (
           <>

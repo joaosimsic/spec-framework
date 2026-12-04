@@ -1,5 +1,5 @@
 import { ActionButton } from "../components/ActionButton"
-import type { GapCard, GapDetail } from "../lib/review"
+import type { GapCard, GapDetail } from "../lib/review-types"
 
 export function GapReader({
   detail,
@@ -12,6 +12,11 @@ export function GapReader({
 }) {
   return (
     <div className="review-reader gap-reader">
+      <header className="reader-header">
+        <span className="reader-eyebrow">Gap</span>
+        <h1>{detail.title}</h1>
+        <p>{detail.statement}</p>
+      </header>
       <div className="comparison-grid">
         <ComparisonCard eyebrow="Derived" card={detail.derived} emptyTitle="No matching element">
           Nothing in the code provides it yet.

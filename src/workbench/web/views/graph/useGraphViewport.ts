@@ -11,6 +11,7 @@ interface DragState {
   pointerId: number
   viewport: GraphViewport
   point: GraphPoint
+  moved: boolean
 }
 
 export interface GraphViewportControl {
@@ -29,7 +30,7 @@ export interface GraphViewportControl {
 export function useGraphViewport(
   width: number,
   height: number,
-  ignoreSelector: string,
+  initialZoom = 1,
 ): GraphViewportControl {
   const [svg, setSvg] = useState<SVGSVGElement | null>(null)
   const drag = useRef<DragState | null>(null)
@@ -74,20 +75,18 @@ export function useGraphViewport(
   }
 
   function reset(): void {
-    setViewport(GraphViewportMath.initial())
+    setViewport({ ...GraphViewportMath.initial(), zoom: initialZoom })
   }
 
   function onPointerDown(event: ReactPointerEvent<SVGSVGElement>): void {
     if (event.button !== 0) return
-    if ((event.target as Element).closest(ignoreSelector) !== null) return
     const point = GraphViewportMath.pointFromClient(
       event.currentTarget,
       event.clientX,
       event.clientY,
     )
     if (point === null) return
-    drag.current = { pointerId: event.pointerId, viewport, point }
-    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { pointerId: event.pointerId, viewport, point, moved: false }
   }
 
   function onPointerMove(event: ReactPointerEvent<SVGSVGElement>): void {
@@ -99,6 +98,11 @@ export function useGraphViewport(
       event.clientY,
     )
     if (point === null) return
+    if (!current.moved) {
+      if (Math.hypot(point.x - current.point.x, point.y - current.point.y) < 3) return
+      current.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
     setViewport(GraphViewportMath.panFrom(current.viewport, current.point, point))
   }
 

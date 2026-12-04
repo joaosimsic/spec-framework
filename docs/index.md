@@ -93,3 +93,4 @@ proposals, and hash-locked approval are retired by decision record
 - [0027 Verification retries and candidate evidence](design-decisions/0027-refinement-verification-retries.md)
 - [0028 Candidate delta guard and expected deltas](design-decisions/0028-candidate-delta-guard.md)
 - [0029 Comprehensible capability graph](design-decisions/0029-comprehensible-capability-graph.md)
+- [0030 Workbench pipeline surface](design-decisions/0030-workbench-pipeline-surface.md)

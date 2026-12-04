@@ -1,92 +1,18 @@
 import type { GapFinding } from "../../../gap"
-import { HumanLabel } from "./human-label"
 import type {
   WorkbenchDesignProposal,
   WorkbenchFinding,
   WorkbenchSystemNode,
   WorkbenchTargetDesign,
 } from "../../types"
-
-export type ReviewSelection =
-  { kind: "proposal"; id: string } | { kind: "gap"; id: string } | { kind: "finding"; id: string }
-
-export interface ReviewQueue {
-  proposals: WorkbenchDesignProposal[]
-  gaps: GapFinding[]
-  findings: WorkbenchFinding[]
-}
-
-export interface ReviewRow {
-  selection: ReviewSelection
-  title: string
-  subtitle: string
-}
-
-export interface GapCard {
-  label: string
-  summary: string
-  path: string
-}
-
-export interface GapDetail {
-  title: string
-  subtitle: string
-  statement: string
-  guidance: string
-  derived: GapCard | null
-  target: GapCard | null
-  derivedElementId: string | null
-}
-
-export class ReviewQueueModel {
-  static build(
-    proposals: WorkbenchDesignProposal[],
-    gaps: GapFinding[],
-    findings: WorkbenchFinding[],
-  ): ReviewQueue {
-    return {
-      proposals: proposals.filter((proposal) => proposal.status === "pending"),
-      gaps,
-      findings: findings.filter(
-        (finding) => finding.status === "open" || finding.status === "needs_investigation",
-      ),
-    }
-  }
-
-  static firstSelection(queue: ReviewQueue): ReviewSelection | null {
-    const proposal = queue.proposals[0]
-    if (proposal !== undefined) return { kind: "proposal", id: proposal.id }
-    const gap = queue.gaps[0]
-    if (gap !== undefined) return { kind: "gap", id: gap.id }
-    const finding = queue.findings[0]
-    if (finding !== undefined) return { kind: "finding", id: finding.id }
-
-    return null
-  }
-
-  static resolveSelection(
-    queue: ReviewQueue,
-    selection: ReviewSelection | null,
-  ): ReviewSelection | null {
-    if (selection !== null && ReviewQueueModel.find(queue, selection) !== null) return selection
-
-    return ReviewQueueModel.firstSelection(queue)
-  }
-
-  static find(
-    queue: ReviewQueue,
-    selection: ReviewSelection,
-  ): WorkbenchDesignProposal | GapFinding | WorkbenchFinding | null {
-    switch (selection.kind) {
-      case "proposal":
-        return queue.proposals.find((proposal) => proposal.id === selection.id) ?? null
-      case "gap":
-        return queue.gaps.find((gap) => gap.id === selection.id) ?? null
-      case "finding":
-        return queue.findings.find((finding) => finding.id === selection.id) ?? null
-    }
-  }
-}
+import { HumanLabel } from "./human-label"
+import type {
+  GapCard,
+  GapDetail,
+  ReviewQueue,
+  ReviewRow,
+  TargetDesignElement,
+} from "./review-types"
 
 export class ReviewPresentation {
   static rows(
@@ -119,38 +45,6 @@ export class ReviewPresentation {
     ]
   }
 
-  static selectionTitle(
-    selection: ReviewSelection,
-    queue: ReviewQueue,
-    nodes: WorkbenchSystemNode[],
-    design: WorkbenchTargetDesign,
-  ): string {
-    switch (selection.kind) {
-      case "proposal": {
-        const proposal = queue.proposals.find((item) => item.id === selection.id)
-        return proposal === undefined ? "Review" : ReviewPresentation.proposalTitle(proposal)
-      }
-      case "gap": {
-        const gap = queue.gaps.find((item) => item.id === selection.id)
-        if (gap === undefined) return "Review"
-        return ReviewPresentation.gapDetail(
-          gap,
-          new Map(nodes.map((node) => [node.id, node] as const)),
-          new Map(design.elements.map((element) => [element.id, element] as const)),
-        ).title
-      }
-      case "finding":
-        return queue.findings.find((item) => item.id === selection.id)?.title ?? "Review"
-    }
-  }
-
-  private static locationSuffix(finding: WorkbenchFinding): string {
-    const evidence = finding.evidence[0]
-    if (evidence === undefined) return ""
-
-    return ` · ${evidence.file}`
-  }
-
   static proposalTitle(proposal: WorkbenchDesignProposal): string {
     const title = proposal.title?.trim() ?? ""
     if (title !== "") return title
@@ -178,7 +72,7 @@ export class ReviewPresentation {
   static gapDetail(
     gap: GapFinding,
     nodes: Map<string, WorkbenchSystemNode>,
-    targets: Map<string, WorkbenchTargetDesign["elements"][number]>,
+    targets: Map<string, TargetDesignElement>,
   ): GapDetail {
     const derived = gap.derived_element_id === null ? null : nodes.get(gap.derived_element_id)
     const target = gap.target_element_id === null ? null : targets.get(gap.target_element_id)
@@ -255,11 +149,18 @@ export class ReviewPresentation {
     }
   }
 
-  private static targetCard(element: WorkbenchTargetDesign["elements"][number]): GapCard {
+  private static targetCard(element: TargetDesignElement): GapCard {
     return {
       label: element.name,
       summary: element.responsibility,
       path: "design/architecture.json",
     }
+  }
+
+  private static locationSuffix(finding: WorkbenchFinding): string {
+    const evidence = finding.evidence[0]
+    if (evidence === undefined) return ""
+
+    return ` · ${evidence.file}`
   }
 }

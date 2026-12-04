@@ -1,6 +1,10 @@
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { WorkbenchSystemNode, WorkbenchTargetDesign } from "../../types"
-import type { ReviewQueue, ReviewSelection } from "../lib/review"
-import { ReviewPresentation } from "../lib/review"
+import { ReviewPresentation } from "../lib/review-presentation"
+import { ReviewQueueModel } from "../lib/review-queue"
+import type { ReviewQueue, ReviewRow, ReviewSelection } from "../lib/review-types"
+
+const GROUP_LIMIT = 5
 
 export function ReviewNavigator({
   queue,
@@ -15,30 +19,67 @@ export function ReviewNavigator({
   design: WorkbenchTargetDesign
   onSelect(selection: ReviewSelection): void
 }) {
-  const rows = ReviewPresentation.rows(queue, nodes, design)
+  const [query, setQuery] = useState("")
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const searchRef = useRef<HTMLInputElement>(null)
+  const rows = useMemo(
+    () => ReviewQueueModel.search(ReviewPresentation.rows(queue, nodes, design), query),
+    [queue, nodes, design, query],
+  )
+  const searching = query.trim() !== ""
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
 
   return (
     <aside className="navigator review-navigator" aria-label="Review queue">
       <div className="navigator-header review-header">
         <h2 className="navigator-project">Review</h2>
+        <label className="search-field">
+          <SearchIcon />
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            placeholder="Search queue"
+            aria-label="Search queue"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <kbd>⌘K</kbd>
+        </label>
       </div>
       <div className="navigator-scroll review-queue">
         <QueueGroup
           title="Proposals"
           rows={rows.filter((row) => row.selection.kind === "proposal")}
           selection={selection}
+          expanded={searching || expanded.has("proposal")}
+          onExpand={() => setExpanded((current) => new Set([...current, "proposal"]))}
           onSelect={onSelect}
         />
         <QueueGroup
           title="Gaps"
           rows={rows.filter((row) => row.selection.kind === "gap")}
           selection={selection}
+          expanded={searching || expanded.has("gap")}
+          onExpand={() => setExpanded((current) => new Set([...current, "gap"]))}
           onSelect={onSelect}
         />
         <QueueGroup
           title="Findings"
           rows={rows.filter((row) => row.selection.kind === "finding")}
           selection={selection}
+          expanded={searching || expanded.has("finding")}
+          onExpand={() => setExpanded((current) => new Set([...current, "finding"]))}
           onSelect={onSelect}
         />
       </div>
@@ -50,13 +91,19 @@ function QueueGroup({
   title,
   rows,
   selection,
+  expanded,
+  onExpand,
   onSelect,
 }: {
   title: string
-  rows: ReturnType<typeof ReviewPresentation.rows>
+  rows: ReviewRow[]
   selection: ReviewSelection | null
+  expanded: boolean
+  onExpand(): void
   onSelect(selection: ReviewSelection): void
 }) {
+  const visible = expanded ? rows : rows.slice(0, GROUP_LIMIT)
+
   return (
     <section className="queue-group" aria-label={title}>
       <div className="queue-heading">
@@ -67,7 +114,7 @@ function QueueGroup({
         <p className="queue-empty">None.</p>
       ) : (
         <ul className="queue-list">
-          {rows.map((row) => {
+          {visible.map((row) => {
             const selected =
               selection?.kind === row.selection.kind && selection.id === row.selection.id
             return (
@@ -86,6 +133,20 @@ function QueueGroup({
           })}
         </ul>
       )}
+      {expanded || rows.length <= GROUP_LIMIT ? null : (
+        <button type="button" className="queue-more" onClick={onExpand}>
+          +{rows.length - GROUP_LIMIT} more {title.toLowerCase()}
+        </button>
+      )}
     </section>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M9.1 9.1L12 12" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
   )
 }

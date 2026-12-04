@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState } from "react"
 import { describeFailure, getAnalysisJob, getSession, setCsrfToken, startAnalysis } from "./api"
 import { AppRail } from "./components/AppRail"
 import { MapNavigator } from "./components/MapNavigator"
+import { PipelineNavigator } from "./pipeline/PipelineNavigator"
 import { ReviewNavigator } from "./components/ReviewNavigator"
 import { EmptyState, FailureState, LoadingState } from "./components/States"
 import { AnalyzeButton, TopBar } from "./components/TopBar"
 import { WorkbenchErrorBoundary } from "./components/WorkbenchErrorBoundary"
-import { ReviewQueueModel } from "./lib/review"
-import type { ReviewSelection } from "./lib/review"
+import { PipelineModel } from "./lib/pipeline-model"
+import { ReviewQueueModel } from "./lib/review-queue"
+import type { ReviewSelection } from "./lib/review-types"
 import { MapSurface } from "./MapSurface"
+import { PipelineSurface } from "./pipeline/PipelineSurface"
 import { ReviewSurface } from "./ReviewSurface"
 import { WorkbenchNavigation } from "./state/navigation"
 import type { MapView, WorkbenchSurface } from "./state/navigation"
@@ -20,6 +23,7 @@ export function App() {
   const [surface, setSurface] = useState<WorkbenchSurface>("map")
   const [mapView, setMapView] = useState<MapView>(() => WorkbenchNavigation.initialMap())
   const [reviewSelection, setReviewSelection] = useState<ReviewSelection | null>(null)
+  const [pipelineSelection, setPipelineSelection] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
@@ -36,6 +40,19 @@ export function App() {
     [workspace.data],
   )
   const resolvedReview = ReviewQueueModel.resolveSelection(queue, reviewSelection)
+  const pipelineItems = useMemo(
+    () =>
+      workspace.data === null
+        ? []
+        : PipelineModel.build(
+            workspace.data.flows,
+            workspace.data.entryPoints,
+            workspace.data.implementation,
+            workspace.data.graph.nodes,
+          ),
+    [workspace.data],
+  )
+  const resolvedPipelineId = PipelineModel.resolve(pipelineItems, pipelineSelection)?.id ?? null
 
   useEffect(() => {
     void loadSession()
@@ -107,6 +124,11 @@ export function App() {
     setMapView({ kind: "map", selectedId: id })
   }
 
+  function openPipelineSource(path: string, line: number): void {
+    setSurface("map")
+    setMapView({ kind: "source", selectedId: null, path, line })
+  }
+
   if (session === null) {
     return (
       <div className="boot-screen" role="status">
@@ -141,6 +163,13 @@ export function App() {
             onOpenNode={openNode}
             onOpenFile={openFile}
           />
+        ) : surface === "pipeline" ? (
+          <PipelineNavigator
+            projectName={workspace.data.project.name}
+            items={pipelineItems}
+            selectedId={resolvedPipelineId}
+            onSelect={setPipelineSelection}
+          />
         ) : (
           <ReviewNavigator
             queue={queue}
@@ -162,7 +191,9 @@ export function App() {
               </button>
             </div>
           )}
-          <WorkbenchErrorBoundary key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}`}>
+          <WorkbenchErrorBoundary
+            key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}-${resolvedPipelineId ?? ""}`}
+          >
             {workspace.data === null ? (
               <FallbackSurface
                 session={session}
@@ -182,6 +213,15 @@ export function App() {
                 analyzing={analyzing}
                 onStatus={setStatus}
                 onError={setError}
+              />
+            ) : surface === "pipeline" ? (
+              <PipelineSurface
+                data={workspace.data}
+                session={session}
+                selectedId={resolvedPipelineId}
+                onAnalyze={() => void analyze()}
+                analyzing={analyzing}
+                onOpenSource={openPipelineSource}
               />
             ) : (
               <ReviewSurface
@@ -233,18 +273,15 @@ function FallbackSurface({
 }) {
   return (
     <div className="surface">
-      <TopBar
-        title="Workbench"
-        actions={<AnalyzeButton running={analyzing} onClick={onAnalyze} />}
-      />
+      <TopBar title="Map" actions={<AnalyzeButton running={analyzing} onClick={onAnalyze} />} />
       <main id="main" className="surface-main">
         {loading ? (
           <LoadingState label="Loading the architecture map." />
         ) : failure !== null ? (
           <FailureState failure={failure} onRetry={onRetry} />
         ) : session.snapshot_id === null ? (
-          <EmptyState title="No analysis yet" action={{ label: "Analyze", onClick: onAnalyze }}>
-            Run Analyze to derive the architecture map.
+          <EmptyState title="No architecture yet" action={{ label: "Analyze", onClick: onAnalyze }}>
+            Run Analyze to derive capabilities, relations, and data boundaries from this repository.
           </EmptyState>
         ) : (
           <EmptyState title="Workspace unavailable">

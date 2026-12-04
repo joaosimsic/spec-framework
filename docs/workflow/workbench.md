@@ -1,7 +1,8 @@
 # Workbench
 
-Status: implemented with the Map and Review surfaces from decision record
-[0022](../design-decisions/0022-map-review-workbench.md).
+Status: implemented with the Map, Pipeline, and Review surfaces from decision
+records [0022](../design-decisions/0022-map-review-workbench.md) and
+[0030](../design-decisions/0030-workbench-pipeline-surface.md).
 
 ## Purpose
 
@@ -64,7 +65,7 @@ Default surface. Three states:
 - **Map** — architecture map, filter, zoom, and search.
 - **Node** — focused map plus the selected node's relations and implementation
   files.
-- **Source** — pinned map plus the selected file's source reader.
+- **Source** — full-width source reader for the selected file.
 
 The navigator holds the project search, the derived architecture tree, and the
 repository files. Selecting a tree row updates the map; double-clicking a node
@@ -72,13 +73,28 @@ opens its dossier. **Read source** opens the first mapped file and highlights
 the first mapped symbol line when available. **Copy path** copies the source
 path.
 
-The map starts with systems, subsystems, and components. Interfaces, data
-stores, and external systems are available through **Filter**. The map
-overview names the system capabilities and data boundaries. Selecting a node
-only updates emphasis and direct connections; it does not restart the layout.
+The map renders cluster regions for subsystems plus Data and External groups.
+Cross-cluster relations aggregate into counted edges. Scrolling expands every
+visible cluster in place: cluster radii and node orbits grow, labels become
+visible, then intra-cluster relations and low-signal links appear. Node marks,
+labels, ports, and badges share a capped visual scale, so zoom adds spacing
+without oversized text. Cluster centers stay anchored and scroll never
+recenters or selects a cluster. Map pointer drags pan from any target; map
+single clicks never select nodes or clusters. Architecture-pane selection adds
+focused dossier context and labels direct relations; it is not required to
+reveal graph contents. Double-clicking a map node opens its dossier. Filtering
+hides members inside their cluster but never removes the cluster shell.
 
-The node dossier shows the deterministic summary, public surface, direct
-relations, and mapped implementation files.
+The node dossier shows the deterministic summary, inputs, relations grouped by
+kind, and mapped implementation files with overflow.
+
+### Pipeline
+
+Read-only generated flows grouped by CLI, HTTP, Library API, and Application
+entry points. The detail view shows grouped inputs, the capability sequence,
+grouped outputs, the selected step's source location, and unresolved calls or
+reached limits. Opening source switches to the Map surface's full-width source
+reader. Pipeline never mutates design, findings, or generated output.
 
 ### Review
 
@@ -103,7 +119,8 @@ back to Map or to proposal review.
 
 The workbench uses `/api/v1`.
 
-- project, graph, implementation, source, flow, and finding routes;
+- project, graph, implementation, source, flow, entry-point, and finding
+  routes;
 - `POST /api/v1/projects/:id/analyze` and job polling;
 - `GET /api/v1/projects/:id/source?path=...`, limited to files recorded in the
   latest snapshot;
@@ -111,8 +128,9 @@ The workbench uses `/api/v1`.
   `proposals/:id/preview`, `proposals/:id/accept`, `proposals/:id/reject`, and
   `gap`.
 
-Flow data remains available through the API and plugin but no longer has a
-workbench view.
+Flow data is available through `/api/v1/projects/:id/flows` and appears in the
+Pipeline surface. Entry-point metadata comes from
+`/api/v1/projects/:id/entry-points`.
 
 ## Failure states
 
@@ -121,12 +139,14 @@ workbench view.
 - Incompatible schema: refuse to render the affected data.
 - Analysis failure: show the job error and retry.
 - Invalid proposal: keep the proposal pending and show the validation error.
-- Source unavailable: keep the map visible and show the source error.
+- Source unavailable: show the source error with a retry.
 
 ## Acceptance
 
 - Workbench opens on Map.
 - Map to node to source drill-down works with one selection.
+- Pipeline shows generated flow inputs, capability sequence, outputs, and
+  unknowns without mutation.
 - Review treats proposals, gaps, and findings as one queue.
 - Generated output cannot be edited through the API.
 - Design changes only through human proposal decisions.

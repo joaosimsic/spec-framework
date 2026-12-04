@@ -1,82 +1,95 @@
+import { useState } from "react"
 import type { WorkbenchSystemEdge, WorkbenchSystemNode } from "../../types"
 import { HumanLabel } from "../lib/human-label"
+import { DossierRelationGroupView } from "./DossierRelationGroup"
+import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
+
+const IMPLEMENTATION_LIMIT = 4
 
 export function NodeDossier({
-  nodeId,
+  node,
   edges,
   nodeById,
   files,
   onOpenSource,
 }: {
-  nodeId: string
+  node: WorkbenchSystemNode
   edges: WorkbenchSystemEdge[]
   nodeById: Map<string, WorkbenchSystemNode>
   files: WorkbenchSystemNode[]
   onOpenSource(path: string): void
 }) {
-  const node = nodeById.get(nodeId) ?? null
-  const seen = new Set<string>()
-  const relations = edges.filter((edge) => {
-    if (edge.type === "contains") return false
-    const otherId = edge.sourceId === nodeId ? edge.targetId : edge.sourceId
-    const key = `${edge.type}:${otherId}:${edge.sourceId === nodeId ? "out" : "in"}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  const groups = NodeDossierModel.relationGroups(node.id, edges, nodeById)
+  const inputs = NodeDossierModel.inputs(node)
+  const totals = NodeDossierModel.totals(groups)
+  const [expanded, setExpanded] = useState(() => defaultExpanded(groups))
+  const [allFiles, setAllFiles] = useState(false)
+  const visibleFiles = allFiles ? files : files.slice(0, IMPLEMENTATION_LIMIT)
+  const toggle = (key: string): void =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   return (
     <div className="node-dossier">
-      <section className="dossier-section" aria-labelledby="overview-heading">
-        <h2 id="overview-heading" className="dossier-heading">
-          Overview
-        </h2>
-        <p className="dossier-summary">
-          {node?.summary ?? "No deterministic behavior summary is available."}
-        </p>
-        {node === null || node.public_surface.length === 0 ? null : (
-          <div className="dossier-surface">
-            <span className="dossier-label">Surface</span>
-            <span>
-              {node.public_surface.slice(0, 8).map((surface) => (
-                <code key={surface} className="surface-chip">
-                  {HumanLabel.of(surface)}
-                </code>
-              ))}
-            </span>
+      <header className="dossier-header">
+        <span className="dossier-eyebrow">{node.kind_label}</span>
+        <h2>{HumanLabel.of(node.label)}</h2>
+        <p>{node.summary ?? "No deterministic behavior summary is available."}</p>
+      </header>
+      {inputs.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="inputs-heading">
+          <h3 id="inputs-heading" className="dossier-heading">
+            Inputs
+          </h3>
+          <div className="dossier-chips">
+            {inputs.map((input) => (
+              <code key={input} className="surface-chip">
+                {input}
+              </code>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="dossier-section" aria-labelledby="relations-heading">
+        <div className="dossier-heading-row">
+          <h3 id="relations-heading" className="dossier-heading">
+            Relations
+          </h3>
+          <span className="dossier-count">
+            {totals.incoming} in · {totals.outgoing} out
+          </span>
+        </div>
+        {groups.length === 0 ? (
+          <p className="dossier-empty">No direct relations.</p>
+        ) : (
+          <div className="relation-groups">
+            {groups.map((group) => (
+              <DossierRelationGroupView
+                key={group.key}
+                group={group}
+                expanded={expanded.has(group.key)}
+                onToggle={() => toggle(group.key)}
+              />
+            ))}
           </div>
         )}
       </section>
-      <section className="dossier-section" aria-labelledby="relations-heading">
-        <h2 id="relations-heading" className="dossier-heading">
-          Relations
-        </h2>
-        {relations.length === 0 ? (
-          <p className="dossier-empty">No direct relations.</p>
-        ) : (
-          <ul className="relation-list">
-            {relations.map((edge) => {
-              const otherId = edge.sourceId === nodeId ? edge.targetId : edge.sourceId
-              const direction = edge.sourceId === nodeId ? edge.label : `← ${edge.label}`
-              return (
-                <li key={edge.id} className="relation-row">
-                  <span className={`relation-tag relation-tag-${edge.type}`}>{direction}</span>
-                  <span>{HumanLabel.of(nodeById.get(otherId)?.label ?? otherId)}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
       <section className="dossier-section" aria-labelledby="implementation-heading">
-        <h2 id="implementation-heading" className="dossier-heading">
-          Implementation
-        </h2>
+        <div className="dossier-heading-row">
+          <h3 id="implementation-heading" className="dossier-heading">
+            Implementation
+          </h3>
+          <span className="dossier-count">{files.length} files</span>
+        </div>
         {files.length === 0 ? (
           <p className="dossier-empty">No mapped files.</p>
         ) : (
           <ul className="implementation-list">
-            {files.map((file) => {
+            {visibleFiles.map((file) => {
               const path = file.file_path ?? file.label
               return (
                 <li key={file.id}>
@@ -93,8 +106,26 @@ export function NodeDossier({
             })}
           </ul>
         )}
+        {files.length <= IMPLEMENTATION_LIMIT ? null : (
+          <button
+            type="button"
+            className="dossier-more"
+            onClick={() => setAllFiles((value) => !value)}
+          >
+            {allFiles ? "Show fewer" : `+${files.length - IMPLEMENTATION_LIMIT} more files`}
+          </button>
+        )}
       </section>
     </div>
+  )
+}
+
+function defaultExpanded(groups: DossierRelationGroup[]): Set<string> {
+  return new Set(
+    groups
+      .filter((group) => !group.lowSignal)
+      .slice(0, 3)
+      .map((group) => group.key),
   )
 }
 

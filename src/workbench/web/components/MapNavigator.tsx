@@ -3,7 +3,7 @@ import type { WorkbenchSystemNode } from "../../types"
 import { HumanLabel } from "../lib/human-label"
 import { MapTreeModel } from "../lib/map-tree"
 
-const VISIBLE_FILE_LIMIT = 200
+const VISIBLE_FILE_LIMIT = 8
 
 export function MapNavigator({
   projectName,
@@ -24,6 +24,7 @@ export function MapNavigator({
 }) {
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [allFiles, setAllFiles] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -48,9 +49,16 @@ export function MapNavigator({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
+  const architectureNodes = useMemo(
+    () =>
+      nodes.filter(
+        (node) => node.kind === "system" || node.kind === "subsystem" || node.kind === "component",
+      ),
+    [nodes],
+  )
   const rows = useMemo(
-    () => MapTreeModel.architectureRows(nodes, expanded, query),
-    [nodes, expanded, query],
+    () => MapTreeModel.architectureRows(architectureNodes, expanded, query),
+    [architectureNodes, expanded, query],
   )
   const repositoryRows = useMemo(() => MapTreeModel.repositoryRows(files, query), [files, query])
 
@@ -127,7 +135,10 @@ export function MapNavigator({
             Repository
           </h3>
           <ul className="file-list" aria-label="Repository files">
-            {repositoryRows.slice(0, VISIBLE_FILE_LIMIT).map((file) => (
+            {(allFiles || query !== ""
+              ? repositoryRows
+              : repositoryRows.slice(0, VISIBLE_FILE_LIMIT)
+            ).map((file) => (
               <li key={file.id}>
                 <button
                   type="button"
@@ -140,8 +151,16 @@ export function MapNavigator({
               </li>
             ))}
           </ul>
-          {repositoryRows.length > VISIBLE_FILE_LIMIT ? (
-            <p className="nav-more">+{repositoryRows.length - VISIBLE_FILE_LIMIT} more files</p>
+          {repositoryRows.length > VISIBLE_FILE_LIMIT && query === "" ? (
+            <button
+              type="button"
+              className="nav-more"
+              onClick={() => setAllFiles((value) => !value)}
+            >
+              {allFiles
+                ? "Show fewer files"
+                : `+${repositoryRows.length - VISIBLE_FILE_LIMIT} more files`}
+            </button>
           ) : null}
         </section>
       </div>

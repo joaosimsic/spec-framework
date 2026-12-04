@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import type {
   WorkbenchDesignProposal,
   WorkbenchFinding,
-  WorkbenchSystemEdge,
   WorkbenchSystemImplementation,
   WorkbenchSystemNode,
   WorkbenchTargetDesign,
@@ -10,12 +9,13 @@ import type {
 import type { GapFinding } from "../src/gap"
 import { JsonLineDiff } from "../src/workbench/web/lib/json-diff"
 import { CodeHighlighter } from "../src/workbench/web/lib/code-highlighter"
-import { MapFocus } from "../src/workbench/web/lib/map-focus"
-import { MapGraphFilter } from "../src/workbench/web/lib/map-filter"
+import { MapGraphFilter } from "../src/workbench/web/map/scene/map-visibility"
 import { MapTreeModel } from "../src/workbench/web/lib/map-tree"
-import { MapCanvasGraph } from "../src/workbench/web/map/MapCanvas"
 import { NodeImplementation } from "../src/workbench/web/lib/node-implementation"
-import { ReviewPresentation, ReviewQueueModel } from "../src/workbench/web/lib/review"
+import { NodeDossierModel } from "../src/workbench/web/node/NodeDossierModel"
+import { ProposalChanges } from "../src/workbench/web/lib/proposal-changes"
+import { ReviewPresentation } from "../src/workbench/web/lib/review-presentation"
+import { ReviewQueueModel } from "../src/workbench/web/lib/review-queue"
 import { WorkbenchNavigation } from "../src/workbench/web/state/navigation"
 import { WorkbenchStaleness } from "../src/workbench/staleness"
 
@@ -48,20 +48,6 @@ function node(overrides: Partial<WorkbenchSystemNode>): WorkbenchSystemNode {
     tests: [],
     unknowns: [],
     hypothesis: null,
-    ...overrides,
-  }
-}
-
-function edge(overrides: Partial<WorkbenchSystemEdge>): WorkbenchSystemEdge {
-  return {
-    id: "edge:default",
-    sourceId: "system",
-    targetId: "component",
-    type: "contains",
-    label: "contains",
-    resolution: "static",
-    confidence: "observed",
-    provenance: "test",
     ...overrides,
   }
 }
@@ -111,12 +97,6 @@ const nodes = [
   node({ id: "component", label: "Workbench", parent_id: "system" }),
   node({ id: "node:navigator", label: "Navigator", kind: "component", parent_id: "component" }),
   node({ id: "external", label: "Git", kind: "external_system" }),
-]
-
-const edges = [
-  edge({ id: "contains-system", sourceId: "system", targetId: "component" }),
-  edge({ id: "contains-component", sourceId: "component", targetId: "node:navigator" }),
-  edge({ id: "calls", sourceId: "component", targetId: "external", type: "calls", label: "calls" }),
 ]
 
 const design: WorkbenchTargetDesign = {
@@ -192,49 +172,13 @@ describe("map models", () => {
     expect(MapTreeModel.repositoryRows([file], "a.ts")).toHaveLength(1)
   })
 
-  test("filters graph kinds and focuses a selected node", () => {
-    const visibleKinds = MapGraphFilter.initial()
-    expect(visibleKinds.has("system")).toBe(false)
-    expect(visibleKinds.has("subsystem")).toBe(false)
-    expect(visibleKinds.has("component")).toBe(true)
-    expect(visibleKinds.has("external_system")).toBe(false)
-    expect(visibleKinds.has("interface")).toBe(false)
-    expect(visibleKinds.has("data_store")).toBe(false)
-    const filtered = MapGraphFilter.filter(nodes, edges, visibleKinds)
-    expect(filtered.nodes.map((item) => item.id)).not.toContain("external")
-    expect(filtered.edges.map((item) => item.id)).not.toContain("calls")
-
-    const focused = MapFocus.visibleNodes(nodes, edges, "component")
-    expect(focused.map((item) => item.id).sort()).toEqual([
-      "component",
-      "external",
-      "node:navigator",
-      "system",
-    ])
-  })
-
-  test("shows capability interactions by default and narrows them on selection", () => {
-    const links = [
-      {
-        ref: "contains:a",
-        sourceRef: "system",
-        targetRef: "a",
-        label: "contains",
-        type: "contains",
-      },
-      { ref: "calls:a-b", sourceRef: "a", targetRef: "b", label: "calls", type: "calls" },
-      { ref: "reads:a-data", sourceRef: "a", targetRef: "data", label: "reads", type: "reads" },
-    ]
-
-    expect(MapCanvasGraph.visibleLinks(links, null, false).map((link) => link.ref)).toEqual([
-      "contains:a",
-      "calls:a-b",
-      "reads:a-data",
-    ])
-    expect(MapCanvasGraph.visibleLinks(links, "unrelated", false).map((link) => link.ref)).toEqual([
-      "contains:a",
-    ])
-    expect(MapCanvasGraph.visibleLinks(links, "unrelated", true)).toHaveLength(3)
+  test("filters map categories without removing cluster shells", () => {
+    const visibleCategories = MapGraphFilter.initial()
+    expect(visibleCategories.has("capabilities")).toBe(true)
+    expect(visibleCategories.has("data")).toBe(true)
+    expect(MapGraphFilter.visible(node({ kind: "component" }), new Set(["interfaces"]))).toBe(false)
+    expect(MapGraphFilter.visible(node({ kind: "interface" }), new Set(["interfaces"]))).toBe(true)
+    expect(MapGraphFilter.visible(node({ kind: "system" }), new Set())).toBe(true)
   })
 
   test("resolves mapped files and the source target", () => {
@@ -279,6 +223,55 @@ describe("map models", () => {
   })
 })
 
+describe("node dossier models", () => {
+  test("extracts readable inputs and groups relations by kind", () => {
+    const target = node({
+      id: "target",
+      label: "Database",
+      kind: "data_store",
+      data_access: [{ kind: "read", channel: "database", target: "Database", evidence: [] }],
+    })
+    const source = node({
+      id: "source",
+      label: "Workbench",
+      data_access: target.data_access,
+    })
+    const groups = NodeDossierModel.relationGroups(
+      "source",
+      [
+        {
+          id: "calls",
+          sourceId: "source",
+          targetId: "target",
+          type: "calls",
+          label: "calls",
+          resolution: "resolved",
+          confidence: "observed",
+          provenance: "test",
+        },
+        {
+          id: "imports",
+          sourceId: "source",
+          targetId: "target",
+          type: "imports",
+          label: "imports",
+          resolution: "resolved",
+          confidence: "observed",
+          provenance: "test",
+        },
+      ],
+      new Map([
+        ["source", source],
+        ["target", target],
+      ]),
+    )
+    expect(NodeDossierModel.inputs(source)).toEqual(["Database"])
+    expect(groups.map((group) => group.label)).toEqual(["calls", "imports"])
+    expect(groups[0]?.rows[0]?.otherLabel).toBe("Database")
+    expect(NodeDossierModel.totals(groups)).toEqual({ incoming: 0, outgoing: 2 })
+  })
+})
+
 describe("review models", () => {
   test("keeps pending proposals and open findings in the queue", () => {
     const queue = ReviewQueueModel.build(
@@ -289,6 +282,36 @@ describe("review models", () => {
     expect(queue.proposals.map((item) => item.id)).toEqual(["PROP-1"])
     expect(queue.findings.map((item) => item.id)).toEqual(["FIND-1"])
     expect(ReviewQueueModel.firstSelection(queue)).toEqual({ kind: "proposal", id: "PROP-1" })
+  })
+
+  test("searches rows and summarizes proposal changes", () => {
+    const rows = ReviewPresentation.rows(
+      { proposals: [proposal({ title: "Add workspace" })], gaps: [gap({})], findings: [] },
+      nodes,
+      design,
+    )
+    expect(ReviewQueueModel.search(rows, "workspace")).toHaveLength(1)
+    expect(ReviewQueueModel.search(rows, "navigator")).toHaveLength(1)
+    const changes = ProposalChanges.of(
+      proposal({
+        operation: {
+          kind: "add_element",
+          element: {
+            id: "element:workspace",
+            name: "Workspace",
+            kind: "component",
+            parent_id: null,
+            responsibility: "One surface.",
+            notes: "",
+            anchors: [],
+          },
+        },
+      }),
+      design,
+    )
+    expect(changes).toEqual([
+      { action: "ADD", kind: "Component", label: "Workspace", detail: "One surface." },
+    ])
   })
 
   test("uses proposal title and deterministic gap wording", () => {

@@ -3,8 +3,9 @@ import { decideDesignProposal, patchFinding } from "./api"
 import { ActionButton } from "./components/ActionButton"
 import { EmptyState, StaleBanner } from "./components/States"
 import { AnalyzeButton, TopBar } from "./components/TopBar"
-import { ReviewPresentation, ReviewQueueModel } from "./lib/review"
-import type { ReviewQueue, ReviewSelection } from "./lib/review"
+import { ReviewPresentation } from "./lib/review-presentation"
+import { ReviewQueueModel } from "./lib/review-queue"
+import type { ReviewQueue, ReviewSelection } from "./lib/review-types"
 import { FindingReader } from "./review/FindingReader"
 import { GapReader } from "./review/GapReader"
 import { ProposalReader } from "./review/ProposalReader"
@@ -51,8 +52,6 @@ export function ReviewSurface({
       : null
   const gap =
     resolved?.kind === "gap" ? (queue.gaps.find((item) => item.id === resolved.id) ?? null) : null
-  const title =
-    resolved === null ? "Review" : ReviewPresentation.selectionTitle(resolved, queue, nodes, design)
   const [deciding, setDeciding] = useState(false)
 
   const decideProposal = async (accept: boolean): Promise<void> => {
@@ -86,7 +85,7 @@ export function ReviewSurface({
   return (
     <div className="surface review-surface">
       <TopBar
-        title={title}
+        title="Review"
         actions={
           <>
             <AnalyzeButton running={analyzing} onClick={onAnalyze} />
@@ -110,7 +109,7 @@ export function ReviewSurface({
       <StaleBanner stale={session.stale} />
       <main id="main" className="surface-main review-main">
         {proposal !== null ? (
-          <ProposalReader proposal={proposal} />
+          <ProposalReader proposal={proposal} design={design} />
         ) : finding !== null ? (
           <FindingReader
             finding={finding}
@@ -132,11 +131,11 @@ export function ReviewSurface({
           />
         ) : (
           <EmptyState
-            title={data.design.elements.length === 0 ? "No target design yet" : "Nothing to review"}
+            title={data.design.elements.length === 0 ? "No target design yet" : "Queue is clear"}
           >
             {data.design.elements.length === 0
-              ? "Describe the architecture in a discussion, then review the proposals here."
-              : "Pending proposals, gaps, and findings appear here."}
+              ? "Describe the architecture you want in a discussion. Pending design proposals, gaps, and findings will appear here."
+              : "No pending proposals, gaps, or findings."}
           </EmptyState>
         )}
       </main>

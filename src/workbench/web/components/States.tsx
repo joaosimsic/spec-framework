@@ -61,7 +61,7 @@ export function StaleBanner({ stale }: { stale: boolean }) {
   return (
     <div className="stale-banner" role="status">
       <span className="severity-dot severity-warning" aria-hidden="true" />
-      <span>Workspace changed since this snapshot. Analyze again to refresh.</span>
+      <span>Workspace changed after this snapshot. Results show the last generated evidence.</span>
       <span className="stale-label">Stale</span>
     </div>
   )

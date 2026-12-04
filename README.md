@@ -20,12 +20,14 @@ capabilities and one audience, the human engineer:
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
 [0020](docs/design-decisions/0020-target-design-human-surface.md),
-[0022](docs/design-decisions/0022-map-review-workbench.md), and
-[0029](docs/design-decisions/0029-comprehensible-capability-graph.md) define the
-product boundary. The workbench has two human surfaces: Map for architecture, node
-detail, and source; Review for proposals, gaps, and findings. Evidence classes,
-provenance strings, and analyzer bookkeeping stay behind explicit drill-down.
-Machine-facing data stays reachable through the CLI and plugin.
+[0022](docs/design-decisions/0022-map-review-workbench.md),
+[0029](docs/design-decisions/0029-comprehensible-capability-graph.md), and
+[0030](docs/design-decisions/0030-workbench-pipeline-surface.md) define the
+product boundary. The workbench has three human surfaces: Map for architecture,
+node detail, and source; Pipeline for generated entry-point flows; and Review
+for proposals, gaps, and findings. Evidence classes, provenance strings, and
+analyzer bookkeeping stay behind explicit drill-down. Machine-facing data stays
+reachable through the CLI and plugin.
 
 ## What it does
 

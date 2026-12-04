@@ -18,11 +18,7 @@ export interface MapTreeRow {
 
 export class MapTreeModel {
   static defaultExpanded(nodes: WorkbenchSystemNode[]): Set<string> {
-    return new Set(
-      nodes
-        .filter((node) => node.kind === "system" || node.kind === "subsystem")
-        .map((node) => node.id),
-    )
+    return new Set(nodes.filter((node) => node.kind === "system").map((node) => node.id))
   }
 
   static ancestors(nodes: WorkbenchSystemNode[], elementId: string): string[] {

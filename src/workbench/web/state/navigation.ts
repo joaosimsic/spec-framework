@@ -3,7 +3,7 @@ export type MapView =
   | { kind: "node"; selectedId: string }
   | { kind: "source"; selectedId: string | null; path: string; line: number | null }
 
-export type WorkbenchSurface = "map" | "review"
+export type WorkbenchSurface = "map" | "pipeline" | "review"
 
 export class WorkbenchNavigation {
   static initialMap(): MapView {

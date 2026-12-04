@@ -128,6 +128,20 @@ describe("analysis API", () => {
       expect(implementationBody.data.files.length).toBeGreaterThan(0)
       expect(implementationBody.data.mappings.length).toBeGreaterThan(0)
 
+      const flows = await fetch(`${origin}/api/v1/projects/${registered.data.id}/flows`)
+      expect(flows.status).toBe(200)
+      const flowsBody = (await flows.json()) as { data: Array<{ entryPointId: string }> }
+      expect(Array.isArray(flowsBody.data)).toBe(true)
+
+      const entryPoints = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/entry-points`,
+      )
+      expect(entryPoints.status).toBe(200)
+      const entryPointsBody = (await entryPoints.json()) as {
+        data: Array<{ id: string; kind: string; label: string }>
+      }
+      expect(Array.isArray(entryPointsBody.data)).toBe(true)
+
       const sourcePath = implementationBody.data.files[0]?.file_path
       expect(sourcePath).toBeDefined()
       if (sourcePath !== undefined) {

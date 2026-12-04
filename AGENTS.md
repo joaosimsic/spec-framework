@@ -24,8 +24,9 @@ design, not a compatibility contract.
 ## Direction
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
-[0017](docs/design-decisions/0017-behavior-derived-architecture.md), and
-[0020](docs/design-decisions/0020-target-design-human-surface.md) are the product
+[0017](docs/design-decisions/0017-behavior-derived-architecture.md),
+[0020](docs/design-decisions/0020-target-design-human-surface.md), and
+[0030](docs/design-decisions/0030-workbench-pipeline-surface.md) are the product
 direction. The tool has three capabilities and one audience, the human engineer:
 
 - **Derive**: the current architecture is generated from repository evidence.
@@ -39,11 +40,11 @@ direction. The tool has three capabilities and one audience, the human engineer:
 - **Compare**: a deterministic gap engine reports, in plain language, target
   elements with no implementation, derived behavior with no place in the
   design, and code connections the design does not have.
-- The workbench is the human surface: Map and Review. Map holds the derived
-  architecture, node dossier, and source reader. Review holds pending design
-  proposals, gaps, and findings. Flows stay in the CLI and plugin. The
-  workbench never shows evidence classes, provenance strings, analyzer
-  bookkeeping, or generated-document listings on the primary surface.
+- The workbench is the human surface: Map, Pipeline, and Review. Map holds the
+  derived architecture, node dossier, and source reader. Pipeline holds the
+  generated entry-point flows. Review holds pending design proposals, gaps, and
+  findings. The workbench never shows evidence classes, provenance strings,
+  analyzer bookkeeping, or generated-document listings on the primary surface.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
   Directories and file names are implementation evidence only and never create
   a component alone. Capability module labels require exported service behavior.

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 import type { WorkbenchSourceFile } from "../../types"
 import type { ApiFailure } from "../api"
-import { FailureState, LoadingState } from "../components/States"
+import { LoadingState } from "../components/States"
 import { CodeHighlighter } from "../lib/code-highlighter"
 
 export function SourceReader({
@@ -28,7 +28,7 @@ export function SourceReader({
   }, [line, source])
 
   if (loading) return <LoadingState label="Loading source." />
-  if (failure !== null) return <FailureState failure={failure} onRetry={onRetry} />
+  if (failure !== null) return <SourceFailure failure={failure} onRetry={onRetry} />
   if (source === null) return null
 
   const lines = source.text.split(/\r?\n/)
@@ -36,6 +36,7 @@ export function SourceReader({
     <div className="source-reader">
       <div className="code-toolbar">
         <FileIcon />
+        <code className="code-toolbar-path">{source.path}</code>
         <span className="code-language">{SourceLanguage.label(source.path)}</span>
         <span className="code-line-count">{source.line_count} lines</span>
         <button
@@ -79,6 +80,22 @@ export function SourceReader({
           })}
         </ol>
       </div>
+    </div>
+  )
+}
+
+function SourceFailure({ failure, onRetry }: { failure: ApiFailure; onRetry(): void }) {
+  return (
+    <div className="source-failure" role="alert">
+      <span className="state-label">Error</span>
+      <h2>This file could not be read.</h2>
+      <p>
+        The path is no longer part of the latest snapshot, or the workspace changed after analysis.
+      </p>
+      <p className="source-failure-detail">{failure.message}</p>
+      <button type="button" className="button button-secondary" onClick={onRetry}>
+        Retry
+      </button>
     </div>
   )
 }

@@ -30,6 +30,8 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_design_view`    | Target design and every recorded proposal               |
 | `spec_design_propose` | Draft one design change as a pending proposal           |
 | `spec_design_gap`     | Plain-language gaps between code and design             |
+| `spec_interview_*`    | Questions, answers, grading, and interview reports      |
+| `spec_validate_*`     | Independent gating for pending interview reports        |
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,
@@ -59,6 +61,8 @@ workbench.
 - `/spec-refine-cancel [run]`
 - `/spec-check`
 - `/spec-refine-doctor`
+- `/spec-interview`
+- `/spec-validate`
 
 `/spec-check` runs deterministic gates only against an isolated snapshot. It
 never starts or advances a run, and it is the fast validation path for gate and
@@ -145,6 +149,49 @@ does not resume after restart. Review shows the accepted revision and rejected
 candidate patches; when nothing is accepted it reports no accepted changes.
 Artifacts live under `.spec/refinement/<run>/`; the final patch waits for human
 review.
+
+## Interview and validation pipeline
+
+`/spec-interview` starts the source-aware `spec-interview` primary agent. It
+writes three to five dynamic questions from the analyzed repository snapshot;
+the five fixed anchors are added by the service. Every dynamic question cites
+source evidence and must be answerable from correct generated output alone.
+
+The primary delegates answering to `spec-answerer`. The service renders the
+packet once after questions are recorded and freezes it under
+`.spec/interviews/<report-id>/packet/presented/`. The answerer receives a table
+of contents, fetches every required section in small batches, and cites the
+sections used for each answer. It never receives screenshots.
+
+The answerer records its own answers, so the orchestrator cannot rewrite them.
+The primary then grades every answer against source and records improvement
+suggestions for fair failures. The result is one report under
+`.spec/interviews/<report-id>/report.md` and `report.json`, including the frozen
+packet view hash and served sections.
+
+A required System Purpose section exposes the generated system summary. The Component Directory is an index. Each component and interface also gets a
+required dossier with the full summary, public surface, files, tests, data
+access, direct relations, and entry points. Dossiers carry file:line anchors,
+not source excerpts, and split into parts when they exceed the section limit.
+Unknowns are grouped by source category and shared reason with every source
+listed. The packet has no total byte cap; the answerer fetches required parts in
+batches.
+
+`/spec-validate` is independent. It refreshes generated output, scans reports
+whose output hash and packet view hash still match, and marks changed or legacy
+reports `stale`. Pending reports are gated against fixed criteria:
+`gap-still-present`, `answer-improvement`, `implementation-worth`,
+`evidence-strength`, `scope-safety`, and `novelty`. The validator reads the
+stored packet sections the answerer saw; source tools verify current
+implementation and novelty only. The recorded verdict includes the packet view
+hash. Passing marks a report `validated`; failing marks it `rejected` with
+reasons.
+
+Validation never edits files, implements suggestions, or starts refinement.
+Both stages keep boundaries enforced by tool sets rather than prompt discipline.
+See decision records
+[0032](../design-decisions/0032-interview-validation-pipeline.md) and
+[0033](../design-decisions/0033-paged-frozen-interview-evidence.md).
 
 ## Context injection
 

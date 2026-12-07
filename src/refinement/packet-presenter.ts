@@ -1,63 +1,49 @@
 import { join } from "node:path"
-import { COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "./comprehension"
+import { COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "../comprehension"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import { ComponentDossiers } from "./component-dossiers"
+import type {
+  Flow,
+  FlowSource,
+  GraphData,
+  GraphEdge,
+  GraphNode,
+  ImplementationData,
+  ImplementationFile,
+  ImplementationSymbol,
+} from "./packet-data"
 import type { BlindPacket, PacketView } from "./types"
 
-interface GraphNode {
+export interface PresentedQuestion {
   id: string
-  label: string
-  kind: string
-  parent_id: string | null
-  summary: string | null
-  confidence: string
-  unknowns?: string[]
+  prompt: string
 }
 
-interface GraphEdge {
-  sourceId: string
-  targetId: string
-  type: string
-  label: string
-  confidence: string
-}
-
-interface GraphData {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
+interface PacketLimits {
+  census: number
+  architecture: number
+  relations: number
+  findings: number
+  unknowns: number
+  coverage: number
+  flows: number
+  boundaries: number
+  keyRelations: number
+  view: number
+  total: number
 }
 
 interface Finding {
   id: string
   ruleId: string
+  family?: string
   title: string
   severity: string
   status: string
   affectedElements: string[]
   evidence: Array<{ kind: string; reference: string; file: string; line: number }>
   explanation: string
-}
-
-interface FlowStep {
-  nodeId: string
-  filePath: string
-  line: number
-  kind: string
-}
-
-interface FlowSource {
-  nodeId: string
-  channel: string
-  source: string
-  line: number
-}
-
-interface Flow {
-  id: string
-  entryPointId: string
-  steps: FlowStep[]
-  sources: FlowSource[]
-  sinks: FlowSource[]
-  unknowns: string[]
+  recommendation?: string
 }
 
 interface ArchitectureData {
@@ -66,12 +52,80 @@ interface ArchitectureData {
   unknowns?: unknown[]
 }
 
-interface ImplementationData {
-  mappings: Array<{ conceptual_id: string; implementation_id: string }>
+export interface PresentedPacketSection {
+  id: string
+  title: string
+  text: string
+  required: boolean
+}
+
+export interface PresentedPacket {
+  version: 1
+  sections: PresentedPacketSection[]
+}
+
+interface LoadedPacket {
+  graph: GraphData
+  findings: Finding[]
+  flows: Flow[]
+  architecture: ArchitectureData
+  implementation: ImplementationData | null
+  delta: unknown | null
+  viewText: string | null
 }
 
 export class PacketPresenter {
-  static async present(packet: BlindPacket): Promise<Result<PacketView, string>> {
+  static async present(
+    packet: BlindPacket,
+    questions: PresentedQuestion[] = PacketPresenter.defaultQuestions(),
+  ): Promise<Result<PacketView, string>> {
+    const loaded = await this.load(packet)
+    if (loaded[1] !== null || loaded[0] === null) return fail(loaded[1] ?? "packet is unavailable")
+    const data = loaded[0]
+    const output = this.output(
+      packet,
+      questions,
+      data.graph,
+      data.findings,
+      data.flows,
+      data.architecture,
+      data.implementation,
+      data.delta,
+      data.viewText,
+    )
+    const attachments = ["map.png", "node.png", "review.png"].map((name) => ({
+      path: join(packet.directory, "view", name),
+      mime: "image/png",
+      filename: name,
+    }))
+
+    return ok({ output, attachments })
+  }
+
+  static async presentInterview(
+    packet: BlindPacket,
+    questions: PresentedQuestion[],
+  ): Promise<Result<PresentedPacket, string>> {
+    const loaded = await this.load(packet)
+    if (loaded[1] !== null || loaded[0] === null) return fail(loaded[1] ?? "packet is unavailable")
+    const data = loaded[0]
+
+    return ok({
+      version: 1,
+      sections: this.interviewSections(
+        questions,
+        data.graph,
+        data.findings,
+        data.flows,
+        data.architecture,
+        data.implementation,
+        data.delta,
+        data.viewText,
+      ),
+    })
+  }
+
+  private static async load(packet: BlindPacket): Promise<Result<LoadedPacket, string>> {
     const graph = await this.readEnvelope(join(packet.directory, "graph-depth-4.json"))
     if (graph[1] !== null || graph[0] === null) return fail(graph[1] ?? "graph is unavailable")
     const findings = await this.readEnvelope(join(packet.directory, "findings.json"))
@@ -103,27 +157,60 @@ export class PacketPresenter {
     ) {
       return fail("packet shape is invalid")
     }
-    const output = this.output(
-      packet,
-      graphData,
-      findingData,
-      flowData,
-      architectureData,
-      implementationData,
+
+    return ok({
+      graph: graphData,
+      findings: findingData,
+      flows: flowData,
+      architecture: architectureData,
+      implementation: implementationData,
       delta,
       viewText,
-    )
-    const attachments = ["map.png", "node.png", "review.png"].map((name) => ({
-      path: join(packet.directory, "view", name),
-      mime: "image/png",
-      filename: name,
-    }))
+    })
+  }
 
-    return ok({ output, attachments })
+  private static defaultQuestions(): PresentedQuestion[] {
+    return COMPREHENSION_QUESTIONS.map((question) => ({
+      id: question,
+      prompt: COMPREHENSION_PROMPTS[question],
+    }))
+  }
+
+  private static limits(profile: "refinement" | "interview"): PacketLimits {
+    if (profile === "interview") {
+      return {
+        census: 4000,
+        architecture: 12000,
+        relations: 6000,
+        findings: 9000,
+        unknowns: 24000,
+        coverage: 5000,
+        flows: 8000,
+        boundaries: 9000,
+        keyRelations: 6000,
+        view: 1500,
+        total: 40000,
+      }
+    }
+
+    return {
+      census: 0,
+      architecture: 6000,
+      relations: 4000,
+      findings: 7000,
+      unknowns: 3000,
+      coverage: 3000,
+      flows: 7000,
+      boundaries: 0,
+      keyRelations: 0,
+      view: 3500,
+      total: 40000,
+    }
   }
 
   private static output(
     packet: BlindPacket,
+    questions: PresentedQuestion[],
     graph: GraphData,
     findings: Finding[],
     flows: Flow[],
@@ -132,7 +219,12 @@ export class PacketPresenter {
     delta: unknown | null,
     viewText: string | null,
   ): string {
+    const limits = this.limits("refinement")
     const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+    const notes = [
+      "- The packet contains no source excerpts.",
+      "- Use this output, the workbench text view, and the attached screenshots.",
+    ]
     const lines = [
       "# Generated architecture packet",
       "",
@@ -145,15 +237,13 @@ export class PacketPresenter {
         : this.section("Changes Since Previous Iteration", this.deltaLines(delta), 2000)),
       ...this.section(
         "Questions To Answer",
-        COMPREHENSION_QUESTIONS.map(
-          (question) => `- ${question}: ${COMPREHENSION_PROMPTS[question]}`,
-        ),
+        questions.map((question) => `- ${question.id}: ${question.prompt}`),
         2500,
       ),
       ...this.section(
         "Architecture",
         graph.nodes.map((node) => this.nodeLine(node, byId)),
-        6000,
+        limits.architecture,
       ),
       ...this.section(
         "Relations",
@@ -161,19 +251,19 @@ export class PacketPresenter {
           (edge) =>
             `- ${byId.get(edge.sourceId)?.label ?? edge.sourceId} -> ${byId.get(edge.targetId)?.label ?? edge.targetId}: ${edge.type} (${edge.confidence})`,
         ),
-        4000,
+        limits.relations,
       ),
       ...this.section(
         "Findings",
-        findings.map((finding) => this.findingLine(finding)),
-        7000,
+        findings.map((finding) => this.findingLine(finding, false)),
+        limits.findings,
       ),
       ...this.section(
         "Unknowns",
         this.unknownLines(graph.nodes, flows, architecture.unknowns ?? []),
-        3000,
+        limits.unknowns,
       ),
-      ...this.section("Coverage", this.coverageLines(architecture), 3000),
+      ...this.section("Coverage", this.coverageLines(architecture, false), limits.coverage),
       ...this.section(
         "Flows",
         [
@@ -185,22 +275,164 @@ export class PacketPresenter {
           "",
           ...this.flowLines(flows),
         ],
-        7000,
+        limits.flows,
       ),
       ...(viewText === null
         ? []
-        : this.section("Workbench text view", [this.limit(viewText, 3000)], 3500)),
-      ...this.section(
-        "Notes",
-        [
-          "- The packet contains no source excerpts.",
-          "- Use this output, the workbench text view, and the attached screenshots.",
-        ],
-        500,
-      ),
+        : this.section("Workbench text view", [this.limit(viewText, 3000)], limits.view)),
+      ...this.section("Notes", notes, 500),
     ]
 
-    return this.limit(lines.join("\n"), 40000)
+    return this.limit(lines.join("\n"), limits.total)
+  }
+
+  private static interviewSections(
+    questions: PresentedQuestion[],
+    graph: GraphData,
+    findings: Finding[],
+    flows: Flow[],
+    architecture: ArchitectureData,
+    implementation: ImplementationData | null,
+    delta: unknown | null,
+    viewText: string | null,
+  ): PresentedPacketSection[] {
+    const limits = this.limits("interview")
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+    const sections: PresentedPacketSection[] = [
+      {
+        id: "questions",
+        title: "Questions To Answer",
+        text: questions.map((question) => `- ${question.id}: ${question.prompt}`).join("\n"),
+        required: false,
+      },
+    ]
+    if (delta !== null) {
+      sections.push({
+        id: "changes",
+        title: "Changes Since Previous Iteration",
+        text: this.sectionText("Changes Since Previous Iteration", this.deltaLines(delta), 2000),
+        required: false,
+      })
+    }
+    sections.push({
+      id: "system",
+      title: "System Purpose",
+      text: this.sectionText(
+        "System Purpose",
+        this.systemPurposeLines(graph.nodes.find((node) => node.kind === "system")),
+        4000,
+      ),
+      required: true,
+    })
+    sections.push(
+      {
+        id: "census",
+        title: "Element Census",
+        text: this.sectionText("Element Census", this.interviewCensusLines(graph), limits.census),
+        required: true,
+      },
+      {
+        id: "coverage",
+        title: "Coverage",
+        text: this.sectionText(
+          "Coverage",
+          this.coverageLines(architecture, false),
+          limits.coverage,
+        ),
+        required: true,
+      },
+      {
+        id: "flows",
+        title: "Flows",
+        text: this.sectionText(
+          "Flows",
+          this.interviewFlowSummaryLines(flows, graph, implementation),
+          limits.flows,
+        ),
+        required: true,
+      },
+      {
+        id: "findings",
+        title: "Findings",
+        text: this.sectionText(
+          "Findings",
+          findings.map((finding) => this.compactFindingLine(finding)),
+          limits.findings,
+        ),
+        required: true,
+      },
+      {
+        id: "unknowns",
+        title: "Unknowns",
+        text: this.sectionText(
+          "Unknowns",
+          this.unknownLines(graph.nodes, flows, architecture.unknowns ?? []),
+          limits.unknowns,
+        ),
+        required: true,
+      },
+      {
+        id: "key-relations",
+        title: "Key Component Relations",
+        text: this.sectionText(
+          "Key Component Relations",
+          this.keyComponentRelationLines(graph),
+          limits.keyRelations,
+        ),
+        required: true,
+      },
+      {
+        id: "boundaries",
+        title: "Boundaries",
+        text: this.sectionText("Boundaries", this.boundaryLines(graph, byId), limits.boundaries),
+        required: true,
+      },
+      {
+        id: "directory",
+        title: "Component Directory",
+        text: this.sectionText(
+          "Component Directory",
+          ComponentDossiers.indexLines(graph, implementation),
+          8000,
+        ),
+        required: true,
+      },
+      {
+        id: "relations",
+        title: "Relations",
+        text: this.sectionText("Relations", this.relationSampleLines(graph), limits.relations),
+        required: true,
+      },
+    )
+    sections.push(...ComponentDossiers.sections(graph, implementation, flows))
+    if (viewText !== null) {
+      sections.push({
+        id: "workbench-view",
+        title: "Workbench text view",
+        text: this.limit(viewText, limits.view),
+        required: true,
+      })
+    }
+    sections.push({
+      id: "notes",
+      title: "Notes",
+      text: [
+        "- The packet contains no source excerpts.",
+        "- Fetch every required section before answering.",
+        "- Cite the section ids you used in each answer.",
+      ].join("\n"),
+      required: false,
+    })
+
+    return sections
+  }
+
+  private static sectionText(title: string, lines: string[], maximum: number): string {
+    const content = lines.length === 0 ? ["- none"] : lines
+    const body = content.join("\n")
+    const available = Math.max(0, maximum - title.length - 4)
+
+    return body.length <= available ? body : this.limit(body, available)
   }
 
   private static section(title: string, lines: string[], maximum: number): string[] {
@@ -213,11 +445,120 @@ export class PacketPresenter {
     return [`## ${title}`, "", ...truncated, ""]
   }
 
+  private static systemPurposeLines(node: GraphNode | undefined): string[] {
+    if (node === undefined) return ["- none"]
+    return [
+      `- label: ${node.label}`,
+      `- confidence: ${node.confidence}`,
+      "",
+      node.summary === null || node.summary.trim() === "" ? "No summary." : node.summary.trim(),
+    ]
+  }
+
   private static nodeLine(node: GraphNode, byId: Map<string, GraphNode>): string {
     const parent =
       node.parent_id === null ? "" : ` parent=${byId.get(node.parent_id)?.label ?? node.parent_id}`
     const summary = node.summary === null ? "" : ` — ${node.summary}`
     return `- [${node.kind}] ${node.label} (${node.confidence})${parent}${summary}`
+  }
+
+  private static censusLines(nodes: GraphNode[]): string[] {
+    const counts = new Map<string, number>()
+    for (const node of nodes) counts.set(node.kind, (counts.get(node.kind) ?? 0) + 1)
+    if (counts.size === 0) return ["- none"]
+
+    return [...counts.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([kind, count]) => `- ${kind}: ${count}`)
+  }
+
+  private static interviewCensusLines(graph: GraphData): string[] {
+    const lines = [`- nodes: ${graph.nodes.length}`, ...this.censusLines(graph.nodes)]
+    lines.push(`- edges: ${graph.edges.length}`)
+    const edgeCounts = new Map<string, number>()
+    for (const edge of graph.edges) edgeCounts.set(edge.type, (edgeCounts.get(edge.type) ?? 0) + 1)
+    for (const [type, count] of [...edgeCounts.entries()].sort(([left], [right]) =>
+      left.localeCompare(right),
+    )) {
+      lines.push(`- edge.${type}: ${count}`)
+    }
+
+    const labels = new Map(graph.nodes.map((node) => [node.id, node.label]))
+    const componentsBySubsystem = new Map<string, number>()
+    for (const node of graph.nodes) {
+      if (node.kind !== "component" || node.parent_id === null) continue
+      componentsBySubsystem.set(
+        node.parent_id,
+        (componentsBySubsystem.get(node.parent_id) ?? 0) + 1,
+      )
+    }
+    const subsystemRows = [...componentsBySubsystem.entries()]
+      .map(([id, count]) => [labels.get(id) ?? id, count] as const)
+      .sort(([leftLabel, leftCount], [rightLabel, rightCount]) => {
+        if (leftCount !== rightCount) return rightCount - leftCount
+        return leftLabel.localeCompare(rightLabel)
+      })
+    for (const [label, count] of subsystemRows) lines.push(`- components.${label}: ${count}`)
+
+    return lines
+  }
+
+  private static boundaryLines(graph: GraphData, byId: Map<string, GraphNode>): string[] {
+    const boundaries = graph.nodes.filter(
+      (node) => node.kind === "data_store" || node.kind === "external_system",
+    )
+    if (boundaries.length === 0) return ["- none"]
+    const associations = this.boundaryAssociations(graph, byId)
+
+    return boundaries.map((node) => {
+      const linked = associations.get(node.id)
+      const text =
+        linked === undefined || linked.size === 0
+          ? "none"
+          : [...linked.values()]
+              .sort(
+                (left, right) =>
+                  left.label.localeCompare(right.label) || left.id.localeCompare(right.id),
+              )
+              .map((item) => `${item.label} (${item.types.join(", ")})`)
+              .join(", ")
+      return `${this.nodeLine(node, byId)} reached by: ${text}`
+    })
+  }
+
+  private static boundaryAssociations(
+    graph: GraphData,
+    byId: Map<string, GraphNode>,
+  ): Map<string, Map<string, { id: string; label: string; types: string[] }>> {
+    const values = new Map<string, Map<string, { id: string; label: string; types: Set<string> }>>()
+    for (const edge of graph.edges) {
+      if (edge.type !== "reads" && edge.type !== "writes" && edge.type !== "uses_external") continue
+      const source = byId.get(edge.sourceId)
+      const target = byId.get(edge.targetId)
+      if (source?.kind !== "component") continue
+      if (target?.kind !== "data_store" && target?.kind !== "external_system") continue
+      const linked = values.get(target.id) ?? new Map()
+      const item = linked.get(source.id) ?? {
+        id: source.id,
+        label: source.label,
+        types: new Set<string>(),
+      }
+      item.types.add(edge.type)
+      linked.set(source.id, item)
+      values.set(target.id, linked)
+    }
+
+    return new Map(
+      [...values.entries()].map(([targetId, linked]) => [
+        targetId,
+        new Map(
+          [...linked.entries()].map(([sourceId, item]) => [
+            sourceId,
+            { id: item.id, label: item.label, types: [...item.types].sort() },
+          ]),
+        ),
+      ]),
+    )
   }
 
   private static deltaLines(delta: unknown): string[] {
@@ -264,32 +605,116 @@ export class PacketPresenter {
     implementation: ImplementationData | null,
   ): string[] {
     if (implementation === null) return ["- mappings are unavailable"]
-    const componentByImplementation = new Map(
-      implementation.mappings.map((mapping) => [mapping.implementation_id, mapping.conceptual_id]),
-    )
-    const labelById = new Map(graph.nodes.map((node) => [node.id, node.label]))
-    const lines: string[] = []
-    for (const flow of flows) {
-      const sequence: string[] = []
-      for (const step of flow.steps) {
-        const componentId = componentByImplementation.get(step.nodeId)
-        if (componentId === undefined) continue
-        const label = labelById.get(componentId)
-        if (label === undefined) continue
-        if (sequence.at(-1) === label) continue
-        sequence.push(label)
-      }
-      if (sequence.length === 0) continue
+    const lines = flows.flatMap((flow) => {
+      const sequence = this.capabilitySequence(flow, graph, implementation)
+      if (sequence.length === 0) return []
       const sources = flow.sources.map((source) => source.channel)
       const sinks = flow.sinks.map((sink) => sink.channel)
       const boundaries =
         sources.length === 0 && sinks.length === 0
           ? ""
           : ` [reads: ${[...new Set(sources)].sort().join(", ") || "none"}; writes: ${[...new Set(sinks)].sort().join(", ") || "none"}]`
-      lines.push(`- ${flow.id}: ${sequence.join(" -> ")}${boundaries}`)
-    }
+      return [`- ${flow.id}: ${sequence.join(" -> ")}${boundaries}`]
+    })
 
     return lines.length === 0 ? ["- none"] : lines.slice(0, 40)
+  }
+
+  private static capabilitySequence(
+    flow: Flow,
+    graph: GraphData,
+    implementation: ImplementationData | null,
+  ): string[] {
+    if (implementation === null) return []
+    const componentByImplementation = new Map(
+      implementation.mappings.map((mapping) => [mapping.implementation_id, mapping.conceptual_id]),
+    )
+    const labelById = new Map(graph.nodes.map((node) => [node.id, node.label]))
+    const sequence: string[] = []
+    for (const step of flow.steps) {
+      const componentId = componentByImplementation.get(step.nodeId)
+      if (componentId === undefined) continue
+      const label = labelById.get(componentId)
+      if (label === undefined) continue
+      if (sequence.at(-1) === label) continue
+      sequence.push(label)
+    }
+
+    return sequence
+  }
+
+  private static interviewFlowSummaryLines(
+    flows: Flow[],
+    graph: GraphData,
+    implementation: ImplementationData | null,
+  ): string[] {
+    const groups = this.flowGroups(flows)
+    const populated = groups.filter((group) => group.flows.length > 0)
+    const lines = [
+      `- total: ${flows.length}`,
+      ...groups.map((group) => `- ${group.label}: ${group.flows.length}`),
+      "",
+      "### Representative Flows",
+      "",
+      ...populated.flatMap((group) => this.representativeFlowLines(group, graph, implementation)),
+    ]
+
+    return lines.length === 0 ? ["- none"] : lines
+  }
+
+  private static flowGroups(flows: Flow[]): Array<{ label: string; flows: Flow[] }> {
+    const order = ["CLI", "HTTP", "Library API", "Application", "Event handler", "Other"]
+    return order.map((label) => ({
+      label,
+      flows: flows
+        .filter((flow) => this.flowGroup(flow) === label)
+        .sort((left, right) => left.id.localeCompare(right.id)),
+    }))
+  }
+
+  private static flowGroup(flow: Flow): string {
+    const entry = flow.entryPointId.replace(/^ENTRY-/, "")
+    if (entry.startsWith("cli-")) return "CLI"
+    if (entry.startsWith("http-")) return "HTTP"
+    if (entry.startsWith("library_api-")) return "Library API"
+    if (entry.startsWith("application_main-")) return "Application"
+    if (entry.startsWith("event_handler-")) return "Event handler"
+    return "Other"
+  }
+
+  private static representativeFlowLines(
+    group: { label: string; flows: Flow[] },
+    graph: GraphData,
+    implementation: ImplementationData | null,
+  ): string[] {
+    const flow = group.flows[0]
+    if (flow === undefined) return []
+    const sequence = this.capabilitySequence(flow, graph, implementation)
+    const steps = flow.steps
+      .slice(0, 5)
+      .map(
+        (step, index) =>
+          `  ${index + 1}. [${step.kind}] ${step.filePath}:${step.line} node=${step.nodeId}`,
+      )
+    if (flow.steps.length > steps.length) {
+      steps.push(`  ... ${flow.steps.length - steps.length} more steps`)
+    }
+    return [
+      `#### ${group.label}: ${flow.id}`,
+      "",
+      `- entry: ${flow.entryPointId}`,
+      `- capability sequence: ${sequence.join(" -> ") || "none"}`,
+      `- reads: ${this.channelList(flow.sources)}`,
+      `- writes: ${this.channelList(flow.sinks)}`,
+      "- first steps:",
+      ...steps,
+      "",
+    ]
+  }
+
+  private static channelList(sources: FlowSource[]): string {
+    if (sources.length === 0) return "none"
+    return [...new Set(sources.map((source) => source.channel))].sort().join(", ")
   }
 
   private static flowLines(flows: Flow[]): string[] {
@@ -303,30 +728,51 @@ export class PacketPresenter {
   }
 
   private static unknownLines(nodes: GraphNode[], flows: Flow[], unknowns: unknown[]): string[] {
-    const values = new Set<string>()
+    const groups = new Map<string, { source: string; detail: string; names: Set<string> }>()
+    const entries = new Set<string>()
+    const add = (source: string, name: string, detail: string): void => {
+      const entry = `${source}\u0000${name}\u0000${detail}`
+      if (entries.has(entry)) return
+      entries.add(entry)
+      const key = `${source}\u0000${detail}`
+      const group = groups.get(key) ?? { source, detail, names: new Set<string>() }
+      if (name !== "") group.names.add(name)
+      groups.set(key, group)
+    }
     for (const node of nodes) {
-      for (const unknown of node.unknowns ?? []) values.add(`${node.label}: ${unknown}`)
+      for (const unknown of node.unknowns ?? []) add("node", node.label, unknown)
     }
     for (const flow of flows) {
-      for (const unknown of flow.unknowns) values.add(`${flow.id}: ${unknown}`)
+      for (const unknown of flow.unknowns) add("flow", flow.id, unknown)
     }
     for (const item of unknowns) {
       if (!this.isRecord(item)) continue
       const reason = item["reason"]
       if (typeof reason !== "string") continue
       const source = typeof item["source"] === "string" ? item["source"] : "unknown"
-      values.add(`${source}: ${reason}`)
+      const separator = reason.indexOf(": ")
+      const name = separator === -1 ? "" : reason.slice(0, separator)
+      const detail = separator === -1 ? reason : reason.slice(separator + 2)
+      add(source, name, detail)
     }
-    if (values.size === 0) return ["- none"]
+    if (groups.size === 0) return ["- none"]
 
-    return [...values]
-      .sort((left, right) => left.localeCompare(right))
-      .slice(0, 80)
-      .map((value) => `- ${value}`)
+    const lines = [`- total: ${entries.size}`]
+    for (const group of [...groups.values()].sort((left, right) =>
+      `${left.source}:${left.detail}`.localeCompare(`${right.source}:${right.detail}`),
+    )) {
+      const names = [...group.names].sort((left, right) => left.localeCompare(right))
+      lines.push(
+        names.length === 0
+          ? `- ${group.source}: ${group.detail}`
+          : `- ${group.source} (${names.length}): ${names.join(", ")} — ${group.detail}`,
+      )
+    }
+    return lines
   }
 
   private static implementation(value: unknown | null): ImplementationData | null {
-    if (value === null) return { mappings: [] }
+    if (value === null) return { mappings: [], files: [], symbols: [] }
     const data = this.isRecord(value) && this.isRecord(value["data"]) ? value["data"] : value
     if (!this.isRecord(data) || !Array.isArray(data["mappings"])) return null
     const mappings = data["mappings"].flatMap((item) => {
@@ -336,11 +782,38 @@ export class PacketPresenter {
       if (typeof conceptual !== "string" || typeof implementation !== "string") return []
       return [{ conceptual_id: conceptual, implementation_id: implementation }]
     })
+    const files: ImplementationFile[] = Array.isArray(data["files"])
+      ? data["files"].flatMap((item) => {
+          if (!this.isRecord(item)) return []
+          const id = item["id"]
+          const path = item["path"] ?? item["file_path"] ?? item["label"]
+          if (typeof id !== "string" || typeof path !== "string") return []
+          return [{ id, path }]
+        })
+      : []
+    const symbols: ImplementationSymbol[] = Array.isArray(data["symbols"])
+      ? data["symbols"].flatMap((item) => {
+          if (!this.isRecord(item)) return []
+          const id = item["id"]
+          const label = item["label"]
+          const filePath = item["file_path"]
+          const startLine = item["start_line"]
+          if (
+            typeof id !== "string" ||
+            typeof label !== "string" ||
+            typeof filePath !== "string" ||
+            typeof startLine !== "number"
+          ) {
+            return []
+          }
+          return [{ id, label, file_path: filePath, start_line: startLine }]
+        })
+      : []
 
-    return { mappings }
+    return { mappings, files, symbols }
   }
 
-  private static findingLine(finding: Finding): string {
+  private static findingLine(finding: Finding, detailed: boolean): string {
     const affected =
       finding.affectedElements.length === 0 ? "none" : finding.affectedElements.join(", ")
     const evidence =
@@ -349,16 +822,120 @@ export class PacketPresenter {
         : finding.evidence
             .map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`)
             .join(", ")
-    return `- ${finding.id} [${finding.ruleId}] [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+    if (!detailed) {
+      return `- ${finding.id} [${finding.ruleId}] [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+    }
+    const visibleAffected = finding.affectedElements.slice(0, 20)
+    const affectedMore =
+      finding.affectedElements.length > visibleAffected.length
+        ? ` and ${finding.affectedElements.length - visibleAffected.length} more`
+        : ""
+    const visibleEvidence = finding.evidence.slice(0, 5)
+    const evidenceMore =
+      finding.evidence.length > visibleEvidence.length
+        ? ` and ${finding.evidence.length - visibleEvidence.length} more`
+        : ""
+    const evidenceText =
+      visibleEvidence.length === 0
+        ? "none"
+        : `${visibleEvidence.map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`).join(", ")}${evidenceMore}`
+    return `- ${finding.id} [${finding.ruleId}] family=${finding.family ?? "unknown"} [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${visibleAffected.join(", ") || "none"}${affectedMore} evidence=${evidenceText} recommendation=${finding.recommendation ?? "none"}`
   }
 
-  private static coverageLines(architecture: ArchitectureData): string[] {
+  private static compactFindingLine(finding: Finding): string {
+    const affected = this.compactList(finding.affectedElements, 5)
+    const evidence = this.compactList(
+      finding.evidence.map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`),
+      3,
+    )
+
+    return `- ${finding.id} [${finding.ruleId}] family=${finding.family ?? "unknown"} title=${finding.title} [${finding.severity}/${finding.status}] affected=${affected} evidence=${evidence} recommendation=${finding.recommendation ?? "none"} explanation=${this.singleLine(finding.explanation)}`
+  }
+
+  private static keyComponentRelationLines(graph: GraphData): string[] {
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+    const priority = [
+      "calls",
+      "reads",
+      "writes",
+      "uses_external",
+      "implements",
+      "exposes",
+      "imports",
+      "references",
+      "contains",
+    ]
+    const rank = (type: string): number => {
+      const index = priority.indexOf(type)
+      return index === -1 ? priority.length : index
+    }
+    const lines = graph.nodes
+      .filter((node) => node.kind === "component")
+      .sort((left, right) => left.label.localeCompare(right.label))
+      .flatMap((component) => {
+        const edges = graph.edges
+          .filter((edge) => edge.sourceId === component.id || edge.targetId === component.id)
+          .sort((left, right) => rank(left.type) - rank(right.type))
+          .slice(0, 2)
+        if (edges.length === 0) return [`- ${component.label}: no direct relations`]
+
+        return edges.map((edge) => {
+          const outgoing = edge.sourceId === component.id
+          const otherId = outgoing ? edge.targetId : edge.sourceId
+          const other = byId.get(otherId)?.label ?? otherId
+          return `- ${component.label} ${outgoing ? "->" : "<-"} ${other}: ${edge.type}`
+        })
+      })
+
+    return lines.length === 0 ? ["- none"] : lines
+  }
+
+  private static relationSampleLines(graph: GraphData): string[] {
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+    const lines = [`- total: ${graph.edges.length}`]
+    for (const edge of graph.edges.slice(0, 120)) {
+      lines.push(
+        `- ${byId.get(edge.sourceId)?.label ?? edge.sourceId} -> ${byId.get(edge.targetId)?.label ?? edge.targetId}: ${edge.type} (${edge.confidence})`,
+      )
+    }
+    if (graph.edges.length > 120) lines.push(`- more: ${graph.edges.length - 120}`)
+
+    return lines
+  }
+
+  private static compactList(values: string[], maximum: number): string {
+    if (values.length === 0) return "none"
+    const visible = values.slice(0, maximum)
+    const more = values.length > visible.length ? ` (+${values.length - visible.length} more)` : ""
+    return `${visible.join(", ")}${more}`
+  }
+
+  private static shortText(value: string | null, maximum: number): string {
+    if (value === null) return ""
+    const text = this.singleLine(value)
+    if (text.length <= maximum) return text
+    return `${text.slice(0, maximum)}...`
+  }
+
+  private static singleLine(value: string): string {
+    return value.replaceAll(/\s+/g, " ").trim()
+  }
+
+  private static coverageLines(architecture: ArchitectureData, detailed: boolean): string[] {
     const coverage = architecture.coverage ?? {}
     const lines: string[] = []
     for (const [name, value] of Object.entries(coverage).sort(([left], [right]) =>
       left.localeCompare(right),
     )) {
       if (Array.isArray(value)) {
+        if (detailed) {
+          const identifiers = value
+            .filter((item): item is string => typeof item === "string")
+            .slice(0, name === "unassigned" ? value.length : 0)
+          const suffix = identifiers.length === 0 ? "" : ` (${identifiers.join(", ")})`
+          lines.push(`- coverage.${name}: ${value.length}${suffix}`)
+          continue
+        }
         const identifiers = value
           .filter((item): item is string => typeof item === "string")
           .slice(0, 8)

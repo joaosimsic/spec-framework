@@ -85,6 +85,7 @@ function spec(): GeneratedSpec {
           resolution: "static",
           confidence: "observed",
           provenance: "test",
+          evidence: [],
         },
         {
           id: "REL-2",
@@ -94,6 +95,7 @@ function spec(): GeneratedSpec {
           resolution: "static",
           confidence: "observed",
           provenance: "test",
+          evidence: [],
         },
       ],
       coverage: {

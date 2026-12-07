@@ -5,6 +5,8 @@ import {
   guardCommand,
   guardWrite,
   ok,
+  InterviewGateService,
+  InterviewService,
   PluginWorkbenchRegistry,
   RefinementService,
   SpecPluginService,
@@ -24,6 +26,8 @@ export function createSpecPlugin(
 ): Promise<Hooks> {
   const services = new Map<string, SpecPluginService>()
   const refinements = new Map<string, RefinementService>()
+  const interviews = new Map<string, InterviewService>()
+  const interviewGates = new Map<string, InterviewGateService>()
   const workbench = new PluginWorkbenchRegistry()
   const usage = new RefinementUsageReader(input.client)
   const contextCache = new Map<string, { at: number; block: string }>()
@@ -41,6 +45,22 @@ export function createSpecPlugin(
     if (existing !== undefined) return existing
     const created = new RefinementService(target)
     refinements.set(target, created)
+    return created
+  }
+
+  const interviewFor = (target: string): InterviewService => {
+    const existing = interviews.get(target)
+    if (existing !== undefined) return existing
+    const created = new InterviewService(target)
+    interviews.set(target, created)
+    return created
+  }
+
+  const interviewGateFor = (target: string): InterviewGateService => {
+    const existing = interviewGates.get(target)
+    if (existing !== undefined) return existing
+    const created = new InterviewGateService(target)
+    interviewGates.set(target, created)
     return created
   }
 
@@ -68,6 +88,8 @@ export function createSpecPlugin(
     tool: specTools({
       service: serviceFor,
       refinement: refinementFor,
+      interview: interviewFor,
+      interviewGate: interviewGateFor,
       usage: (runId, sessionID) => usage.capture(runId, sessionID),
       workbench,
     }),
@@ -92,6 +114,8 @@ export function createSpecPlugin(
     dispose: async () => {
       await Promise.all([...refinements.values()].map((service) => service.dispose()))
       refinements.clear()
+      interviews.clear()
+      interviewGates.clear()
       services.clear()
       contextCache.clear()
       await workbench.dispose()

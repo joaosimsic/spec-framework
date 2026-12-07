@@ -1,6 +1,6 @@
 # Architecture intelligence roadmap
 
-Status: generated spec v2 implemented and validated with behavior-derived conceptual architecture.
+Status: generated spec v3 implemented with behavior-derived conceptual architecture and relationship code evidence.
 
 ## Product question
 

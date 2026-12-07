@@ -1,4 +1,4 @@
-export const IR_VERSION = 1
+export const IR_VERSION = 2
 
 export type IrElementType =
   | "module"
@@ -47,6 +47,7 @@ export interface IrImport {
   specifier: string
   target: string
   external: boolean
+  line: number
 }
 
 export interface IrInheritance {

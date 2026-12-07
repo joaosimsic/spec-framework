@@ -17,6 +17,7 @@ import {
   type GeneratedLabelRole,
   type GeneratedMapping,
   type GeneratedRelationship,
+  type GeneratedRelationshipEvidence,
 } from "../spec"
 import { ConceptualLabeler } from "./labeler"
 import { PackageNameLookup } from "./packages"
@@ -36,7 +37,6 @@ const SYMBOL_TYPES = new Set([
 const TRAVERSAL = new Set(["calls", "imports", "references", "inherits", "implements"])
 const MERGE_THRESHOLD = 0.9
 const MERGE_DEPTH = 2
-const PUBLIC_SURFACE_LIMIT = 24
 const SUMMARY_LIST_LIMIT = 6
 const SUMMARY_EVIDENCE_LIMIT = 3
 const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"])
@@ -86,6 +86,7 @@ interface DataObservation {
   targets: Map<string, Set<"read" | "write">>
   elementIds: Set<string>
   componentKeys: Set<string>
+  evidence: Map<string, GeneratedRelationshipEvidence>
 }
 
 interface OwnershipResult {
@@ -100,6 +101,7 @@ interface ExternalObservation {
   kind: ExternalKind
   elementIds: Set<string>
   componentKeys: Set<string>
+  evidence: Map<string, GeneratedRelationshipEvidence>
 }
 
 interface SystemSummaryInput {
@@ -170,7 +172,13 @@ export class ConceptualArchitectureBuilder {
       left.id.localeCompare(right.id),
     )
     const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds, implementation)
-    const data = this.dataObservations(input.elements, componentIds, ownership, interfaces)
+    const data = this.dataObservations(
+      input.elements,
+      componentIds,
+      ownership,
+      interfaces,
+      flowByEntry,
+    )
     const externals = this.externalObservations(merged, byId, componentIds, ownership)
     const dataStores = this.dataStores(data, system.id)
     const externalSystems = this.externalSystems(externals, system.id)
@@ -191,6 +199,9 @@ export class ConceptualArchitectureBuilder {
       data,
       externals,
       productionRelationships,
+      byId,
+      implementation,
+      mappings,
     )
     const coverage = this.coverage(
       merged,
@@ -1137,9 +1148,7 @@ export class ConceptualArchitectureBuilder {
     const internalCalls = this.internalCalls(group, relationships, ownership, byId)
     const publicSurface = [
       ...new Set([...group.entries.map((entry) => this.surface(entry)), ...exposed]),
-    ]
-      .sort()
-      .slice(0, PUBLIC_SURFACE_LIMIT)
+    ].sort()
     const summary = this.componentSummary(
       group,
       data,
@@ -1739,25 +1748,183 @@ export class ConceptualArchitectureBuilder {
     return 0
   }
 
+  private dataEvidence(
+    componentId: string,
+    kind: "read" | "write",
+    filePath: string | null,
+    line: number | null,
+    reference: string | undefined,
+  ): { key: string; value: GeneratedRelationshipEvidence } | null {
+    if (componentId === "" || filePath === null || line === null) return null
+    const value: GeneratedRelationshipEvidence = {
+      kind: "source",
+      reference: reference ?? kind,
+      file: filePath,
+      line,
+    }
+
+    return {
+      key: `${componentId}\u0000${kind}\u0000${filePath}\u0000${line}\u0000${value.reference}`,
+      value,
+    }
+  }
+
+  private externalEvidence(
+    componentId: string,
+    filePath: string | null,
+    line: number | null,
+    reference: string,
+  ): { key: string; value: GeneratedRelationshipEvidence } | null {
+    if (componentId === "" || filePath === null || line === null) return null
+    const value: GeneratedRelationshipEvidence = {
+      kind: "source",
+      reference,
+      file: filePath,
+      line,
+    }
+
+    return { key: `${componentId}\u0000${filePath}\u0000${line}\u0000${reference}`, value }
+  }
+
+  private componentEvidence(
+    values: Map<string, GeneratedRelationshipEvidence>,
+    componentId: string,
+    kind?: "read" | "write",
+  ): GeneratedRelationshipEvidence[] {
+    const prefix = kind === undefined ? `${componentId}\u0000` : `${componentId}\u0000${kind}\u0000`
+
+    return this.relationshipEvidence(
+      [...values.entries()].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),
+    )
+  }
+
+  private relationshipEvidence(
+    values: GeneratedRelationshipEvidence[],
+  ): GeneratedRelationshipEvidence[] {
+    const unique = new Map<string, GeneratedRelationshipEvidence>()
+    for (const value of values) {
+      unique.set(
+        `${value.file}\u0000${value.line}\u0000${value.kind}\u0000${value.reference}`,
+        value,
+      )
+    }
+
+    return [...unique.values()].sort((left, right) =>
+      `${left.file}\u0000${left.line}\u0000${left.kind}\u0000${left.reference}`.localeCompare(
+        `${right.file}\u0000${right.line}\u0000${right.kind}\u0000${right.reference}`,
+      ),
+    )
+  }
+
+  private componentSourceEvidence(
+    componentId: string,
+    implementation: GeneratedImplementation,
+    mappings: GeneratedMapping[],
+  ): GeneratedRelationshipEvidence[] {
+    const implementationIds = new Set(
+      mappings
+        .filter((mapping) => mapping.conceptual_id === componentId)
+        .map((mapping) => mapping.implementation_id),
+    )
+    const files = new Map(implementation.files.map((file) => [file.id, file] as const))
+    const symbols = new Map(implementation.symbols.map((symbol) => [symbol.id, symbol] as const))
+    for (const id of implementationIds) {
+      const symbol = symbols.get(id)
+      if (symbol === undefined) continue
+      const file = files.get(symbol.file_id)
+      if (file === undefined) continue
+
+      return [
+        { kind: "source", reference: "component source", file: file.path, line: symbol.start_line },
+      ]
+    }
+    for (const id of implementationIds) {
+      const file = files.get(id)
+      if (file !== undefined) {
+        return [{ kind: "source", reference: "component source", file: file.path, line: 1 }]
+      }
+    }
+
+    return []
+  }
+
+  private relationshipSourceEvidence(
+    relationship: IrRelationship,
+    byId: Map<string, IrElement>,
+  ): GeneratedRelationshipEvidence[] {
+    const parsed = this.provenanceEvidence(relationship.provenance)
+    if (parsed.length > 0) return parsed
+    const source = byId.get(relationship.sourceId)
+    if (source === undefined) return []
+
+    return [
+      {
+        kind: "source",
+        reference: relationship.type,
+        file: source.filePath,
+        line: source.startLine,
+      },
+    ]
+  }
+
+  private provenanceEvidence(provenance: string): GeneratedRelationshipEvidence[] {
+    const match = /^(?:typescript:)?(.+):(\d+)$/.exec(provenance)
+    if (match === null) return []
+    const file = match[1]
+    const line = Number(match[2])
+    if (file === undefined || file === "" || !Number.isInteger(line) || line < 1) return []
+
+    return [{ kind: "source", reference: "source", file, line }]
+  }
+
   private dataObservations(
     elements: IrElement[],
     componentIds: Map<string, string>,
     ownership: Map<string, Owner>,
     interfaces: GeneratedConceptualElement[],
+    flowByEntry: Map<string, IrFlow>,
   ): DataObservation[] {
     const values = new Map<string, DataObservation>()
+    const elementById = new Map(elements.map((element) => [element.id, element] as const))
     for (const element of this.sortedById(elements)) {
       if (TEST_PATH.test(element.filePath)) continue
       const owner = ownership.get(element.id)
       const componentId = owner === undefined ? "" : (componentIds.get(owner.componentKey) ?? "")
       for (const access of element.dataAccess) {
-        this.observeData(values, access, [element.id], componentId)
+        this.observeData(
+          values,
+          access,
+          [element.id],
+          componentId,
+          element.filePath,
+          access.line,
+          access.source,
+        )
       }
     }
     for (const item of interfaces) {
       if (item.parent_id === null) continue
       for (const access of item.data_access) {
-        this.observeData(values, access, access.evidence, item.parent_id)
+        const flow = item.entry_points
+          .map((id) => flowByEntry.get(id))
+          .find((candidate) => candidate !== undefined)
+        const flowAccess = [...(flow?.sources ?? []), ...(flow?.sinks ?? [])].find(
+          (candidate) =>
+            access.evidence.includes(candidate.nodeId) && candidate.channel === access.channel,
+        )
+        const step = flow?.steps.find((candidate) => candidate.nodeId === flowAccess?.nodeId)
+        const sourceElement = access.evidence
+          .map((id) => elementById.get(id))
+          .find((candidate) => candidate !== undefined)
+        this.observeData(
+          values,
+          access,
+          access.evidence,
+          item.parent_id,
+          step?.filePath ?? sourceElement?.filePath ?? null,
+          flowAccess?.line ?? sourceElement?.startLine ?? null,
+          access.target,
+        )
       }
     }
 
@@ -1783,11 +1950,13 @@ export class ConceptualArchitectureBuilder {
           ),
           elementIds: new Set(value.elementIds),
           componentKeys: new Set(value.componentKeys),
+          evidence: new Map(value.evidence),
         }
       }
       for (const kind of value.kinds) current.kinds.add(kind)
       for (const id of value.elementIds) current.elementIds.add(id)
       for (const component of value.componentKeys) current.componentKeys.add(component)
+      for (const [key, evidence] of value.evidence) current.evidence.set(key, evidence)
       for (const [target, kinds] of value.targets) {
         const existing = current.targets.get(target) ?? new Set<"read" | "write">()
         for (const kind of kinds) existing.add(kind)
@@ -1807,18 +1976,29 @@ export class ConceptualArchitectureBuilder {
 
   private observeData(
     values: Map<string, DataObservation>,
-    access: { kind: "read" | "write"; channel: string; target?: string; source?: string },
+    access: {
+      kind: "read" | "write"
+      channel: string
+      target?: string
+      source?: string
+      line?: number
+    },
     elementIds: string[],
     componentId: string,
+    filePath: string | null,
+    line: number | null,
+    reference: string | undefined,
   ): void {
     const identity = this.storeIdentity(access)
     const key = `${access.channel}\u0000${identity}`
     const target = this.accessTarget(access)
+    const evidence = this.dataEvidence(componentId, access.kind, filePath, line, reference)
     const existing = values.get(key)
     if (existing !== undefined) {
       existing.kinds.add(access.kind)
       for (const id of elementIds) existing.elementIds.add(id)
       if (componentId !== "") existing.componentKeys.add(componentId)
+      if (evidence !== null) existing.evidence.set(evidence.key, evidence.value)
       const kinds = existing.targets.get(target) ?? new Set<"read" | "write">()
       kinds.add(access.kind)
       existing.targets.set(target, kinds)
@@ -1832,6 +2012,7 @@ export class ConceptualArchitectureBuilder {
       targets: new Map([[target, new Set([access.kind])]]),
       elementIds: new Set(elementIds),
       componentKeys: new Set(componentId === "" ? [] : [componentId]),
+      evidence: new Map(evidence === null ? [] : [[evidence.key, evidence.value]]),
     })
   }
 
@@ -1847,11 +2028,16 @@ export class ConceptualArchitectureBuilder {
       kind: ExternalKind,
       elementId: string,
       componentId: string,
+      filePath: string | null,
+      line: number | null,
+      reference: string,
     ): void => {
+      const evidence = this.externalEvidence(componentId, filePath, line, reference)
       const existing = values.get(name)
       if (existing !== undefined) {
         existing.elementIds.add(elementId)
         existing.componentKeys.add(componentId)
+        if (evidence !== null) existing.evidence.set(evidence.key, evidence.value)
         return
       }
       values.set(name, {
@@ -1859,6 +2045,7 @@ export class ConceptualArchitectureBuilder {
         kind,
         elementIds: new Set([elementId]),
         componentKeys: new Set([componentId]),
+        evidence: new Map(evidence === null ? [] : [[evidence.key, evidence.value]]),
       })
     }
     for (const group of groups) {
@@ -1876,7 +2063,15 @@ export class ConceptualArchitectureBuilder {
             imported.specifier.startsWith("node:") || imported.specifier.startsWith("bun:")
               ? "runtime"
               : "package"
-          add(packageName, kind, element.id, componentId)
+          add(
+            packageName,
+            kind,
+            element.id,
+            componentId,
+            element.filePath,
+            imported.line,
+            imported.specifier,
+          )
         }
         for (const access of element.dataAccess) {
           if (access.channel === "network") {
@@ -1885,16 +2080,42 @@ export class ConceptualArchitectureBuilder {
               if (access.target === undefined) dynamicNetwork = element.id
               continue
             }
-            add(host, "network", element.id, componentId)
+            add(
+              host,
+              "network",
+              element.id,
+              componentId,
+              element.filePath,
+              access.line,
+              access.source,
+            )
             continue
           }
           if (access.channel !== "external") continue
           const command = this.commandName(access.target)
-          if (command !== null) add(command, "process", element.id, componentId)
+          if (command !== null) {
+            add(
+              command,
+              "process",
+              element.id,
+              componentId,
+              element.filePath,
+              access.line,
+              access.source,
+            )
+          }
         }
       }
       if (dynamicNetwork !== null) {
-        add(this.configuredNetworkName(group), "network", dynamicNetwork, componentId)
+        add(
+          this.configuredNetworkName(group),
+          "network",
+          dynamicNetwork,
+          componentId,
+          null,
+          null,
+          "network",
+        )
       }
     }
 
@@ -2145,6 +2366,9 @@ export class ConceptualArchitectureBuilder {
     data: DataObservation[],
     externals: ExternalObservation[],
     implementationRelationships: IrRelationship[],
+    byId: Map<string, IrElement>,
+    implementation: GeneratedImplementation,
+    mappings: GeneratedMapping[],
   ): GeneratedRelationship[] {
     const values = new Map<string, GeneratedRelationship>()
     const add = (
@@ -2153,6 +2377,7 @@ export class ConceptualArchitectureBuilder {
       type: string,
       confidence: GeneratedRelationship["confidence"],
       provenance: string,
+      evidence: GeneratedRelationshipEvidence[],
     ): void => {
       if (sourceId === "" || targetId === "") return
       const id = GeneratedSpecIdentity.relationship(sourceId, type, targetId)
@@ -2165,11 +2390,16 @@ export class ConceptualArchitectureBuilder {
         resolution: "resolved",
         confidence,
         provenance,
+        evidence: this.relationshipEvidence(
+          evidence.length === 0
+            ? this.componentSourceEvidence(sourceId, implementation, mappings)
+            : evidence,
+        ),
       })
     }
     for (const item of interfaces) {
       if (item.parent_id !== null) {
-        add(item.parent_id, item.id, "exposes", item.confidence, "analysis:entry-surface")
+        add(item.parent_id, item.id, "exposes", item.confidence, "analysis:entry-surface", [])
       }
     }
     for (const item of data) {
@@ -2182,6 +2412,7 @@ export class ConceptualArchitectureBuilder {
             kind === "read" ? "reads" : "writes",
             "inferred",
             "analysis:data-access",
+            this.componentEvidence(item.evidence, componentId, kind),
           )
         }
       }
@@ -2190,7 +2421,14 @@ export class ConceptualArchitectureBuilder {
       const targetId = GeneratedSpecIdentity.externalSystem(item.name)
       const confidence: GeneratedConfidence = item.kind === "network" ? "inferred" : "observed"
       for (const componentId of [...item.componentKeys].sort()) {
-        add(componentId, targetId, "uses_external", confidence, this.externalProvenance(item.kind))
+        add(
+          componentId,
+          targetId,
+          "uses_external",
+          confidence,
+          this.externalProvenance(item.kind),
+          this.componentEvidence(item.evidence, componentId),
+        )
       }
     }
     const roleByKey = new Map(groups.map((group) => [group.key, group.role]))
@@ -2217,6 +2455,7 @@ export class ConceptualArchitectureBuilder {
         relationship.type,
         relationship.confidence,
         "analysis:behavior-coupling",
+        this.relationshipSourceEvidence(relationship, byId),
       )
     }
 

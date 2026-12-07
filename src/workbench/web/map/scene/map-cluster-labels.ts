@@ -1,3 +1,4 @@
+import { MAP_TEXT_SIZE, mapTextHeight, mapTextWidth } from "./map-typography"
 import type { PlacedCluster } from "./types"
 
 export interface PlacedClusterLabel {
@@ -27,12 +28,12 @@ export class MapClusterLabelLayout {
       (left, right) => left.y - right.y || left.x - right.x,
     )) {
       const width = MapClusterLabelLayout.width(cluster, scale)
-      const height = 24 * scale
+      const height = Math.max(32, mapTextHeight(MAP_TEXT_SIZE.clusterName) + 12) * scale
       const positions = [
-        { x: cluster.x - width / 2, y: cluster.y - cluster.radius - 30 * scale },
-        { x: cluster.x - width / 2, y: cluster.y + cluster.radius + 8 * scale },
-        { x: cluster.x + cluster.radius + 8 * scale, y: cluster.y - 12 * scale },
-        { x: cluster.x - cluster.radius - width - 8 * scale, y: cluster.y - 12 * scale },
+        { x: cluster.x - width / 2, y: cluster.y - cluster.radius - height - 8 * scale },
+        { x: cluster.x - width / 2, y: cluster.y + cluster.radius + 10 * scale },
+        { x: cluster.x + cluster.radius + 10 * scale, y: cluster.y - height / 2 },
+        { x: cluster.x - cluster.radius - width - 10 * scale, y: cluster.y - height / 2 },
       ]
       const box = positions
         .map((position) => ({ ...position, width, height }))
@@ -49,7 +50,14 @@ export class MapClusterLabelLayout {
   static width(cluster: PlacedCluster, scale = 1): number {
     const count = `${cluster.visibleCount}${cluster.visibleCount === cluster.nodeIds.length ? "" : `/${cluster.nodeIds.length}`} nodes · ${cluster.relationCount} rel`
 
-    return Math.max(132, cluster.label.length * 7 + count.length * 5.2 + 40) * scale
+    return (
+      Math.max(
+        210,
+        mapTextWidth(cluster.label, MAP_TEXT_SIZE.clusterName) +
+          mapTextWidth(count, MAP_TEXT_SIZE.clusterCount) +
+          48,
+      ) * scale
+    )
   }
 
   private static accept(
@@ -76,10 +84,10 @@ export class MapClusterLabelLayout {
 
   private static overlaps(left: Box, right: Box, scale: number): boolean {
     return !(
-      left.x + left.width + 6 * scale < right.x ||
-      right.x + right.width + 6 * scale < left.x ||
-      left.y + left.height + 4 * scale < right.y ||
-      right.y + right.height + 4 * scale < left.y
+      left.x + left.width + 8 * scale < right.x ||
+      right.x + right.width + 8 * scale < left.x ||
+      left.y + left.height + 6 * scale < right.y ||
+      right.y + right.height + 6 * scale < left.y
     )
   }
 

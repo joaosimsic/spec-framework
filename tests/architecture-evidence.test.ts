@@ -43,6 +43,11 @@ async function createRepository(): Promise<string> {
       "  return values.reduce((sum, value) => sum + value, 0)",
       "}",
       "",
+      ...Array.from(
+        { length: 30 },
+        (_, index) => `export function zledgerValue${index}(): number {\n  return ${index}\n}`,
+      ),
+      "",
       "export class Ledger {",
       "  private count = 0",
       "",
@@ -134,6 +139,15 @@ describe("behavior-derived architecture evidence", () => {
     expect(ledger?.summary).toContain("total")
   })
 
+  test("retains public surface entries beyond the old directory cap", () => {
+    const ledger = architecture.architecture.components.find((component) =>
+      component.public_surface.includes("Ledger"),
+    )
+    expect(ledger).toBeDefined()
+    expect(ledger?.public_surface.length).toBeGreaterThan(24)
+    expect(ledger?.public_surface).toContain("zledgerValue29")
+  })
+
   test("summarizes data targets and derives external systems from absolute hosts", () => {
     const filesystem = architecture.architecture.data_stores.find((store) =>
       store.data_access.some((access) => access.channel === "filesystem"),
@@ -164,6 +178,22 @@ describe("behavior-derived architecture evidence", () => {
     expect(
       architecture.architecture.external_systems.every(
         (system) => system.label_anchor !== "" && !system.label_anchor.startsWith("/"),
+      ),
+    ).toBe(true)
+  })
+
+  test("carries exact source evidence on boundary relationships", () => {
+    const boundary = architecture.architecture.relationships.filter(
+      (relationship) =>
+        relationship.type === "reads" ||
+        relationship.type === "writes" ||
+        relationship.type === "uses_external",
+    )
+    expect(boundary.length).toBeGreaterThan(0)
+    expect(boundary.every((relationship) => relationship.evidence.length > 0)).toBe(true)
+    expect(
+      boundary.every((relationship) =>
+        relationship.evidence.every((item) => item.file !== "" && item.line > 0),
       ),
     ).toBe(true)
   })
@@ -214,6 +244,7 @@ describe("behavior-derived architecture evidence", () => {
     })
 
     expect(projection.summary.components).toBe(architecture.architecture.components.length)
+    expect(projection.edges.every((edge) => Array.isArray(edge.evidence))).toBe(true)
     expect(projection.summary.mapped).toBe(architecture.architecture.coverage.mapped.length)
     expect(projection.summary.symbols).toBe(architecture.implementation.symbols.length)
     expect(projection.summary.mappedSymbols + projection.summary.unmappedSymbols).toBe(

@@ -1,7 +1,7 @@
 # Architecture graph and traceability
 
-Status: implemented. Generated-spec v2 uses behavior-derived conceptual
-architecture.
+Status: implemented. Generated-spec v3 uses behavior-derived conceptual
+architecture and relationship code evidence.
 
 The architecture graph is generated from one analysis snapshot. It separates the
 conceptual system from its implementation.

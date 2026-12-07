@@ -7,6 +7,12 @@ import { AnalyzeButton, TopBar } from "./components/TopBar"
 import { useApiResource } from "./components/useApiResource"
 import { NodeImplementation } from "./lib/node-implementation"
 import { MapCanvas, type MapCanvasHandle } from "./map/MapCanvas"
+import {
+  BoundaryCrossingInspector,
+  ExternalPointInspector,
+  InterfaceInspector,
+} from "./map/BoundaryInspector"
+import type { MapBoundaryModel } from "./map/scene/map-boundary-model"
 import { MapFilters } from "./map/MapFilters"
 import { MAP_FILTER_CATEGORIES, MapGraphFilter } from "./map/scene/map-visibility"
 import { MapStatus } from "./map/scene/map-status"
@@ -20,6 +26,7 @@ import type { WorkbenchSession, WorkbenchSourceFile } from "../types"
 
 export function MapSurface({
   data,
+  boundary,
   session,
   view,
   onViewChange,
@@ -29,6 +36,7 @@ export function MapSurface({
   onError,
 }: {
   data: WorkbenchData
+  boundary: MapBoundaryModel
   session: WorkbenchSession
   view: MapView
   onViewChange(view: MapView): void
@@ -64,6 +72,14 @@ export function MapSurface({
   }, [selectedNode])
   const selectedSource =
     selectedId === null ? null : NodeImplementation.sourceTarget(selectedId, data.implementation)
+  const selectedPoint = selectedId === null ? null : boundary.point(selectedId)
+  const selectedPort = selectedId === null ? null : boundary.port(selectedId)
+  const selectedInterface =
+    selectedPort?.interfaceNodeId === undefined || selectedPort?.interfaceNodeId === null
+      ? null
+      : boundary.interface(selectedPort.id)
+  const selectedBoundaryLabel = selectedPoint?.label ?? selectedPort?.label ?? null
+  const closeInspector = (): void => onViewChange({ kind: "map", selectedId: null })
   const sourcePath = view.kind === "source" ? view.path : null
   const loadSource = useCallback(async () => {
     if (sourcePath === null) return ok<WorkbenchSourceFile | null>(null)
@@ -77,6 +93,16 @@ export function MapSurface({
   const source = useApiResource<WorkbenchSourceFile | null>(loadSource)
   const openSource = (id: string | null, path: string, line: number | null): void =>
     onViewChange(Navigation.openSource(view, id, path, line))
+  const selectMap = (id: string): void => {
+    onViewChange(Navigation.selectNode(view, id))
+  }
+  const openMap = (id: string): void => {
+    const point = boundary.point(id)
+    const port = boundary.port(id)
+    const target = point?.primaryNodeId ?? port?.interfaceNodeId ?? null
+    if (target === null) return
+    onViewChange(Navigation.openNode(view, target))
+  }
   const copyPath = (path: string): void => {
     void navigator.clipboard.writeText(path).then(
       () => onStatus("Path copied."),
@@ -86,11 +112,12 @@ export function MapSurface({
   const title = view.kind === "source" ? (view.path.split("/").pop() ?? view.path) : "Map"
   const hierarchyOnly = MAP_FILTER_CATEGORIES.every((category) => !visibleCategories.has(category))
   const mapSubtitle =
+    (selectedBoundaryLabel === null ? null : `${selectedBoundaryLabel} selected`) ??
     MapStatus.selection(selectedNode, edges) ??
     (hierarchyOnly
       ? "Hierarchy only · select to reveal"
       : zoom === 1
-        ? MapStatus.summary(nodes)
+        ? MapStatus.summary(nodes, boundary.points.length)
         : MapStatus.zoom(zoom))
   const subtitle =
     view.kind === "source" ? `${view.path} · ${source.data?.line_count ?? "…"} lines` : mapSubtitle
@@ -164,8 +191,10 @@ export function MapSurface({
               selectedId={selectedId}
               warningIds={warningIds}
               categories={visibleCategories}
+              boundary={boundary}
               variant="node"
-              onOpen={(id) => onViewChange(Navigation.openNode(view, id))}
+              onSelect={selectMap}
+              onOpen={openMap}
               onZoomChange={setZoom}
             />
           </div>
@@ -188,12 +217,51 @@ export function MapSurface({
         </main>
       ) : (
         <main id="main" className="surface-main map-main">
+          {selectedPoint === null ? null : (
+            <ExternalPointInspector
+              model={boundary}
+              pointId={selectedPoint.id}
+              projectId={data.project.id}
+              onClose={closeInspector}
+              onOpenSource={(file, line) =>
+                onViewChange(Navigation.openSource(view, selectedPoint.primaryNodeId, file, line))
+              }
+              onOpenDossier={() => {
+                if (selectedPoint.primaryNodeId !== null) {
+                  onViewChange(Navigation.openNode(view, selectedPoint.primaryNodeId))
+                }
+              }}
+            />
+          )}
+          {selectedPort === null ? null : selectedPort.pointId === null ? (
+            <InterfaceInspector
+              model={boundary}
+              portId={selectedPort.id}
+              onClose={closeInspector}
+              onOpenDossier={() => {
+                if (selectedInterface !== null) {
+                  onViewChange(Navigation.openNode(view, selectedInterface.nodeId))
+                }
+              }}
+            />
+          ) : (
+            <BoundaryCrossingInspector
+              model={boundary}
+              portId={selectedPort.id}
+              projectId={data.project.id}
+              onClose={closeInspector}
+              onOpenSource={(file, line) =>
+                onViewChange(Navigation.openSource(view, selectedPort.interfaceNodeId, file, line))
+              }
+            />
+          )}
           {nodes.length === 0 ? (
             <EmptyState
               title="No architecture yet"
               action={{ label: "Analyze", onClick: onAnalyze }}
             >
-              Run Analyze to derive capabilities, relations, and boundaries from this repository.
+              Run Analyze to derive internal capabilities, boundary interfaces, and external points
+              from this repository.
             </EmptyState>
           ) : (
             <MapCanvas
@@ -203,8 +271,10 @@ export function MapSurface({
               selectedId={selectedId}
               warningIds={warningIds}
               categories={visibleCategories}
+              boundary={boundary}
               variant="map"
-              onOpen={(id) => onViewChange(Navigation.openNode(view, id))}
+              onSelect={selectMap}
+              onOpen={openMap}
               onZoomChange={setZoom}
             />
           )}
@@ -215,10 +285,9 @@ export function MapSurface({
 }
 
 function categoryFor(kind: string): MapFilterCategory | null {
-  if (kind === "component") return "capabilities"
+  if (kind === "component") return "internal"
   if (kind === "interface") return "interfaces"
-  if (kind === "data_store") return "data"
-  if (kind === "external_system") return "external"
+  if (kind === "data_store" || kind === "external_system") return "external"
 
   return null
 }

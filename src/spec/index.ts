@@ -12,6 +12,7 @@ export type {
   GeneratedLabelRole,
   GeneratedMapping,
   GeneratedRelationship,
+  GeneratedRelationshipEvidence,
   GeneratedSpec,
   GeneratedSpecProject,
   GeneratedSpecSnapshot,

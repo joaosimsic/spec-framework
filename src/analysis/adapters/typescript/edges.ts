@@ -82,6 +82,7 @@ export class TypeScriptEdgeExtractor {
         specifier: specifier.text,
         target: targetPath === undefined ? specifier.text : IrIdentity.file(targetPath),
         external: targetPath === undefined,
+        line: this.line(sourceFile, statement),
       })
       if (targetPath === undefined) continue
       this.addRelationship(

@@ -11,6 +11,7 @@ import { PipelineModel } from "./lib/pipeline-model"
 import { ReviewQueueModel } from "./lib/review-queue"
 import type { ReviewSelection } from "./lib/review-types"
 import { MapSurface } from "./MapSurface"
+import { MapBoundaryModel } from "./map/scene/map-boundary-model"
 import { PipelineSurface } from "./pipeline/PipelineSurface"
 import { ReviewSurface } from "./ReviewSurface"
 import { WorkbenchNavigation } from "./state/navigation"
@@ -53,6 +54,18 @@ export function App() {
     [workspace.data],
   )
   const resolvedPipelineId = PipelineModel.resolve(pipelineItems, pipelineSelection)?.id ?? null
+  const boundary = useMemo(
+    () =>
+      workspace.data === null
+        ? null
+        : MapBoundaryModel.build({
+            nodes: workspace.data.graph.nodes,
+            edges: workspace.data.graph.edges,
+            flows: workspace.data.flows,
+            entryPoints: workspace.data.entryPoints,
+          }),
+    [workspace.data],
+  )
 
   useEffect(() => {
     void loadSession()
@@ -158,6 +171,10 @@ export function App() {
             projectName={workspace.data.project.name}
             nodes={workspace.data.graph.nodes}
             files={workspace.data.implementation.files}
+            boundary={
+              boundary ??
+              MapBoundaryModel.build({ nodes: [], edges: [], flows: [], entryPoints: [] })
+            }
             selectedId={mapView.selectedId}
             onSelect={(id) => setMapView((current) => WorkbenchNavigation.selectNode(current, id))}
             onOpenNode={openNode}
@@ -206,6 +223,10 @@ export function App() {
             ) : surface === "map" ? (
               <MapSurface
                 data={workspace.data}
+                boundary={
+                  boundary ??
+                  MapBoundaryModel.build({ nodes: [], edges: [], flows: [], entryPoints: [] })
+                }
                 session={session}
                 view={mapView}
                 onViewChange={setMapView}

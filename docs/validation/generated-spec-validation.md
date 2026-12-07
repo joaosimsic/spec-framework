@@ -2,8 +2,9 @@
 
 Date: 2026-11-13
 
-Scope: generated-spec v2, behavior-derived conceptual architecture. Decision
-record [0017](../design-decisions/0017-behavior-derived-architecture.md).
+Scope: generated-spec v2 historical validation, behavior-derived conceptual
+architecture. Decision record [0017](../design-decisions/0017-behavior-derived-architecture.md).
+Current generated output is v3 with relationship code evidence.
 
 Analyzer version: `typescript:1`
 

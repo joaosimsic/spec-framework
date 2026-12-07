@@ -4,9 +4,11 @@ import { HumanLabel } from "../lib/human-label"
 import { ClusterLabel } from "./MapClusterLabel"
 import { ClusterShell } from "./MapClusterShape"
 import { SceneEdge } from "./MapEdgeShape"
+import { BoundaryLayer } from "./MapBoundaryShape"
 import { MapLabelEngine } from "./MapLabelEngine"
 import { SceneNode } from "./MapNodeShapeView"
 import { MapClusterLabelLayout } from "./scene/map-cluster-labels"
+import { MAP_TEXT_SIZE } from "./scene/map-typography"
 import { MapSceneViewport } from "./scene/map-viewport"
 import type { MapScene, MapSceneNode } from "./scene/types"
 
@@ -15,15 +17,17 @@ export function MapSceneCanvas({
   warningIds,
   graph,
   labelSize,
+  onSelect,
   onOpen,
 }: {
   scene: MapScene
   warningIds: Set<string>
   graph: GraphViewportControl
   labelSize: number
+  onSelect(id: string): void
   onOpen(id: string): void
 }) {
-  const labelBounds = useMemo(() => MapSceneViewport.contentBounds(scene), [scene])
+  const labelBounds = useMemo(() => MapSceneViewport.bounds(scene), [scene])
   const labels = useMemo(() => {
     const candidates = scene.sceneNodes
       .filter((node) => !node.dimmed)
@@ -38,8 +42,8 @@ export function MapSceneCanvas({
         rank: node.labelRank,
       }))
 
-    return MapLabelEngine.place(candidates, candidates, labelBounds, scene.contentScale)
-  }, [scene, labelBounds])
+    return MapLabelEngine.place(candidates, candidates, labelBounds, scene.contentScale, labelSize)
+  }, [scene, labelBounds, labelSize])
   const clusterLabels = useMemo(
     () => MapClusterLabelLayout.place(scene.clusters, labelBounds, scene.contentScale),
     [scene, labelBounds],
@@ -72,6 +76,12 @@ export function MapSceneCanvas({
         </marker>
       </defs>
       <g transform={graph.transform}>
+        <BoundaryLayer
+          boundary={scene.boundary}
+          scale={scene.contentScale}
+          onSelect={onSelect}
+          onOpen={onOpen}
+        />
         {scene.clusters.map((cluster) => (
           <ClusterShell
             key={cluster.id}
@@ -85,8 +95,8 @@ export function MapSceneCanvas({
             <circle className="map-system-core" r={4 * scene.contentScale} />
             <text
               className="map-system-label"
-              y={48 * scene.contentScale}
-              style={{ fontSize: `${10 * scene.contentScale}px` }}
+              y={50 * scene.contentScale}
+              style={{ fontSize: `${MAP_TEXT_SIZE.system * scene.contentScale}px` }}
             >
               {scene.system.label}
             </text>
@@ -103,16 +113,16 @@ export function MapSceneCanvas({
         {scene.ports.map((port) => (
           <g key={port.id} className="map-port" transform={`translate(${port.x} ${port.y})`}>
             <rect
-              x={-46 * scene.contentScale}
-              y={-10 * scene.contentScale}
-              width={92 * scene.contentScale}
-              height={20 * scene.contentScale}
-              rx={10 * scene.contentScale}
+              x={-55 * scene.contentScale}
+              y={-12 * scene.contentScale}
+              width={110 * scene.contentScale}
+              height={24 * scene.contentScale}
+              rx={12 * scene.contentScale}
             />
             <text
               textAnchor="middle"
-              y={3 * scene.contentScale}
-              style={{ fontSize: `${8 * scene.contentScale}px` }}
+              y={4 * scene.contentScale}
+              style={{ fontSize: `${MAP_TEXT_SIZE.port * scene.contentScale}px` }}
             >
               {port.label}
             </text>
@@ -126,7 +136,7 @@ export function MapSceneCanvas({
             key={`label-${label.id}`}
             className={label.selected ? "map-node-label map-node-label-selected" : "map-node-label"}
             x={label.x}
-            y={label.y + 9 * scene.contentScale}
+            y={label.y + labelSize * 0.92 * scene.contentScale}
             style={{ fontSize: `${labelSize * scene.contentScale}px` }}
           >
             {label.text}

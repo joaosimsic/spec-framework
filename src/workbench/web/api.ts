@@ -60,6 +60,17 @@ export async function getProjectSource(
   )
 }
 
+export async function getProjectSourceRange(
+  projectId: string,
+  path: string,
+  start: number,
+  end: number,
+): Promise<ApiResult<WorkbenchSourceFile>> {
+  return requestV1<WorkbenchSourceFile>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/source?path=${encodeURIComponent(path)}&start=${start}&end=${end}`,
+  )
+}
+
 export async function getProjectImplementation(
   projectId: string,
 ): Promise<ApiResult<WorkbenchSystemImplementation>> {

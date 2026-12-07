@@ -32,6 +32,7 @@ export interface WorkbenchSourceFile {
   line_count: number
   text: string
   snapshot_id: string
+  start_line: number
 }
 
 export interface WorkbenchAnalysisJob {
@@ -106,6 +107,7 @@ export interface WorkbenchSystemEdge {
   resolution: string
   confidence: string
   provenance: string
+  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
 }
 
 export interface WorkbenchSystemArchitecture {

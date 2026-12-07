@@ -1,3 +1,5 @@
+import { MAP_TEXT_SIZE, mapTextHeight, mapTextWidth } from "./scene/map-typography"
+
 export interface MapLabelCandidate {
   id: string
   text: string
@@ -38,6 +40,7 @@ export class MapLabelEngine {
     nodes: MapLabelCandidate[],
     bounds: MapLabelBounds,
     scale = 1,
+    labelSize: number = MAP_TEXT_SIZE.node,
   ): MapLabel[] {
     const placed: MapLabel[] = []
     const ordered = [...candidates].sort((left, right) => {
@@ -47,42 +50,42 @@ export class MapLabelEngine {
       return left.id.localeCompare(right.id)
     })
     for (const candidate of ordered) {
-      const size = MapLabelEngine.measure(candidate.text, scale)
+      const size = MapLabelEngine.measure(candidate.text, scale, labelSize)
       const positions: Box[] = [
         {
-          x: candidate.x + candidate.radius + 7 * scale,
+          x: candidate.x + candidate.radius + 9 * scale,
           y: candidate.y - size.height / 2,
           width: size.width,
           height: size.height,
         },
         {
-          x: candidate.x - candidate.radius - 7 * scale - size.width,
+          x: candidate.x - candidate.radius - 9 * scale - size.width,
           y: candidate.y - size.height / 2,
           width: size.width,
           height: size.height,
         },
         {
           x: candidate.x - size.width / 2,
-          y: candidate.y + candidate.radius + 7 * scale,
+          y: candidate.y + candidate.radius + 9 * scale,
           width: size.width,
           height: size.height,
         },
         {
           x: candidate.x - size.width / 2,
-          y: candidate.y - candidate.radius - 7 * scale - size.height,
+          y: candidate.y - candidate.radius - 9 * scale - size.height,
           width: size.width,
           height: size.height,
         },
       ]
       const box = positions.find((position) => {
         if (!MapLabelEngine.inside(position, bounds, scale)) return false
-        if (placed.some((label) => MapLabelEngine.overlaps(position, label, 3 * scale))) {
+        if (placed.some((label) => MapLabelEngine.overlaps(position, label, 6 * scale))) {
           return false
         }
         return !nodes.some(
           (node) =>
             node.id !== candidate.id &&
-            MapLabelEngine.overlaps(position, MapLabelEngine.nodeBox(node), 2 * scale),
+            MapLabelEngine.overlaps(position, MapLabelEngine.nodeBox(node), 4 * scale),
         )
       })
       const chosen = box ?? (candidate.selected ? positions[0] : undefined)
@@ -93,10 +96,14 @@ export class MapLabelEngine {
     return placed
   }
 
-  private static measure(text: string, scale: number): { width: number; height: number } {
+  private static measure(
+    text: string,
+    scale: number,
+    labelSize: number,
+  ): { width: number; height: number } {
     return {
-      width: Math.min(260, Math.max(20, text.length * 6.4)) * scale,
-      height: 13 * scale,
+      width: Math.max(24, mapTextWidth(text, labelSize, labelSize * 24)) * scale,
+      height: mapTextHeight(labelSize) * scale,
     }
   }
 

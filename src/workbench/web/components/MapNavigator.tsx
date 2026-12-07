@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { WorkbenchSystemNode } from "../../types"
 import { HumanLabel } from "../lib/human-label"
 import { MapTreeModel } from "../lib/map-tree"
+import type { MapBoundaryModel } from "../map/scene/map-boundary-model"
 
 const VISIBLE_FILE_LIMIT = 8
 
@@ -9,6 +10,7 @@ export function MapNavigator({
   projectName,
   nodes,
   files,
+  boundary,
   selectedId,
   onSelect,
   onOpenNode,
@@ -17,6 +19,7 @@ export function MapNavigator({
   projectName: string
   nodes: WorkbenchSystemNode[]
   files: WorkbenchSystemNode[]
+  boundary: MapBoundaryModel
   selectedId: string | null
   onSelect(id: string): void
   onOpenNode(id: string): void
@@ -61,6 +64,12 @@ export function MapNavigator({
     [architectureNodes, expanded, query],
   )
   const repositoryRows = useMemo(() => MapTreeModel.repositoryRows(files, query), [files, query])
+  const interfaces = boundary.interfaces.filter(
+    (item) => query === "" || item.label.toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  const externalPoints = boundary.points.filter(
+    (item) => query === "" || item.label.toLowerCase().includes(query.trim().toLowerCase()),
+  )
 
   return (
     <aside className="navigator" aria-label="Repository navigator">
@@ -128,6 +137,66 @@ export function MapNavigator({
                 </li>
               )
             })}
+          </ul>
+        </section>
+        <section className="nav-group" aria-labelledby="boundary-heading">
+          <h3 id="boundary-heading" className="nav-group-title">
+            Boundary
+          </h3>
+          <p className="boundary-group-label">
+            Interfaces <span>{interfaces.length}</span>
+          </p>
+          <ul className="tree-list" role="tree" aria-label="Boundary interfaces">
+            {interfaces.map((item) => (
+              <li key={item.id} role="treeitem" aria-selected={selectedId === item.portId}>
+                <div
+                  className={
+                    selectedId === item.portId
+                      ? "tree-row tree-row-selected boundary-row"
+                      : "tree-row boundary-row"
+                  }
+                >
+                  <button
+                    type="button"
+                    className="tree-row-main"
+                    onClick={() => onSelect(item.portId)}
+                    onDoubleClick={() => onOpenNode(item.nodeId)}
+                  >
+                    <span className="kind-dot kind-dot-interface" aria-hidden="true" />
+                    <span className="tree-row-label">{item.label}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="boundary-group-label">
+            External points <span>{externalPoints.length}</span>
+          </p>
+          <ul className="tree-list" role="tree" aria-label="External points">
+            {externalPoints.map((item) => (
+              <li key={item.id} role="treeitem" aria-selected={selectedId === item.id}>
+                <div
+                  className={
+                    selectedId === item.id
+                      ? "tree-row tree-row-selected boundary-row"
+                      : "tree-row boundary-row"
+                  }
+                >
+                  <button
+                    type="button"
+                    className="tree-row-main"
+                    onClick={() => onSelect(item.id)}
+                    onDoubleClick={() => {
+                      if (item.primaryNodeId !== null) onOpenNode(item.primaryNodeId)
+                    }}
+                  >
+                    <span className={`boundary-dot boundary-dot-${item.kind}`} aria-hidden="true" />
+                    <span className="tree-row-label">{item.label}</span>
+                    <span className="boundary-count">{item.relationCount}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
           </ul>
         </section>
         <section className="nav-group" aria-labelledby="repository-heading">

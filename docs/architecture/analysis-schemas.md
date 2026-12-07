@@ -2,8 +2,9 @@
 
 All generated artifacts carry a `version`. Incompatible versions fail closed.
 
-Status: version 2 is the target for behavior-derived architecture. Version 1
-remains the implemented generated-spec contract until the migration lands.
+Status: version 3 is implemented for behavior-derived architecture with
+relationship code evidence. Version 2 remains readable for historical
+snapshots; the workbench requires version 3.
 
 ## Input configuration
 

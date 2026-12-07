@@ -2,9 +2,8 @@ import type { WorkbenchSystemNode } from "../../../types"
 import type { MapFilterCategory, MapLabelMode } from "./types"
 
 export const MAP_FILTER_CATEGORIES = [
-  "capabilities",
+  "internal",
   "interfaces",
-  "data",
   "external",
 ] as const satisfies readonly MapFilterCategory[]
 
@@ -14,10 +13,11 @@ export class MapGraphFilter {
   }
 
   static visible(node: WorkbenchSystemNode, categories: Set<MapFilterCategory>): boolean {
-    if (node.kind === "component") return categories.has("capabilities")
+    if (node.kind === "component") return categories.has("internal")
     if (node.kind === "interface") return categories.has("interfaces")
-    if (node.kind === "data_store") return categories.has("data")
-    if (node.kind === "external_system") return categories.has("external")
+    if (node.kind === "data_store" || node.kind === "external_system") {
+      return categories.has("external")
+    }
 
     return true
   }

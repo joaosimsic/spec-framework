@@ -1,6 +1,6 @@
 import type { WorkbenchSystemEdge, WorkbenchSystemNode } from "../../../types"
 
-export type MapFilterCategory = "capabilities" | "interfaces" | "data" | "external"
+export type MapFilterCategory = "internal" | "interfaces" | "external"
 export type MapLabelMode = "clusters" | "nodes" | "relations"
 export type MapSceneMode = "overview" | "cluster" | "focus"
 
@@ -60,6 +60,56 @@ export interface MapScenePort {
   direction: "in" | "out"
 }
 
+export type MapBoundarySelectionKind = "point" | "port"
+
+export interface MapSceneBoundaryPoint {
+  id: string
+  label: string
+  kind: string
+  x: number
+  y: number
+  radius: number
+  relationCount: number
+  selected: boolean
+  unresolved: boolean
+}
+
+export interface MapSceneBoundaryPort {
+  id: string
+  label: string
+  x: number
+  y: number
+  pointId: string | null
+  interfaceNodeId: string | null
+  inCount: number
+  outCount: number
+  selected: boolean
+  unresolved: boolean
+}
+
+export interface MapSceneBoundaryCrossing {
+  id: string
+  portId: string
+  pointId: string
+  clusterId: string
+  sourceX: number
+  sourceY: number
+  portX: number
+  portY: number
+  targetX: number
+  targetY: number
+  inCount: number
+  outCount: number
+  selected: boolean
+}
+
+export interface MapSceneBoundary {
+  ringRadius: number
+  points: MapSceneBoundaryPoint[]
+  ports: MapSceneBoundaryPort[]
+  crossings: MapSceneBoundaryCrossing[]
+}
+
 export interface MapSceneFrame {
   x: number
   y: number
@@ -77,9 +127,12 @@ export interface MapScene {
   sceneNodes: MapSceneNode[]
   sceneEdges: MapSceneEdge[]
   ports: MapScenePort[]
+  boundary: MapSceneBoundary
   system: { x: number; y: number; label: string } | null
   selectedNodeId: string | null
   selectedClusterId: string | null
+  selectedBoundaryId: string | null
+  selectedBoundaryKind: MapBoundarySelectionKind | null
   hiddenClusterCount: number
   bounds: { width: number; height: number }
   frame: MapSceneFrame

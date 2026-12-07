@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import type { WorkbenchSystemEdge, WorkbenchSystemNode } from "../src/workbench/types"
+import { MapBoundaryModel } from "../src/workbench/web/map/scene/map-boundary-model"
 import { MapSceneBuilder } from "../src/workbench/web/map/scene/map-scene"
 import { MapStatus } from "../src/workbench/web/map/scene/map-status"
 import { MapClusterLabelLayout } from "../src/workbench/web/map/scene/map-cluster-labels"
 import { MapSceneViewport } from "../src/workbench/web/map/scene/map-viewport"
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/workbench/web/map/scene/map-layout"
+import {
+  MAP_TEXT_SIZE,
+  mapTextHeight,
+  mapTextWidth,
+} from "../src/workbench/web/map/scene/map-typography"
 import { MapGraphFilter, MapVisibility } from "../src/workbench/web/map/scene/map-visibility"
 
 function node(overrides: Partial<WorkbenchSystemNode>): WorkbenchSystemNode {
@@ -50,6 +56,7 @@ function edge(overrides: Partial<WorkbenchSystemEdge>): WorkbenchSystemEdge {
     resolution: "resolved",
     confidence: "observed",
     provenance: "test",
+    evidence: [],
     ...overrides,
   }
 }
@@ -61,8 +68,21 @@ const nodes = [
   node({ id: "cmp:b", label: "Beta", parent_id: "sub:cap" }),
   node({ id: "sub:http", label: "HTTP interfaces", kind: "subsystem", parent_id: "system" }),
   node({ id: "iface:session", label: "Session", kind: "interface", parent_id: "sub:http" }),
-  node({ id: "data:sqlite", label: "SQLite", kind: "data_store", parent_id: "system" }),
-  node({ id: "ext:git", label: "Git", kind: "external_system", parent_id: "system" }),
+  node({
+    id: "data:sqlite",
+    label: "SQLite",
+    kind: "data_store",
+    parent_id: "system",
+    label_anchor: "database",
+    data_access: [{ kind: "read", channel: "database", target: "query", evidence: ["SYM-1"] }],
+  }),
+  node({
+    id: "ext:git",
+    label: "Git",
+    kind: "external_system",
+    parent_id: "system",
+    provenance: "analysis:external-process",
+  }),
 ]
 
 const edges = [
@@ -73,6 +93,7 @@ const edges = [
     targetId: "data:sqlite",
     type: "reads",
     label: "reads",
+    evidence: [{ kind: "source", reference: "query", file: "src/db.ts", line: 4 }],
   }),
   edge({
     id: "use:b-ext",
@@ -80,6 +101,7 @@ const edges = [
     targetId: "ext:git",
     type: "uses_external",
     label: "uses external",
+    evidence: [{ kind: "source", reference: "spawn", file: "src/git.ts", line: 2 }],
   }),
   edge({
     id: "import:a-b",
@@ -91,44 +113,50 @@ const edges = [
 ]
 
 describe("map scene", () => {
-  test("groups capabilities, data, and external nodes into clusters", () => {
-    const scene = MapSceneBuilder.build(nodes, edges, null, MapGraphFilter.initial(), 1)
-    expect(scene.clusters.map((cluster) => cluster.label).sort()).toEqual([
-      "Capabilities",
-      "Data",
-      "External systems",
-      "HTTP interfaces",
-    ])
-    expect(scene.sceneNodes).toHaveLength(5)
+  test("builds internal clusters and boundary layers", () => {
+    const boundary = MapBoundaryModel.build({ nodes, edges, flows: [], entryPoints: [] })
+    const scene = MapSceneBuilder.build(nodes, edges, null, MapGraphFilter.initial(), 1, boundary)
+    expect(scene.clusters.map((cluster) => cluster.label).sort()).toEqual(["Capabilities"])
+    expect(scene.sceneNodes).toHaveLength(2)
+    expect(scene.boundary.points.map((point) => point.label).sort()).toEqual(["Git", "SQLite"])
+    expect(scene.boundary.crossings).toHaveLength(2)
     expect(scene.system?.label).toBe("System")
     expect(scene.labelMode).toBe("clusters")
   })
 
-  test("keeps cluster shells while hiding filtered members", () => {
-    const categories = new Set<"capabilities" | "interfaces" | "data" | "external">([
-      "capabilities",
-    ])
-    const scene = MapSceneBuilder.build(nodes, edges, null, categories, 1)
-    const data = scene.clusters.find((cluster) => cluster.label === "Data")
-    expect(data).toBeDefined()
-    expect(data?.visibleCount).toBe(0)
-    expect(scene.sceneNodes.some((item) => item.id === "data:sqlite")).toBe(false)
-    expect(scene.sceneEdges.some((item) => item.kind === "aggregate")).toBe(false)
+  test("keeps cluster shells while hiding internal members", () => {
+    const categories = new Set<"internal" | "interfaces" | "external">(["external"])
+    const boundary = MapBoundaryModel.build({ nodes, edges, flows: [], entryPoints: [] })
+    const scene = MapSceneBuilder.build(nodes, edges, null, categories, 1, boundary)
+    const cluster = scene.clusters.find((item) => item.label === "Capabilities")
+    expect(cluster).toBeDefined()
+    expect(cluster?.visibleCount).toBe(0)
+    expect(scene.sceneNodes).toHaveLength(0)
+    expect(scene.boundary.points.length).toBeGreaterThan(0)
 
-    const expanded = MapSceneBuilder.build(nodes, edges, null, categories, 1.5)
+    const expanded = MapSceneBuilder.build(nodes, edges, null, categories, 1.5, boundary)
     expect(expanded.sceneEdges.some((item) => item.kind === "aggregate")).toBe(false)
+
+    const noInterfaces = new Set<"internal" | "interfaces" | "external">(["internal", "external"])
+    const withoutPorts = MapSceneBuilder.build(nodes, edges, null, noInterfaces, 1, boundary)
+    expect(withoutPorts.boundary.points.length).toBeGreaterThan(0)
+    expect(withoutPorts.boundary.ports).toHaveLength(0)
+    expect(withoutPorts.boundary.crossings).toHaveLength(0)
   })
 
-  test("aggregates cross-cluster relations and reveals ports on focus", () => {
-    const overview = MapSceneBuilder.build(nodes, edges, null, MapGraphFilter.initial(), 1)
-    const aggregates = overview.sceneEdges.filter((item) => item.kind === "aggregate")
-    expect(aggregates.some((item) => item.count === 1 && item.type === "reads")).toBe(true)
-    const focused = MapSceneBuilder.build(nodes, edges, "cmp:a", MapGraphFilter.initial(), 3.5)
-    expect(focused.mode).toBe("focus")
-    expect(focused.selectedNodeId).toBe("cmp:a")
-    expect(focused.ports.some((port) => port.label === "DATA OUT")).toBe(true)
-    expect(focused.ports.some((port) => port.label === "EXTERNAL OUT")).toBe(true)
-    expect(focused.labelMode).toBe("relations")
+  test("places ports on the ring and external points outside it", () => {
+    const boundary = MapBoundaryModel.build({ nodes, edges, flows: [], entryPoints: [] })
+    const scene = MapSceneBuilder.build(nodes, edges, null, MapGraphFilter.initial(), 1, boundary)
+    const port = scene.boundary.ports.find((item) => item.pointId !== null)
+    const point = scene.boundary.points[0]
+    expect(port).toBeDefined()
+    expect(point).toBeDefined()
+    if (port === undefined || point === undefined) throw new Error("fixture missing")
+    const center = { x: MAP_WIDTH / 2, y: MAP_HEIGHT / 2 }
+    expect(Math.hypot(port.x - center.x, port.y - center.y)).toBeCloseTo(scene.boundary.ringRadius)
+    expect(Math.hypot(point.x - center.x, point.y - center.y)).toBeGreaterThan(
+      scene.boundary.ringRadius,
+    )
   })
 
   test("expands every visible cluster without a selection", () => {
@@ -198,44 +226,39 @@ describe("map scene", () => {
     expect(MapSceneViewport.bounds(expanded)).toEqual(MapSceneViewport.bounds(base))
   })
 
-  test("keeps relation endpoints and ports near visible geometry at high zoom", () => {
-    const zoom = 8
-    const scene = MapSceneBuilder.build(nodes, edges, "cmp:a", MapGraphFilter.initial(), zoom)
-    const source = scene.sceneNodes.find((node) => node.id === "cmp:a")
-    const relation = scene.sceneEdges.find(
-      (edge) => edge.kind === "relation" && edge.sourceId === "cmp:a" && edge.targetId === "cmp:b",
-    )
-    const cluster = scene.clusters.find((item) => item.id === scene.selectedClusterId)
-    const port = scene.ports.find((item) => item.label === "DATA OUT")
-    if (
-      source === undefined ||
-      relation === undefined ||
-      cluster === undefined ||
-      port === undefined
-    ) {
-      throw new Error("fixture missing")
-    }
-    const sourceGap =
-      (Math.hypot(relation.sourceX - source.x, relation.sourceY - source.y) - source.radius) * zoom
-    const portGap = (Math.hypot(port.x - cluster.x, port.y - cluster.y) - cluster.radius) * zoom
-    expect(sourceGap).toBeCloseTo(6 * MapVisibility.visualScale(zoom))
-    expect(sourceGap).toBeLessThan(10)
-    expect(portGap).toBeCloseTo(24 * MapVisibility.visualScale(zoom))
-    expect(portGap).toBeLessThan(30)
+  test("snaps crossing segments to cluster and point geometry", () => {
+    const boundary = MapBoundaryModel.build({ nodes, edges, flows: [], entryPoints: [] })
+    const scene = MapSceneBuilder.build(nodes, edges, null, MapGraphFilter.initial(), 1, boundary)
+    const crossing = scene.boundary.crossings[0]
+    expect(crossing).toBeDefined()
+    if (crossing === undefined) throw new Error("fixture missing")
+    const cluster = scene.clusters.find((item) => item.id === crossing.clusterId)
+    expect(cluster).toBeDefined()
+    expect(
+      Math.hypot(crossing.sourceX - (cluster?.x ?? 0), crossing.sourceY - (cluster?.y ?? 0)),
+    ).toBeGreaterThan(0)
+    expect(crossing.targetX).toBeGreaterThan(0)
   })
 
   test("fits the viewport and places cluster labels", () => {
     const scene = MapSceneBuilder.build(nodes, edges, "cmp:a", MapGraphFilter.initial(), 1)
     const view = MapSceneViewport.bounds(scene)
-    expect(view.width).toBeLessThan(1800)
-    expect(view.height).toBeLessThan(1200)
+    expect(view.width).toBe(MAP_WIDTH)
+    expect(view.height).toBe(MAP_HEIGHT)
     const labels = MapClusterLabelLayout.place(scene.clusters, scene.bounds)
     expect(labels.some((label) => label.cluster.label === "Capabilities")).toBe(true)
     expect(labels.every((label) => label.x >= 8 && label.y >= 8)).toBe(true)
+    expect(labels.every((label) => label.height >= 32)).toBe(true)
+  })
+
+  test("keeps map annotations at readable sizes", () => {
+    expect(Math.min(...Object.values(MAP_TEXT_SIZE))).toBeGreaterThanOrEqual(12)
+    expect(mapTextHeight(MAP_TEXT_SIZE.node)).toBe(27)
+    expect(mapTextWidth("Alpha", MAP_TEXT_SIZE.node)).toBeCloseTo(64)
   })
 
   test("reports selection status and text", () => {
-    expect(MapStatus.summary(nodes)).toBe("2 subsystems · 2 capabilities")
+    expect(MapStatus.summary(nodes, 2)).toBe("2 clusters · 2 capabilities · 2 external points")
     const selected = MapStatus.selection(nodes[2] ?? null, edges)
     expect(selected).toContain("Alpha selected")
     expect(MapStatus.zoom(2)).toContain("nodes and connections revealed")

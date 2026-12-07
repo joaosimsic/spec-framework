@@ -99,9 +99,17 @@ describe("analysis API", () => {
 
       const graph = await fetch(`${origin}/api/v1/projects/${registered.data.id}/graph?depth=4`)
       const graphBody = (await graph.json()) as {
-        data: { nodes: Array<{ id: string; kind: string }> }
+        data: {
+          nodes: Array<{ id: string; kind: string }>
+          edges: Array<{
+            type: string
+            evidence: Array<{ kind: string; reference: string; file: string; line: number }>
+          }>
+        }
       }
       expect(graphBody.data.nodes.some((node) => node.kind === "file")).toBe(false)
+      expect(graphBody.data.edges.length).toBeGreaterThan(0)
+      expect(graphBody.data.edges.every((edge) => Array.isArray(edge.evidence))).toBe(true)
       expect(
         graphBody.data.nodes.some((node) =>
           [
@@ -155,6 +163,16 @@ describe("analysis API", () => {
         expect(sourceBody.data.path).toBe(sourcePath)
         expect(sourceBody.data.text).toContain("export function value")
         expect(sourceBody.data.line_count).toBeGreaterThan(0)
+        const range = await fetch(
+          `${origin}/api/v1/projects/${registered.data.id}/source?path=${encodeURIComponent(sourcePath)}&start=1&end=2`,
+        )
+        expect(range.status).toBe(200)
+        const rangeBody = (await range.json()) as {
+          data: { text: string; start_line: number; line_count: number }
+        }
+        expect(rangeBody.data.start_line).toBe(1)
+        expect(rangeBody.data.text.split("\n").length).toBeLessThanOrEqual(2)
+        expect(rangeBody.data.line_count).toBe(sourceBody.data.line_count)
       }
 
       const unlistedSource = await fetch(

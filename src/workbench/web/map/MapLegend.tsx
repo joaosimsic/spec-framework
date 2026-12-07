@@ -22,27 +22,22 @@ export function MapLegend() {
 function LegendPanel() {
   return (
     <div className="map-legend-panel" id="map-legend-panel">
-      <LegendGroup title="Nodes">
-        <LegendNode kind="system" label="System" />
-        <LegendNode kind="subsystem" label="Subsystem" />
-        <LegendNode kind="component" label="Component" />
-        <LegendNode kind="data_store" label="Data store" />
-        <LegendNode kind="external_system" label="External" />
-        <LegendNode kind="interface" label="Interface" />
+      <LegendGroup title="Layers">
+        <LegendNode kind="component" label="Internal machinery" />
+        <LegendNode kind="interface" label="Boundary interface" />
+        <LegendNode kind="external_system" label="External point" />
       </LegendGroup>
-      <LegendGroup title="Edges">
-        <LegendEdge type="contains" label="Hierarchy" />
-        <LegendEdge type="calls" label="Calls" />
-        <LegendEdge type="reads" label="Reads" />
-        <LegendEdge type="writes" label="Writes" />
-        <LegendEdge type="uses_external" label="External" />
-        <LegendEdge type="imports" label="Imports" dashed />
-        <LegendEdge type="references" label="References" dashed />
+      <LegendGroup title="Boundary">
+        <LegendEdge type="reads" label="Input crossing" />
+        <LegendEdge type="writes" label="Output crossing" />
+        <LegendEdge type="uses_external" label="External dependency" dashed />
       </LegendGroup>
       <p className="map-legend-note">
-        Scroll expands cluster contents and reveals in-cluster edges.
+        Cluster shells stay inside the boundary ring. External points stay outside.
       </p>
-      <p className="map-legend-note">Boundary ports mark cross-cluster flow.</p>
+      <p className="map-legend-note">
+        Click a port for its crossing detail. Double-click an external point for its dossier.
+      </p>
     </div>
   )
 }

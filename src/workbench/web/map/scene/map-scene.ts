@@ -1,10 +1,23 @@
 import type { WorkbenchSystemEdge, WorkbenchSystemNode } from "../../../types"
 import { MapClusters } from "./map-clusters"
 import { MapEdges } from "./map-edges"
-import { MAP_HEIGHT, MAP_WIDTH, MapSceneLayout } from "./map-layout"
+import {
+  BOUNDARY_RADIUS,
+  EXTERNAL_RADIUS,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  MapSceneLayout,
+} from "./map-layout"
 import { MapNodeLayout } from "./map-node-layout"
 import { MapGraphFilter, MapVisibility } from "./map-visibility"
-import type { MapFilterCategory, MapScene, MapSceneFrame, MapSceneMode } from "./types"
+import type {
+  MapFilterCategory,
+  MapScene,
+  MapSceneBoundary,
+  MapSceneFrame,
+  MapSceneMode,
+} from "./types"
+import { MapBoundaryModel } from "./map-boundary-model"
 
 export class MapSceneBuilder {
   static build(
@@ -13,10 +26,25 @@ export class MapSceneBuilder {
     selectionId: string | null,
     categories: Set<MapFilterCategory>,
     zoom: number,
+    boundary: MapBoundaryModel = MapBoundaryModel.build({
+      nodes,
+      edges,
+      flows: [],
+      entryPoints: [],
+    }),
   ): MapScene {
     const index = MapClusters.build(nodes, edges)
     const selectedNode = nodes.find((node) => node.id === selectionId) ?? null
-    const selectedClusterId = MapSceneBuilder.selectedCluster(index, selectedNode, selectionId)
+    const selectedBoundaryKind =
+      boundary.point(selectionId ?? "") !== null
+        ? "point"
+        : boundary.port(selectionId ?? "") !== null
+          ? "port"
+          : null
+    const selectedClusterId =
+      selectedBoundaryKind === null
+        ? MapSceneBuilder.selectedCluster(index, selectedNode, selectionId)
+        : null
     const mode = MapSceneBuilder.mode(selectedNode, selectedClusterId)
     const nodeById = new Map(nodes.map((node) => [node.id, node] as const))
     const ordered = [...index.clusters].sort(
@@ -60,6 +88,13 @@ export class MapSceneBuilder {
       selectedNode?.id ?? null,
       zoom,
     )
+    const boundaryScene = MapSceneBuilder.boundary(
+      boundary,
+      clusters,
+      selectedBoundaryKind === null ? null : selectionId,
+      selectedBoundaryKind,
+      categories,
+    )
 
     return {
       mode,
@@ -74,33 +109,21 @@ export class MapSceneBuilder {
       sceneNodes,
       sceneEdges: built.edges,
       ports: built.ports,
+      boundary: boundaryScene,
       system:
         mode === "overview" && index.system !== null ? MapSceneBuilder.system(index.system) : null,
       selectedNodeId: selectedNode?.id ?? null,
       selectedClusterId,
+      selectedBoundaryId: selectedBoundaryKind === null ? null : selectionId,
+      selectedBoundaryKind,
       hiddenClusterCount: ordered.length - clusters.length,
       bounds: { width: MAP_WIDTH, height: MAP_HEIGHT },
-      frame: MapSceneBuilder.frame(ordered),
+      frame: MapSceneBuilder.frame(),
     }
   }
 
-  private static frame(clusters: ReturnType<typeof MapClusters.build>["clusters"]): MapSceneFrame {
-    if (clusters.length === 0) {
-      return { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT }
-    }
-    const placed = MapSceneLayout.clusters(clusters, "overview", null, new Map(), 1)
-    const padding = 90
-    const minX = Math.min(...placed.map((cluster) => cluster.x - cluster.radius))
-    const minY = Math.min(...placed.map((cluster) => cluster.y - cluster.radius))
-    const maxX = Math.max(...placed.map((cluster) => cluster.x + cluster.radius))
-    const maxY = Math.max(...placed.map((cluster) => cluster.y + cluster.radius))
-
-    return {
-      x: minX - padding,
-      y: minY - padding,
-      width: maxX - minX + padding * 2,
-      height: maxY - minY + padding * 2,
-    }
+  private static frame(): MapSceneFrame {
+    return { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT }
   }
 
   private static selectedCluster(
@@ -145,6 +168,116 @@ export class MapSceneBuilder {
     if (selected === undefined) return shown
 
     return [selected, ...shown.slice(0, Math.max(0, limit - 1))]
+  }
+
+  private static boundary(
+    model: MapBoundaryModel,
+    clusters: ReturnType<typeof MapSceneLayout.clusters>,
+    selectedId: string | null,
+    selectedKind: "point" | "port" | null,
+    categories: Set<MapFilterCategory>,
+  ): MapSceneBoundary {
+    const center = { x: MAP_WIDTH / 2, y: MAP_HEIGHT / 2 }
+    const pointAngles = new Map<string, number>()
+    const externalPoints = model.points
+    externalPoints.forEach((point, index) => {
+      pointAngles.set(
+        point.id,
+        -Math.PI / 2 + (index * Math.PI * 2) / Math.max(1, externalPoints.length),
+      )
+    })
+    const ports = model.ports
+    const portAngles = new Map<string, number>()
+    ports.forEach((port, index) => {
+      const pointAngle = port.pointId === null ? undefined : pointAngles.get(port.pointId)
+      const offset = pointAngle === undefined ? 0 : Math.PI / Math.max(1, externalPoints.length)
+      portAngles.set(
+        port.id,
+        pointAngle === undefined
+          ? -Math.PI / 2 + (index * Math.PI * 2) / Math.max(1, ports.length)
+          : pointAngle + offset,
+      )
+    })
+    const points = externalPoints
+      .filter(() => categories.has("external"))
+      .map((point) => {
+        const angle = pointAngles.get(point.id) ?? 0
+
+        return {
+          id: point.id,
+          label: point.label,
+          kind: point.kind,
+          x: center.x + Math.cos(angle) * EXTERNAL_RADIUS,
+          y: center.y + Math.sin(angle) * EXTERNAL_RADIUS,
+          radius: 26,
+          relationCount: point.relationCount,
+          selected: selectedKind === "point" && selectedId === point.id,
+          unresolved: point.unresolved,
+        }
+      })
+    const visiblePointIds = new Set(points.map((point) => point.id))
+    const visiblePorts = ports.filter((port) => {
+      if (port.pointId === null) return false
+      if (!categories.has("interfaces") || !categories.has("external")) return false
+
+      return visiblePointIds.has(port.pointId)
+    })
+    const portPositions = visiblePorts.map((port) => {
+      const angle = portAngles.get(port.id) ?? 0
+
+      return {
+        id: port.id,
+        label: port.label,
+        x: center.x + Math.cos(angle) * BOUNDARY_RADIUS,
+        y: center.y + Math.sin(angle) * BOUNDARY_RADIUS,
+        pointId: port.pointId,
+        interfaceNodeId: port.interfaceNodeId,
+        inCount: port.inCount,
+        outCount: port.outCount,
+        selected: selectedKind === "port" && selectedId === port.id,
+        unresolved: port.unresolved,
+      }
+    })
+    const portById = new Map(portPositions.map((port) => [port.id, port] as const))
+    const pointById = new Map(points.map((point) => [point.id, point] as const))
+    const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster] as const))
+    const crossings = model.crossings.flatMap((crossing) => {
+      const port = portById.get(crossing.portId)
+      const point = pointById.get(crossing.pointId)
+      const cluster = clusterById.get(crossing.clusterId)
+      if (port === undefined || point === undefined || cluster === undefined) return []
+      const sourceAngle = Math.atan2(port.y - cluster.y, port.x - cluster.x)
+      const sourceX = cluster.x + Math.cos(sourceAngle) * (cluster.radius + 6)
+      const sourceY = cluster.y + Math.sin(sourceAngle) * (cluster.radius + 6)
+      const targetAngle = Math.atan2(point.y - port.y, point.x - port.x)
+
+      return [
+        {
+          id: crossing.id,
+          portId: crossing.portId,
+          pointId: crossing.pointId,
+          clusterId: crossing.clusterId,
+          sourceX,
+          sourceY,
+          portX: port.x,
+          portY: port.y,
+          targetX: point.x - Math.cos(targetAngle) * point.radius,
+          targetY: point.y - Math.sin(targetAngle) * point.radius,
+          inCount: crossing.inCount,
+          outCount: crossing.outCount,
+          selected:
+            (selectedKind === "port" && selectedId === crossing.portId) ||
+            (selectedKind === "point" && selectedId === crossing.pointId),
+        },
+      ]
+    })
+
+    return {
+      ringRadius: BOUNDARY_RADIUS,
+      points,
+      ports: portPositions,
+      crossings,
+    }
   }
 
   private static system(system: WorkbenchSystemNode): { x: number; y: number; label: string } {

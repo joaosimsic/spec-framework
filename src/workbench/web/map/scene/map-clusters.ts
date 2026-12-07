@@ -17,27 +17,9 @@ export class MapClusters {
       .sort((left, right) => left.label.localeCompare(right.label))
     const children = MapClusters.children(nodes)
     const clusterByNodeId = new Map<string, string>()
-    const clusters = [
-      ...subsystems.map((node) =>
-        MapClusters.cluster(node.id, node.label, "subsystem", node.id, children, byId),
-      ),
-      MapClusters.groupCluster(
-        "cluster:data",
-        "Data",
-        "data",
-        nodes,
-        clusterByNodeId,
-        "data_store",
-      ),
-      MapClusters.groupCluster(
-        "cluster:external",
-        "External systems",
-        "external",
-        nodes,
-        clusterByNodeId,
-        "external_system",
-      ),
-    ].filter((cluster): cluster is MapCluster => cluster !== null)
+    const clusters = subsystems
+      .map((node) => MapClusters.cluster(node.id, node.label, "subsystem", node.id, children, byId))
+      .filter((cluster) => cluster.nodeIds.length > 0)
     for (const cluster of clusters) {
       for (const nodeId of cluster.nodeIds) clusterByNodeId.set(nodeId, cluster.id)
     }
@@ -45,14 +27,6 @@ export class MapClusters {
     MapClusters.countRelations(clusters, clusterByNodeId, edges)
 
     return { clusters: MapClusters.sort(clusters), clusterByNodeId, system }
-  }
-
-  static kindOf(node: WorkbenchSystemNode): string {
-    return node.kind === "data_store"
-      ? "data"
-      : node.kind === "external_system"
-        ? "external"
-        : node.kind
   }
 
   private static cluster(
@@ -68,31 +42,16 @@ export class MapClusters {
     while (stack.length > 0) {
       const node = stack.pop()
       if (node === undefined) continue
-      if (node.kind === "data_store" || node.kind === "external_system") continue
-      if (node.kind !== "subsystem") nodeIds.push(node.id)
+      if (node.kind !== "component") {
+        if (node.kind === "subsystem") stack.push(...(children.get(node.id) ?? []))
+        continue
+      }
+      nodeIds.push(node.id)
       stack.push(...(children.get(node.id) ?? []))
     }
     const colorKind = MapClusters.dominantKind(nodeIds, byId)
 
     return { id, label, kind, colorKind, nodeIds: nodeIds.sort(), relationCount: 0 }
-  }
-
-  private static groupCluster(
-    id: string,
-    label: string,
-    kind: MapCluster["kind"],
-    nodes: WorkbenchSystemNode[],
-    clusterByNodeId: Map<string, string>,
-    nodeKind: string,
-  ): MapCluster | null {
-    const nodeIds = nodes
-      .filter((node) => node.kind === nodeKind)
-      .map((node) => node.id)
-      .sort()
-    if (nodeIds.length === 0) return null
-    for (const nodeId of nodeIds) clusterByNodeId.set(nodeId, id)
-
-    return { id, label, kind, colorKind: kind, nodeIds, relationCount: 0 }
   }
 
   private static assignStrays(
@@ -101,8 +60,7 @@ export class MapClusters {
     clusterByNodeId: Map<string, string>,
   ): void {
     const strayIds = nodes
-      .filter((node) => node.kind !== "system" && !clusterByNodeId.has(node.id))
-      .filter((node) => node.kind !== "subsystem")
+      .filter((node) => node.kind === "component" && !clusterByNodeId.has(node.id))
       .map((node) => node.id)
       .sort()
     if (strayIds.length === 0) return

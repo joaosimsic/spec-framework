@@ -1,6 +1,7 @@
 # Generated spec model
 
-Status: version 2 implemented with behavior-derived conceptual architecture.
+Status: version 3 implemented with behavior-derived conceptual architecture and
+relationship code evidence.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -11,7 +12,7 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
-## Version 2 shape
+## Version 3 shape
 
 ```json
 {

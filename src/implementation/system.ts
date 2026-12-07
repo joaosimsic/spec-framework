@@ -155,6 +155,7 @@ export class SystemProjectionBuilder {
         resolution: relationship.resolution,
         confidence: relationship.confidence,
         provenance: relationship.provenance,
+        evidence: relationship.evidence,
       }))
       .sort((left, right) => left.id.localeCompare(right.id))
     const coverage = this.coverage(input)

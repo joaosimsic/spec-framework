@@ -71,11 +71,11 @@ function spec(): GeneratedSpec {
 }
 
 describe("generated spec", () => {
-  test("accepts the v2 generated contract and rejects approval status", () => {
+  test("accepts the v3 generated contract and rejects approval status", () => {
     const validator = new GeneratedSpecValidator()
     const [validated, validationError] = validator.check(spec())
     expect(validationError).toBeNull()
-    expect(validated?.version).toBe(2)
+    expect(validated?.version).toBe(3)
 
     const invalid = spec()
     invalid.requirements.push({

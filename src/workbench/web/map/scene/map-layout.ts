@@ -1,10 +1,13 @@
 import { MapVisibility } from "./map-visibility"
 import type { MapCluster, MapSceneMode, PlacedCluster } from "./types"
 
-export const MAP_WIDTH = 1800
-export const MAP_HEIGHT = 1200
+export const MAP_WIDTH = 2000
+export const MAP_HEIGHT = 1700
 const CENTER_X = MAP_WIDTH / 2
 const CENTER_Y = MAP_HEIGHT / 2
+
+export const BOUNDARY_RADIUS = 640
+export const EXTERNAL_RADIUS = 790
 
 export class MapSceneLayout {
   static clusters(

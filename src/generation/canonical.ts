@@ -54,9 +54,23 @@ export class GeneratedSpecOrder {
       interfaces: this.elements(architecture.interfaces),
       data_stores: this.elements(architecture.data_stores),
       external_systems: this.elements(architecture.external_systems),
-      relationships: this.byId(architecture.relationships),
+      relationships: this.relationships(architecture.relationships),
       coverage: this.coverage(architecture.coverage),
     }
+  }
+
+  private static relationships(
+    values: GeneratedArchitecture["relationships"],
+  ): GeneratedArchitecture["relationships"] {
+    return this.byId(values).map((relationship) => ({
+      ...relationship,
+      evidence: [...relationship.evidence].sort((left, right) =>
+        this.compare(
+          `${left.file}\u0000${left.line}\u0000${left.kind}\u0000${left.reference}`,
+          `${right.file}\u0000${right.line}\u0000${right.kind}\u0000${right.reference}`,
+        ),
+      ),
+    }))
   }
 
   private static coverage(coverage: GeneratedCoverage): GeneratedCoverage {

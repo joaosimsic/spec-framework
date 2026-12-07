@@ -5,7 +5,9 @@ import { MapOverlays } from "./MapOverlays"
 import { MapSceneCanvas } from "./MapSceneCanvas"
 import { MAP_HEIGHT, MAP_WIDTH } from "./scene/map-layout"
 import { MapSceneBuilder } from "./scene/map-scene"
+import { MAP_TEXT_SIZE } from "./scene/map-typography"
 import type { MapFilterCategory } from "./scene/types"
+import type { MapBoundaryModel } from "./scene/map-boundary-model"
 
 export interface MapCanvasHandle {
   zoomIn(): void
@@ -20,7 +22,9 @@ export function MapCanvas({
   selectedId,
   warningIds,
   categories,
+  boundary,
   variant,
+  onSelect,
   onOpen,
   onZoomChange,
   ref,
@@ -30,7 +34,9 @@ export function MapCanvas({
   selectedId: string | null
   warningIds: Set<string>
   categories: Set<MapFilterCategory>
+  boundary: MapBoundaryModel
   variant: "map" | "node"
+  onSelect(id: string): void
   onOpen(id: string): void
   onZoomChange(zoom: number): void
   ref?: Ref<MapCanvasHandle>
@@ -38,8 +44,8 @@ export function MapCanvas({
   const graph = useGraphViewport(MAP_WIDTH, MAP_HEIGHT, 1)
   const zoom = graph.viewport.zoom
   const scene = useMemo(
-    () => MapSceneBuilder.build(nodes, edges, selectedId, categories, zoom),
-    [nodes, edges, selectedId, categories, zoom],
+    () => MapSceneBuilder.build(nodes, edges, selectedId, categories, zoom, boundary),
+    [nodes, edges, selectedId, categories, zoom, boundary],
   )
   useImperativeHandle(ref, () => ({
     zoomIn: graph.zoomIn,
@@ -57,7 +63,8 @@ export function MapCanvas({
         scene={scene}
         warningIds={warningIds}
         graph={graph}
-        labelSize={variant === "node" ? 20 : 10}
+        labelSize={variant === "node" ? MAP_TEXT_SIZE.focusedNode : MAP_TEXT_SIZE.node}
+        onSelect={onSelect}
         onOpen={onOpen}
       />
       <MapOverlays

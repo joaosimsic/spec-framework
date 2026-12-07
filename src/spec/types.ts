@@ -8,7 +8,7 @@ import type {
   GeneratedVerificationRecord,
 } from "./records"
 
-export const GENERATED_SPEC_VERSION = 2
+export const GENERATED_SPEC_VERSION = 3
 
 export type GeneratedLabelRole =
   | "SYSTEM"
@@ -56,6 +56,13 @@ export interface GeneratedConceptualElement {
   unknowns: string[]
 }
 
+export interface GeneratedRelationshipEvidence {
+  kind: string
+  reference: string
+  file: string
+  line: number
+}
+
 export interface GeneratedRelationship {
   id: string
   source_id: string
@@ -64,6 +71,7 @@ export interface GeneratedRelationship {
   resolution: string
   confidence: GeneratedConfidence
   provenance: string
+  evidence: GeneratedRelationshipEvidence[]
 }
 
 export interface GeneratedCoverage {

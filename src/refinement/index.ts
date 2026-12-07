@@ -1,9 +1,19 @@
 export { RefinementDoctor } from "./doctor"
-export { PacketPresenter } from "./packet-presenter"
+export {
+  PacketPresenter,
+  type PresentedPacket,
+  type PresentedPacketSection,
+  type PresentedQuestion,
+} from "./packet-presenter"
+export { WorkbenchPacketBuilder } from "./packet-builder"
+export { ChromeViewCapture } from "./chrome-view-capture"
 export { PatchApplier } from "./patch-applier"
+export { PayloadParser } from "./payload"
 export { RefinementReviewAssembler } from "./review"
 export { RunCatalog } from "./run-catalog"
 export { RefinementService, type RefinementServiceOptions } from "./service"
+export { SourceBrowser } from "./source-browser"
+export { SubjectAnalyzer } from "./subject-analyzer"
 export { WorkbenchAssets } from "./workbench-assets"
 export { REFINEMENT_CRITERIA, type CriterionName } from "./criteria"
 export type {
@@ -25,6 +35,8 @@ export type {
   JudgmentIssue,
   JudgmentSummary,
   PacketAttachment,
+  PacketBuildRequest,
+  PacketBuilder,
   PacketDelta,
   PacketDeltaSection,
   PacketDeltaSectionName,
@@ -54,6 +66,7 @@ export type {
   SourceReadView,
   SourceSearchMatch,
   SourceSearchView,
+  SubjectAnalysis,
   WorkbenchAssetManager,
   WorkbenchAssetsView,
   WorktreeCommandView,

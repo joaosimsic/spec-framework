@@ -6,11 +6,11 @@ import { MapVisibility } from "./map-visibility"
 const SIGNAL_TYPES = new Set(["calls", "reads", "writes", "uses_external", "implements", "exposes"])
 
 export class MapStatus {
-  static summary(nodes: WorkbenchSystemNode[]): string {
-    const subsystems = nodes.filter((node) => node.kind === "subsystem").length
+  static summary(nodes: WorkbenchSystemNode[], externalPoints = 0): string {
+    const clusters = nodes.filter((node) => node.kind === "subsystem").length
     const capabilities = nodes.filter((node) => node.kind === "component").length
 
-    return `${MapStatus.count(subsystems, "subsystem")} · ${MapStatus.count(capabilities, "capability", "capabilities")}`
+    return `${MapStatus.count(clusters, "cluster")} · ${MapStatus.count(capabilities, "capability", "capabilities")} · ${MapStatus.count(externalPoints, "external point")}`
   }
 
   static selection(node: WorkbenchSystemNode | null, edges: WorkbenchSystemEdge[]): string | null {

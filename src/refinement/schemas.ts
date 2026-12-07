@@ -1,5 +1,5 @@
 import { REFINEMENT_CRITERIA } from "./criteria"
-import { COMPREHENSION_QUESTIONS } from "./comprehension"
+import { COMPREHENSION_QUESTIONS } from "../comprehension"
 import { PACKET_DELTA_SECTIONS } from "./packet-delta"
 
 const nonEmptyString = { type: "string", minLength: 1 } as const

@@ -296,6 +296,41 @@ working tree, unstaged. It never stages or commits. See decision records
 [0027](docs/design-decisions/0027-refinement-verification-retries.md), and
 [0028](docs/design-decisions/0028-candidate-delta-guard.md).
 
+## Interview and validation pipeline
+
+The development-only interview pipeline is the fast comprehension signal before
+a full refinement run. It writes a report per interview and validates pending
+reports independently later.
+
+```text
+/spec-interview
+/spec-validate
+```
+
+`/spec-interview` starts the source-aware `spec-interview` agent and the
+output-only `spec-answerer` agent. The primary agent writes three to five
+dynamic questions from the repository snapshot; the five fixed anchors (purpose,
+composition, responsibilities, interactions, boundaries) are added
+automatically. The answerer sees the complete compact generated packet and
+workbench screenshots, and records its own answers. The primary then grades every answer
+against source and records improvement suggestions. The report includes all
+questions, answers, grades, suggestions, and two awareness scores.
+
+`/spec-validate` refreshes generated output, scans reports whose recorded output
+hash still matches, and marks changed reports `stale`. Pending reports are gated
+against fixed criteria: whether the gap is still present, whether the suggestion
+improves the answer, whether it is worth implementing, evidence strength, scope
+safety, and novelty. A passing report becomes `validated`; a failing report
+becomes `rejected` with reasons.
+
+Artifacts live under `.spec/interviews/<report-id>/` with `report.md`,
+`report.json`, and later `validation.md` and `validation.json`. Reports persist
+across sessions. Validation never edits files, implements suggestions, or starts
+refinement. A validated report is evidence for a human decision, not approval.
+See decision records
+[0032](docs/design-decisions/0032-interview-validation-pipeline.md) and
+[0033](docs/design-decisions/0033-paged-frozen-interview-evidence.md).
+
 ## Verification
 
 ```bash

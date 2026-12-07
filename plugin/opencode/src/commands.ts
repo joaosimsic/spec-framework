@@ -46,6 +46,24 @@ export function pluginCommands(): Commands {
         "Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
       ].join("\n\n"),
     },
+    "spec-interview": {
+      description: "Run an interview and write a source-grounded comprehension report",
+      agent: "spec-interview",
+      template: [
+        "Interview the generated output for the current repository: $ARGUMENTS",
+        "Call spec_interview_start. Write dynamic questions from source, delegate paged packet answers to spec-answerer, grade every answer against source, and record improvement suggestions.",
+        "Never edit files. Report the written report path and the full report.",
+      ].join("\n\n"),
+    },
+    "spec-validate": {
+      description: "Independently validate unaddressed interview reports",
+      agent: "spec-validate",
+      template: [
+        "Validate interview reports for the current repository: $ARGUMENTS",
+        "Call spec_validate_start. For each pending report, read its context, frozen packet sections, and source evidence, gate it against the fixed criteria, and record validated or rejected with the packet view hash.",
+        "Never edit files or implement suggestions. Report statuses, reasons, and artifact paths.",
+      ].join("\n\n"),
+    },
     "spec-refine-list": {
       description: "List refinement runs, newest activity first",
       agent: "spec-refine-maintainer",

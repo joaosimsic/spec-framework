@@ -174,8 +174,8 @@ describe("map models", () => {
 
   test("filters map categories without removing cluster shells", () => {
     const visibleCategories = MapGraphFilter.initial()
-    expect(visibleCategories.has("capabilities")).toBe(true)
-    expect(visibleCategories.has("data")).toBe(true)
+    expect(visibleCategories.has("internal")).toBe(true)
+    expect(visibleCategories.has("external")).toBe(true)
     expect(MapGraphFilter.visible(node({ kind: "component" }), new Set(["interfaces"]))).toBe(false)
     expect(MapGraphFilter.visible(node({ kind: "interface" }), new Set(["interfaces"]))).toBe(true)
     expect(MapGraphFilter.visible(node({ kind: "system" }), new Set())).toBe(true)
@@ -248,6 +248,7 @@ describe("node dossier models", () => {
           resolution: "resolved",
           confidence: "observed",
           provenance: "test",
+          evidence: [],
         },
         {
           id: "imports",
@@ -258,6 +259,7 @@ describe("node dossier models", () => {
           resolution: "resolved",
           confidence: "observed",
           provenance: "test",
+          evidence: [],
         },
       ],
       new Map([

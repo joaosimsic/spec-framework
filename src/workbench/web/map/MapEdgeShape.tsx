@@ -1,3 +1,4 @@
+import { MAP_TEXT_SIZE } from "./scene/map-typography"
 import type { MapSceneEdge } from "./scene/types"
 
 export function SceneEdge({
@@ -35,13 +36,17 @@ export function SceneEdge({
       {edge.kind === "aggregate" ? (
         <g className="map-edge-count" transform={`translate(${middleX} ${middleY})`}>
           <rect
-            x={-14 * scale}
-            y={-10 * scale}
-            width={28 * scale}
-            height={20 * scale}
-            rx={10 * scale}
+            x={-17 * scale}
+            y={-12 * scale}
+            width={34 * scale}
+            height={24 * scale}
+            rx={12 * scale}
           />
-          <text textAnchor="middle" y={4 * scale} style={{ fontSize: `${9 * scale}px` }}>
+          <text
+            textAnchor="middle"
+            y={4 * scale}
+            style={{ fontSize: `${MAP_TEXT_SIZE.edge * scale}px` }}
+          >
             {edge.count}
           </text>
         </g>
@@ -49,13 +54,17 @@ export function SceneEdge({
       {edge.kind === "relation" && labels && edge.emphasized ? (
         <g className="map-edge-label" transform={`translate(${middleX} ${middleY})`}>
           <rect
-            x={-edge.label.length * 3.6 * scale - 7 * scale}
-            y={-10 * scale}
-            width={(edge.label.length * 7.2 + 14) * scale}
-            height={20 * scale}
-            rx={10 * scale}
+            x={-edge.label.length * 4.8 * scale - 8 * scale}
+            y={-12 * scale}
+            width={(edge.label.length * 9.6 + 16) * scale}
+            height={24 * scale}
+            rx={12 * scale}
           />
-          <text textAnchor="middle" y={4 * scale} style={{ fontSize: `${9 * scale}px` }}>
+          <text
+            textAnchor="middle"
+            y={4 * scale}
+            style={{ fontSize: `${MAP_TEXT_SIZE.edge * scale}px` }}
+          >
             {edge.label}
           </text>
         </g>

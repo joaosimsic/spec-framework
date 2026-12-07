@@ -102,7 +102,16 @@ const conceptualElement = {
 
 const relationship = {
   type: "object",
-  required: ["id", "source_id", "target_id", "type", "resolution", "confidence", "provenance"],
+  required: [
+    "id",
+    "source_id",
+    "target_id",
+    "type",
+    "resolution",
+    "confidence",
+    "provenance",
+    "evidence",
+  ],
   properties: {
     id: { type: "string", minLength: 1 },
     source_id: { type: "string", minLength: 1 },
@@ -111,6 +120,20 @@ const relationship = {
     resolution: { type: "string" },
     confidence: { enum: CONFIDENCE },
     provenance: { type: "string" },
+    evidence: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["kind", "reference", "file", "line"],
+        properties: {
+          kind: { type: "string", minLength: 1 },
+          reference: { type: "string" },
+          file: { type: "string", minLength: 1 },
+          line: { type: "integer", minimum: 1 },
+        },
+        additionalProperties: false,
+      },
+    },
   },
   additionalProperties: false,
 }

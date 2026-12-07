@@ -55,6 +55,7 @@ export interface SystemEdge {
   resolution: string
   confidence: string
   provenance: string
+  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
 }
 
 export interface SystemCoverage {
@@ -149,6 +150,7 @@ export interface ConceptualSystemInput {
     resolution: string
     confidence: string
     provenance: string
+    evidence: Array<{ kind: string; reference: string; file: string; line: number }>
   }>
   implementation: {
     files: Array<{ id: string; path: string; language: string }>

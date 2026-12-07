@@ -1,6 +1,6 @@
 import type { Result } from "../core/result"
 import type { CriterionName } from "./criteria"
-import type { ComprehensionQuestion } from "./comprehension"
+import type { ComprehensionQuestion } from "../comprehension"
 
 export type IssueClassification = "defect" | "limitation" | "design_tradeoff" | "handoff"
 

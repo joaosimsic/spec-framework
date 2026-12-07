@@ -15,14 +15,19 @@ import {
 import { tool, type ToolDefinition } from "./compat"
 import type {
   DesignOperation,
+  InterviewGateService,
+  InterviewService,
   RefinementService,
   RefinementUsage,
 } from "@spec-framework/cli/plugin"
+import { interviewTools } from "./interview-tools"
 import { refinementTools } from "./refinement-tools"
 
 export interface SpecToolDependencies {
   service(target: string): SpecPluginService
   refinement(target: string): RefinementService
+  interview(target: string): InterviewService
+  interviewGate(target: string): InterviewGateService
   usage?: (runId: string, sessionID: string) => Promise<RefinementUsage | null>
   workbench: PluginWorkbenchRegistry
 }
@@ -236,6 +241,11 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     ...refinementTools({
       service: (target) => dependencies.refinement(target),
       ...(dependencies.usage === undefined ? {} : { usage: dependencies.usage }),
+    }),
+
+    ...interviewTools({
+      interview: (target) => dependencies.interview(target),
+      gate: (target) => dependencies.interviewGate(target),
     }),
   }
 }

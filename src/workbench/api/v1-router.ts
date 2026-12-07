@@ -354,9 +354,14 @@ export class AnalysisApiRouter {
   private async source(projectId: string, url: URL): Promise<Result<Response, WorkbenchFailure>> {
     const path = url.searchParams.get("path") ?? ""
     if (path === "") return fail(WorkbenchFailureFactory.badRequest("path is required"))
+    const start = url.searchParams.get("start")
+    const end = url.searchParams.get("end")
+    const range =
+      start === null || end === null ? undefined : { start: Number(start), end: Number(end) }
     const [source, sourceError] = await new WorkbenchSourceReader(this.runtime).read(
       projectId,
       path,
+      range,
     )
     if (sourceError !== null || source === null)
       return fail(this.missing("SOURCE-NOT-FOUND", sourceError ?? "source unavailable"))

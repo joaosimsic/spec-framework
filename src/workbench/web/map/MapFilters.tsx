@@ -2,10 +2,9 @@ import { MAP_FILTER_CATEGORIES } from "./scene/map-visibility"
 import type { MapFilterCategory } from "./scene/types"
 
 const LABELS: Record<MapFilterCategory, string> = {
-  capabilities: "Capabilities",
+  internal: "Internal machinery",
   interfaces: "Interfaces",
-  data: "Data",
-  external: "External",
+  external: "External points",
 }
 
 export function MapFilters({
@@ -35,7 +34,8 @@ export function MapFilters({
           </label>
         ))}
         <p className="filter-note">
-          Clusters always remain visible. Hidden kinds disappear inside their envelope.
+          The boundary ring and cluster shells stay visible. Hidden members disappear inside their
+          layer.
         </p>
       </div>
     </details>
@@ -43,9 +43,8 @@ export function MapFilters({
 }
 
 function filterKind(category: MapFilterCategory): string {
-  if (category === "capabilities") return "component"
+  if (category === "internal") return "component"
   if (category === "interfaces") return "interface"
-  if (category === "data") return "data_store"
 
   return "external_system"
 }

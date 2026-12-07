@@ -11,6 +11,12 @@ export interface WorkbenchSourceFile {
   line_count: number
   text: string
   snapshot_id: string
+  start_line: number
+}
+
+interface SourceRange {
+  start: number
+  end: number
 }
 
 export class WorkbenchSourceReader {
@@ -19,6 +25,7 @@ export class WorkbenchSourceReader {
   async read(
     projectId: string,
     requestedPath: string,
+    range?: SourceRange,
   ): Promise<Result<WorkbenchSourceFile, string>> {
     if (requestedPath === "" || requestedPath.includes("\u0000") || isAbsolute(requestedPath)) {
       return fail("source path is not valid")
@@ -50,14 +57,30 @@ export class WorkbenchSourceReader {
 
     const [text, readError] = await attemptAsync(() => Bun.file(canonical).text())
     if (readError !== null || text === null) return fail("source file is unreadable")
+    const lines = text.split(/\r?\n/)
+    if (range !== undefined && !this.validRange(range, lines.length)) {
+      return fail("source range is not valid")
+    }
+    const start = range?.start ?? 1
+    const end = range?.end ?? lines.length
+    const snippet = range === undefined ? text : lines.slice(start - 1, end).join("\n")
 
     return ok({
       path: artifact.path,
       language: artifact.language,
-      line_count: text === "" ? 0 : text.split(/\r?\n/).length,
-      text,
+      line_count: lines.length,
+      text: snippet,
       snapshot_id: snapshot.id,
+      start_line: start,
     })
+  }
+
+  private validRange(range: SourceRange, lineCount: number): boolean {
+    if (!Number.isInteger(range.start) || !Number.isInteger(range.end)) return false
+    if (range.start < 1 || range.end < range.start) return false
+    if (range.end - range.start > 80) return false
+
+    return range.end <= lineCount
   }
 
   private contained(root: string, path: string): boolean {

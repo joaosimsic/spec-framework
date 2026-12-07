@@ -25,6 +25,7 @@ proposals, and hash-locked approval are retired by decision record
 | [Generated spec model](architecture/spec-model.md)                        | What is a generated spec element, ID, and relation?   |
 | [Analysis engine](architecture/analysis-engine.md)                        | How does code become a language-neutral IR?           |
 | [Architecture graph](architecture/architecture-graph.md)                  | How is generated architecture linked to code?         |
+| [Boundary model](architecture/boundary.md)                                | What is internal machinery, interface, or external?   |
 | [Requirements](architecture/requirements-layer.md)                        | How is observed behavior recorded?                    |
 | [Contracts](architecture/contracts-layer.md)                              | How are observed interfaces recorded?                 |
 | [Verification](architecture/verification-layer.md)                        | How are tests and checks turned into evidence?        |
@@ -58,6 +59,7 @@ proposals, and hash-locked approval are retired by decision record
 | [Presentation and identity](ux/presentation.md)                      | What do humans see, and what stays internal? |
 | [Evaluation](evaluation.md)                                          | How will the framework be judged?            |
 | [Generated spec validation](validation/generated-spec-validation.md) | What happened on real repositories?          |
+| [Interview pipeline](workflow/opencode-plugin.md)                    | How are comprehension reports gated?         |
 | [Roadmap](roadmap.md)                                                | What is built, in what order?                |
 | [Open questions](open-questions.md)                                  | What is still undecided?                     |
 | [References](references.md)                                          | Where do the underlying ideas come from?     |
@@ -94,3 +96,9 @@ proposals, and hash-locked approval are retired by decision record
 - [0028 Candidate delta guard and expected deltas](design-decisions/0028-candidate-delta-guard.md)
 - [0029 Comprehensible capability graph](design-decisions/0029-comprehensible-capability-graph.md)
 - [0030 Workbench pipeline surface](design-decisions/0030-workbench-pipeline-surface.md)
+- [0031 Map zoom scales node marks](design-decisions/0031-map-zoom-mark-scale.md)
+- [0032 Interview and validation pipeline](design-decisions/0032-interview-validation-pipeline.md)
+- [0033 Paged, frozen interview evidence](design-decisions/0033-paged-frozen-interview-evidence.md)
+- [0034 Concentric boundary Map](design-decisions/0034-concentric-boundary-map.md)
+- [0035 Relationship code evidence](design-decisions/0035-relationship-code-evidence.md)
+- [0036 Interview component dossiers](design-decisions/0036-interview-component-dossiers.md)

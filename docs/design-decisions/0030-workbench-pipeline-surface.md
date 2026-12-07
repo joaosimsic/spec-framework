@@ -31,11 +31,13 @@ flows into intent or analyzer bookkeeping.
 - Map renders deterministic cluster regions: subsystem clusters plus grouped
   Data and External clusters. Cross-cluster relations aggregate into counted
   edges. Scroll zoom alone expands every visible cluster in place: cluster
-  radii and node orbits grow, cluster labels and all node labels appear, then
-  intra-cluster relations and low-signal links. Node marks, labels, port badges,
-  and edge badges share a capped visual scale so zoom creates space instead of
-  oversized content. Scroll never recenters or selects a cluster. Map single
-  clicks never select nodes or clusters; map pointer drags pan from any target.
+  radii, node orbits, and node marks grow, cluster labels and all node labels
+  appear, then intra-cluster relations and low-signal links. Labels, port
+  badges, and edge badges share a capped visual scale so zoom creates space
+  without oversized annotations. Edge endpoints and port badges stay anchored
+  to visible node and cluster boundaries at every zoom level. Scroll never
+  recenters or selects a cluster. Map single clicks never select nodes or
+  clusters; map pointer drags pan from any target.
   Architecture-pane selection emphasizes and labels direct relations.
   Double-clicking a map node opens its dossier.
 - Filtering never removes cluster shells; hidden kinds disappear inside their
@@ -75,5 +77,9 @@ Negative:
   single-click selection; map double-click opens the node dossier.
 - Keep cluster centers anchored while zoom layout expands. Node orbit and cluster
   shell growth must not move the cluster under the scroll cursor.
+- Keep node marks scaled with zoom while labels, ports, and edge badges keep
+  their capped visual scale.
+- Keep edge endpoints and port badges anchored to the visible node and cluster
+  boundaries at every zoom level.
 - Keep `/flows` stable for refinement packets and external consumers.
 - Source remains limited to files recorded in the latest snapshot.

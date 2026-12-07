@@ -20,6 +20,8 @@ export class MapEdges {
   ): { edges: MapSceneEdge[]; ports: ReturnType<typeof MapPorts.build> } {
     const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster] as const))
     const nodeById = new Map(sceneNodes.map((node) => [node.id, node] as const))
+    const contentScale = MapVisibility.contentScale(zoom)
+    const edgePadding = 6 * contentScale
     const relationEdges = edges.filter(
       (edge) => visibleIds.has(edge.sourceId) && visibleIds.has(edge.targetId),
     )
@@ -29,10 +31,11 @@ export class MapEdges {
       clusterByNodeId,
       clusterById,
       selectedClusterId,
+      edgePadding,
     )
     if (mode === "overview") {
       if (!MapVisibility.showsInternalEdges(zoom)) return { edges: aggregate, ports: [] }
-      const internal = MapEdges.internalOverview(signalEdges, nodeById)
+      const internal = MapEdges.internalOverview(signalEdges, nodeById, edgePadding)
 
       return { edges: [...internal, ...aggregate], ports: [] }
     }
@@ -42,6 +45,7 @@ export class MapEdges {
       nodeById,
       selectedClusterId,
       selectedNodeId,
+      edgePadding,
     )
     const external = aggregate.filter(
       (edge) =>
@@ -50,7 +54,7 @@ export class MapEdges {
 
     return {
       edges: [...internal, ...external],
-      ports: MapPorts.build(external, clusterById, selectedClusterId),
+      ports: MapPorts.build(external, clusterById, selectedClusterId, contentScale),
     }
   }
 
@@ -66,6 +70,7 @@ export class MapEdges {
     clusterByNodeId: Map<string, string>,
     clusterById: Map<string, PlacedCluster>,
     selectedClusterId: string | null,
+    edgePadding: number,
   ): MapSceneEdge[] {
     const groups = new Map<string, { count: number; type: string }>()
     for (const edge of edges) {
@@ -102,6 +107,7 @@ export class MapEdges {
           targetClusterId,
           emphasized,
           [],
+          edgePadding,
         ),
       ]
     })
@@ -110,6 +116,7 @@ export class MapEdges {
   private static internalOverview(
     edges: WorkbenchSystemEdge[],
     nodeById: Map<string, MapSceneNode>,
+    edgePadding: number,
   ): MapSceneEdge[] {
     return edges.flatMap((edge) => {
       const source = nodeById.get(edge.sourceId)
@@ -127,6 +134,7 @@ export class MapEdges {
         target.clusterId,
         false,
         [source.id, target.id],
+        edgePadding,
       )
       result.label = edge.label
 
@@ -140,6 +148,7 @@ export class MapEdges {
     nodeById: Map<string, MapSceneNode>,
     selectedClusterId: string | null,
     selectedNodeId: string | null,
+    edgePadding: number,
   ): MapSceneEdge[] {
     return edges.flatMap((edge) => {
       const source = nodeById.get(edge.sourceId)
@@ -162,6 +171,7 @@ export class MapEdges {
         target.clusterId,
         emphasized,
         [source.id, target.id],
+        edgePadding,
       )
       result.label = edge.label
 
@@ -180,9 +190,10 @@ export class MapEdges {
     targetClusterId: string,
     emphasized: boolean,
     nodeIds: string[],
+    edgePadding: number,
   ): MapSceneEdge {
-    const sourcePoint = MapEdges.boundary(source, target)
-    const targetPoint = MapEdges.boundary(target, source)
+    const sourcePoint = MapEdges.boundary(source, target, edgePadding)
+    const targetPoint = MapEdges.boundary(target, source, edgePadding)
 
     return {
       id,
@@ -206,12 +217,13 @@ export class MapEdges {
   private static boundary(
     from: { x: number; y: number; radius: number },
     toward: { x: number; y: number },
+    edgePadding: number,
   ): { x: number; y: number } {
     const angle = Math.atan2(toward.y - from.y, toward.x - from.x)
 
     return {
-      x: from.x + Math.cos(angle) * (from.radius + 6),
-      y: from.y + Math.sin(angle) * (from.radius + 6),
+      x: from.x + Math.cos(angle) * (from.radius + edgePadding),
+      y: from.y + Math.sin(angle) * (from.radius + edgePadding),
     }
   }
 }

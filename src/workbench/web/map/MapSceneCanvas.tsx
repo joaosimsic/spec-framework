@@ -119,13 +119,7 @@ export function MapSceneCanvas({
           </g>
         ))}
         {scene.sceneNodes.map((node) => (
-          <SceneNode
-            key={node.id}
-            node={node}
-            warning={warningIds.has(node.id)}
-            contentScale={scene.contentScale}
-            onOpen={onOpen}
-          />
+          <SceneNode key={node.id} node={node} warning={warningIds.has(node.id)} onOpen={onOpen} />
         ))}
         {labels.map((label) => (
           <text

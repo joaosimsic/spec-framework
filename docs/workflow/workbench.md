@@ -36,8 +36,11 @@ plugin.
 ## Interaction model
 
 - React, Vite, and TypeScript in `src/workbench/web/`.
-- A Bun server in `src/workbench/server.ts` serves built assets and the API.
-- `bun run build:workbench` produces static assets.
+- A Bun server in `src/workbench/server.ts` serves production assets and the
+  API.
+- During development, `bun run dev` runs Vite on `http://localhost:5173` with
+  hot reload and proxies `/api` to the Bun server on `127.0.0.1:4173`.
+- `bun run build:workbench` produces static assets for production and CI.
 - Localhost binding by default.
 - Non-local access requires an explicit allowed origin.
 - The top bar starts analysis with **Analyze**.
@@ -75,14 +78,15 @@ path.
 
 The map renders cluster regions for subsystems plus Data and External groups.
 Cross-cluster relations aggregate into counted edges. Scrolling expands every
-visible cluster in place: cluster radii and node orbits grow, labels become
-visible, then intra-cluster relations and low-signal links appear. Node marks,
-labels, ports, and badges share a capped visual scale, so zoom adds spacing
-without oversized text. Cluster centers stay anchored and scroll never
-recenters or selects a cluster. Map pointer drags pan from any target; map
-single clicks never select nodes or clusters. Architecture-pane selection adds
-focused dossier context and labels direct relations; it is not required to
-reveal graph contents. Double-clicking a map node opens its dossier. Filtering
+visible cluster in place: cluster radii, node orbits, and node marks grow,
+labels become visible, then intra-cluster relations and low-signal links
+appear. Labels, ports, and badges keep a capped visual scale, so zoom adds
+spacing without oversized text. Edges and ports stay anchored to visible node
+and cluster boundaries at every zoom level. Cluster centers stay anchored and
+scroll never recenters or selects a cluster. Map pointer drags pan from any
+target; map single clicks never select nodes or clusters. Architecture-pane
+selection adds focused dossier context and labels direct relations; it is not
+required to reveal graph contents. Double-clicking a map node opens its dossier. Filtering
 hides members inside their cluster but never removes the cluster shell.
 
 The node dossier shows the deterministic summary, inputs, relations grouped by

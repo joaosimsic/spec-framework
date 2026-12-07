@@ -5,6 +5,7 @@ export class MapPorts {
     edges: MapSceneEdge[],
     clusterById: Map<string, PlacedCluster>,
     selectedClusterId: string | null,
+    contentScale = 1,
   ): MapScenePort[] {
     if (selectedClusterId === null) return []
     const selected = clusterById.get(selectedClusterId)
@@ -26,8 +27,8 @@ export class MapPorts {
         {
           id: `port:${selectedClusterId}:${otherId}:${direction}`,
           label: MapPorts.label(other, direction),
-          x: selected.x + Math.cos(angle) * (selected.radius + 24),
-          y: selected.y + Math.sin(angle) * (selected.radius + 24),
+          x: selected.x + Math.cos(angle) * (selected.radius + 24 * contentScale),
+          y: selected.y + Math.sin(angle) * (selected.radius + 24 * contentScale),
           direction,
         },
       ]

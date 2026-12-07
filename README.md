@@ -78,9 +78,9 @@ bun install
 bun run dev
 ```
 
-`bun run dev` builds the workbench assets, analyzes the repository, and starts
-the local server. Open the printed local URL; the workbench opens on the
-architecture Map.
+`bun run dev` analyzes the repository, starts the Bun workbench API, and starts
+the Vite dev server with hot reload. Open `http://localhost:5173`; Vite proxies
+`/api` requests to the local workbench server.
 
 To serve an existing snapshot without rebuilding or re-analyzing:
 

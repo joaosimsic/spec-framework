@@ -17,7 +17,6 @@ export class MapNodeLayout {
     mode: MapSceneMode,
     selectedNodeId: string | null,
     zoom = 1,
-    contentScale = 1,
   ): MapSceneNode[] {
     const orbitScale = mode === "overview" ? MapVisibility.nodeOrbitScale(zoom) : 1
 
@@ -28,7 +27,6 @@ export class MapNodeLayout {
         memberIds.get(cluster.id) ?? [],
         mode === "focus" ? selectedNodeId : null,
         orbitScale,
-        contentScale,
       ),
     )
   }
@@ -39,7 +37,6 @@ export class MapNodeLayout {
     memberIds: string[],
     focusedNodeId: string | null,
     orbitScale: number,
-    contentScale: number,
   ): MapSceneNode[] {
     const ordered = memberIds
       .map((id) => nodeById.get(id))
@@ -72,7 +69,7 @@ export class MapNodeLayout {
         clusterId: cluster.id,
         x: position.x,
         y: position.y,
-        radius: (isFocused ? 30 : (NODE_RADII[node.kind] ?? 7)) * contentScale,
+        radius: isFocused ? 30 : (NODE_RADII[node.kind] ?? 7),
         selected: isFocused,
         dimmed: false,
         labelRank: MapNodeLayout.rank(node.kind),

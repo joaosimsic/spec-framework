@@ -9,7 +9,8 @@
   },
   "scripts": {
     "spec": "bun run bin/spec.ts",
-    "dev": "bun run build:workbench && bun run bin/spec.ts analyze && bun run bin/spec.ts workbench",
+    "dev": "bun run scripts/dev.ts",
+    "dev:web": "vite dev src/workbench/web --config src/workbench/web/vite.config.ts",
     "build:workbench": "vite build src/workbench/web --config src/workbench/web/vite.config.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",

@@ -4,12 +4,10 @@ import type { MapSceneNode } from "./scene/types"
 export function SceneNode({
   node,
   warning,
-  contentScale,
   onOpen,
 }: {
   node: MapSceneNode
   warning: boolean
-  contentScale: number
   onOpen(id: string): void
 }) {
   return (
@@ -30,11 +28,9 @@ export function SceneNode({
         onOpen(node.id)
       }}
     >
-      {node.selected ? (
-        <circle className="map-node-halo" r={node.radius + 14 * contentScale} />
-      ) : null}
+      {node.selected ? <circle className="map-node-halo" r={node.radius + 14} /> : null}
       <NodeShape kind={node.kind} radius={node.radius} />
-      <circle className="map-node-core" r={(node.kind === "system" ? 4 : 2.6) * contentScale} />
+      <circle className="map-node-core" r={node.kind === "system" ? 4 : 2.6} />
       <title>
         {node.label} - {node.kindLabel}
       </title>

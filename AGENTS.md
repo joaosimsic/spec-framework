@@ -68,7 +68,7 @@ bun run format:check
 - `bun run format` runs `prettier --write .`.
 - Generated spec output is ignored by `.prettierignore`; regenerate it with
   `bun run bin/spec.ts analyze` when needed.
-- Workbench asset changes require `bun run build:workbench` before verifying the
-  served UI.
+- Use `bun run dev` for Vite hot reload while changing workbench assets. Run
+  `bun run build:workbench` before finishing; CI builds production assets.
 - Fix formatting with `bun run format`, then re-run `bun run lint`,
   `bun run typecheck`, and `bun test`.

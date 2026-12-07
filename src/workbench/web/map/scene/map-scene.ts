@@ -44,7 +44,6 @@ export class MapSceneBuilder {
       mode,
       selectedNode?.id ?? null,
       zoom,
-      contentScale,
     ).map((node) => ({
       ...node,
       selected: node.id === selectedNode?.id,

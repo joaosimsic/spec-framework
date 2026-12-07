@@ -191,10 +191,37 @@ describe("map scene", () => {
     expect(
       Math.hypot(expandedNode.x - expandedCluster.x, expandedNode.y - expandedCluster.y),
     ).toBeGreaterThan(Math.hypot(baseNode.x - baseCluster.x, baseNode.y - baseCluster.y))
-    expect(expandedNode.radius).toBeLessThan(baseNode.radius)
+    expect(expandedNode.radius).toBe(baseNode.radius)
+    expect(expandedNode.radius * MapVisibility.relationZoom).toBeGreaterThan(baseNode.radius)
     expect(expanded.contentScale).toBeLessThan(base.contentScale)
     expect(MapVisibility.contentScale(10) * 10).toBeCloseTo(1.2)
     expect(MapSceneViewport.bounds(expanded)).toEqual(MapSceneViewport.bounds(base))
+  })
+
+  test("keeps relation endpoints and ports near visible geometry at high zoom", () => {
+    const zoom = 8
+    const scene = MapSceneBuilder.build(nodes, edges, "cmp:a", MapGraphFilter.initial(), zoom)
+    const source = scene.sceneNodes.find((node) => node.id === "cmp:a")
+    const relation = scene.sceneEdges.find(
+      (edge) => edge.kind === "relation" && edge.sourceId === "cmp:a" && edge.targetId === "cmp:b",
+    )
+    const cluster = scene.clusters.find((item) => item.id === scene.selectedClusterId)
+    const port = scene.ports.find((item) => item.label === "DATA OUT")
+    if (
+      source === undefined ||
+      relation === undefined ||
+      cluster === undefined ||
+      port === undefined
+    ) {
+      throw new Error("fixture missing")
+    }
+    const sourceGap =
+      (Math.hypot(relation.sourceX - source.x, relation.sourceY - source.y) - source.radius) * zoom
+    const portGap = (Math.hypot(port.x - cluster.x, port.y - cluster.y) - cluster.radius) * zoom
+    expect(sourceGap).toBeCloseTo(6 * MapVisibility.visualScale(zoom))
+    expect(sourceGap).toBeLessThan(10)
+    expect(portGap).toBeCloseTo(24 * MapVisibility.visualScale(zoom))
+    expect(portGap).toBeLessThan(30)
   })
 
   test("fits the viewport and places cluster labels", () => {

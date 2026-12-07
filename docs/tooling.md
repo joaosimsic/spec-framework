@@ -17,6 +17,19 @@
 | Audit            | Generated HTML/JSON                 | No approval lock                                          |
 | Optional exports | LikeC4, StrictDoc, JSON Schema      | Generated output only                                     |
 
+## Development loop
+
+```bash
+bun install
+bun run dev
+```
+
+`bun run dev` analyzes the repository, starts the Bun workbench API on
+`127.0.0.1:4173`, and starts Vite on `http://localhost:5173` with React Fast
+Refresh. Vite proxies `/api` to the Bun server. Frontend edits hot reload;
+server edits require restarting the dev command. Override the API target or web
+port with `SPEC_WORKBENCH_API_TARGET` and `SPEC_WORKBENCH_WEB_PORT`.
+
 ## Required commands
 
 ```bash

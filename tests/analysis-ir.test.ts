@@ -40,6 +40,8 @@ describe("analysis IR", () => {
       relationships: [],
       entryPoints: [],
       findings: [],
+      callables: [],
+      behaviors: [],
     }
     const [validated, validationError] = IrValidator.validate(snapshot)
     expect(validated).toBeNull()

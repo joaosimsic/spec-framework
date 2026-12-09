@@ -203,6 +203,10 @@ export function MapSurface({
             edges={edges}
             nodeById={nodeById}
             files={NodeImplementation.filesFor(selectedNode.id, data.implementation)}
+            behaviors={data.behaviors.filter(
+              (behavior) =>
+                behavior.owner === selectedNode.id || behavior.symbol_id === selectedNode.id,
+            )}
             onOpenSource={(path) => {
               const target = NodeImplementation.sourceTarget(selectedNode.id, data.implementation)
               openSource(selectedNode.id, path, target?.path === path ? target.line : null)

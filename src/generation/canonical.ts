@@ -30,6 +30,7 @@ export class GeneratedSpecOrder {
         evidence: this.strings(record.evidence),
         unknowns: this.strings(record.unknowns),
       })),
+      behaviors: this.behaviors(spec.behaviors),
       contracts: this.byId(spec.contracts).map((record) => ({
         ...record,
         evidence: this.strings(record.evidence),
@@ -146,6 +147,38 @@ export class GeneratedSpecOrder {
       unknowns: this.strings(flow.unknowns),
       limitsReached: this.strings(flow.limitsReached),
     }
+  }
+
+  private static behaviors(values: GeneratedSpec["behaviors"]): GeneratedSpec["behaviors"] {
+    return this.byId(values).map((behavior) => ({
+      ...behavior,
+      entry_points: this.strings(behavior.entry_points),
+      parameters: behavior.parameters.map((parameter) => ({ ...parameter })),
+      returns: behavior.returns.map((expression) => this.expression(expression)),
+      throws: behavior.throws.map((expression) => this.expression(expression)),
+      side_effects: behavior.side_effects.map((expression) => this.expression(expression)),
+      data_access: this.dataAccess(behavior.data_access),
+      external_calls: this.strings(behavior.external_calls),
+      nodes: [...behavior.nodes]
+        .sort((left, right) => left.id.localeCompare(right.id))
+        .map((node) => ({
+          ...node,
+          text: node.text === null ? null : this.expression(node.text),
+        })),
+      edges: [...behavior.edges].sort(
+        (left, right) =>
+          left.source_id.localeCompare(right.source_id) ||
+          left.target_id.localeCompare(right.target_id) ||
+          (left.label ?? "").localeCompare(right.label ?? ""),
+      ),
+      tests: this.strings(behavior.tests),
+      unknowns: this.strings(behavior.unknowns),
+      evidence: this.strings(behavior.evidence),
+    }))
+  }
+
+  private static expression(expression: GeneratedSpec["behaviors"][number]["returns"][number]) {
+    return { ...expression, anchor: { ...expression.anchor } }
   }
 
   private static finding(finding: IrFinding): IrFinding {

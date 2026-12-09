@@ -1,7 +1,8 @@
 # 0036 — Interview component dossiers
 
 Status: accepted. Extends [0032](0032-interview-validation-pipeline.md) and
-[0033](0033-paged-frozen-interview-evidence.md).
+[0033](0033-paged-frozen-interview-evidence.md). Amended by
+[0038](0038-behavioral-equivalence.md).
 
 ## Context
 
@@ -19,7 +20,8 @@ full summary hid most exports.
 
 - A required System Purpose section exposes the generated system element's
   full summary and confidence before the census and dossiers.
-- The Component Directory remains an index with counts and dossier pointers.
+- The Component Directory remains an index with counts, dossier pointers, and a
+  bounded responsibility excerpt from the dossier summary.
 - Every component and interface gets one required dossier. Oversized dossiers
   split at block boundaries into numbered parts below the 24 KiB section limit.
 - A dossier contains the full summary, complete public surface, mapped file
@@ -27,8 +29,10 @@ full summary hid most exports.
   relation, and entry points.
 - Entry points list every CLI, HTTP, and Application ID. Library API entries
   list the count and the first ten sorted IDs per component.
-- Source evidence is `file:line` anchors only. The packet never contains source
-  excerpts. An unresolved anchor is marked `anchor unavailable`, never guessed.
+- Source evidence is `file:line` anchors. Raw source excerpts remain forbidden.
+  [0038](0038-behavioral-equivalence.md) permits normalized behavior
+  expressions with anchors. An unresolved anchor is marked `anchor unavailable`,
+  never guessed.
 - The generated conceptual component public surface is no longer capped at 24
   names.
 - Unknowns are grouped by source category and shared reason, with every source
@@ -36,6 +40,19 @@ full summary hid most exports.
   removed.
 - The interview packet keeps the 24 KiB section limit but no longer enforces a
   total packet cap. The answerer fetches required dossier parts in batches.
+
+### Behavior dossiers
+
+[0038](0038-behavioral-equivalence.md) adds behavior contracts to component and
+interface dossiers.
+
+- Each in-scope callable appears under its owning component or interface.
+- Each callable lists parameters, returns, throws, side effects, call ordering,
+  branch conditions, source anchors, and unknown behavior.
+- Conditions and return/throw expressions are normalized and secret-like
+  literals are redacted before the packet is frozen.
+- Oversized behavior dossiers split into numbered parts under the section limit.
+- The dossier never embeds a raw function body or full source file.
 
 ## Consequences
 
@@ -63,3 +80,5 @@ Negative:
 - Never split a dossier without keeping every line.
 - Never fabricate a source anchor.
 - Never treat a dossier or anchor as approval of the architecture.
+- Never copy raw source blocks into a dossier.
+- Never include an unredacted secret-like literal in a behavior dossier.

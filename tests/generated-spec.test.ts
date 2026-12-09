@@ -61,6 +61,7 @@ function spec(): GeneratedSpec {
     mappings: [],
     hypotheses: [],
     requirements: [],
+    behaviors: [],
     contracts: [],
     verification: [],
     flows: [],
@@ -75,7 +76,7 @@ describe("generated spec", () => {
     const validator = new GeneratedSpecValidator()
     const [validated, validationError] = validator.check(spec())
     expect(validationError).toBeNull()
-    expect(validated?.version).toBe(3)
+    expect(validated?.version).toBe(4)
 
     const invalid = spec()
     invalid.requirements.push({

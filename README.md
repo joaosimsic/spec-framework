@@ -21,8 +21,10 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
 [0020](docs/design-decisions/0020-target-design-human-surface.md),
 [0022](docs/design-decisions/0022-map-review-workbench.md),
-[0029](docs/design-decisions/0029-comprehensible-capability-graph.md), and
-[0030](docs/design-decisions/0030-workbench-pipeline-surface.md) define the
+[0029](docs/design-decisions/0029-comprehensible-capability-graph.md),
+[0030](docs/design-decisions/0030-workbench-pipeline-surface.md),
+[0038](docs/design-decisions/0038-behavioral-equivalence.md), and
+[0039](docs/design-decisions/0039-source-derived-equivalence.md) define the
 product boundary. The workbench has three human surfaces: Map for architecture,
 node detail, and source; Pipeline for generated entry-point flows; and Review
 for proposals, gaps, and findings. Evidence classes, provenance strings, and
@@ -105,6 +107,7 @@ spec projects [list|add <path>|remove <id>] [--json]
 spec snapshots [list|show <id>|compare <from> <to>] [--json]
 spec export [--json]
 spec query [--json]
+spec equivalence [--run <id>] [--json]
 spec check [--json]
 spec interpret [--kind contract|verification|all] [--json]
 spec bundle [--output <dir>] [--force] [--json]
@@ -308,28 +311,57 @@ reports independently later.
 ```
 
 `/spec-interview` starts the source-aware `spec-interview` agent and the
-output-only `spec-answerer` agent. The primary agent writes three to five
-dynamic questions from the repository snapshot; the five fixed anchors (purpose,
-composition, responsibilities, interactions, boundaries) are added
-automatically. The answerer sees the complete compact generated packet and
-workbench screenshots, and records its own answers. The primary then grades every answer
-against source and records improvement suggestions. The report includes all
-questions, answers, grades, suggestions, and two awareness scores.
+output-only `spec-answerer` agent. The interview freezes an A/B2 matrix built
+from the raw `analysis.gen.json` export and an independent callable census. The
+primary pages that matrix, writes three to five dynamic questions from the
+repository snapshot, and cites the tested matrix rows with `matrix_row_ids`; the
+five fixed anchors (purpose, composition, responsibilities, interactions,
+boundaries) are added automatically. The question set must cover every required
+matrix area, including callable, branch, return, error, data, external,
+public-contract, entry-point, and structural areas. The answerer sees the
+complete compact generated packet, fetches required sections in pages, and
+records its own answers. A source-only reviewer records verdicts and evidence
+for the frozen matrix sample without seeing generated output. The primary grades
+every answer against source and the frozen sections the answerer cited, and
+records improvement suggestions. The report includes the matrix and source-review
+hashes, coverage, thresholds, source agreement, all questions, answers, grades,
+suggestions, and awareness metrics.
 
-`/spec-validate` refreshes generated output, scans reports whose recorded output
-hash still matches, and marks changed reports `stale`. Pending reports are gated
-against fixed criteria: whether the gap is still present, whether the suggestion
-improves the answer, whether it is worth implementing, evidence strength, scope
-safety, and novelty. A passing report becomes `validated`; a failing report
-becomes `rejected` with reasons.
+`/spec-validate` refreshes generated output, scans reports whose output, packet,
+matrix, and source-review hashes still match, and marks changed reports `stale`.
+Pending reports are gated against fixed criteria: gap presence, suggestion value,
+evidence, scope, novelty, structural coverage, behavior recall, claim precision,
+contract completeness, unknown calibration, output/source agreement, and run
+stability. Validation recomputes coverage from question-to-row mappings,
+recomputes matrix thresholds, and recomputes source agreement instead of
+trusting report summaries. A validated report must pass every matrix threshold,
+cover every required matrix area, and reach at least 95 percent source agreement.
+A passing report becomes `validated`; a failing report becomes `rejected` with
+reasons.
 
-Artifacts live under `.spec/interviews/<report-id>/` with `report.md`,
-`report.json`, and later `validation.md` and `validation.json`. Reports persist
-across sessions. Validation never edits files, implements suggestions, or starts
-refinement. A validated report is evidence for a human decision, not approval.
-See decision records
-[0032](docs/design-decisions/0032-interview-validation-pipeline.md) and
-[0033](docs/design-decisions/0033-paged-frozen-interview-evidence.md).
+`/spec-equivalence` builds the A/B2 matrix, delegates source verification to the
+source-only reader, and reports represented, missing, wrong, unknown, and
+redacted-equivalent rows. The CLI equivalent is `spec equivalence`.
+
+Artifacts live under `.spec/interviews/<report-id>/` with `matrix.json`,
+`source-review.json`, `report.md`, `report.json`, and later `validation.md` and
+`validation.json`. Interview state
+persists in `state.json`; reports persist across sessions. Validation never
+edits files, implements suggestions, or starts refinement. A validated report is
+evidence for a human decision, not approval.
+
+A validated report is not proof that output and code are equivalent. Decision
+[0039](docs/design-decisions/0039-source-derived-equivalence.md) defines the
+source-derived matrix for architecture/static-behavior equivalence and B2
+line-level behavior equivalence. B2 coverage includes every first-party callable,
+including anonymous callbacks, normalized conditions and returns with exact
+anchors, and redacted secret-like literals. Source and test/fixture scopes are
+labeled. Interview reports map questions to matrix rows, freeze a source-only
+review, and cannot validate with uncovered matrix areas or unverified source
+agreement. See also decision records
+[0032](docs/design-decisions/0032-interview-validation-pipeline.md),
+[0033](docs/design-decisions/0033-paged-frozen-interview-evidence.md), and
+[0037](docs/design-decisions/0037-interview-pipeline-hardening.md).
 
 ## Verification
 

@@ -85,6 +85,18 @@ export class AnalysisApiRouter {
 
       return ok(this.envelope(spec))
     }
+    if (path.length === 3 && path[2] === "behaviors" && method === "GET") {
+      const spec = this.runtime.spec(project)
+      if (spec === null)
+        return fail(this.missing("ANALYSIS-NOT-FOUND", "generated spec unavailable"))
+      const symbol = url.searchParams.get("symbol")
+      const owner = url.searchParams.get("owner")
+      const behaviors = spec.behaviors
+        .filter((behavior) => symbol === null || behavior.symbol_id === symbol)
+        .filter((behavior) => owner === null || behavior.owner === owner)
+
+      return ok(this.envelope(behaviors))
+    }
     if (path.length === 3 && path[2] === "architecture" && method === "GET") {
       return this.architecture(project, url)
     }

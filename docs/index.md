@@ -51,18 +51,23 @@ proposals, and hash-locked approval are retired by decision record
 
 ## Depth
 
-| Document                                                             | Question it answers                          |
-| -------------------------------------------------------------------- | -------------------------------------------- |
-| [Non-web projects](non-web.md)                                       | How does this work without HTTP APIs?        |
-| [Tooling](tooling.md)                                                | Which tools are required and optional?       |
-| [Security](security.md)                                              | What are the trust boundaries and threats?   |
-| [Presentation and identity](ux/presentation.md)                      | What do humans see, and what stays internal? |
-| [Evaluation](evaluation.md)                                          | How will the framework be judged?            |
-| [Generated spec validation](validation/generated-spec-validation.md) | What happened on real repositories?          |
-| [Interview pipeline](workflow/opencode-plugin.md)                    | How are comprehension reports gated?         |
-| [Roadmap](roadmap.md)                                                | What is built, in what order?                |
-| [Open questions](open-questions.md)                                  | What is still undecided?                     |
-| [References](references.md)                                          | Where do the underlying ideas come from?     |
+| Document                                                                              | Question it answers                                    |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [Non-web projects](non-web.md)                                                        | How does this work without HTTP APIs?                  |
+| [Tooling](tooling.md)                                                                 | Which tools are required and optional?                 |
+| [Security](security.md)                                                               | What are the trust boundaries and threats?             |
+| [Presentation and identity](ux/presentation.md)                                       | What do humans see, and what stays internal?           |
+| [Evaluation](evaluation.md)                                                           | How will the framework be judged?                      |
+| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)             | How can output and code be compared?                   |
+| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)     | How is source truth bound to the matrix and review?    |
+| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)               | When does a stale interview report become valid again? |
+| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md) | Which packet sections must the validator read?         |
+| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)           | Which packet totals and rankings answer the report?    |
+| [Generated spec validation](validation/generated-spec-validation.md)                  | What happened on real repositories?                    |
+| [Interview pipeline](workflow/opencode-plugin.md)                                     | How are comprehension reports gated?                   |
+| [Roadmap](roadmap.md)                                                                 | What is built, in what order?                          |
+| [Open questions](open-questions.md)                                                   | What is still undecided?                               |
+| [References](references.md)                                                           | Where do the underlying ideas come from?               |
 
 ## Decision records
 
@@ -102,3 +107,9 @@ proposals, and hash-locked approval are retired by decision record
 - [0034 Concentric boundary Map](design-decisions/0034-concentric-boundary-map.md)
 - [0035 Relationship code evidence](design-decisions/0035-relationship-code-evidence.md)
 - [0036 Interview component dossiers](design-decisions/0036-interview-component-dossiers.md)
+- [0037 Interview pipeline hardening](design-decisions/0037-interview-pipeline-hardening.md)
+- [0038 Behavioral equivalence evidence](design-decisions/0038-behavioral-equivalence.md)
+- [0039 Source-derived equivalence evidence](design-decisions/0039-source-derived-equivalence.md)
+- [0040 Stale interview report recovery](design-decisions/0040-stale-report-recovery.md)
+- [0041 Validator cites packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)
+- [0042 Interview packet completeness counts](design-decisions/0042-interview-packet-counts.md)

@@ -11,6 +11,7 @@ import {
   type SourceSearchView,
   type SubjectAnalysis,
 } from "../refinement"
+import type { EquivalenceReport } from "../equivalence"
 import { InterviewPacketView } from "./packet-view"
 import { InterviewReportWriter } from "./report-writer"
 import { InterviewStore } from "./store"
@@ -19,6 +20,7 @@ import type {
   InterviewPacketSectionView,
   InterviewRegistryEntry,
   InterviewReport,
+  InterviewSourceReview,
   ValidationContextView,
   ValidationGateServiceOptions,
   ValidationStartView,
@@ -32,6 +34,8 @@ interface ValidationBatch {
   views: Map<string, string>
   sections: Map<string, Set<string>>
 }
+
+type BindingState = { current: true; viewHash: string } | { current: false; reason: string }
 
 export class InterviewGateService {
   private readonly baseDirectory: string
@@ -80,67 +84,54 @@ export class InterviewGateService {
         entry.packet_view_hash != null &&
         (entry.status === "interviewed" ||
           entry.status === "validated" ||
-          entry.status === "rejected"),
+          entry.status === "rejected" ||
+          entry.status === "stale"),
     )) {
-      if (report.output_hash !== outputHash) {
-        const updated = await this.store.updateStatus(
-          report.report_id,
-          "stale",
-          "stale",
-          "generated output changed since the interview",
-        )
-        if (updated[1] !== null || updated[0] === null) {
-          return fail(updated[1] ?? "stale report was not updated")
+      const bound = await this.bindingState(report, outputHash)
+      if (bound[1] !== null || bound[0] === null) {
+        return fail(bound[1] ?? "report bindings are unavailable")
+      }
+      if (!bound[0].current) {
+        if (report.status !== "stale") {
+          const updated = await this.store.updateStatus(
+            report.report_id,
+            "stale",
+            "stale",
+            bound[0].reason,
+          )
+          if (updated[1] !== null || updated[0] === null) {
+            return fail(updated[1] ?? "stale report was not updated")
+          }
+          stale.push(updated[0])
+        } else if (report.message !== bound[0].reason) {
+          const updated = await this.store.updateStatus(
+            report.report_id,
+            "stale",
+            "stale",
+            bound[0].reason,
+          )
+          if (updated[1] !== null || updated[0] === null) {
+            return fail(updated[1] ?? "stale report was not updated")
+          }
         }
-        stale.push(updated[0])
         continue
       }
-      const current = await this.currentViewHash(report.report_id)
-      if (current[1] !== null || current[0] === null) {
-        const updated = await this.store.updateStatus(
-          report.report_id,
-          "stale",
-          "stale",
-          "frozen packet view is unavailable",
-        )
-        if (updated[1] !== null || updated[0] === null) {
-          return fail(updated[1] ?? "stale report was not updated")
+      let active = report
+      if (report.status === "stale") {
+        const recovered = await this.store.updateStatus(report.report_id, "interviewed", null, null)
+        if (recovered[1] !== null || recovered[0] === null) {
+          return fail(recovered[1] ?? "stale report was not recovered")
         }
-        stale.push(updated[0])
-        continue
+        active = recovered[0]
       }
-      if (current[0] !== report.packet_view_hash) {
-        const updated = await this.store.updateStatus(
-          report.report_id,
-          "stale",
-          "stale",
-          "generated packet view changed since the interview",
-        )
-        if (updated[1] !== null || updated[0] === null) {
-          return fail(updated[1] ?? "stale report was not updated")
-        }
-        stale.push(updated[0])
-        continue
+      if (active.status !== "interviewed") continue
+      const served = await this.packetView(active.report_id).served()
+      if (served[1] !== null || served[0] === null) {
+        return fail(served[1] ?? "validation packet receipt is unavailable")
       }
-      const stored = await this.storedManifest(report.report_id)
-      if (stored[1] !== null || stored[0] === null || stored[0].hash !== report.packet_view_hash) {
-        const updated = await this.store.updateStatus(
-          report.report_id,
-          "stale",
-          "stale",
-          "frozen packet view is unavailable",
-        )
-        if (updated[1] !== null || updated[0] === null) {
-          return fail(updated[1] ?? "stale report was not updated")
-        }
-        stale.push(updated[0])
-        continue
-      }
-      if (report.status === "interviewed") {
-        this.batch.views.set(report.report_id, current[0])
-        this.batch.sections.set(report.report_id, new Set())
-        pending.push(report)
-      }
+      this.batch.views.set(active.report_id, bound[0].viewHash)
+      this.batch.sections.set(active.report_id, new Set(served[0]))
+      pending.push(active)
     }
     return ok({ output_hash: outputHash, pending, stale })
   }
@@ -157,6 +148,20 @@ export class InterviewGateService {
     return ok({ report: report[0], manifest: manifest[0] })
   }
 
+  async matrix(reportId: string): Promise<Result<EquivalenceReport, string>> {
+    if (this.batch === null) return fail("validation has not started")
+    const report = await this.currentReport(reportId, this.batch)
+    if (report[1] !== null || report[0] === null) return fail(report[1] ?? "report failed")
+    return this.reportMatrix(reportId)
+  }
+
+  async sourceReview(reportId: string): Promise<Result<InterviewSourceReview, string>> {
+    if (this.batch === null) return fail("validation has not started")
+    const report = await this.currentReport(reportId, this.batch)
+    if (report[1] !== null || report[0] === null) return fail(report[1] ?? "report failed")
+    return this.reportSourceReview(reportId)
+  }
+
   async packetSection(
     reportId: string,
     ids: string[],
@@ -167,6 +172,10 @@ export class InterviewGateService {
     if (report[1] !== null || report[0] === null) return fail(report[1] ?? "report failed")
     const sections = await this.packetView(reportId).read(ids)
     if (sections[1] !== null || sections[0] === null) return sections
+    const served = await this.packetView(reportId).markRead(ids)
+    if (served[1] !== null || served[0] === null) {
+      return fail(served[1] ?? "validation packet receipt is unavailable")
+    }
     const read = batch.sections.get(reportId) ?? new Set<string>()
     for (const section of sections[0]) read.add(section.id)
     batch.sections.set(reportId, read)
@@ -182,18 +191,55 @@ export class InterviewGateService {
     if (parsed[1] !== null || parsed[0] === null) {
       return fail(parsed[1] ?? "validation payload is invalid")
     }
-    const gate = this.validation.validateGate(parsed[0], report[0])
+    const matrix = await this.reportMatrix(reportId)
+    if (matrix[1] !== null || matrix[0] === null) {
+      return fail(matrix[1] ?? "equivalence matrix is unavailable")
+    }
+    const sourceReview = await this.reportSourceReview(reportId)
+    if (sourceReview[1] !== null || sourceReview[0] === null) {
+      return fail(sourceReview[1] ?? "source review is unavailable")
+    }
+    const gate = this.validation.validateGate(parsed[0], report[0], matrix[0], sourceReview[0])
     if (gate[1] !== null || gate[0] === null) return fail(gate[1] ?? "validation is invalid")
     const manifest = await this.storedManifest(reportId)
     if (manifest[1] !== null || manifest[0] === null) {
       return fail(manifest[1] ?? "packet view is unavailable")
     }
-    const read = batch.sections.get(reportId) ?? new Set<string>()
-    const missing = manifest[0].sections
-      .filter((section) => section.required && !read.has(section.id))
+    const packetView = report[0].packet_view
+    if (packetView === undefined || manifest[0].hash !== packetView.hash) {
+      return fail("stored packet view does not match the report")
+    }
+    const viewHash = batch.views.get(reportId)
+    if (viewHash === undefined || manifest[0].hash !== viewHash) {
+      return fail("stored packet view is stale for this validation batch")
+    }
+    const answerer = await this.answererView(reportId).served()
+    if (answerer[1] !== null || answerer[0] === null) {
+      return fail(answerer[1] ?? "answerer packet receipt is unavailable")
+    }
+    const answererRead = new Set(answerer[0])
+    const answererMissing = manifest[0].sections
+      .filter((section) => section.required && !answererRead.has(section.id))
       .map((section) => section.id)
+    if (answererMissing.length > 0) {
+      return fail(
+        `answerer did not read every required packet section; missing: ${answererMissing.join(", ")}`,
+      )
+    }
+    const cited = new Set([
+      ...report[0].answers.flatMap((answer) => answer.evidence_sections ?? []),
+      ...report[0].grades.flatMap((grade) => grade.evidence_sections ?? []),
+    ])
+    if (cited.size === 0) return fail("report cites no packet sections")
+    const known = new Set(manifest[0].sections.map((section) => section.id))
+    const unknown = [...cited].filter((id) => !known.has(id))
+    if (unknown.length > 0) {
+      return fail(`report cites unknown packet sections: ${unknown.join(", ")}`)
+    }
+    const read = batch.sections.get(reportId) ?? new Set<string>()
+    const missing = [...cited].filter((id) => !read.has(id))
     if (missing.length > 0) {
-      return fail(`validation requires every packet section; missing: ${missing.join(", ")}`)
+      return fail(`validation requires every cited packet section; missing: ${missing.join(", ")}`)
     }
     const status = gate[0].verdict
     const written = await InterviewReportWriter.writeValidation(
@@ -211,6 +257,9 @@ export class InterviewGateService {
       summary: gate[0].summary,
       path: written[0].path,
       gate: gate[0],
+      actionable_suggestions: gate[0].suggestions
+        .filter((suggestion) => suggestion.improve && suggestion.worth_implementing)
+        .map((suggestion) => suggestion.suggestion_id),
     })
   }
 
@@ -234,6 +283,9 @@ export class InterviewGateService {
   }
 
   async report(reportId: string): Promise<Result<string, string>> {
+    if (!InterviewStore.validReportId(reportId)) {
+      return fail("interview report id is not valid")
+    }
     const path = join(this.store.reportDirectory(reportId), "validation.md")
     const [text, readError] = await attemptAsync(() => Bun.file(path).text())
     if (readError !== null || text === null) return fail(readError ?? "validation is unavailable")
@@ -259,17 +311,105 @@ export class InterviewGateService {
     if (viewHash === undefined || entry.packet_view_hash !== viewHash) {
       return fail(`report ${reportId} is stale for the current packet view`)
     }
-    return this.store.readReport(reportId)
+    if (entry.matrix_hash == null) {
+      return fail(`report ${reportId} has no frozen equivalence matrix`)
+    }
+    if (entry.source_review_hash == null) {
+      return fail(`report ${reportId} has no frozen source review`)
+    }
+    const matrix = await this.reportMatrix(reportId)
+    if (matrix[1] !== null || matrix[0] === null) {
+      return fail(matrix[1] ?? "frozen equivalence matrix is unavailable")
+    }
+    if (this.hash(JSON.stringify(matrix[0])) !== entry.matrix_hash) {
+      return fail(`report ${reportId} is stale for the current equivalence matrix`)
+    }
+    const sourceReview = await this.reportSourceReview(reportId)
+    if (sourceReview[1] !== null || sourceReview[0] === null) {
+      return fail(sourceReview[1] ?? "frozen source review is unavailable")
+    }
+    if (this.hash(JSON.stringify(sourceReview[0])) !== entry.source_review_hash) {
+      return fail(`report ${reportId} is stale for the current source review`)
+    }
+    const stored = await this.store.readReport(reportId)
+    if (stored[1] !== null || stored[0] === null) {
+      return fail(stored[1] ?? "report is unavailable")
+    }
+    if (stored[0].equivalence.hash !== entry.matrix_hash) {
+      return fail(`report ${reportId} matrix hash does not match its registry`)
+    }
+    if (stored[0].source_review.hash !== entry.source_review_hash) {
+      return fail(`report ${reportId} source review hash does not match its registry`)
+    }
+    return ok(stored[0])
   }
 
   private packetView(reportId: string): InterviewPacketView {
     return new InterviewPacketView(
       join(this.store.reportDirectory(reportId), "packet", "presented"),
+      "validation-served.json",
+    )
+  }
+
+  private answererView(reportId: string): InterviewPacketView {
+    return new InterviewPacketView(
+      join(this.store.reportDirectory(reportId), "packet", "presented"),
+      "served.json",
     )
   }
 
   private async storedManifest(reportId: string): Promise<Result<InterviewPacketManifest, string>> {
     return this.packetView(reportId).manifest()
+  }
+
+  private async bindingState(
+    report: InterviewRegistryEntry,
+    outputHash: string,
+  ): Promise<Result<BindingState, string>> {
+    if (report.output_hash !== outputHash) {
+      return ok({ current: false, reason: "generated output changed since the interview" })
+    }
+    const current = await this.currentViewHash(report.report_id)
+    if (current[1] !== null || current[0] === null) {
+      return ok({ current: false, reason: "frozen packet view is unavailable" })
+    }
+    if (current[0] !== report.packet_view_hash) {
+      return ok({
+        current: false,
+        reason: "generated packet view changed since the interview",
+      })
+    }
+    const stored = await this.storedManifest(report.report_id)
+    if (stored[1] !== null || stored[0] === null || stored[0].hash !== report.packet_view_hash) {
+      return ok({ current: false, reason: "frozen packet view is unavailable" })
+    }
+    const matrix = await this.reportMatrix(report.report_id)
+    if (
+      report.matrix_hash == null ||
+      matrix[1] !== null ||
+      matrix[0] === null ||
+      this.hash(JSON.stringify(matrix[0])) !== report.matrix_hash
+    ) {
+      return ok({
+        current: false,
+        reason: "frozen equivalence matrix is unavailable or changed",
+      })
+    }
+    if (report.source_review_hash == null) {
+      return ok({ current: false, reason: "frozen source review is unavailable" })
+    }
+    const sourceReview = await this.reportSourceReview(report.report_id)
+    if (
+      sourceReview[1] !== null ||
+      sourceReview[0] === null ||
+      this.hash(JSON.stringify(sourceReview[0])) !== report.source_review_hash
+    ) {
+      return ok({
+        current: false,
+        reason: "frozen source review is unavailable or changed",
+      })
+    }
+    return ok({ current: true, viewHash: current[0] })
   }
 
   private async currentViewHash(reportId: string): Promise<Result<string, string>> {
@@ -283,6 +423,38 @@ export class InterviewGateService {
       return fail(presented[1] ?? "packet presentation failed")
     }
     return ok(InterviewPacketView.build(presented[0]).manifest.hash)
+  }
+
+  private async reportSourceReview(
+    reportId: string,
+  ): Promise<Result<InterviewSourceReview, string>> {
+    const path = join(this.store.reportDirectory(reportId), "source-review.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) {
+      return fail(readError ?? "source review is unavailable")
+    }
+    try {
+      return ok(JSON.parse(text) as InterviewSourceReview)
+    } catch {
+      return fail("source review is invalid JSON")
+    }
+  }
+
+  private async reportMatrix(reportId: string): Promise<Result<EquivalenceReport, string>> {
+    const path = join(this.store.reportDirectory(reportId), "matrix.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) {
+      return fail(readError ?? "equivalence matrix is unavailable")
+    }
+    try {
+      return ok(JSON.parse(text) as EquivalenceReport)
+    } catch {
+      return fail("equivalence matrix is invalid JSON")
+    }
+  }
+
+  private hash(value: string): string {
+    return createHash("sha256").update(value).digest("hex")
   }
 
   private async outputHash(): Promise<Result<string, string>> {

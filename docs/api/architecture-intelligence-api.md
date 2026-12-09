@@ -61,6 +61,7 @@ Rules:
 | GET    | `/elements/:id/relationships`          | Incoming and outgoing relations |
 | GET    | `/elements/:id/implementation`         | Linked source artifacts         |
 | GET    | `/projects/:id/graph`                  | Graph visualization data        |
+| GET    | `/projects/:id/behaviors?symbol=`      | Behavior contracts              |
 | GET    | `/projects/:id/source?path=`           | Snapshot source file            |
 
 Graph query:

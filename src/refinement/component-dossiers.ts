@@ -29,6 +29,7 @@ interface DossierContext {
 export class ComponentDossiers {
   private static readonly partCharacters = 23_000
   private static readonly blockCharacters = 20_000
+  private static readonly indexSummaryCharacters = 120
 
   static sections(
     graph: GraphData,
@@ -82,10 +83,21 @@ export class ComponentDossiers {
           node.kind === "component" || node.kind === "interface"
             ? ` dossier=directory-${node.id}`
             : ""
-        return `- [${node.kind}] ${node.label} (${node.confidence})${parent} — ${counts}${dossier}`
+        const summary = this.indexSummary(node.summary)
+        return `- [${node.kind}] ${node.label} (${node.confidence})${parent} — ${counts}${dossier}${summary}`
       })
 
     return lines.length === 0 ? ["- none"] : lines
+  }
+
+  private static indexSummary(summary: string | null): string {
+    if (summary === null) return ""
+    const text = summary.trim().replace(/\s+/g, " ")
+    if (text === "") return ""
+    if (text.length <= this.indexSummaryCharacters) return ` — ${text}`
+    const clipped = text.slice(0, this.indexSummaryCharacters - 1)
+    const boundary = clipped.lastIndexOf(" ")
+    return ` — ${boundary > 0 ? clipped.slice(0, boundary) : clipped}…`
   }
 
   private static context(

@@ -9,15 +9,19 @@ export interface AnalysisExportInput {
   nodes: unknown[]
   edges: unknown[]
   flows: unknown[]
+  callables: unknown[]
+  behaviors: unknown[]
   findings: unknown[]
   annotations?: unknown[]
 }
+
+export const ANALYSIS_EXPORT_VERSION = 3
 
 export class AnalysisArtifactExporter {
   static async write(target: string, input: AnalysisExportInput): Promise<Result<string, string>> {
     const path = join(target, "spec", "generated", "analysis.gen.json")
     const payload = {
-      version: input.snapshot.schemaVersion,
+      version: ANALYSIS_EXPORT_VERSION,
       snapshot: {
         id: input.snapshot.id,
         commit: input.snapshot.commit,
@@ -38,6 +42,8 @@ export class AnalysisArtifactExporter {
       nodes: input.nodes,
       edges: input.edges,
       flows: input.flows,
+      behaviors: input.behaviors,
+      callables: input.callables,
       findings: input.findings,
       annotations: input.annotations ?? [],
       coverage: input.snapshot.coverage,

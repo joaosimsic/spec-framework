@@ -327,13 +327,11 @@ export class TypeScriptEdgeExtractor {
         existing.evidence = [
           ...existing.evidence,
           { kind: "source", reference: name, file: path, line },
-        ]
-          .sort((left, right) =>
-            `${left.file}\u0000${left.line}\u0000${left.reference}`.localeCompare(
-              `${right.file}\u0000${right.line}\u0000${right.reference}`,
-            ),
-          )
-          .slice(0, 20)
+        ].sort((left, right) =>
+          `${left.file}\u0000${left.line}\u0000${left.reference}`.localeCompare(
+            `${right.file}\u0000${right.line}\u0000${right.reference}`,
+          ),
+        )
       }
       existing.explanation = `The call target cannot be resolved statically. ${occurrences} unresolved call occurrences were aggregated across ${existing.affectedElements.length} affected elements.`
       return

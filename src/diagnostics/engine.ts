@@ -299,9 +299,9 @@ export class DiagnosticsEngine {
       title,
       severity: "warning",
       status: "open",
-      affectedElements: affectedElements.slice(0, 20),
-      evidence: mergedEvidence.slice(0, 20),
-      explanation: `${this.explanations.get(key) ?? explanation} ${occurrencesText} across ${affectedElements.length} affected elements and ${mergedEvidence.length} evidence references; representative lists are bounded.`,
+      affectedElements,
+      evidence: mergedEvidence,
+      explanation: `${this.explanations.get(key) ?? explanation} ${occurrencesText} across ${affectedElements.length} affected elements and ${mergedEvidence.length} evidence references; presentation bounds representative lists.`,
       recommendation,
       confidence: 1,
     })

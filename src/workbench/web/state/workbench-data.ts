@@ -5,6 +5,7 @@ import {
   getDesignGap,
   getDesignProposals,
   getDesignTarget,
+  getProjectBehaviors,
   getProjectEntryPoints,
   getProjectFindings,
   getProjectFlows,
@@ -14,6 +15,7 @@ import {
   type ApiResult,
 } from "../api"
 import type {
+  WorkbenchBehavior,
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchEntryPoint,
@@ -35,6 +37,7 @@ export interface WorkbenchData {
   findings: WorkbenchFinding[]
   flows: WorkbenchFlow[]
   entryPoints: WorkbenchEntryPoint[]
+  behaviors: WorkbenchBehavior[]
 }
 
 export class WorkbenchDataLoader {
@@ -42,7 +45,7 @@ export class WorkbenchDataLoader {
     const [project, projectError] = await getCurrentProject()
     if (projectError !== null || project === null) return fail(projectError ?? missing("project"))
 
-    const [graph, implementation, design, proposals, gap, findings, flows, entryPoints] =
+    const [graph, implementation, design, proposals, gap, findings, flows, entryPoints, behaviors] =
       await Promise.all([
         getSystemGraph(project.id, 8),
         getProjectImplementation(project.id),
@@ -52,6 +55,7 @@ export class WorkbenchDataLoader {
         getProjectFindings(project.id),
         getProjectFlows(project.id),
         getProjectEntryPoints(project.id),
+        getProjectBehaviors(project.id),
       ])
     const failure =
       graph[1] ??
@@ -61,7 +65,8 @@ export class WorkbenchDataLoader {
       gap[1] ??
       findings[1] ??
       flows[1] ??
-      entryPoints[1]
+      entryPoints[1] ??
+      behaviors[1]
     if (failure !== null) return fail(failure)
     if (
       graph[0] === null ||
@@ -71,7 +76,8 @@ export class WorkbenchDataLoader {
       gap[0] === null ||
       findings[0] === null ||
       flows[0] === null ||
-      entryPoints[0] === null
+      entryPoints[0] === null ||
+      behaviors[0] === null
     ) {
       return fail(missing("workspace data"))
     }
@@ -86,6 +92,7 @@ export class WorkbenchDataLoader {
       findings: findings[0],
       flows: flows[0],
       entryPoints: entryPoints[0],
+      behaviors: behaviors[0],
     })
   }
 }

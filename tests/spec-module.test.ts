@@ -70,6 +70,7 @@ function spec(): GeneratedSpec {
     mappings: [],
     hypotheses: [],
     requirements: [],
+    behaviors: [],
     contracts: [],
     verification: [],
     flows: [],

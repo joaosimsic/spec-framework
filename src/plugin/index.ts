@@ -9,6 +9,18 @@ export {
   redactInternalIds,
 } from "./format"
 export { guardCommand, guardWrite, isGeneratedWrite, isRetiredCommand, isSpecAgent } from "./guards"
+export { EquivalenceMatrix, EquivalenceReportWriter, EquivalenceSourceReader } from "../equivalence"
+export type {
+  EquivalenceArea,
+  EquivalenceCoverage,
+  EquivalenceLevel,
+  EquivalenceMetrics,
+  EquivalenceReport,
+  EquivalenceRow,
+  EquivalenceScope,
+  EquivalenceStatus,
+  EquivalenceThresholds,
+} from "../equivalence"
 export { SpecPluginService, type SpecPluginServiceOptions } from "./service"
 export { PLUGIN_CONTRACT_VERSION } from "./types"
 export type {
@@ -35,6 +47,8 @@ export {
   InterviewValidation,
   ANSWER_CORRECTNESS,
   GATE_CRITERIA,
+  GATE_CRITERION_ANCHORS,
+  GATE_CRITERION_PROMPT,
   GATE_PASS_SCORE,
   QUESTION_CATEGORIES,
   SUGGESTION_EFFORTS,
@@ -47,7 +61,9 @@ export {
   type InterviewAnswerPayload,
   type InterviewArtifactView,
   type InterviewAssessmentPayload,
+  type InterviewEquivalenceRef,
   type InterviewGrade,
+  type InterviewGradingContextView,
   type InterviewMetrics,
   type InterviewPhase,
   type InterviewQuestion,
@@ -57,6 +73,11 @@ export {
   type InterviewReport,
   type InterviewReportView,
   type InterviewServiceOptions,
+  type InterviewSourceReview,
+  type InterviewSourceReviewRef,
+  type InterviewSourceRowView,
+  type InterviewSourceVerdict,
+  type InterviewState,
   type InterviewStatus,
   type InterviewStatusView,
   type InterviewSuggestion,

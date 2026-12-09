@@ -1,7 +1,10 @@
 # 0033 — Paged, frozen interview evidence
 
 Status: accepted. Amends the delivery rules of
-[0032](0032-interview-validation-pipeline.md).
+[0032](0032-interview-validation-pipeline.md). Amended by
+[0038](0038-behavioral-equivalence.md),
+[0040](0040-stale-report-recovery.md), and
+[0041](0041-validator-cited-packet-evidence.md).
 
 ## Context
 
@@ -48,11 +51,29 @@ packet was incomplete.
 - Screenshots remain available to humans and the workbench.
 - The packet includes the workbench text view as a required section.
 
+### Normalized behavior expressions
+
+[0038](0038-behavioral-equivalence.md) extends the frozen text policy.
+
+- Behavior sections may include normalized condition, return, throw, and
+  side-effect expressions.
+- Raw function bodies, whole files, and arbitrary source blocks remain
+  forbidden.
+- Secret-like literals are replaced with `[REDACTED]` before the packet view is
+  frozen.
+- Every expression carries an exact `file:line:column` anchor.
+- Behavior sections use the same section hash, paging, and read-receipt rules as
+  every other frozen section.
+- A changed behavior section changes the packet view hash and stales old
+  reports.
+
 ### Validation
 
 - `spec_validate_context` returns the report, manifest, and view hash only. It
   never concatenates the packet.
 - `spec_validate_packet_section` returns the frozen sections the answerer saw.
+- The answerer receipt proves every required section was served. The validator
+  reads the sections cited by answers and grades, not every required section.
 - The validator gates what the answerer saw, not what current presenter source
   emits. Source tools verify current implementation and novelty only.
 - The validation gate schema requires `packet_view_hash` matching the report.
@@ -81,3 +102,5 @@ Negative:
 - Never let a missing section become a claim that generated output lacks it.
 - Never rely on the host to truncate or omit evidence silently.
 - Keep screenshots human-facing until delivery limits are proven.
+- Never copy raw source blocks into a packet section.
+- Never freeze or deliver an unredacted secret-like literal.

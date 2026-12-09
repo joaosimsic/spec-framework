@@ -47,6 +47,8 @@ class FakeExecutor implements AnalysisExecutor {
       edges: [],
       entryPoints: [],
       flows: [],
+      callables: [],
+      behaviors: [],
       findings: [],
       mapping: null,
       coverage: {

@@ -43,6 +43,33 @@ export class GeneratedSpecReferences {
     if (requirementError !== undefined) {
       return fail(`behavior record ${requirementError.id} references a missing identity`)
     }
+    const entryPoints = new Set([
+      ...spec.requirements.flatMap((record) =>
+        record.entry_point === null ? [] : [record.entry_point],
+      ),
+      ...spec.flows.map((flow) => flow.entryPointId),
+    ])
+    const behaviorError = spec.behaviors.find(
+      (record) =>
+        !implementation.has(record.symbol_id) ||
+        (record.owner !== null && !conceptual.has(record.owner)) ||
+        record.entry_points.some((id) => !entryPoints.has(id)) ||
+        record.evidence.some((id) => !evidence.has(id)) ||
+        record.nodes.some(
+          (node) =>
+            !behaviorNodeIds(record).has(node.id) ||
+            (node.text !== null &&
+              (node.text.anchor.file.trim() === "" || node.text.fingerprint.trim() === "")),
+        ) ||
+        record.edges.some(
+          (edge) =>
+            !behaviorNodeIds(record).has(edge.source_id) ||
+            !behaviorNodeIds(record).has(edge.target_id),
+        ),
+    )
+    if (behaviorError !== undefined) {
+      return fail(`behavior record ${behaviorError.id} references a missing identity`)
+    }
     const contractError = spec.contracts.find((record) =>
       record.evidence.some((id) => !evidence.has(id)),
     )
@@ -70,4 +97,8 @@ export class GeneratedSpecReferences {
 
     return ok(spec)
   }
+}
+
+function behaviorNodeIds(record: GeneratedSpec["behaviors"][number]): Set<string> {
+  return new Set(record.nodes.map((node) => node.id))
 }

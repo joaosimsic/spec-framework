@@ -2,7 +2,9 @@ import { fail, ok, type Result } from "../../../core/result"
 import { IR_VERSION, type IrSnapshot } from "../../ir"
 import { IrValidator } from "../../ir-validator"
 import type { ScannedFile } from "../../types"
+import { TypeScriptCallableCensus } from "./callables"
 import { ElementIndex } from "./element-index"
+import { TypeScriptBehaviorExtractor } from "./behavior"
 import { TypeScriptEdgeExtractor } from "./edges"
 import { TypeScriptEntryPointExtractor, type EntryPointOptions } from "./entry-points"
 import { TypeScriptProgramBuilder } from "./program"
@@ -10,7 +12,7 @@ import { TypeScriptElementExtractor } from "./symbols"
 
 export class TypeScriptAdapter {
   readonly id = "typescript"
-  readonly version = "1"
+  readonly version = "2"
 
   async analyze(
     root: string,
@@ -24,6 +26,8 @@ export class TypeScriptAdapter {
         relationships: [],
         entryPoints: [],
         findings: [],
+        callables: [],
+        behaviors: [],
       })
     }
 
@@ -42,6 +46,7 @@ export class TypeScriptAdapter {
       for (const span of extracted.index.all()) index.add(span)
     }
 
+    const callables = TypeScriptCallableCensus.collect(typeScript, files, elements)
     const edges = new TypeScriptEdgeExtractor(typeScript, files, elements, index).extract()
     const [entryPoints, entryError] = await new TypeScriptEntryPointExtractor(
       root,
@@ -54,6 +59,14 @@ export class TypeScriptAdapter {
     if (entryError !== null || entryPoints === null) {
       return fail(entryError ?? "entry points unavailable")
     }
+    const behaviors = new TypeScriptBehaviorExtractor(
+      typeScript,
+      files,
+      elements,
+      callables,
+      index,
+      entryPoints,
+    ).extract()
 
     return IrValidator.validate({
       version: IR_VERSION,
@@ -61,6 +74,8 @@ export class TypeScriptAdapter {
       relationships: edges.relationships,
       entryPoints,
       findings: edges.findings,
+      callables,
+      behaviors,
     })
   }
 }

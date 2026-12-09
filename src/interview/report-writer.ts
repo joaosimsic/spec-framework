@@ -46,6 +46,10 @@ export class InterviewReportWriter {
       `Subject: ${report.subject_name}`,
       `Output hash: ${report.output_hash}`,
       `Packet view: ${report.packet_view?.hash ?? "not recorded"}`,
+      `Equivalence matrix: ${report.equivalence?.hash ?? "not recorded"}`,
+      `Matrix coverage: ${report.equivalence === undefined ? "not recorded" : `${report.equivalence.coverage.covered_areas}/${report.equivalence.coverage.required_areas} areas (${report.equivalence.coverage.percent.toFixed(2)}%)`}`,
+      `Matrix thresholds: ${report.equivalence?.thresholds.passed === true ? "passed" : "failed"}`,
+      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} rows, ${report.source_review?.agreement ?? 0}% agreement`,
       `Created: ${report.created_at}`,
       "",
       "## Awareness",
@@ -55,13 +59,25 @@ export class InterviewReportWriter {
       `Coverage: ${report.metrics.coverage.toFixed(2)} / 4`,
       `Overall: ${report.metrics.overall.toFixed(2)} / 4`,
       "",
+      "## Equivalence coverage",
+      "",
+      `Matrix: ${report.equivalence?.hash ?? "not recorded"}`,
+      `Rows: ${report.equivalence?.metrics.total ?? 0}`,
+      `Areas: ${report.equivalence?.coverage.covered_areas ?? 0}/${report.equivalence?.coverage.required_areas ?? 0}`,
+      `Thresholds: ${report.equivalence?.thresholds.passed === true ? "passed" : "failed"}`,
+      "",
+      ...(report.equivalence?.coverage.uncovered ?? []).map((area) => `- uncovered: ${area.id}`),
+      ...((report.equivalence?.coverage.uncovered ?? []).length === 0
+        ? ["- no uncovered areas"]
+        : []),
+      "",
       "## Questions",
       "",
-      "| Id | Kind | Category | Prompt |",
-      "| --- | --- | --- | --- |",
+      "| Id | Kind | Category | Matrix rows | Prompt |",
+      "| --- | --- | --- | ---: | --- |",
       ...report.questions.map(
         (question) =>
-          `| ${this.cell(question.id)} | ${question.kind} | ${question.category} | ${this.cell(question.prompt)} |`,
+          `| ${this.cell(question.id)} | ${question.kind} | ${question.category} | ${(question.matrix_row_ids ?? []).length} | ${this.cell(question.prompt)} |`,
       ),
       "",
       "## Answers",
@@ -75,11 +91,11 @@ export class InterviewReportWriter {
       "",
       "## Grades",
       "",
-      "| Question | Correctness | Fair | Score | Why |",
-      "| --- | --- | --- | ---: | --- |",
+      "| Question | Correctness | Fair | Score | Sections | Why |",
+      "| --- | --- | --- | ---: | --- | --- |",
       ...report.grades.map(
         (grade) =>
-          `| ${this.cell(grade.question_id)} | ${grade.correctness} | ${grade.fair ? "yes" : "no"} | ${grade.score} | ${this.cell(grade.why)} |`,
+          `| ${this.cell(grade.question_id)} | ${grade.correctness} | ${grade.fair ? "yes" : "no"} | ${grade.score} | ${this.cell((grade.evidence_sections ?? []).join(", "))} | ${this.cell(grade.why)} |`,
       ),
       "",
       "## Improvement Suggestions",
@@ -103,6 +119,8 @@ export class InterviewReportWriter {
       `Status: ${status}`,
       `Verdict: ${gate.verdict}`,
       `Packet view: ${gate.packet_view_hash}`,
+      `Equivalence matrix: ${gate.matrix_hash}`,
+      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} rows, ${report.source_review?.agreement ?? 0}% agreement`,
       `Summary: ${gate.summary}`,
       "",
       "## Criteria",
@@ -120,6 +138,10 @@ export class InterviewReportWriter {
       "## Suggestion Reviews",
       "",
       ...this.reviewLines(gate),
+      "",
+      "## Actionable Suggestions",
+      "",
+      ...this.actionableLines(gate),
       "",
     ].join("\n")
   }
@@ -145,6 +167,13 @@ export class InterviewReportWriter {
       (suggestion) =>
         `- ${suggestion.suggestion_id}: improves=${suggestion.improve ? "yes" : "no"} worth=${suggestion.worth_implementing ? "yes" : "no"} — ${suggestion.note}`,
     )
+  }
+
+  private static actionableLines(gate: ValidationGate): string[] {
+    const actionable = gate.suggestions
+      .filter((suggestion) => suggestion.improve && suggestion.worth_implementing)
+      .map((suggestion) => suggestion.suggestion_id)
+    return actionable.length === 0 ? ["- none"] : actionable.map((id) => `- ${id}`)
   }
 
   private static cell(value: string): string {

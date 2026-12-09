@@ -40,6 +40,10 @@ export class GeneratedSpecIdentity {
     return `REQ-${this.hash(entryId)}`
   }
 
+  static behaviorContract(key: string): string {
+    return `BEH-${this.hash(key)}`
+  }
+
   static contract(key: string): string {
     return `CON-${this.hash(key)}`
   }

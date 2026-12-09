@@ -1,4 +1,4 @@
-export const IR_VERSION = 2
+export const IR_VERSION = 4
 
 export type IrElementType =
   | "module"
@@ -165,12 +165,110 @@ export interface IrFlow {
   limitsReached: string[]
 }
 
+export interface IrSourceAnchor {
+  filePath: string
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
+}
+
+export interface IrParameter {
+  name: string
+  type: string
+  optional: boolean
+  rest: boolean
+  defaultValue: string | null
+}
+
+export interface IrExpression {
+  text: string
+  anchor: IrSourceAnchor
+  fingerprint: string
+  redacted: boolean
+}
+
+export const IR_BEHAVIOR_NODE_KINDS = [
+  "entry",
+  "block",
+  "if",
+  "switch",
+  "loop",
+  "try",
+  "catch",
+  "throw",
+  "return",
+  "await",
+  "call",
+  "read",
+  "write",
+  "external",
+  "unknown",
+  "exit",
+] as const
+
+export type IrBehaviorNodeKind = (typeof IR_BEHAVIOR_NODE_KINDS)[number]
+
+export interface IrBehaviorNode {
+  id: string
+  kind: IrBehaviorNodeKind
+  text: IrExpression | null
+  anchor: IrSourceAnchor
+}
+
+export interface IrBehaviorEdge {
+  sourceId: string
+  targetId: string
+  label: string | null
+}
+
+export type IrCallableKind =
+  "function" | "method" | "constructor" | "getter" | "setter" | "function_expression" | "arrow"
+
+export type IrCallableScope = "production" | "test" | "fixture"
+
+export interface IrCallable {
+  id: string
+  symbolId: string | null
+  ownerId: string | null
+  name: string | null
+  qualifiedName: string | null
+  kind: IrCallableKind
+  scope: IrCallableScope
+  filePath: string
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
+}
+
+export interface IrBehaviorContract {
+  id: string
+  symbolId: string
+  ownerId: string | null
+  entryPointIds: string[]
+  parameters: IrParameter[]
+  returns: IrExpression[]
+  throws: IrExpression[]
+  sideEffects: IrExpression[]
+  dataAccess: IrDataAccess[]
+  externalCalls: string[]
+  nodes: IrBehaviorNode[]
+  edges: IrBehaviorEdge[]
+  tests: string[]
+  unknowns: string[]
+  confidence: IrConfidence
+  evidence: IrSourceAnchor[]
+}
+
 export interface IrSnapshot {
   version: typeof IR_VERSION
   elements: IrElement[]
   relationships: IrRelationship[]
   entryPoints: IrEntryPoint[]
   findings: IrFinding[]
+  callables: IrCallable[]
+  behaviors: IrBehaviorContract[]
 }
 
 export class IrIdentity {

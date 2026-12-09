@@ -101,6 +101,77 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_equivalence: tool({
+      description: "Build the deterministic A/B2 equivalence matrix for the generated spec.",
+      args: {
+        offset: tool.schema.number().int().min(0).optional(),
+        limit: tool.schema.number().int().min(1).max(200).optional(),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).equivalence()
+        if (error !== null || view === null) return failure(error)
+        const offset = args.offset ?? 0
+        const limit = args.limit ?? 50
+        const rows = view.rows.slice(offset, offset + limit)
+        return {
+          output: JSON.stringify(
+            {
+              snapshot_id: view.snapshot_id,
+              commit: view.commit,
+              spec_version: view.spec_version,
+              metrics: view.metrics,
+              offset,
+              total: view.rows.length,
+              next_offset: offset + rows.length < view.rows.length ? offset + rows.length : null,
+              rows,
+            },
+            null,
+            2,
+          ),
+        }
+      },
+    }),
+
+    spec_equivalence_source_list: tool({
+      description: "List snapshot source files for the source-only equivalence reader.",
+      args: { query: tool.schema.string().optional() },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).equivalenceSourceList(
+          args.query ?? "",
+        )
+        if (error !== null || view === null) return failure(error)
+        return { output: JSON.stringify(view, null, 2) }
+      },
+    }),
+
+    spec_equivalence_source_read: tool({
+      description: "Read redacted snapshot source for the source-only equivalence reader.",
+      args: {
+        path: tool.schema.string(),
+        start_line: tool.schema.number().int().positive().optional(),
+        end_line: tool.schema.number().int().positive().optional(),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).equivalenceSourceRead(
+          args.path,
+          args.start_line ?? 1,
+          args.end_line,
+        )
+        if (error !== null || view === null) return failure(error)
+        return { output: JSON.stringify(view, null, 2) }
+      },
+    }),
+
+    spec_equivalence_source_search: tool({
+      description: "Search redacted snapshot source for the source-only equivalence reader.",
+      args: { query: tool.schema.string() },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).equivalenceSourceSearch(args.query)
+        if (error !== null || view === null) return failure(error)
+        return { output: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_validate: tool({
       description: "Validate generated spec schema and references.",
       args: {},

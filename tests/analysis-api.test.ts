@@ -84,10 +84,24 @@ describe("analysis API", () => {
       const generated = await fetch(`${origin}/api/v1/projects/${registered.data.id}/spec`)
       expect(generated.status).toBe(200)
       const generatedBody = (await generated.json()) as {
-        data: { requirements: unknown[]; findings: unknown[]; unknowns: unknown[] }
+        data: {
+          requirements: unknown[]
+          behaviors: Array<{ nodes: unknown[] }>
+          findings: unknown[]
+          unknowns: unknown[]
+        }
       }
       expect(generatedBody.data).toHaveProperty("requirements")
+      expect(generatedBody.data.behaviors.length).toBeGreaterThan(0)
+      expect(generatedBody.data.behaviors[0]?.nodes.length).toBeGreaterThan(0)
       expect(JSON.stringify(generatedBody.data)).not.toContain('"approved"')
+
+      const behaviors = await fetch(`${origin}/api/v1/projects/${registered.data.id}/behaviors`)
+      const behaviorsBody = (await behaviors.json()) as {
+        data: Array<{ symbol_id: string; nodes: Array<{ anchor: { file: string } }> }>
+      }
+      expect(behaviorsBody.data.length).toBe(generatedBody.data.behaviors.length)
+      expect(behaviorsBody.data[0]?.nodes[0]?.anchor.file.endsWith(".ts")).toBe(true)
 
       const architecture = await fetch(
         `${origin}/api/v1/projects/${registered.data.id}/architecture`,

@@ -9,6 +9,12 @@ import type {
   WorkbenchAssetManager,
 } from "../refinement"
 import type {
+  EquivalenceCoverage,
+  EquivalenceMetrics,
+  EquivalenceReport,
+  EquivalenceThresholds,
+} from "../equivalence"
+import type {
   AnswerCorrectness,
   GateCriterionName,
   QuestionCategory,
@@ -35,6 +41,7 @@ export interface InterviewQuestion {
   category: QuestionCategory
   prompt: string
   evidence: QuestionEvidence[]
+  matrix_row_ids: string[]
 }
 
 export interface InterviewAnswer {
@@ -81,6 +88,15 @@ export interface InterviewGrade {
   score: number
   why: string
   evidence: QuestionEvidence[]
+  evidence_sections: string[]
+}
+
+export interface InterviewGradingContextView {
+  report_id: string
+  packet_view_hash: string
+  manifest: InterviewPacketManifest
+  questions: InterviewQuestion[]
+  answers: InterviewAnswer[]
 }
 
 export interface InterviewSuggestion {
@@ -102,6 +118,54 @@ export interface InterviewMetrics {
   overall: number
 }
 
+export type InterviewSourceVerdict =
+  "represented" | "missing" | "wrong" | "unknown" | "not_applicable"
+
+export interface InterviewSourceReviewRow {
+  row_id: string
+  verdict: InterviewSourceVerdict
+  answer: string
+  evidence: QuestionEvidence[]
+}
+
+export interface InterviewSourceReview {
+  version: 1
+  matrix_hash: string
+  sample_policy: "discrepancies-and-area-sample"
+  rows: InterviewSourceReviewRow[]
+}
+
+export interface InterviewSourceReviewRef {
+  path: string
+  hash: string
+  sample_policy: "discrepancies-and-area-sample"
+  required_rows: number
+  reviewed_rows: number
+  agreement: number
+}
+
+export interface InterviewSourceRowView {
+  row_id: string
+  level: "A" | "B2"
+  category: string
+  expected: string
+  source_anchor: EquivalenceReport["rows"][number]["source_anchor"]
+  scope: EquivalenceReport["rows"][number]["scope"]
+}
+
+export interface InterviewEquivalenceRef {
+  matrix_path: string
+  hash: string
+  source_hash: string
+  inventory_hash: string
+  snapshot_id: string
+  commit: string
+  spec_version: number
+  metrics: EquivalenceMetrics
+  coverage: EquivalenceCoverage
+  thresholds: EquivalenceThresholds
+}
+
 export interface InterviewReport {
   version: 1
   report_id: string
@@ -110,12 +174,28 @@ export interface InterviewReport {
   output_hash: string
   packet: BlindPacket
   packet_view?: InterviewPacketViewRef
+  equivalence: InterviewEquivalenceRef
+  source_review: InterviewSourceReviewRef
   status: InterviewStatus
   questions: InterviewQuestion[]
   answers: InterviewAnswer[]
   grades: InterviewGrade[]
   suggestions: InterviewSuggestion[]
   metrics: InterviewMetrics
+}
+
+export interface InterviewState {
+  version: 1
+  report_id: string
+  subject_name: string
+  output_hash: string
+  packet: BlindPacket
+  matrix: EquivalenceReport
+  source_review: InterviewSourceReview | null
+  phase: InterviewPhase
+  questions: InterviewQuestion[]
+  answers: InterviewAnswer[]
+  report_path: string | null
 }
 
 export interface InterviewRegistryEntry {
@@ -126,6 +206,8 @@ export interface InterviewRegistryEntry {
   subject_name: string
   output_hash: string
   packet_view_hash?: string | null
+  matrix_hash?: string | null
+  source_review_hash?: string | null
   output_awareness: number
   question_awareness: number
   overall: number
@@ -145,6 +227,7 @@ export interface InterviewQuestionPayload {
     category: QuestionCategory
     prompt: string
     evidence: QuestionEvidence[]
+    matrix_row_ids: string[]
   }>
 }
 
@@ -176,6 +259,7 @@ export interface ValidationGate {
   version: 1
   verdict: "validated" | "rejected"
   packet_view_hash: string
+  matrix_hash: string
   summary: string
   criteria: ValidationCriterion[]
   reasons: string[]
@@ -192,6 +276,13 @@ export interface InterviewStatusView {
   grades: number
   suggestions: number
   packet_view_hash: string | null
+  matrix_rows: number
+  matrix_required_areas: number
+  matrix_covered_areas: number
+  matrix_percent: number
+  source_review_rows: number
+  source_review_required: number
+  source_agreement: number
   sections: number
   sections_read: number
   report_path: string | null
@@ -226,6 +317,7 @@ export interface ValidationView {
   summary: string
   path: string
   gate: ValidationGate
+  actionable_suggestions: string[]
 }
 
 export interface ActiveInterview {
@@ -234,6 +326,8 @@ export interface ActiveInterview {
   subjectName: string
   outputHash: string
   packet: BlindPacket
+  matrix: EquivalenceReport
+  sourceReview: InterviewSourceReview | null
   packetManifest: InterviewPacketManifest | null
   sectionsRead: string[]
   source: SourceBrowser

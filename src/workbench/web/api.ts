@@ -4,6 +4,7 @@ import type {
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchDesignProposalPreview,
+  WorkbenchBehavior,
   WorkbenchEntryPoint,
   WorkbenchFinding,
   WorkbenchFlow,
@@ -75,6 +76,16 @@ export async function getProjectImplementation(
   projectId: string,
 ): Promise<ApiResult<WorkbenchSystemImplementation>> {
   return requestV1<WorkbenchSystemImplementation>(`/api/v1/projects/${projectId}/implementation`)
+}
+
+export async function getProjectBehaviors(
+  projectId: string,
+  owner?: string,
+): Promise<ApiResult<WorkbenchBehavior[]>> {
+  const query = owner === undefined ? "" : `?owner=${encodeURIComponent(owner)}`
+  return requestV1<WorkbenchBehavior[]>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/behaviors${query}`,
+  )
 }
 
 export async function getProjectFlows(projectId: string): Promise<ApiResult<WorkbenchFlow[]>> {

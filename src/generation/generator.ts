@@ -1,4 +1,13 @@
-import type { IrElement, IrEntryPoint, IrFinding, IrFlow, IrRelationship } from "../analysis/ir"
+import { IrIdentity } from "../analysis/ir"
+import type {
+  IrBehaviorContract,
+  IrCallable,
+  IrElement,
+  IrEntryPoint,
+  IrFinding,
+  IrFlow,
+  IrRelationship,
+} from "../analysis/ir"
 import type { ConceptualArchitecture } from "../architecture"
 import type { SpecFrameworkConfig } from "../config"
 import type { ProjectRecord, SnapshotRecord } from "../persistence"
@@ -16,6 +25,8 @@ export interface GeneratedSpecInput {
   entryPoints: IrEntryPoint[]
   files: Array<{ path: string }>
   flows: IrFlow[]
+  callables: IrCallable[]
+  behaviors: IrBehaviorContract[]
   findings: IrFinding[]
   architecture: ConceptualArchitecture
   hypotheses?: GeneratedHypothesis[]
@@ -32,10 +43,15 @@ export class GeneratedSpecBuilder {
       input.architecture.component_by_entry,
     )
     const contracts = await factory.contracts(input.elements, input.entryPoints, input.files)
+    const behaviors = factory.behaviorContracts(
+      input.behaviors,
+      input.architecture.component_by_implementation,
+    )
+    const implementation = this.implementation(input.architecture.implementation, input.callables)
     const verification = factory.verification(input.elements)
     const implementationIds = new Set([
-      ...input.architecture.implementation.files.map((file) => file.id),
-      ...input.architecture.implementation.symbols.map((symbol) => symbol.id),
+      ...implementation.files.map((file) => file.id),
+      ...implementation.symbols.map((symbol) => symbol.id),
     ])
     const conceptualIds = new Set([
       architecture.system.id,
@@ -50,6 +66,7 @@ export class GeneratedSpecBuilder {
     )
     const evidence = this.dedupe([
       ...behavior.evidence,
+      ...behaviors.evidence,
       ...contracts.evidence,
       ...verification.evidence,
     ])
@@ -72,10 +89,11 @@ export class GeneratedSpecBuilder {
         language: this.language(input.elements),
       },
       architecture,
-      implementation: input.architecture.implementation,
+      implementation,
       mappings: input.architecture.mappings,
       hypotheses: input.hypotheses ?? [],
       requirements: behavior.records,
+      behaviors: behaviors.records,
       contracts: contracts.records,
       verification: verification.records,
       flows: input.flows,
@@ -83,6 +101,46 @@ export class GeneratedSpecBuilder {
       evidence,
       unknowns: factory.unknowns(input.findings, input.flows),
     })
+  }
+
+  private implementation(
+    implementation: GeneratedSpec["implementation"],
+    callables: IrCallable[],
+  ): GeneratedSpec["implementation"] {
+    const files = [...implementation.files]
+    const fileByPath = new Map(files.map((file) => [file.path, file.id]))
+    const symbols = [...implementation.symbols]
+    const ids = new Set(symbols.map((symbol) => symbol.id))
+    for (const callable of callables) {
+      const id = callable.symbolId ?? callable.id
+      if (ids.has(id)) continue
+      let fileId = fileByPath.get(callable.filePath)
+      if (fileId === undefined) {
+        fileId = IrIdentity.file(callable.filePath)
+        fileByPath.set(callable.filePath, fileId)
+        files.push({ id: fileId, path: callable.filePath, language: "typescript" })
+      }
+      symbols.push({
+        id,
+        file_id: fileId,
+        type: callable.kind,
+        name: callable.name ?? "anonymous",
+        qualified_name:
+          callable.qualifiedName ??
+          `${callable.filePath}#anonymous:${callable.startLine}:${callable.startColumn}`,
+        signature: "",
+        start_line: callable.startLine,
+        end_line: callable.endLine,
+        visibility: "internal",
+        exported: false,
+      })
+      ids.add(id)
+    }
+
+    return {
+      files: files.sort((left, right) => left.id.localeCompare(right.id)),
+      symbols: symbols.sort((left, right) => left.id.localeCompare(right.id)),
+    }
   }
 
   private language(elements: IrElement[]): string {

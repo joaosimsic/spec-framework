@@ -1,4 +1,12 @@
-import type { IrElement, IrEntryPoint, IrFinding, IrFlow, IrRelationship } from "../analysis/ir"
+import type {
+  IrBehaviorContract,
+  IrCallable,
+  IrElement,
+  IrEntryPoint,
+  IrFinding,
+  IrFlow,
+  IrRelationship,
+} from "../analysis/ir"
 import type { ScannedFile } from "../analysis/types"
 import type { Result } from "../core/result"
 import type { ProjectRecord, SnapshotCoverage } from "../persistence"
@@ -28,6 +36,8 @@ export interface AnalysisExecutionResult {
   edges: IrRelationship[]
   entryPoints: IrEntryPoint[]
   flows: IrFlow[]
+  callables: IrCallable[]
+  behaviors: IrBehaviorContract[]
   findings: IrFinding[]
   mapping: unknown
   coverage: SnapshotCoverage

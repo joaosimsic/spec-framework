@@ -2,9 +2,9 @@
 
 All generated artifacts carry a `version`. Incompatible versions fail closed.
 
-Status: version 3 is implemented for behavior-derived architecture with
-relationship code evidence. Version 2 remains readable for historical
-snapshots; the workbench requires version 3.
+Status: version 4 is implemented for behavior-derived architecture with
+relationship code evidence and behavior contracts. Version 2 remains readable
+for historical snapshots; the workbench requires version 4.
 
 ## Input configuration
 
@@ -134,6 +134,9 @@ Contains the IR details:
 - imports, calls, inheritance, and data access;
 - entry points;
 - flows and steps;
+- behavior contracts, control-flow nodes, normalized expressions, and anchors;
+- an independent callable census, including anonymous callbacks and
+  production/test/fixture scope;
 - findings and evidence;
 - coverage.
 

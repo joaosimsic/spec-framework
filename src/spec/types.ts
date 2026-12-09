@@ -8,7 +8,7 @@ import type {
   GeneratedVerificationRecord,
 } from "./records"
 
-export const GENERATED_SPEC_VERSION = 3
+export const GENERATED_SPEC_VERSION = 4
 
 export type GeneratedLabelRole =
   | "SYSTEM"
@@ -26,8 +26,30 @@ export type GeneratedLabelRole =
 
 export type GeneratedConfidence = "observed" | "inferred" | "ambiguous" | "unknown"
 
-export type GeneratedConceptualElementType =
-  "system" | "subsystem" | "component" | "interface" | "data_store" | "external_system"
+export const GENERATED_CONCEPTUAL_ELEMENT_TYPES = [
+  "system",
+  "subsystem",
+  "component",
+  "interface",
+  "data_store",
+  "external_system",
+] as const
+
+export type GeneratedConceptualElementType = (typeof GENERATED_CONCEPTUAL_ELEMENT_TYPES)[number]
+
+export const GENERATED_RELATIONSHIP_TYPES = [
+  "calls",
+  "exposes",
+  "implements",
+  "imports",
+  "inherits",
+  "reads",
+  "references",
+  "uses_external",
+  "writes",
+] as const
+
+export type GeneratedRelationshipType = (typeof GENERATED_RELATIONSHIP_TYPES)[number]
 
 export interface GeneratedDataAccess {
   kind: "read" | "write"
@@ -72,6 +94,61 @@ export interface GeneratedRelationship {
   confidence: GeneratedConfidence
   provenance: string
   evidence: GeneratedRelationshipEvidence[]
+}
+
+export interface GeneratedSourceAnchor {
+  file: string
+  start_line: number
+  start_column: number
+  end_line: number
+  end_column: number
+}
+
+export interface GeneratedBehaviorExpression {
+  text: string
+  anchor: GeneratedSourceAnchor
+  fingerprint: string
+  redacted: boolean
+}
+
+export interface GeneratedBehaviorParameter {
+  name: string
+  type: string
+  optional: boolean
+  rest: boolean
+  default_value: string | null
+}
+
+export interface GeneratedBehaviorNode {
+  id: string
+  kind: string
+  text: GeneratedBehaviorExpression | null
+  anchor: GeneratedSourceAnchor
+}
+
+export interface GeneratedBehaviorEdge {
+  source_id: string
+  target_id: string
+  label: string | null
+}
+
+export interface GeneratedBehaviorContract {
+  id: string
+  symbol_id: string
+  owner: string | null
+  entry_points: string[]
+  parameters: GeneratedBehaviorParameter[]
+  returns: GeneratedBehaviorExpression[]
+  throws: GeneratedBehaviorExpression[]
+  side_effects: GeneratedBehaviorExpression[]
+  data_access: GeneratedDataAccess[]
+  external_calls: string[]
+  nodes: GeneratedBehaviorNode[]
+  edges: GeneratedBehaviorEdge[]
+  tests: string[]
+  unknowns: string[]
+  confidence: GeneratedConfidence
+  evidence: string[]
 }
 
 export interface GeneratedCoverage {
@@ -156,6 +233,7 @@ export interface GeneratedSpec {
   mappings: GeneratedMapping[]
   hypotheses: GeneratedHypothesis[]
   requirements: GeneratedBehaviorRecord[]
+  behaviors: GeneratedBehaviorContract[]
   contracts: GeneratedContractRecord[]
   verification: GeneratedVerificationRecord[]
   flows: IrFlow[]

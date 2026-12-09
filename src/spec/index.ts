@@ -1,6 +1,15 @@
-export { GENERATED_SPEC_VERSION } from "./types"
+export {
+  GENERATED_CONCEPTUAL_ELEMENT_TYPES,
+  GENERATED_RELATIONSHIP_TYPES,
+  GENERATED_SPEC_VERSION,
+} from "./types"
 export type {
   GeneratedArchitecture,
+  GeneratedBehaviorContract,
+  GeneratedBehaviorEdge,
+  GeneratedBehaviorExpression,
+  GeneratedBehaviorNode,
+  GeneratedBehaviorParameter,
   GeneratedConceptualElement,
   GeneratedConceptualElementType,
   GeneratedConfidence,
@@ -13,9 +22,11 @@ export type {
   GeneratedMapping,
   GeneratedRelationship,
   GeneratedRelationshipEvidence,
+  GeneratedRelationshipType,
   GeneratedSpec,
   GeneratedSpecProject,
   GeneratedSpecSnapshot,
+  GeneratedSourceAnchor,
 } from "./types"
 export type {
   GeneratedBehaviorRecord,

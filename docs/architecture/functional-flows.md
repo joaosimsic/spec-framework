@@ -1,6 +1,7 @@
 # Functional flows
 
-Status: implemented.
+Status: implemented for entry-point static flows and B2 callable behavior
+contracts.
 
 ## Purpose
 
@@ -65,6 +66,27 @@ A flow contains:
 | `evidence`    | Evidence classification                                   |
 | `confidence`  | observed, inferred, ambiguous, unknown                    |
 | `unknowns`    | Explicit unresolved steps                                 |
+
+The current implementation produces bounded entry-point flows. It records one
+static chain per entry point, leaves `returns` and `errors` empty, and marks
+branches only as a limit when many call targets exist. Flow fields remain
+bounded; B2 behavior contracts carry callable-level completeness.
+
+### Behavior contracts
+
+[0038](../design-decisions/0038-behavioral-equivalence.md) adds one behavior
+contract per first-party callable.
+
+- A contract covers parameters, returns, throws, side effects, data access,
+  external calls, call ordering, branches, loops, try/catch, and async
+  boundaries.
+- Branches become control-flow nodes and edges, not a single linear step list.
+- Conditions, return expressions, throw expressions, and side-effect arguments
+  are normalized with `file:line:column` anchors.
+- Secret-like literals are redacted before persistence and delivery.
+- Every unresolved or dynamic behavior is an explicit unknown.
+- The equivalence matrix compares contracts against source-only and output-only
+  readers.
 
 ## Evidence classes
 
@@ -148,7 +170,8 @@ The Flow view shows:
 - highlight in the System graph.
 
 Selecting a step opens the function inspector with its calls, data, and source
-location.
+location. B2 adds the callable behavior contract, normalized
+conditions, returns, throws, side effects, and exact anchors.
 
 ## Invariants
 

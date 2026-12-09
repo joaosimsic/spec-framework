@@ -1,7 +1,7 @@
 # Generated spec model
 
-Status: version 3 implemented with behavior-derived conceptual architecture and
-relationship code evidence.
+Status: version 4 implemented with behavior-derived conceptual architecture,
+relationship code evidence, and B2 behavior contracts.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -12,11 +12,11 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
-## Version 3 shape
+## Version 4 shape
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "snapshot": {},
   "project": {},
   "architecture": {
@@ -36,6 +36,7 @@ spec/generated/spec.gen.json
   "mappings": [],
   "hypotheses": [],
   "requirements": [],
+  "behaviors": [],
   "contracts": [],
   "verification": [],
   "flows": [],
@@ -125,6 +126,7 @@ but the primary owner should be explicit and ambiguous mappings must be marked.
 | `SYM-`   | implementation symbol | file and qualified name                |
 | `MAP-`   | mapping               | conceptual and implementation identity |
 | `REQ-`   | observed behavior     | evidence key                           |
+| `BEH-`   | behavior contract     | file and qualified callable            |
 | `CON-`   | observed contract     | surface key                            |
 | `VER-`   | verification record   | check or test key                      |
 | `FLOW-`  | flow                  | entry point                            |
@@ -150,14 +152,16 @@ intent.
 
 Conceptual relationships:
 
-| Relation           | Meaning                              |
-| ------------------ | ------------------------------------ |
-| `depends_on`       | Component or subsystem dependency    |
-| `calls`            | Cross-component call                 |
-| `exposes`          | Component exposes an interface       |
-| `reads` / `writes` | Component data access                |
-| `uses_external`    | Component uses an external system    |
-| `realizes`         | Component realizes observed behavior |
+| Relation           | Meaning                           |
+| ------------------ | --------------------------------- |
+| `calls`            | Cross-component call              |
+| `exposes`          | Component exposes an interface    |
+| `implements`       | Component implements an interface |
+| `imports`          | Cross-component import            |
+| `inherits`         | Cross-component inheritance       |
+| `reads` / `writes` | Component data access             |
+| `references`       | Symbol reference                  |
+| `uses_external`    | Component uses an external system |
 
 Implementation relationships remain imports, calls, references, inheritance,
 data access, and containment.
@@ -226,6 +230,45 @@ Generated behavior records link to conceptual components:
 }
 ```
 
+## Behavior contracts
+
+[0038](../design-decisions/0038-behavioral-equivalence.md) adds a B2 behavior
+record for every first-party callable.
+
+```json
+{
+  "id": "BEH-src/config.ts#loadConfig",
+  "symbol_id": "SYM-src/config.ts#loadConfig",
+  "owner": "CMP-...",
+  "parameters": [{ "name": "root", "type": "string", "optional": false }],
+  "returns": [{ "expression": "config", "anchor": "src/config.ts:18:10" }],
+  "throws": [{ "expression": "new ConfigError(\"missing root\")", "anchor": "src/config.ts:12:9" }],
+  "side_effects": [],
+  "data_access": [],
+  "external_calls": [],
+  "nodes": [],
+  "unknowns": [],
+  "confidence": "observed",
+  "evidence": []
+}
+```
+
+Behavior targets:
+
+- parameters, returns, throws, side effects, and external calls;
+- control-flow nodes and edges;
+- normalized conditions, returns, throws, and side-effect arguments;
+- exact source anchors;
+- deterministic fingerprints;
+- explicit unknowns for dynamic or unresolved behavior.
+
+Secret-like literals are redacted before persistence. The source anchor remains
+exact for human inspection. Raw function bodies and full source files never
+appear in a behavior record.
+
+The generated spec version is 4 when behavior records and their schema are
+present.
+
 ## Contracts
 
 Contract records link to interfaces and components. They describe observed
@@ -239,6 +282,10 @@ interfaces, contracts, and conceptual components.
 ## Versioning
 
 - Version 2 replaces the mixed conceptual/implementation architecture model.
+- Version 3 adds behavior-derived conceptual architecture and relationship code
+  evidence.
+- Version 4 adds B2 behavior contracts, control-flow nodes, normalized
+  expressions, and exact source anchors.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

@@ -19,6 +19,49 @@ documentation.
 | Review time            | Time to answer “what does this system do and where should I look?”          |
 | Migration completeness | Curated spec reads removed from workbench and query paths                   |
 
+## Equivalence levels
+
+[0038](design-decisions/0038-behavioral-equivalence.md) defines two measurable
+levels:
+
+- **A — architecture and static-behavior equivalence.** Every element, relation,
+  entry point, boundary, flow, finding, unknown, and coverage item is
+  represented and traceable.
+- **B2 — line-level behavior equivalence.** Every first-party callable,
+  including private and internal callables, exposes parameters, returns,
+  throws, side effects, ordering, control flow, normalized condition text, and
+  source anchors.
+
+Equivalence is measured by a source-derived matrix, not by an open-ended model
+claim. An output-only reader and a source-only reader answer the same rows. An
+equivalence judge compares both readers and the source. Secret-like literals
+are redacted; rows that depend on them are marked `redacted_equivalent`.
+
+### Equivalence metrics
+
+| Metric                | Meaning                                                           |
+| --------------------- | ----------------------------------------------------------------- |
+| Inventory parity      | Share of deterministic elements and relations represented exactly |
+| Matrix coverage       | Share of source-derived behavior rows asked and answered          |
+| Behavior recall       | Share of source behaviors represented or explicitly unknown       |
+| Claim precision       | Share of substantive output claims supported by source            |
+| Unsupported claims    | Number of substantive claims with no source or packet evidence    |
+| Unknown calibration   | Share of declared unknowns that source also cannot determine      |
+| Reader agreement      | Share of rows where output-only and source-only readers agree     |
+| Redaction equivalence | Share of secret-dependent rows equivalent after redaction         |
+| Run stability         | Byte-identical deterministic rows across repeated analysis runs   |
+
+Suggested thresholds are recorded per repository:
+
+- inventory parity: 100%;
+- B2 callable coverage: 100% represented or explicitly unknown;
+- deterministic branch, return, and error coverage: 100%;
+- claim precision: 100%;
+- unsupported claims: 0;
+- reader agreement: at least 95%;
+- stable deterministic extraction across repeated runs;
+- held-out repositories pass the same thresholds.
+
 ## Leading indicators
 
 - The workbench opens on System with no curated model present.
@@ -61,6 +104,26 @@ needs-investigation rates.
 Test whether AI explanations cite valid evidence and whether invalid references
 are rejected. Compare review confidence with and without AI.
 
+### Experiment 5: output/code equivalence
+
+Use the source-derived matrix and answer it with an output-only reader and a
+source-only reader. Score agreement, recall, precision, unsupported claims,
+question-area coverage, and unknown calibration. The matrix compares raw
+analysis IR and an independent callable census against generated output.
+Validated interview reports must pass every matrix threshold, cover every
+required area, and reach at least 95 percent source agreement.
+
+Run the experiment on:
+
+- this repository;
+- held-out repositories;
+- repeated runs of the same snapshot;
+- B2 callables with branches, returns, throws, async boundaries, and secret-like
+  literals.
+
+The experiment fails when large behavior areas are absent, when claims are
+unsupported, or when redacted literals leak into output.
+
 ## External validation
 
 Results for `boring`, `llm-ruler`, and `TiCrafter` are recorded in
@@ -82,6 +145,10 @@ Measured outcomes:
 - Snapshots reproduce deterministically.
 - Workbench and query consume conceptual architecture plus explicit implementation mappings.
 - Removing AI does not break analysis or review.
+- A source-derived equivalence matrix passes A and B2 thresholds.
+- Anonymous and test/fixture callables are classified rather than silently missing.
+- Output-only and source-only readers agree on in-scope behavior.
+- Secret-like literals are redacted before persistence and delivery.
 
 ## Failure criteria
 
@@ -91,3 +158,6 @@ Measured outcomes:
 - Workbench depends on curated spec sources.
 - Generated records imply approval or completeness.
 - The product only works for HTTP services.
+- The interview validates without matrix coverage.
+- Output-only and source-only readers disagree on in-scope behavior.
+- Normalized behavior expressions leak secret-like literals.

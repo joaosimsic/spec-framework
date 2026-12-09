@@ -1,6 +1,11 @@
 import { join } from "node:path"
 import { COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "../comprehension"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import {
+  GENERATED_CONCEPTUAL_ELEMENT_TYPES,
+  GENERATED_RELATIONSHIP_TYPES,
+  type GeneratedBehaviorContract,
+} from "../spec/types"
 import { ComponentDossiers } from "./component-dossiers"
 import type {
   Flow,
@@ -66,6 +71,7 @@ export interface PresentedPacket {
 
 interface LoadedPacket {
   graph: GraphData
+  behaviors: GeneratedBehaviorContract[]
   findings: Finding[]
   flows: Flow[]
   architecture: ArchitectureData
@@ -116,6 +122,7 @@ export class PacketPresenter {
         questions,
         data.graph,
         data.findings,
+        data.behaviors,
         data.flows,
         data.architecture,
         data.implementation,
@@ -132,6 +139,7 @@ export class PacketPresenter {
     if (findings[1] !== null || findings[0] === null) {
       return fail(findings[1] ?? "findings are unavailable")
     }
+    const behaviors = await this.readOptional(join(packet.directory, "behaviors.json"))
     const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
     if (flows[1] !== null || flows[0] === null) {
       return fail(flows[1] ?? "flows are unavailable")
@@ -160,6 +168,7 @@ export class PacketPresenter {
 
     return ok({
       graph: graphData,
+      behaviors: this.behaviors(behaviors),
       findings: findingData,
       flows: flowData,
       architecture: architectureData,
@@ -290,6 +299,7 @@ export class PacketPresenter {
     questions: PresentedQuestion[],
     graph: GraphData,
     findings: Finding[],
+    behaviors: GeneratedBehaviorContract[],
     flows: Flow[],
     architecture: ArchitectureData,
     implementation: ImplementationData | null,
@@ -393,7 +403,7 @@ export class PacketPresenter {
         text: this.sectionText(
           "Component Directory",
           ComponentDossiers.indexLines(graph, implementation),
-          8000,
+          12000,
         ),
         required: true,
       },
@@ -405,6 +415,7 @@ export class PacketPresenter {
       },
     )
     sections.push(...ComponentDossiers.sections(graph, implementation, flows))
+    sections.push(...this.behaviorSections(behaviors, graph))
     if (viewText !== null) {
       sections.push({
         id: "workbench-view",
@@ -417,7 +428,7 @@ export class PacketPresenter {
       id: "notes",
       title: "Notes",
       text: [
-        "- The packet contains no source excerpts.",
+        "- The packet contains normalized behavior expressions with source anchors, never raw source blocks.",
         "- Fetch every required section before answering.",
         "- Cite the section ids you used in each answer.",
       ].join("\n"),
@@ -425,6 +436,129 @@ export class PacketPresenter {
     })
 
     return sections
+  }
+
+  private static behaviorSections(
+    behaviors: GeneratedBehaviorContract[],
+    graph: GraphData,
+  ): PresentedPacketSection[] {
+    if (behaviors.length === 0) return []
+    const labels = new Map(graph.nodes.map((node) => [node.id, node.label]))
+    const sections: PresentedPacketSection[] = [this.behaviorSummarySection(behaviors, labels)]
+    for (const behavior of behaviors) {
+      const owner = this.behaviorOwner(behavior, labels)
+      const title = `Behavior ${owner}: ${behavior.symbol_id}`
+      const lines = [
+        `- symbol: ${behavior.symbol_id}`,
+        `- owner: ${owner}`,
+        `- confidence: ${behavior.confidence}`,
+        `- entry points: ${behavior.entry_points.join(", ") || "none"}`,
+        `- parameters: ${behavior.parameters.map((parameter) => `${parameter.name}: ${parameter.type}${parameter.optional ? "?" : ""}`).join(", ") || "none"}`,
+        `- returns: ${behavior.returns.map((item) => this.behaviorExpression(item)).join(" | ") || "none"}`,
+        `- throws: ${behavior.throws.map((item) => this.behaviorExpression(item)).join(" | ") || "none"}`,
+        `- side effects: ${behavior.side_effects.map((item) => this.behaviorExpression(item)).join(" | ") || "none"}`,
+        `- external calls: ${behavior.external_calls.join(", ") || "none"}`,
+        `- tests: ${behavior.tests.join(", ") || "none"}`,
+        `- unknowns: ${behavior.unknowns.join("; ") || "none"}`,
+        `- nodes: ${behavior.nodes.length}`,
+        `- edges: ${behavior.edges.length}`,
+        "",
+        "Nodes:",
+        ...behavior.nodes.map(
+          (node) =>
+            `- ${node.kind}: ${node.text === null ? "none" : this.behaviorExpression(node.text)} [${node.anchor.file}:${node.anchor.start_line}:${node.anchor.start_column}]`,
+        ),
+        "",
+        "Edges:",
+        ...behavior.edges.map(
+          (edge) =>
+            `- ${edge.source_id} -> ${edge.target_id}${edge.label === null ? "" : ` (${edge.label})`}`,
+        ),
+      ]
+      const chunks = this.chunkLines(lines, 18000)
+      for (const [index, chunk] of chunks.entries()) {
+        sections.push({
+          id: `behavior-${behavior.id}-${index + 1}`,
+          title: chunks.length === 1 ? title : `${title} part ${index + 1}`,
+          text: chunk.join("\n"),
+          required: true,
+        })
+      }
+    }
+
+    return sections
+  }
+
+  private static behaviorSummarySection(
+    behaviors: GeneratedBehaviorContract[],
+    labels: Map<string, string>,
+  ): PresentedPacketSection {
+    const ranked = [...behaviors]
+      .sort(
+        (left, right) =>
+          right.nodes.length - left.nodes.length ||
+          left.symbol_id.localeCompare(right.symbol_id) ||
+          left.id.localeCompare(right.id),
+      )
+      .slice(0, 10)
+    const lines = [
+      `- contracts: ${behaviors.length}`,
+      "",
+      "Largest by node count:",
+      "",
+      ...ranked.map(
+        (behavior) =>
+          `- nodes ${behavior.nodes.length}, edges ${behavior.edges.length}: ${this.behaviorOwner(behavior, labels)} — ${behavior.symbol_id} (${behavior.id})`,
+      ),
+    ]
+
+    return {
+      id: "behavior-summary",
+      title: "Behavior Contracts",
+      text: lines.join("\n"),
+      required: true,
+    }
+  }
+
+  private static behaviorOwner(
+    behavior: GeneratedBehaviorContract,
+    labels: Map<string, string>,
+  ): string {
+    return behavior.owner === null ? "Unassigned" : (labels.get(behavior.owner) ?? behavior.owner)
+  }
+
+  private static behaviorExpression(
+    expression: GeneratedBehaviorContract["returns"][number],
+  ): string {
+    const text = expression.text === "" ? "empty" : expression.text
+    return `${text}${expression.redacted ? " [redacted]" : ""} [${expression.anchor.file}:${expression.anchor.start_line}:${expression.anchor.start_column}]`
+  }
+
+  private static chunkLines(lines: string[], maximum: number): string[][] {
+    const chunks: string[][] = []
+    let current: string[] = []
+    let bytes = 0
+    for (const line of lines) {
+      const size = line.length + 1
+      if (current.length > 0 && bytes + size > maximum) {
+        chunks.push(current)
+        current = []
+        bytes = 0
+      }
+      current.push(line)
+      bytes += size
+    }
+    if (current.length > 0) chunks.push(current)
+    return chunks.length === 0 ? [[]] : chunks
+  }
+
+  private static behaviors(value: unknown): GeneratedBehaviorContract[] {
+    const items = Array.isArray(value)
+      ? value
+      : this.isRecord(value) && Array.isArray(value["data"])
+        ? value["data"]
+        : []
+    return items.filter((item): item is GeneratedBehaviorContract => this.isRecord(item))
   }
 
   private static sectionText(title: string, lines: string[], maximum: number): string {
@@ -462,24 +596,33 @@ export class PacketPresenter {
     return `- [${node.kind}] ${node.label} (${node.confidence})${parent}${summary}`
   }
 
-  private static censusLines(nodes: GraphNode[]): string[] {
-    const counts = new Map<string, number>()
-    for (const node of nodes) counts.set(node.kind, (counts.get(node.kind) ?? 0) + 1)
-    if (counts.size === 0) return ["- none"]
-
-    return [...counts.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([kind, count]) => `- ${kind}: ${count}`)
-  }
-
   private static interviewCensusLines(graph: GraphData): string[] {
-    const lines = [`- nodes: ${graph.nodes.length}`, ...this.censusLines(graph.nodes)]
-    lines.push(`- edges: ${graph.edges.length}`)
+    const nodeCounts = new Map<string, number>()
+    for (const node of graph.nodes) {
+      nodeCounts.set(node.kind, (nodeCounts.get(node.kind) ?? 0) + 1)
+    }
     const edgeCounts = new Map<string, number>()
     for (const edge of graph.edges) edgeCounts.set(edge.type, (edgeCounts.get(edge.type) ?? 0) + 1)
-    for (const [type, count] of [...edgeCounts.entries()].sort(([left], [right]) =>
-      left.localeCompare(right),
-    )) {
+
+    const lines = [`- nodes: ${graph.nodes.length}`]
+    const canonicalKinds = new Set<string>(GENERATED_CONCEPTUAL_ELEMENT_TYPES)
+    for (const kind of GENERATED_CONCEPTUAL_ELEMENT_TYPES) {
+      lines.push(`- ${kind}: ${nodeCounts.get(kind) ?? 0}`)
+    }
+    for (const [kind, count] of [...nodeCounts.entries()]
+      .filter(([kind]) => !canonicalKinds.has(kind))
+      .sort(([left], [right]) => left.localeCompare(right))) {
+      lines.push(`- ${kind}: ${count}`)
+    }
+
+    lines.push(`- edges: ${graph.edges.length}`)
+    const canonicalEdgeTypes = new Set<string>(GENERATED_RELATIONSHIP_TYPES)
+    for (const type of GENERATED_RELATIONSHIP_TYPES) {
+      lines.push(`- edge.${type}: ${edgeCounts.get(type) ?? 0}`)
+    }
+    for (const [type, count] of [...edgeCounts.entries()]
+      .filter(([type]) => !canonicalEdgeTypes.has(type))
+      .sort(([left], [right]) => left.localeCompare(right))) {
       lines.push(`- edge.${type}: ${count}`)
     }
 
@@ -492,8 +635,12 @@ export class PacketPresenter {
         (componentsBySubsystem.get(node.parent_id) ?? 0) + 1,
       )
     }
-    const subsystemRows = [...componentsBySubsystem.entries()]
-      .map(([id, count]) => [labels.get(id) ?? id, count] as const)
+    const subsystemIds = new Set(componentsBySubsystem.keys())
+    for (const node of graph.nodes) {
+      if (node.kind === "subsystem") subsystemIds.add(node.id)
+    }
+    const subsystemRows = [...subsystemIds]
+      .map((id) => [labels.get(id) ?? id, componentsBySubsystem.get(id) ?? 0] as const)
       .sort(([leftLabel, leftCount], [rightLabel, rightCount]) => {
         if (leftCount !== rightCount) return rightCount - leftCount
         return leftLabel.localeCompare(rightLabel)
@@ -508,22 +655,27 @@ export class PacketPresenter {
       (node) => node.kind === "data_store" || node.kind === "external_system",
     )
     if (boundaries.length === 0) return ["- none"]
+    const dataStores = boundaries.filter((node) => node.kind === "data_store").length
+    const externalSystems = boundaries.length - dataStores
     const associations = this.boundaryAssociations(graph, byId)
 
-    return boundaries.map((node) => {
-      const linked = associations.get(node.id)
-      const text =
-        linked === undefined || linked.size === 0
-          ? "none"
-          : [...linked.values()]
-              .sort(
-                (left, right) =>
-                  left.label.localeCompare(right.label) || left.id.localeCompare(right.id),
-              )
-              .map((item) => `${item.label} (${item.types.join(", ")})`)
-              .join(", ")
-      return `${this.nodeLine(node, byId)} reached by: ${text}`
-    })
+    return [
+      `- boundary elements: ${boundaries.length} (data stores ${dataStores}, external systems ${externalSystems})`,
+      ...boundaries.map((node) => {
+        const linked = associations.get(node.id)
+        const text =
+          linked === undefined || linked.size === 0
+            ? "none"
+            : [...linked.values()]
+                .sort(
+                  (left, right) =>
+                    left.label.localeCompare(right.label) || left.id.localeCompare(right.id),
+                )
+                .map((item) => `${item.label} (${item.types.join(", ")})`)
+                .join(", ")
+        return `${this.nodeLine(node, byId)} reached by: ${text}`
+      }),
+    ]
   }
 
   private static boundaryAssociations(
@@ -651,15 +803,66 @@ export class PacketPresenter {
     const groups = this.flowGroups(flows)
     const populated = groups.filter((group) => group.flows.length > 0)
     const lines = [
-      `- total: ${flows.length}`,
-      ...groups.map((group) => `- ${group.label}: ${group.flows.length}`),
+      "### Flow Totals",
       "",
+      ...this.flowSummaryLines(flows),
+      "",
+      "### Flow Groups",
+      "",
+      ...groups.flatMap((group) => [
+        `#### ${group.label}`,
+        "",
+        ...this.flowSummaryLines(group.flows),
+        "",
+      ]),
       "### Representative Flows",
       "",
       ...populated.flatMap((group) => this.representativeFlowLines(group, graph, implementation)),
     ]
 
     return lines.length === 0 ? ["- none"] : lines
+  }
+
+  private static flowSummaryLines(flows: Flow[]): string[] {
+    const histogram = [0, 0, 0, 0]
+    const readChannels = new Map<string, number>()
+    const writeChannels = new Map<string, number>()
+    let steps = 0
+    let withReads = 0
+    let withWrites = 0
+    for (const flow of flows) {
+      steps += flow.steps.length
+      histogram[Math.min(3, Math.max(0, flow.steps.length - 1))] += 1
+      if (flow.sources.length > 0) withReads += 1
+      if (flow.sinks.length > 0) withWrites += 1
+      for (const channel of new Set(flow.sources.map((source) => source.channel))) {
+        readChannels.set(channel, (readChannels.get(channel) ?? 0) + 1)
+      }
+      for (const channel of new Set(flow.sinks.map((sink) => sink.channel))) {
+        writeChannels.set(channel, (writeChannels.get(channel) ?? 0) + 1)
+      }
+    }
+
+    return [
+      `- flows: ${flows.length}`,
+      `- steps: ${steps}`,
+      `- steps per flow: 1=${histogram[0]}, 2=${histogram[1]}, 3=${histogram[2]}, 4+=${histogram[3]}`,
+      `- flows with reads: ${withReads}`,
+      `- flows with writes: ${withWrites}`,
+      `- read channels: ${this.channelCounts(readChannels)}`,
+      `- write channels: ${this.channelCounts(writeChannels)}`,
+    ]
+  }
+
+  private static channelCounts(counts: Map<string, number>): string {
+    if (counts.size === 0) return "none"
+
+    return [...counts.entries()]
+      .sort(([leftName, leftCount], [rightName, rightCount]) =>
+        leftCount === rightCount ? leftName.localeCompare(rightName) : rightCount - leftCount,
+      )
+      .map(([name, count]) => `${name} (${count} ${count === 1 ? "flow" : "flows"})`)
+      .join(", ")
   }
 
   private static flowGroups(flows: Flow[]): Array<{ label: string; flows: Flow[] }> {
@@ -687,7 +890,9 @@ export class PacketPresenter {
     graph: GraphData,
     implementation: ImplementationData | null,
   ): string[] {
-    const flow = group.flows[0]
+    const flow =
+      group.flows.find((candidate) => candidate.sources.length > 0 || candidate.sinks.length > 0) ??
+      group.flows[0]
     if (flow === undefined) return []
     const sequence = this.capabilitySequence(flow, graph, implementation)
     const steps = flow.steps
@@ -886,8 +1091,12 @@ export class PacketPresenter {
           return `- ${component.label} ${outgoing ? "->" : "<-"} ${other}: ${edge.type}`
         })
       })
+    const legend = [
+      "- arrows are literal: A -> B means A acts on B; A <- B means B acts on A",
+      "- relation verbs are literal: calls is component invocation; reads and writes target data stores, not components",
+    ]
 
-    return lines.length === 0 ? ["- none"] : lines
+    return lines.length === 0 ? [...legend, "- none"] : [...legend, ...lines]
   }
 
   private static relationSampleLines(graph: GraphData): string[] {

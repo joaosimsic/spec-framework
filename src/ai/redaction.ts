@@ -1,14 +1,37 @@
-const SECRET_PATTERNS = [
-  /(?:api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^"'\s]+/gi,
+const SECRET_NAME =
+  "api[_-]?key|token|secret|password|passwd|authorization|access[_-]?key|private[_-]?key"
+const SECRET_LITERAL_PATTERNS = [
   /\b(?:ghp|github_pat|xox[baprs]|sk)-[A-Za-z0-9_-]{12,}\b/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
 ]
+const SECRET_PATTERNS = [
+  new RegExp(`(?:${SECRET_NAME})\\s*[:=]\\s*["']?[^"'\\s]+`, "gi"),
+  ...SECRET_LITERAL_PATTERNS,
+]
+const QUOTED_EXPRESSION_VALUE = new RegExp(
+  `(\\b(?:${SECRET_NAME})\\b\\s*(?:===?|!==?|:|=)\\s*)(["'])(?:\\\\.|(?!\\2).)*\\2`,
+  "gi",
+)
+const UNQUOTED_EXPRESSION_VALUE = new RegExp(
+  `(\\b(?:${SECRET_NAME})\\b\\s*(?:===?|!==?|:|=)\\s*)([^\\s,;)\\]}"']+)`,
+  "gi",
+)
 
 export class SecretRedactor {
   static redact(value: string): string {
     return SECRET_PATTERNS.reduce(
       (current, pattern) => current.replace(pattern, "[REDACTED]"),
       value,
+    )
+  }
+
+  static redactExpression(value: string): string {
+    let current = value.replace(QUOTED_EXPRESSION_VALUE, "$1$2[REDACTED]$2")
+    current = current.replace(UNQUOTED_EXPRESSION_VALUE, "$1[REDACTED]")
+
+    return SECRET_LITERAL_PATTERNS.reduce(
+      (text, pattern) => text.replace(pattern, "[REDACTED]"),
+      current,
     )
   }
 

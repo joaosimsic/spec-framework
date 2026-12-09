@@ -1,9 +1,11 @@
 import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
+import type { GeneratedBehaviorContract } from "../spec"
 
 export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
 export type WorkbenchDesignProposalPreview = DesignProposalPreview
+export type WorkbenchBehavior = GeneratedBehaviorContract
 
 export interface WorkbenchDesignGap {
   snapshot_id: string | null

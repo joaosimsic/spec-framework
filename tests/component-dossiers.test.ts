@@ -151,10 +151,15 @@ describe("component dossiers", () => {
     expect(combined).not.toContain("[packet truncated]")
   })
 
-  test("keeps a compact index with dossier pointers and counts", () => {
+  test("keeps a compact index with responsibility excerpts, dossier pointers, and counts", () => {
     const lines = ComponentDossiers.indexLines(graph, implementation)
-    expect(lines.join("\n")).toContain("dossier=directory-CMP-1")
-    expect(lines.join("\n")).toContain("files=1, symbols=1, tests=1, relations=2")
-    expect(lines.join("\n")).toContain("dossier=directory-IFACE-1")
+    const index = lines.join("\n")
+    expect(index).toContain("dossier=directory-CMP-1")
+    expect(index).toContain("files=1, symbols=1, tests=1, relations=2")
+    expect(index).toContain("dossier=directory-IFACE-1")
+    expect(index).toContain("— This is a deliberately long component summary")
+    expect(index).toContain("— Other behavior.")
+    expect(index).toContain("— Endpoint surface.")
+    expect(index).not.toContain("still needs to remain visible in full.")
   })
 })

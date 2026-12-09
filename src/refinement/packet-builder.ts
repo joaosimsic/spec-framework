@@ -88,9 +88,20 @@ export class WorkbenchPacketBuilder implements PacketBuilder {
     }
     files.push(...captured.files)
     const specPath = join(request.subjectRoot, "spec", "generated", "spec.gen.json")
-    const [spec, specError] = await attemptAsync(() => Bun.file(specPath).arrayBuffer())
-    if (specError !== null || spec === null) throw new Error("generated spec is unavailable")
-    const specHash = createHash("sha256").update(new Uint8Array(spec)).digest("hex")
+    const [specText, specError] = await attemptAsync(() => Bun.file(specPath).text())
+    if (specError !== null || specText === null) throw new Error("generated spec is unavailable")
+    const specHash = createHash("sha256").update(specText, "utf8").digest("hex")
+    const [specData] = await attemptAsync(
+      async () => JSON.parse(specText) as Record<string, unknown>,
+    )
+    if (specData !== null && Array.isArray(specData["behaviors"])) {
+      const behaviorsPath = join(request.outputDirectory, "behaviors.json")
+      await Bun.write(
+        behaviorsPath,
+        `${JSON.stringify({ data: specData["behaviors"] }, null, 2)}\n`,
+      )
+      files.push(behaviorsPath)
+    }
     const manifestPath = join(request.outputDirectory, "packet.json")
     const manifest = {
       version: 1,

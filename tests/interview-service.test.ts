@@ -6,7 +6,9 @@ import { join } from "node:path"
 import { ok, type Result } from "../src/core/result"
 import { InterviewGateService } from "../src/interview/gate-service"
 import { InterviewService } from "../src/interview/service"
+import { EquivalenceMatrix } from "../src/equivalence"
 import { GATE_CRITERIA } from "../src/interview/criteria"
+import { GENERATED_SPEC_VERSION, type GeneratedSpec } from "../src/spec"
 import type {
   BlindPacket,
   PacketBuildRequest,
@@ -18,7 +20,8 @@ import type {
 
 class FakeAnalyzer implements SubjectAnalysis {
   async analyze(subjectRoot: string): Promise<Result<unknown, string>> {
-    await writeSpec(subjectRoot, { implementation: { files: [{ path: "src/math.ts" }] } })
+    await writeSpec(subjectRoot, fixtureSpec())
+    await writeAnalysis(subjectRoot, fixtureAnalysis())
     return ok(true)
   }
 }
@@ -82,6 +85,355 @@ async function writeSpec(root: string, value: unknown): Promise<void> {
   await writeFile(path, `${JSON.stringify(value)}\n`)
 }
 
+async function writeAnalysis(root: string, value: unknown): Promise<void> {
+  const path = join(root, "spec", "generated", "analysis.gen.json")
+  await mkdir(join(root, "spec", "generated"), { recursive: true })
+  await writeFile(path, `${JSON.stringify(value)}\n`)
+}
+
+function fixtureAnalysis(): Record<string, unknown> {
+  const anchor = {
+    filePath: "src/math.ts",
+    startLine: 2,
+    startColumn: 3,
+    endLine: 2,
+    endColumn: 8,
+  }
+  return {
+    version: 3,
+    snapshot: { id: "SNAP-fixture", commit: "abc", dirty: false },
+    nodes: [],
+    edges: [],
+    flows: [
+      {
+        id: "FLOW-fixture",
+        entryPointId: "ENTRY-fixture",
+        steps: [
+          {
+            nodeId: "IMP-fixture",
+            filePath: "src/math.ts",
+            line: 1,
+            kind: "entry",
+            resolution: "resolved",
+            confidence: "observed",
+          },
+        ],
+        sources: [],
+        sinks: [],
+        returns: [],
+        errors: [],
+        evidence: "static",
+        confidence: "observed",
+        unknowns: [],
+        limitsReached: [],
+      },
+    ],
+    callables: [
+      {
+        id: "SYM-fixture",
+        symbolId: "SYM-fixture",
+        ownerId: null,
+        name: "add",
+        qualifiedName: "add",
+        kind: "function",
+        scope: "production",
+        filePath: "src/math.ts",
+        startLine: 1,
+        startColumn: 1,
+        endLine: 3,
+        endColumn: 2,
+      },
+    ],
+    behaviors: [
+      {
+        id: "SRC-BEH-fixture",
+        symbolId: "SYM-fixture",
+        ownerId: null,
+        entryPointIds: ["ENTRY-fixture"],
+        parameters: [
+          { name: "a", type: "number", optional: false, rest: false, defaultValue: null },
+        ],
+        returns: [{ text: "a + b", anchor, fingerprint: "return-hash", redacted: false }],
+        throws: [{ text: 'new Error("bad")', anchor, fingerprint: "throw-hash", redacted: false }],
+        sideEffects: [
+          { text: "counter.increment()", anchor, fingerprint: "side-effect-hash", redacted: false },
+        ],
+        dataAccess: [{ kind: "read", channel: "database", target: "cache", line: 2 }],
+        externalCalls: ["fetch"],
+        nodes: [
+          {
+            id: "BEH-fixture#0",
+            kind: "entry",
+            text: null,
+            anchor: {
+              filePath: "src/math.ts",
+              startLine: 1,
+              startColumn: 1,
+              endLine: 3,
+              endColumn: 2,
+            },
+          },
+          { id: "BEH-fixture#1", kind: "if", text: null, anchor },
+          { id: "BEH-fixture#2", kind: "return", text: null, anchor },
+          { id: "BEH-fixture#3", kind: "throw", text: null, anchor },
+          { id: "BEH-fixture#4", kind: "read", text: null, anchor },
+          { id: "BEH-fixture#5", kind: "external", text: null, anchor },
+        ],
+        edges: [
+          { sourceId: "BEH-fixture#0", targetId: "BEH-fixture#1", label: null },
+          { sourceId: "BEH-fixture#1", targetId: "BEH-fixture#2", label: null },
+          { sourceId: "BEH-fixture#1", targetId: "BEH-fixture#3", label: null },
+        ],
+        tests: [],
+        unknowns: [],
+        confidence: "observed",
+        evidence: [anchor],
+      },
+    ],
+  }
+}
+
+function fixtureSpec(): GeneratedSpec {
+  return {
+    version: GENERATED_SPEC_VERSION,
+    snapshot: {
+      id: "SNAP-fixture",
+      project_id: "PROJ-fixture",
+      commit: "abc",
+      dirty: false,
+      analyzer: "typescript",
+      analyzer_version: "2",
+      schema_version: 3,
+    },
+    project: { id: "PROJ-fixture", name: "fixture", root: ".", language: "typescript" },
+    architecture: {
+      system: {
+        id: "SYS-fixture",
+        type: "system",
+        label: "Fixture",
+        label_role: "SYSTEM",
+        label_anchor: "fixture",
+        label_evidence: ["EV-fixture"],
+        parent_id: null,
+        summary: "Fixture system.",
+        confidence: "observed",
+        status: "observed",
+        provenance: "test",
+        evidence: ["EV-fixture"],
+        entry_points: [],
+        public_surface: [],
+        data_access: [],
+        tests: [],
+        unknowns: [],
+      },
+      subsystems: [],
+      components: [],
+      interfaces: [],
+      data_stores: [],
+      external_systems: [],
+      relationships: [],
+      coverage: {
+        mapped: [],
+        partial: [],
+        unmapped: [],
+        unassigned: [],
+        stale: [],
+        ambiguous: [],
+        entry_points_without_sinks: [],
+        behavior_without_implementation: [],
+        external_systems: [],
+      },
+    },
+    implementation: {
+      files: [{ id: "FILE-fixture", path: "src/math.ts", language: "typescript" }],
+      symbols: [
+        {
+          id: "SYM-fixture",
+          file_id: "FILE-fixture",
+          type: "function",
+          name: "add",
+          qualified_name: "add",
+          signature: "add(a: number, b: number): number",
+          start_line: 1,
+          end_line: 3,
+          visibility: "public",
+          exported: true,
+        },
+      ],
+    },
+    mappings: [],
+    hypotheses: [],
+    requirements: [],
+    behaviors: [
+      {
+        id: "BEH-fixture",
+        symbol_id: "SYM-fixture",
+        owner: null,
+        entry_points: ["ENTRY-fixture"],
+        parameters: [
+          { name: "a", type: "number", optional: false, rest: false, default_value: null },
+        ],
+        returns: [
+          {
+            text: "a + b",
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+            fingerprint: "return-hash",
+            redacted: false,
+          },
+        ],
+        throws: [
+          {
+            text: 'new Error("bad")',
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+            fingerprint: "throw-hash",
+            redacted: false,
+          },
+        ],
+        side_effects: [
+          {
+            text: "counter.increment()",
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+            fingerprint: "side-effect-hash",
+            redacted: false,
+          },
+        ],
+        data_access: [{ kind: "read", channel: "database", target: "cache", evidence: [] }],
+        external_calls: ["fetch"],
+        nodes: [
+          {
+            id: "BEH-fixture#0",
+            kind: "entry",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 1,
+              start_column: 1,
+              end_line: 3,
+              end_column: 2,
+            },
+          },
+          {
+            id: "BEH-fixture#1",
+            kind: "if",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+          },
+          {
+            id: "BEH-fixture#2",
+            kind: "return",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+          },
+          {
+            id: "BEH-fixture#3",
+            kind: "throw",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+          },
+          {
+            id: "BEH-fixture#4",
+            kind: "read",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+          },
+          {
+            id: "BEH-fixture#5",
+            kind: "external",
+            text: null,
+            anchor: {
+              file: "src/math.ts",
+              start_line: 2,
+              start_column: 3,
+              end_line: 2,
+              end_column: 8,
+            },
+          },
+        ],
+        edges: [
+          { source_id: "BEH-fixture#0", target_id: "BEH-fixture#1", label: null },
+          { source_id: "BEH-fixture#1", target_id: "BEH-fixture#2", label: null },
+          { source_id: "BEH-fixture#1", target_id: "BEH-fixture#3", label: null },
+        ],
+        tests: [],
+        unknowns: [],
+        confidence: "observed",
+        evidence: ["EV-fixture"],
+      },
+    ],
+    contracts: [],
+    verification: [],
+    flows: [
+      {
+        id: "FLOW-fixture",
+        entryPointId: "ENTRY-fixture",
+        steps: [
+          {
+            nodeId: "IMP-fixture",
+            filePath: "src/math.ts",
+            line: 1,
+            kind: "entry",
+            resolution: "resolved",
+            confidence: "observed",
+          },
+        ],
+        sources: [],
+        sinks: [],
+        returns: [],
+        errors: [],
+        evidence: "static",
+        confidence: "observed",
+        unknowns: [],
+        limitsReached: [],
+      },
+    ],
+    findings: [],
+    evidence: [],
+    unknowns: [],
+  }
+}
+
 async function workspace(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "interview-service-"))
   await mkdir(join(root, "src"), { recursive: true })
@@ -92,7 +444,7 @@ async function workspace(): Promise<string> {
   return root
 }
 
-const questionPayload = {
+const baseQuestionPayload = {
   version: 1,
   questions: [
     {
@@ -114,6 +466,79 @@ const questionPayload = {
       evidence: [{ path: "src/math.ts", start_line: 1, end_line: 3 }],
     },
   ],
+}
+
+async function questionPayloadFor(
+  service: InterviewService,
+  reportId = "INTERVIEW-test",
+): Promise<typeof baseQuestionPayload & { questions: Array<Record<string, unknown>> }> {
+  const [matrix, error] = await service.equivalence(reportId)
+  if (error !== null || matrix === null) throw new Error(error ?? "matrix unavailable")
+  const rowIds = matrix.rows.map((row) => row.id)
+  const composition = matrix.rows.find((row) => row.level === "A" && row.category === "element")
+  const boundaries = matrix.rows.find(
+    (row) => row.category.startsWith("data:") || row.category === "external",
+  )
+  return {
+    ...baseQuestionPayload,
+    questions: baseQuestionPayload.questions.map((question, index) => ({
+      ...question,
+      matrix_row_ids:
+        index === 0
+          ? rowIds
+          : index === 1
+            ? [composition?.id ?? rowIds[0] ?? question.id]
+            : [boundaries?.id ?? rowIds[0] ?? question.id],
+    })),
+  }
+}
+
+async function sourceReviewPayloadFor(
+  service: InterviewService,
+  reportId = "INTERVIEW-test",
+): Promise<{
+  version: 1
+  matrix_hash: string
+  sample_policy: "discrepancies-and-area-sample"
+  rows: Array<Record<string, unknown>>
+}> {
+  const [rows, rowError] = await service.sourceReviewRows(reportId)
+  if (rowError !== null || rows === null) throw new Error(rowError ?? "source rows unavailable")
+  const [matrix, matrixError] = await service.equivalence(reportId)
+  if (matrixError !== null || matrix === null) throw new Error(matrixError ?? "matrix unavailable")
+  const byId = new Map(matrix.rows.map((row) => [row.id, row]))
+  return {
+    version: 1,
+    matrix_hash: EquivalenceMatrix.fingerprint(matrix),
+    sample_policy: "discrepancies-and-area-sample",
+    rows: rows.map((row) => {
+      const status = byId.get(row.row_id)?.status ?? "represented"
+      return {
+        row_id: row.row_id,
+        verdict:
+          status === "redacted_equivalent" || status === "represented" ? "represented" : status,
+        answer: "Source matches the frozen row.",
+        evidence: [
+          {
+            path: row.source_anchor?.file ?? "src/math.ts",
+            start_line: row.source_anchor?.start_line ?? 1,
+            end_line: row.source_anchor?.end_line ?? 1,
+          },
+        ],
+      }
+    }),
+  }
+}
+
+async function recordSourceReviewFor(
+  service: InterviewService,
+  reportId = "INTERVIEW-test",
+): Promise<void> {
+  const [, error] = await service.recordSourceReview(
+    reportId,
+    await sourceReviewPayloadFor(service, reportId),
+  )
+  if (error !== null) throw new Error(error)
 }
 
 const questionIds = [
@@ -151,6 +576,7 @@ function assessmentPayload() {
       score: questionId === "Q1" ? 0 : 4,
       why: questionId === "Q1" ? "The flow is missing." : "The answer matches the source.",
       evidence: [{ path: "src/math.ts", start_line: 1, end_line: 3 }],
+      evidence_sections: ["census"],
     })),
     suggestions: [
       {
@@ -168,11 +594,16 @@ function assessmentPayload() {
   }
 }
 
-function gatePayload(verdict: "validated" | "rejected", packetViewHash: string) {
+function gatePayload(
+  verdict: "validated" | "rejected",
+  packetViewHash: string,
+  matrixHash: string,
+) {
   return {
     version: 1,
     verdict,
     packet_view_hash: packetViewHash,
+    matrix_hash: matrixHash,
     summary: verdict === "validated" ? "Worth implementing." : "Not worth implementing.",
     criteria: GATE_CRITERIA.map((name) => ({
       name,
@@ -227,9 +658,10 @@ async function completedInterview(
 ): Promise<InterviewService> {
   const service = await interview(root, reportId)
   await service.start()
-  await service.recordQuestions(reportId, questionPayload)
+  await service.recordQuestions(reportId, await questionPayloadFor(service, reportId))
   await serveRequired(service, reportId)
   await service.recordAnswers(reportId, answerPayload())
+  await recordSourceReviewFor(service, reportId)
   await service.recordAssessment(reportId, assessmentPayload())
   return service
 }
@@ -241,10 +673,11 @@ describe("interview service", () => {
     const [started, startError] = await service.start()
     expect(startError).toBeNull()
     expect(started?.phase).toBe("questions")
-    expect(service.sourceList("INTERVIEW-test")[0]?.files).toEqual(["src/math.ts"])
-    expect((await service.recordQuestions("INTERVIEW-test", questionPayload))[0]?.phase).toBe(
-      "answers",
-    )
+    expect((await service.sourceList("INTERVIEW-test"))[0]?.files).toEqual(["src/math.ts"])
+    expect(
+      (await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service)))[0]
+        ?.phase,
+    ).toBe("answers")
     const [packet, packetError] = await service.packetIndex("INTERVIEW-test")
     expect(packetError).toBeNull()
     expect(packet?.questions.map((question) => question.id)).toContain("Q1")
@@ -253,6 +686,7 @@ describe("interview service", () => {
     expect((await service.recordAnswers("INTERVIEW-test", answerPayload()))[0]?.phase).toBe(
       "assessment",
     )
+    await recordSourceReviewFor(service)
     const [report, reportError] = await service.recordAssessment(
       "INTERVIEW-test",
       assessmentPayload(),
@@ -266,11 +700,157 @@ describe("interview service", () => {
     expect(index).toContain("INTERVIEW-test")
   })
 
+  test("rejects question recording when generated output changed", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await writeSpec(root, { changed: true })
+    const [recorded, error] = await service.recordQuestions(
+      "INTERVIEW-test",
+      await questionPayloadFor(service),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("generated output changed during the interview")
+  })
+
+  test("rejects answer recording when generated output changed", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    await writeSpec(root, { changed: true })
+    const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answerPayload())
+    expect(recorded).toBeNull()
+    expect(error).toContain("generated output changed during the interview")
+  })
+
+  test("rejects assessment when generated output changed", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    await service.recordAnswers("INTERVIEW-test", answerPayload())
+    await recordSourceReviewFor(service)
+    await writeSpec(root, { changed: true })
+    const [report, error] = await service.recordAssessment("INTERVIEW-test", assessmentPayload())
+    expect(report).toBeNull()
+    expect(error).toContain("generated output changed during the interview")
+    expect(
+      await Bun.file(join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")).exists(),
+    ).toBe(false)
+  })
+
+  test("requires source review before assessment", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    await service.recordAnswers("INTERVIEW-test", answerPayload())
+    const [report, error] = await service.recordAssessment("INTERVIEW-test", assessmentPayload())
+    expect(report).toBeNull()
+    expect(error).toContain("source review is required")
+  })
+
+  test("rejects a source review with the wrong matrix hash", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    review.matrix_hash = "wrong-matrix"
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("matrix hash")
+  })
+
+  test("rejects a source review that omits a required row", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    review.rows = review.rows.slice(1)
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("source review row is missing")
+  })
+
+  test("marks a report stale when its frozen source review changes", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const path = join(root, ".spec", "interviews", "INTERVIEW-test", "source-review.json")
+    const review = JSON.parse(await Bun.file(path).text()) as Record<string, unknown>
+    review["rows"] = []
+    await writeFile(path, `${JSON.stringify(review, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [started, error] = await gate.start()
+    expect(error).toBeNull()
+    expect(started?.pending).toEqual([])
+    expect(started?.stale.map((entry) => entry.report_id)).toContain("INTERVIEW-test")
+  })
+
+  test("rejects report coverage rewritten without its question mappings", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      questions: Array<{ matrix_row_ids: string[] }>
+      equivalence: { coverage: { passed: boolean; percent: number } }
+    }
+    const index = report.questions.findIndex((question) => question.matrix_row_ids.length > 0)
+    report.questions[index] = { ...report.questions[index], matrix_row_ids: [] }
+    report.equivalence.coverage.passed = true
+    report.equivalence.coverage.percent = 100
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("report coverage does not match")
+  })
+
+  test("rejects a rewritten source agreement", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      source_review: { agreement: number }
+    }
+    report.source_review.agreement = 0
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("source agreement does not match")
+  })
+
   test("requires cited packet sections that were served", async () => {
     const root = await workspace()
     const service = await interview(root)
     await service.start()
-    await service.recordQuestions("INTERVIEW-test", questionPayload)
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
     await serveRequired(service, "INTERVIEW-test")
     const answers = answerPayload()
     answers.answers[0] = {
@@ -280,6 +860,22 @@ describe("interview service", () => {
     const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answers)
     expect(recorded).toBeNull()
     expect(error).toContain("unread packet section")
+  })
+
+  test("rejects answers above the delivery length cap", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    const answers = answerPayload()
+    answers.answers[0] = {
+      ...answers.answers[0],
+      answer: "x".repeat(4001),
+    }
+    const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answers)
+    expect(recorded).toBeNull()
+    expect(error).toContain("schema")
   })
 
   test("freezes the packet view and marks a view change stale", async () => {
@@ -315,6 +911,153 @@ describe("interview service", () => {
     expect(started?.stale.map((entry) => entry.report_id)).toContain("INTERVIEW-test")
   })
 
+  test("recovers a stale report when its frozen bindings match again", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const indexPath = join(root, ".spec", "interviews", "index.json")
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const index = JSON.parse(await Bun.file(indexPath).text()) as {
+      reports: Array<{
+        report_id: string
+        status: string
+        verdict: string | null
+        message: string | null
+      }>
+    }
+    const entry = index.reports.find((candidate) => candidate.report_id === "INTERVIEW-test")
+    if (entry === undefined) throw new Error("registry entry missing")
+    entry.status = "stale"
+    entry.verdict = "stale"
+    entry.message = "generated packet view changed since the interview"
+    await writeFile(indexPath, `${JSON.stringify(index, null, 2)}\n`)
+    const report = JSON.parse(await Bun.file(reportPath).text()) as { status: string }
+    report.status = "stale"
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [started, error] = await gate.start()
+    expect(error).toBeNull()
+    expect(started?.pending.map((candidate) => candidate.report_id)).toEqual(["INTERVIEW-test"])
+    expect(started?.stale).toEqual([])
+
+    const recoveredIndex = JSON.parse(await Bun.file(indexPath).text()) as {
+      reports: Array<{ status: string; verdict: string | null; message: string | null }>
+    }
+    expect(recoveredIndex.reports[0]?.status).toBe("interviewed")
+    expect(recoveredIndex.reports[0]?.verdict).toBeNull()
+    expect(recoveredIndex.reports[0]?.message).toBeNull()
+    const recoveredReport = JSON.parse(await Bun.file(reportPath).text()) as { status: string }
+    expect(recoveredReport.status).toBe("interviewed")
+  })
+
+  test("keeps a stale report stale while its frozen view still differs", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    await writeFile(
+      join(root, ".spec", "interviews", "INTERVIEW-test", "packet", "architecture.json"),
+      `${JSON.stringify({
+        data: { coverage: { unassigned: ["FILE-changed"] }, summary: {} },
+      })}\n`,
+    )
+    const first = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [started, startError] = await first.start()
+    expect(startError).toBeNull()
+    expect(started?.stale.map((entry) => entry.report_id)).toContain("INTERVIEW-test")
+
+    const second = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [again, againError] = await second.start()
+    expect(againError).toBeNull()
+    expect(again?.pending).toEqual([])
+    const index = JSON.parse(
+      await Bun.file(join(root, ".spec", "interviews", "index.json")).text(),
+    ) as { reports: Array<{ status: string; message: string | null }> }
+    expect(index.reports[0]?.status).toBe("stale")
+    expect(index.reports[0]?.message).toBe("generated packet view changed since the interview")
+  })
+
+  test("refreshes the stale reason when a different binding fails", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const indexPath = join(root, ".spec", "interviews", "index.json")
+    const index = JSON.parse(await Bun.file(indexPath).text()) as {
+      reports: Array<{
+        report_id: string
+        status: string
+        verdict: string | null
+        message: string | null
+      }>
+    }
+    const entry = index.reports.find((candidate) => candidate.report_id === "INTERVIEW-test")
+    if (entry === undefined) throw new Error("registry entry missing")
+    entry.status = "stale"
+    entry.verdict = "stale"
+    entry.message = "generated packet view changed since the interview"
+    await writeFile(indexPath, `${JSON.stringify(index, null, 2)}\n`)
+    await writeSpec(root, { implementation: { files: [{ path: "src/math.ts" }] }, changed: true })
+
+    const gate = new InterviewGateService(root, { analyzer: new NoopAnalyzer() })
+    const [started, error] = await gate.start()
+    expect(error).toBeNull()
+    expect(started?.pending).toEqual([])
+    const refreshed = JSON.parse(await Bun.file(indexPath).text()) as {
+      reports: Array<{ status: string; message: string | null }>
+    }
+    expect(refreshed.reports[0]?.status).toBe("stale")
+    expect(refreshed.reports[0]?.message).toBe("generated output changed since the interview")
+  })
+
+  test("returns a recovered validated report to pending validation", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const architecturePath = join(
+      root,
+      ".spec",
+      "interviews",
+      "INTERVIEW-test",
+      "packet",
+      "architecture.json",
+    )
+    const original = await Bun.file(architecturePath).text()
+    const validatedGate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await validatedGate.start()
+    await readValidationPacket(validatedGate, "INTERVIEW-test")
+    const [context, contextError] = await validatedGate.context("INTERVIEW-test")
+    expect(contextError).toBeNull()
+    const [, validationError] = await validatedGate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(validationError).toBeNull()
+
+    await writeFile(
+      architecturePath,
+      `${JSON.stringify({
+        data: { coverage: { unassigned: ["FILE-changed"] }, summary: {} },
+      })}\n`,
+    )
+    const staleGate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [staled, staleError] = await staleGate.start()
+    expect(staleError).toBeNull()
+    expect(staled?.stale.map((entry) => entry.report_id)).toContain("INTERVIEW-test")
+
+    await writeFile(architecturePath, original)
+    const recoveryGate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [recovered, recoveryError] = await recoveryGate.start()
+    expect(recoveryError).toBeNull()
+    expect(recovered?.pending.map((entry) => entry.report_id)).toEqual(["INTERVIEW-test"])
+    expect(recovered?.stale).toEqual([])
+    const index = JSON.parse(
+      await Bun.file(join(root, ".spec", "interviews", "index.json")).text(),
+    ) as { reports: Array<{ status: string; verdict: string | null; message: string | null }> }
+    expect(index.reports[0]?.status).toBe("interviewed")
+    expect(index.reports[0]?.verdict).toBeNull()
+    expect(index.reports[0]?.message).toBeNull()
+  })
+
   test("marks a legacy report without a frozen view stale", async () => {
     const root = await workspace()
     await completedInterview(root)
@@ -340,12 +1083,18 @@ describe("interview service", () => {
     const service = await interview(root, "INTERVIEW-json")
     await service.start()
     expect(
-      (await service.recordQuestions("INTERVIEW-json", JSON.stringify(questionPayload)))[1],
+      (
+        await service.recordQuestions(
+          "INTERVIEW-json",
+          JSON.stringify(await questionPayloadFor(service, "INTERVIEW-json")),
+        )
+      )[1],
     ).toBeNull()
     await serveRequired(service, "INTERVIEW-json")
     expect(
       (await service.recordAnswers("INTERVIEW-json", JSON.stringify(answerPayload())))[1],
     ).toBeNull()
+    await recordSourceReviewFor(service, "INTERVIEW-json")
     const [report, reportError] = await service.recordAssessment(
       "INTERVIEW-json",
       JSON.stringify(assessmentPayload()),
@@ -359,10 +1108,17 @@ describe("interview service", () => {
     const [context] = await gate.context("INTERVIEW-json")
     const [validated, validationError] = await gate.record(
       "INTERVIEW-json",
-      JSON.stringify(gatePayload("validated", context?.manifest.hash ?? "")),
+      JSON.stringify(
+        gatePayload(
+          "validated",
+          context?.manifest.hash ?? "",
+          context?.report.equivalence.hash ?? "",
+        ),
+      ),
     )
     expect(validationError).toBeNull()
     expect(validated?.status).toBe("validated")
+    expect(validated?.actionable_suggestions).toEqual(["S1"])
   })
 
   test("reports invalid payload strings as parse failures", async () => {
@@ -378,7 +1134,7 @@ describe("interview service", () => {
     const root = await workspace()
     const service = await interview(root)
     await service.start()
-    await service.recordQuestions("INTERVIEW-test", questionPayload)
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
     const [missing, missingError] = await service.recordAnswers("INTERVIEW-test", {
       ...answerPayload(),
       answers: answerPayload().answers.slice(0, 5),
@@ -396,6 +1152,7 @@ describe("interview service", () => {
     expect(incomplete).toBeNull()
     expect(incompleteError).toContain("missing")
     expect((await service.recordAnswers("INTERVIEW-test", answerPayload()))[1]).toBeNull()
+    await recordSourceReviewFor(service)
     const [invalid, invalidError] = await service.recordAssessment("INTERVIEW-test", {
       ...assessmentPayload(),
       suggestions: [],
@@ -408,13 +1165,17 @@ describe("interview service", () => {
     const root = await workspace()
     const service = await interview(root, "INTERVIEW-unfair")
     await service.start()
-    await service.recordQuestions("INTERVIEW-unfair", questionPayload)
+    await service.recordQuestions(
+      "INTERVIEW-unfair",
+      await questionPayloadFor(service, "INTERVIEW-unfair"),
+    )
     await serveRequired(service, "INTERVIEW-unfair")
     const answers = answerPayload()
     answers.answers = answers.answers.map((answer) =>
       answer.question_id === "Q1" ? { ...answer, answerable_from_output: false } : answer,
     )
     await service.recordAnswers("INTERVIEW-unfair", answers)
+    await recordSourceReviewFor(service, "INTERVIEW-unfair")
     const [report, error] = await service.recordAssessment("INTERVIEW-unfair", assessmentPayload())
     expect(report).toBeNull()
     expect(error).toContain("not answerable from output but is marked fair")
@@ -424,18 +1185,76 @@ describe("interview service", () => {
     const root = await workspace()
     const service = await interview(root)
     await service.start()
+    const payload = await questionPayloadFor(service)
     const [recorded, error] = await service.recordQuestions("INTERVIEW-test", {
-      ...questionPayload,
+      ...payload,
       questions: [
         {
-          ...questionPayload.questions[0],
+          ...payload.questions[0],
           prompt: "What does src/math.ts do?",
         },
-        ...questionPayload.questions.slice(1),
+        ...payload.questions.slice(1),
       ],
     })
     expect(recorded).toBeNull()
     expect(error).toContain("leaks source detail")
+  })
+
+  test("rejects unknown equivalence rows in questions", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    const payload = await questionPayloadFor(service)
+    payload.questions[0] = { ...payload.questions[0], matrix_row_ids: ["B2:unknown:row"] }
+    const [recorded, error] = await service.recordQuestions("INTERVIEW-test", payload)
+    expect(recorded).toBeNull()
+    expect(error).toContain("unknown equivalence row")
+  })
+
+  test("rejects questions that leave a required matrix area uncovered", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    const [matrix] = await service.equivalence("INTERVIEW-test")
+    if (matrix === null) throw new Error("matrix unavailable")
+    const area = matrix.areas.find((candidate) => candidate.id === "B2:branches") ?? matrix.areas[0]
+    if (area === undefined) throw new Error("area unavailable")
+    const allowed = matrix.rows.map((row) => row.id).filter((id) => !area.row_ids.includes(id))
+    const payload = await questionPayloadFor(service)
+    const composition = matrix.rows.find(
+      (row) => row.level === "A" && row.category === "element" && allowed.includes(row.id),
+    )
+    const boundaries = matrix.rows.find(
+      (row) =>
+        allowed.includes(row.id) &&
+        (row.category.startsWith("data:") || row.category === "external"),
+    )
+    payload.questions = payload.questions.map((question, index) => ({
+      ...question,
+      matrix_row_ids:
+        index === 0
+          ? allowed
+          : index === 1
+            ? [composition?.id ?? allowed[0] ?? question.id]
+            : [boundaries?.id ?? allowed[0] ?? question.id],
+    }))
+    const [recorded, error] = await service.recordQuestions("INTERVIEW-test", payload)
+    expect(recorded).toBeNull()
+    expect(error).toContain("do not cover every required equivalence area")
+  })
+
+  test("marks a report stale when its frozen matrix changes", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const path = join(root, ".spec", "interviews", "INTERVIEW-test", "matrix.json")
+    const matrix = JSON.parse(await Bun.file(path).text()) as Record<string, unknown>
+    matrix["rows"] = []
+    await writeFile(path, `${JSON.stringify(matrix, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [started, error] = await gate.start()
+    expect(error).toBeNull()
+    expect(started?.pending).toEqual([])
+    expect(started?.stale.map((entry) => entry.report_id)).toContain("INTERVIEW-test")
   })
 
   test("validates a pending report and marks changed output stale", async () => {
@@ -458,7 +1277,11 @@ describe("interview service", () => {
     expect(stored?.[0]?.text).toContain("- nodes: 0")
     const [validated, validationError] = await gate.record(
       "INTERVIEW-test",
-      gatePayload("validated", context?.manifest.hash ?? ""),
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
     )
     expect(validationError).toBeNull()
     expect(validated?.status).toBe("validated")
@@ -495,7 +1318,11 @@ describe("interview service", () => {
     expect(contextError).toBeNull()
     const [validated, validationError] = await gate.record(
       "INTERVIEW-test",
-      gatePayload("validated", context?.manifest.hash ?? ""),
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
     )
     expect(validationError).toBeNull()
     expect(validated?.status).toBe("validated")
@@ -515,7 +1342,11 @@ describe("interview service", () => {
     await gate.start()
     await readValidationPacket(gate, "INTERVIEW-test")
     const [before] = await gate.context("INTERVIEW-test")
-    const invalid = gatePayload("validated", before?.manifest.hash ?? "")
+    const invalid = gatePayload(
+      "validated",
+      before?.manifest.hash ?? "",
+      before?.report.equivalence.hash ?? "",
+    )
     invalid.criteria[0] = { ...invalid.criteria[0], score: 1 }
     const [recorded, error] = await gate.record("INTERVIEW-test", invalid)
     expect(recorded).toBeNull()
@@ -525,7 +1356,59 @@ describe("interview service", () => {
     expect(context?.report.status).toBe("interviewed")
   })
 
-  test("rejects a gate before every required section is read", async () => {
+  test("rejects a validated gate when required matrix coverage is missing", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      equivalence: { coverage: { passed: boolean; percent: number; covered_areas: number } }
+    }
+    report.equivalence.coverage.passed = false
+    report.equivalence.coverage.percent = 50
+    report.equivalence.coverage.covered_areas = 1
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("report coverage does not match")
+  })
+
+  test("rejects a validated gate when matrix thresholds fail", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      equivalence: { thresholds: { passed: boolean } }
+    }
+    report.equivalence.thresholds.passed = false
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("report matrix thresholds do not match")
+  })
+
+  test("rejects a gate before every cited section is read", async () => {
     const root = await workspace()
     await completedInterview(root)
     const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
@@ -533,10 +1416,105 @@ describe("interview service", () => {
     const [context] = await gate.context("INTERVIEW-test")
     const [recorded, error] = await gate.record(
       "INTERVIEW-test",
-      gatePayload("validated", context?.manifest.hash ?? ""),
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
     )
     expect(recorded).toBeNull()
-    expect(error).toContain("requires every packet section")
+    expect(error).toContain("requires every cited packet section")
+  })
+
+  test("records a gate after reading only cited sections", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    const [context, contextError] = await gate.context("INTERVIEW-test")
+    expect(contextError).toBeNull()
+    const cited = [
+      ...new Set([
+        ...(context?.report.answers.flatMap((answer) => answer.evidence_sections ?? []) ?? []),
+        ...(context?.report.grades.flatMap((grade) => grade.evidence_sections ?? []) ?? []),
+      ]),
+    ]
+    const [, sectionError] = await gate.packetSection("INTERVIEW-test", cited)
+    expect(sectionError).toBeNull()
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(error).toBeNull()
+    expect(recorded?.status).toBe("validated")
+  })
+
+  test("rejects a gate when a cited section is unread", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      answers: Array<{ evidence_sections: string[] }>
+    }
+    report.answers[0] = { ...report.answers[0], evidence_sections: ["census", "system"] }
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    const [context, contextError] = await gate.context("INTERVIEW-test")
+    expect(contextError).toBeNull()
+    const [, sectionError] = await gate.packetSection("INTERVIEW-test", ["census"])
+    expect(sectionError).toBeNull()
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("cited packet section")
+    expect(error).toContain("system")
+  })
+
+  test("rejects a gate when the answerer receipt is incomplete", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const receiptPath = join(
+      root,
+      ".spec",
+      "interviews",
+      "INTERVIEW-test",
+      "packet",
+      "presented",
+      "served.json",
+    )
+    const receipt = JSON.parse(await Bun.file(receiptPath).text()) as { sections: string[] }
+    receipt.sections = receipt.sections.filter((id) => id !== "census")
+    await writeFile(receiptPath, `${JSON.stringify(receipt)}\n`)
+
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    const [context, contextError] = await gate.context("INTERVIEW-test")
+    expect(contextError).toBeNull()
+    const [, sectionError] = await gate.packetSection("INTERVIEW-test", ["census"])
+    expect(sectionError).toBeNull()
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("answerer did not read every required packet section")
+    expect(error).toContain("census")
   })
 
   test("rejects a gate for a different packet view", async () => {
@@ -545,9 +1523,10 @@ describe("interview service", () => {
     const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
     await gate.start()
     await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
     const [recorded, error] = await gate.record(
       "INTERVIEW-test",
-      gatePayload("validated", "wrong-view"),
+      gatePayload("validated", "wrong-view", context?.report.equivalence.hash ?? ""),
     )
     expect(recorded).toBeNull()
     expect(error).toContain("packet view hash")
@@ -572,10 +1551,105 @@ describe("interview service", () => {
     const [context] = await gate.context("INTERVIEW-test")
     const [rejected, error] = await gate.record(
       "INTERVIEW-test",
-      gatePayload("rejected", context?.manifest.hash ?? ""),
+      gatePayload("rejected", context?.manifest.hash ?? "", context?.report.equivalence.hash ?? ""),
     )
     expect(error).toBeNull()
     expect(rejected?.status).toBe("rejected")
     expect(rejected?.summary).toContain("Not worth")
+    expect(rejected?.actionable_suggestions).toEqual([])
+  })
+
+  test("resumes an interrupted interview from persisted state", async () => {
+    const root = await workspace()
+    const first = await interview(root, "INTERVIEW-resume")
+    await first.start()
+    await first.recordQuestions(
+      "INTERVIEW-resume",
+      await questionPayloadFor(first, "INTERVIEW-resume"),
+    )
+    const second = await interview(root, "INTERVIEW-resume")
+    const [resumed, resumedError] = await second.status("INTERVIEW-resume")
+    expect(resumedError).toBeNull()
+    expect(resumed?.phase).toBe("answers")
+    await serveRequired(second, "INTERVIEW-resume")
+    expect((await second.recordAnswers("INTERVIEW-resume", answerPayload()))[1]).toBeNull()
+    await recordSourceReviewFor(second, "INTERVIEW-resume")
+    const [report, reportError] = await second.recordAssessment(
+      "INTERVIEW-resume",
+      assessmentPayload(),
+    )
+    expect(reportError).toBeNull()
+    expect(report?.report_id).toBe("INTERVIEW-resume")
+  })
+
+  test("serves grading context from sections cited by answers", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    await service.recordAnswers("INTERVIEW-test", answerPayload())
+    const [context, contextError] = await service.gradingContext("INTERVIEW-test")
+    expect(contextError).toBeNull()
+    expect(context?.answers[0]?.evidence_sections).toEqual(["census"])
+    const [sections, sectionError] = await service.gradingSection("INTERVIEW-test", ["census"])
+    expect(sectionError).toBeNull()
+    expect(sections?.[0]?.id).toBe("census")
+    expect((await service.gradingSection("INTERVIEW-test", ["system"]))[1]).toContain("not cited")
+  })
+
+  test("persists validation read receipts across gate restarts", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const first = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await first.start()
+    await readValidationPacket(first, "INTERVIEW-test")
+    const second = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await second.start()
+    const [context] = await second.context("INTERVIEW-test")
+    const [validated, validationError] = await second.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(validationError).toBeNull()
+    expect(validated?.status).toBe("validated")
+  })
+
+  test("rejects an invalid report id before filesystem access", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    const [report, reportError] = await service.report("../outside")
+    expect(report).toBeNull()
+    expect(reportError).toContain("not valid")
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    const [text, textError] = await gate.report("../outside")
+    expect(text).toBeNull()
+    expect(textError).toContain("not valid")
+  })
+
+  test("rejects a gate whose report hash was changed outside the service", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      packet_view?: { hash: string }
+    }
+    if (report.packet_view === undefined) throw new Error("packet view missing")
+    report.packet_view.hash = "forged-view"
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload("validated", "forged-view", context?.report.equivalence.hash ?? ""),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("stored packet view does not match")
   })
 })

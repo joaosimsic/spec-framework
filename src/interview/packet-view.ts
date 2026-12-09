@@ -25,7 +25,10 @@ interface StoredSection {
 }
 
 export class InterviewPacketView {
-  constructor(private readonly directory: string) {}
+  constructor(
+    private readonly directory: string,
+    private readonly receipt = "served.json",
+  ) {}
 
   manifestPath(): string {
     return join(this.directory, "manifest.json")
@@ -36,7 +39,7 @@ export class InterviewPacketView {
   }
 
   private servedPath(): string {
-    return join(this.directory, "served.json")
+    return join(this.directory, this.receipt)
   }
 
   async ensure(packet: PresentedPacket): Promise<Result<InterviewPacketManifest, string>> {

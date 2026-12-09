@@ -355,10 +355,23 @@ describe("interview packet profile", () => {
     expect(output).toContain("## System Purpose")
     expect(output).toContain("Purpose.")
     expect(output).toContain("## Element Census")
+    expect(output).toContain("- system: 1")
+    expect(output).toContain("- subsystem: 1")
     expect(output).toContain("- component: 2")
+    expect(output).toContain("- interface: 1")
     expect(output).toContain("- data_store: 2")
     expect(output).toContain("- external_system: 1")
+    expect(output).toContain("- edge.calls: 1")
+    expect(output).toContain("- edge.exposes: 0")
+    expect(output).toContain("- edge.implements: 0")
+    expect(output).toContain("- edge.imports: 0")
+    expect(output).toContain("- edge.inherits: 0")
+    expect(output).toContain("- edge.references: 0")
+    expect(output).toContain("- edge.uses_external: 1")
+    expect(output).toContain("- components.Subsystem: 2")
+    expect(output).toContain("relation verbs are literal")
     expect(output).toContain("## Boundaries")
+    expect(output).toContain("- boundary elements: 3 (data stores 2, external systems 1)")
     expect(output).toContain("Database")
     expect(output).toContain("Network")
     expect(output).toContain("reached by: Capability One (reads), Capability Two (reads, writes)")
@@ -369,13 +382,166 @@ describe("interview packet profile", () => {
     expect(output).toContain("FIND-2")
     expect(output).toContain("family=deterministic")
     expect(output).toContain("recommendation=Invert one dependency.")
-    expect(output).toContain("- CLI: 2")
-    expect(output).toContain("- HTTP: 1")
+    expect(output).toContain("#### CLI")
+    expect(output).toContain("- flows: 2")
+    expect(output).toContain("#### HTTP")
+    expect(output).toContain("- steps: 5")
+    expect(output).toContain("- steps per flow: 1=2, 2=0, 3=1, 4+=0")
+    expect(output).toContain("- flows with reads: 1")
+    expect(output).toContain("- flows with writes: 1")
+    expect(output).toContain("- read channels: filesystem (1 flow)")
+    expect(output).toContain("- write channels: database (1 flow)")
     expect(output).toContain("### Representative Flows")
     expect(output).toContain("#### CLI: FLOW-CLI-1")
     expect(output).toContain("1. [entry] src/a.ts:1")
     expect(output).toContain("coverage.unassigned: 2 ids (FILE-a, FILE-b)")
+    const directory = presented?.sections.find((section) => section.id === "directory")
+    expect(directory?.text).toContain("— Does one thing.")
+    expect(directory?.text).toContain("— Does another thing.")
     expect(output).not.toContain("[packet truncated]")
+  })
+
+  test("prints zero counts for absent census kinds, edges, and subsystem components", async () => {
+    const packet = await createPacket()
+    await envelope(packet.directory, "graph-depth-4.json", {
+      nodes: [
+        {
+          id: "SYS",
+          label: "System",
+          kind: "system",
+          parent_id: null,
+          summary: "Purpose.",
+          confidence: "observed",
+        },
+        {
+          id: "SUB",
+          label: "Empty subsystem",
+          kind: "subsystem",
+          parent_id: "SYS",
+          summary: null,
+          confidence: "observed",
+        },
+      ],
+      edges: [],
+    })
+    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    expect(presentError).toBeNull()
+    const output = joined(presented)
+    expect(output).toContain("- system: 1")
+    expect(output).toContain("- subsystem: 1")
+    expect(output).toContain("- component: 0")
+    expect(output).toContain("- interface: 0")
+    expect(output).toContain("- data_store: 0")
+    expect(output).toContain("- external_system: 0")
+    expect(output).toContain("- edge.calls: 0")
+    expect(output).toContain("- edge.writes: 0")
+    expect(output).toContain("- components.Empty subsystem: 0")
+  })
+
+  test("renders behavior contracts with anchors and redacted expressions", async () => {
+    const packet = await createPacket()
+    const anchor = {
+      file: "src/a.ts",
+      start_line: 2,
+      start_column: 3,
+      end_line: 2,
+      end_column: 12,
+    }
+    const expression = {
+      text: 'token === "[REDACTED]"',
+      anchor,
+      fingerprint: "hash",
+      redacted: true,
+    }
+    await envelope(packet.directory, "behaviors.json", [
+      {
+        id: "BEH-1",
+        symbol_id: "SYM-src/a.ts#run",
+        owner: "CMP-1",
+        entry_points: [],
+        parameters: [
+          { name: "input", type: "number", optional: false, rest: false, default_value: null },
+        ],
+        returns: [],
+        throws: [],
+        side_effects: [],
+        data_access: [],
+        external_calls: [],
+        nodes: [
+          { id: "BEH-1#0", kind: "entry", text: null, anchor },
+          { id: "BEH-1#1", kind: "if", text: expression, anchor },
+        ],
+        edges: [{ source_id: "BEH-1#0", target_id: "BEH-1#1", label: null }],
+        tests: [],
+        unknowns: [],
+        confidence: "observed",
+        evidence: [],
+      },
+    ])
+    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    expect(presentError).toBeNull()
+    const output = joined(presented)
+    expect(output).toContain("Behavior Capability One: SYM-src/a.ts#run")
+    expect(output).toContain('token === "[REDACTED]" [redacted]')
+    expect(output).toContain("src/a.ts:2:3")
+    expect(output).toContain("- if:")
+    expect(output).toContain("## Behavior Contracts")
+    expect(output).toContain("- contracts: 1")
+    expect(output).toContain("- nodes 2, edges 1: Capability One — SYM-src/a.ts#run (BEH-1)")
+    expect(output).toContain("- nodes: 2")
+    expect(output).toContain("- edges: 1")
+  })
+
+  test("ranks behavior contracts by node count in a summary", async () => {
+    const packet = await createPacket()
+    const anchor = {
+      file: "src/a.ts",
+      start_line: 1,
+      start_column: 1,
+      end_line: 1,
+      end_column: 2,
+    }
+    const contract = (id: string, symbol: string, owner: string, nodes: number) => ({
+      id,
+      symbol_id: symbol,
+      owner,
+      entry_points: [],
+      parameters: [],
+      returns: [],
+      throws: [],
+      side_effects: [],
+      data_access: [],
+      external_calls: [],
+      nodes: Array.from({ length: nodes }, (_, index) => ({
+        id: `${id}#${index}`,
+        kind: index === 0 ? "entry" : "call",
+        text: null,
+        anchor,
+      })),
+      edges: Array.from({ length: Math.max(0, nodes - 1) }, (_, index) => ({
+        source_id: `${id}#${index}`,
+        target_id: `${id}#${index + 1}`,
+        label: null,
+      })),
+      tests: [],
+      unknowns: [],
+      confidence: "observed",
+      evidence: [],
+    })
+    await envelope(packet.directory, "behaviors.json", [
+      contract("BEH-A", "SYM-src/a.ts#alpha", "CMP-1", 3),
+      contract("BEH-B", "SYM-src/b.ts#beta", "CMP-2", 3),
+      contract("BEH-C", "SYM-src/z.ts#large", "CMP-2", 5),
+    ])
+    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    expect(presentError).toBeNull()
+    const summary = presented?.sections.find((section) => section.id === "behavior-summary")
+    expect(summary?.title).toBe("Behavior Contracts")
+    expect(summary?.text).toContain("- contracts: 3")
+    const text = summary?.text ?? ""
+    expect(text).toContain("- nodes 5, edges 4: Capability Two — SYM-src/z.ts#large (BEH-C)")
+    expect(text.indexOf("SYM-src/z.ts#large")).toBeLessThan(text.indexOf("SYM-src/a.ts#alpha"))
+    expect(text.indexOf("SYM-src/a.ts#alpha")).toBeLessThan(text.indexOf("SYM-src/b.ts#beta"))
   })
 
   test("groups unknowns by source category and shared reason", async () => {
@@ -427,8 +593,11 @@ describe("interview packet profile", () => {
     for (let index = 1; index <= 7; index += 1) {
       expect(output).toContain(`FIND-LARGE-${index}`)
     }
-    expect(output).toContain("- total: 227")
-    expect(output).toContain("- CLI: ")
+    expect(output).toContain("- flows: 227")
+    expect(output).toContain("- steps: 2270")
+    expect(output).toContain("- steps per flow: 1=0, 2=0, 3=0, 4+=227")
+    expect(output).toContain("affected=CMP-000, CMP-001, CMP-002, CMP-003, CMP-004 (+16 more)")
+    expect(output).toContain("#### CLI")
     expect(output).toContain("### Representative Flows")
     expect(output).toContain("import: Unresolved call target")
     expect(output).toContain("coverage.mapped: 30 ids")

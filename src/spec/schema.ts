@@ -220,6 +220,121 @@ const hypothesis = {
   additionalProperties: false,
 }
 
+const sourceAnchor = {
+  type: "object",
+  required: ["file", "start_line", "start_column", "end_line", "end_column"],
+  properties: {
+    file: { type: "string", minLength: 1 },
+    start_line: { type: "integer", minimum: 1 },
+    start_column: { type: "integer", minimum: 1 },
+    end_line: { type: "integer", minimum: 1 },
+    end_column: { type: "integer", minimum: 1 },
+  },
+  additionalProperties: false,
+}
+
+const behaviorExpression = {
+  type: "object",
+  required: ["text", "anchor", "fingerprint", "redacted"],
+  properties: {
+    text: { type: "string" },
+    anchor: sourceAnchor,
+    fingerprint: { type: "string", minLength: 1 },
+    redacted: { type: "boolean" },
+  },
+  additionalProperties: false,
+}
+
+const behaviorParameter = {
+  type: "object",
+  required: ["name", "type", "optional", "rest", "default_value"],
+  properties: {
+    name: { type: "string" },
+    type: { type: "string" },
+    optional: { type: "boolean" },
+    rest: { type: "boolean" },
+    default_value: { type: ["string", "null"] },
+  },
+  additionalProperties: false,
+}
+
+const behaviorNode = {
+  type: "object",
+  required: ["id", "kind", "text", "anchor"],
+  properties: {
+    id: { type: "string", minLength: 1 },
+    kind: { type: "string", minLength: 1 },
+    text: { anyOf: [behaviorExpression, { type: "null" }] },
+    anchor: sourceAnchor,
+  },
+  additionalProperties: false,
+}
+
+const behaviorEdge = {
+  type: "object",
+  required: ["source_id", "target_id", "label"],
+  properties: {
+    source_id: { type: "string", minLength: 1 },
+    target_id: { type: "string", minLength: 1 },
+    label: { type: ["string", "null"] },
+  },
+  additionalProperties: false,
+}
+
+const behaviorContract = {
+  type: "object",
+  required: [
+    "id",
+    "symbol_id",
+    "owner",
+    "entry_points",
+    "parameters",
+    "returns",
+    "throws",
+    "side_effects",
+    "data_access",
+    "external_calls",
+    "nodes",
+    "edges",
+    "tests",
+    "unknowns",
+    "confidence",
+    "evidence",
+  ],
+  properties: {
+    id: { type: "string", minLength: 1 },
+    symbol_id: { type: "string", minLength: 1 },
+    owner: { type: ["string", "null"] },
+    entry_points: { type: "array", items: { type: "string" } },
+    parameters: { type: "array", items: behaviorParameter },
+    returns: { type: "array", items: behaviorExpression },
+    throws: { type: "array", items: behaviorExpression },
+    side_effects: { type: "array", items: behaviorExpression },
+    data_access: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["kind", "channel", "target", "evidence"],
+        properties: {
+          kind: { enum: ["read", "write"] },
+          channel: { type: "string", minLength: 1 },
+          target: { type: "string", minLength: 1 },
+          evidence: { type: "array", items: { type: "string" } },
+        },
+        additionalProperties: false,
+      },
+    },
+    external_calls: { type: "array", items: { type: "string" } },
+    nodes: { type: "array", items: behaviorNode },
+    edges: { type: "array", items: behaviorEdge },
+    tests: { type: "array", items: { type: "string" } },
+    unknowns: { type: "array", items: { type: "string" } },
+    confidence: { enum: CONFIDENCE },
+    evidence: { type: "array", items: { type: "string" } },
+  },
+  additionalProperties: false,
+}
+
 const SCHEMA = {
   type: "object",
   required: [
@@ -231,6 +346,7 @@ const SCHEMA = {
     "mappings",
     "hypotheses",
     "requirements",
+    "behaviors",
     "contracts",
     "verification",
     "flows",
@@ -380,6 +496,10 @@ const SCHEMA = {
         },
         additionalProperties: false,
       },
+    },
+    behaviors: {
+      type: "array",
+      items: behaviorContract,
     },
     contracts: {
       type: "array",

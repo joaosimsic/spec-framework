@@ -2,6 +2,7 @@ import pkg from "../package.json"
 import { GeneratedBundleWriter } from "./bundle"
 import { GeneratedCheck, VerificationRunRecorder } from "./checks"
 import { InterpretationRunner } from "./interpretations"
+import { EquivalenceReportWriter, EquivalenceSourceReader } from "./equivalence"
 import { GeneratedQuery, conceptualElements } from "./query"
 import { GeneratedSpecWriter, type GeneratedSpec } from "./spec"
 import { AnalysisRuntime } from "./workbench/analysis-runtime"
@@ -18,6 +19,7 @@ Usage:
   spec snapshots [list|show <id>|compare <from> <to>] [--json]
   spec export [--json]
   spec query [--name <text>] [--kind <kind>] [--section <name>] [--json]
+  spec equivalence [--run <id>] [--json]
   spec check [--json]
   spec interpret [--kind contract|verification|all] [--json]
   spec bundle [--output <dir>] [--force] [--json]
@@ -342,6 +344,44 @@ async function commandExport(args: string[]): Promise<number> {
   return 0
 }
 
+async function commandEquivalence(args: string[]): Promise<number> {
+  const [runtime, runtimeError] = await AnalysisRuntime.create(process.cwd(), {
+    analysisRoots: analysisRoots(args),
+  })
+  if (runtimeError !== null || runtime === null) {
+    console.error(`equivalence: ${runtimeError ?? "analysis runtime unavailable"}`)
+    return 1
+  }
+  const project = runtime.currentProject()
+  const spec = project === null ? null : runtime.spec(project)
+  if (project === null || spec === null) {
+    runtime.close()
+    console.error("equivalence: no generated snapshot is available")
+    return 1
+  }
+  const [source, sourceError] = await EquivalenceSourceReader.read(project.repositoryPath)
+  if (sourceError !== null || source === null) {
+    runtime.close()
+    console.error(`equivalence: ${sourceError ?? "analysis export is unavailable"}`)
+    return 1
+  }
+  const runId = option(args, "--run") ?? "latest"
+  const [path, writeError] = await new EquivalenceReportWriter(project.repositoryPath).write(
+    spec,
+    source,
+    runId,
+  )
+  runtime.close()
+  if (writeError !== null || path === null) {
+    console.error(`equivalence: ${writeError ?? "write failed"}`)
+    return 1
+  }
+  if (hasFlag(args, "--json")) console.log(JSON.stringify({ path }, null, 2))
+  else console.log(`equivalence report ${path}`)
+
+  return 0
+}
+
 async function commandQuery(args: string[]): Promise<number> {
   const [run, error] = await new GeneratedQuery(process.cwd()).run({
     json: hasFlag(args, "--json"),
@@ -629,6 +669,8 @@ export async function main(args: string[]): Promise<number> {
       return commandExport(args)
     case "query":
       return commandQuery(args)
+    case "equivalence":
+      return commandEquivalence(args)
     case "check":
       return commandCheck(args)
     case "interpret":

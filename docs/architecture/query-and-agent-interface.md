@@ -25,12 +25,27 @@ spec generated show <section> [--json]
 - Query never writes generated files.
 - Query never approves or rejects anything.
 
+## Behavior queries
+
+[0038](../design-decisions/0038-behavioral-equivalence.md) adds one behavior
+contract per first-party callable.
+
+- Behavior queries return parameters, returns, throws, side effects, ordering,
+  control-flow nodes, normalized expressions, anchors, unknowns, and confidence.
+- Secret-like literals are redacted before storage and query output.
+- Source anchors remain exact so a human can inspect the original value.
+- Raw function bodies and full files are never returned.
+- Behavior query output never claims runtime completeness.
+
 ## Agent access
 
 Agents may:
 
 - run analysis;
-- read generated architecture, flows, findings, contracts, and verification;
+- read generated architecture, flows, findings, contracts, verification, and
+  behavior contracts;
+- page the A/B2 equivalence matrix, frozen interview matrices, and source-only
+  review rows;
 - ask evidence-bound questions;
 - cite generated IDs and source locations;
 - annotate findings locally.

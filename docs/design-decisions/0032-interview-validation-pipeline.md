@@ -2,7 +2,9 @@
 
 Status: accepted. Complements the refinement loop of
 [0024](0024-refinement-loop.md) and the comprehension questions of
-[0029](0029-comprehensible-capability-graph.md).
+[0029](0029-comprehensible-capability-graph.md). Amended by
+[0038](0038-behavioral-equivalence.md) and
+[0040](0040-stale-report-recovery.md).
 
 ## Context
 
@@ -38,8 +40,9 @@ them.
   questions are recorded.
 - The interview packet is a complete compact generated-output view: all
   elements, relations, findings with recommendations, coverage counts, data
-  stores, external systems, pipeline group counts, and representative ordered
-  flows. It is separate from the bounded refinement packet.
+  stores, external systems, pipeline group counts, representative ordered
+  flows, and B2 behavior contracts. It is separate from the bounded refinement
+  packet.
 - The `spec-answerer` subagent sees only the frozen generated packet sections
   described by [0033](0033-paged-frozen-interview-evidence.md). It records its
   own answers, so the orchestrator cannot rewrite them.
@@ -53,14 +56,38 @@ them.
 - The report records output awareness, question awareness, coverage, and an
   overall score.
 
+### Equivalence coverage is the target
+
+[0038](0038-behavioral-equivalence.md) replaces question coverage as the only
+interview goal.
+
+- The interview consumes a source-derived equivalence matrix.
+- A deterministic source projection answers every matrix row; a source-only
+  reviewer records discrepancies and one representative row per required area.
+- The validator acts as the equivalence judge, comparing the output-only answers
+  with the matrix, the frozen source review, and source evidence.
+- Questions must cover entry-point groups, public contracts, in-scope callables,
+  branches, returns, errors, data channels, and external boundaries.
+- Reports map answers to matrix rows, not only to packet sections.
+- Coverage metrics describe represented behavior, not the share of answers
+  marked clear.
+
+The matrix, source-only role, row-mapped reports, and coverage gates are
+implemented. A validated report is still not proof of output/code equivalence
+and does not imply complete runtime behavior.
+
 ### Validation stage
 
 - The `spec-validate` primary agent refreshes generated output once, then gates
-  each pending report against its frozen packet view and the current source.
+  each pending report against its frozen packet view, frozen equivalence matrix,
+  and the current source.
 - Fixed criteria make verdicts comparable: `gap-still-present`,
   `answer-improvement`, `implementation-worth`, `evidence-strength`,
-  `scope-safety`, and `novelty`.
+  `scope-safety`, `novelty`, `structural-coverage`, `behavior-recall`,
+  `claim-precision`, `contract-completeness`, `unknown-calibration`,
+  `output-source-agreement`, and `run-stability`.
 - A validated verdict requires every criterion to score at least 2, every
+  matrix threshold to pass, every required matrix area to be covered, every
   suggestion to improve the output, and every suggestion to be worth
   implementing.
 - Validation artifacts live beside the report as `validation.json` and
@@ -99,6 +126,10 @@ Negative:
 - Never let the interview primary read the packet before questions are recorded.
 - Never let validation edit files, implement suggestions, or start refinement.
 - Never treat a validated report as product approval or a check verdict.
-- A report with changed output is stale and requires a new interview.
+- A report with changed output, packet view, or frozen matrix is stale and
+  requires a new interview.
 - Keep generated output free of AI-written prose.
 - The human decides whether a validated report is worth implementing.
+- Never treat a validated report as proof of output/code equivalence.
+- Never accept matrix coverage as complete when large behavior areas were not
+  asked about.

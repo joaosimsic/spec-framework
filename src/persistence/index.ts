@@ -1,5 +1,9 @@
 export { AnalysisDatabase, type AnalysisDatabaseOptions } from "./db"
-export { AnalysisArtifactExporter, type AnalysisExportInput } from "./export"
+export {
+  ANALYSIS_EXPORT_VERSION,
+  AnalysisArtifactExporter,
+  type AnalysisExportInput,
+} from "./export"
 export { AnalysisIds } from "./ids"
 export { MigrationRunner } from "./migrations"
 export {

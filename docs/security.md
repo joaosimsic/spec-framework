@@ -48,6 +48,11 @@ Mitigations:
 
 - exclude `.env`, credential, and secret files from scanning;
 - redact API keys, tokens, passwords, and private keys before AI requests;
+- redact secret-like literals in normalized behavior expressions before
+  persistence, packet delivery, and AI delivery;
+- keep exact source anchors so a human can inspect the original value;
+- never copy raw function bodies, full source files, or arbitrary source blocks
+  into generated output;
 - never log raw secrets;
 - keep provider secrets in environment variables;
 - store model metadata and hashes, not secrets.
@@ -63,6 +68,20 @@ Mitigations:
 - record input hashes and renderer versions;
 - audit bundle manifest hashes outputs;
 - CI regenerates and compares.
+
+### Equivalence report tampering
+
+A report summary could claim matrix coverage, thresholds, or source agreement
+that the frozen evidence does not support.
+
+Mitigations:
+
+- bind the report to a frozen matrix and source-review hash;
+- recompute coverage from question-to-row mappings;
+- recompute matrix thresholds from the frozen matrix;
+- recompute source agreement from the frozen source review;
+- reject reports without a frozen source review;
+- mark changed matrix or source-review files stale.
 
 ### Workbench abuse
 

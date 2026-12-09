@@ -57,9 +57,10 @@ Do not send the entire repository.
 Context assembly:
 
 1. select the target conceptual component or flow;
-2. include its behavior summary and anchors;
+2. include its behavior summary, redacted normalized expressions, and anchors;
 3. include implementation neighbors within a bounded radius;
-4. include source excerpts for mapped symbols;
+4. include bounded source excerpts for mapped symbols only when the task needs
+   source verification;
 5. include relevant findings and human annotations;
 6. order deterministically;
 7. enforce a token budget;
@@ -158,6 +159,11 @@ assembly. They never become training data automatically.
 - Default to local providers.
 - Require explicit remote configuration.
 - Redact secrets and sensitive files before transmission.
+- Redact secret-like literals in normalized behavior expressions before
+  persistence and transmission; keep exact anchors.
+- Generated output uses normalized behavior expressions, not raw source blocks.
+- AI source contexts remain bounded, redacted, and never include full files or
+  raw secret values.
 - Log provider, model, and hashes, not raw secrets.
 - Bound input and output size.
 - Time out requests.
@@ -171,6 +177,7 @@ assembly. They never become training data automatically.
 - missing file rejection;
 - invalid line range rejection;
 - redaction;
+- normalized behavior expression redaction;
 - token budget;
 - deterministic retrieval order;
 - fake-provider success and failure paths;

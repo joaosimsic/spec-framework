@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { WorkbenchSystemEdge, WorkbenchSystemNode } from "../../types"
+import type { WorkbenchBehavior, WorkbenchSystemEdge, WorkbenchSystemNode } from "../../types"
 import { HumanLabel } from "../lib/human-label"
 import { DossierRelationGroupView } from "./DossierRelationGroup"
 import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
@@ -11,12 +11,14 @@ export function NodeDossier({
   edges,
   nodeById,
   files,
+  behaviors,
   onOpenSource,
 }: {
   node: WorkbenchSystemNode
   edges: WorkbenchSystemEdge[]
   nodeById: Map<string, WorkbenchSystemNode>
   files: WorkbenchSystemNode[]
+  behaviors: WorkbenchBehavior[]
   onOpenSource(path: string): void
 }) {
   const groups = NodeDossierModel.relationGroups(node.id, edges, nodeById)
@@ -78,6 +80,46 @@ export function NodeDossier({
           </div>
         )}
       </section>
+      {behaviors.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="behavior-heading">
+          <div className="dossier-heading-row">
+            <h3 id="behavior-heading" className="dossier-heading">
+              Behavior contracts
+            </h3>
+            <span className="dossier-count">{behaviors.length}</span>
+          </div>
+          <ul className="implementation-list">
+            {behaviors.slice(0, 20).map((behavior) => (
+              <li key={behavior.id}>
+                <code>{behavior.symbol_id}</code>
+                <div className="dossier-empty">
+                  {behavior.parameters.length} params · {behavior.returns.length} returns ·{" "}
+                  {behavior.throws.length} throws · {behavior.unknowns.length} unknowns
+                </div>
+                {behavior.returns.length === 0 ? null : (
+                  <div className="dossier-empty">
+                    Return:{" "}
+                    {behavior.returns
+                      .slice(0, 3)
+                      .map((item) => `${item.text}${item.redacted ? " [redacted]" : ""}`)
+                      .join(" | ")}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="dossier-more"
+                  onClick={() => onOpenSource(behavior.nodes[0]?.anchor.file ?? behavior.symbol_id)}
+                >
+                  Open source
+                </button>
+              </li>
+            ))}
+          </ul>
+          {behaviors.length <= 20 ? null : (
+            <p className="dossier-empty">+{behaviors.length - 20} more behavior contracts</p>
+          )}
+        </section>
+      )}
       <section className="dossier-section" aria-labelledby="implementation-heading">
         <div className="dossier-heading-row">
           <h3 id="implementation-heading" className="dossier-heading">

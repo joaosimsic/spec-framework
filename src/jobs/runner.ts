@@ -361,6 +361,8 @@ export class AnalysisJobRunner {
       entryPoints: result.entryPoints,
       files: result.files.map((file) => ({ path: file.path })),
       flows: result.flows,
+      callables: result.callables,
+      behaviors: result.behaviors,
       findings: allFindings,
       architecture,
       hypotheses: hypothesisOutput?.hypotheses ?? [],
@@ -422,6 +424,8 @@ export class AnalysisJobRunner {
       nodes: result.nodes,
       edges: result.edges,
       flows: result.flows,
+      callables: result.callables,
+      behaviors: result.behaviors,
       findings: allFindings,
       annotations: this.annotations.list(project.id),
     })

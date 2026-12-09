@@ -1,10 +1,11 @@
 import { join } from "node:path"
 import { ConceptualLabeler } from "../architecture/labeler"
 import { attemptAsync } from "../core/result"
-import type { IrElement, IrEntryPoint, IrFlow, IrFinding } from "../analysis/ir"
+import type { IrBehaviorContract, IrElement, IrEntryPoint, IrFlow, IrFinding } from "../analysis/ir"
 import type { SpecFrameworkConfig } from "../config"
 import {
   GeneratedSpecIdentity,
+  type GeneratedBehaviorContract,
   type GeneratedBehaviorRecord,
   type GeneratedContractRecord,
   type GeneratedEvidence,
@@ -49,6 +50,97 @@ export class GeneratedRecordFactory {
     })
 
     return { records, evidence }
+  }
+
+  behaviorContracts(
+    behaviors: IrBehaviorContract[],
+    componentByImplementation: Record<string, string>,
+  ): { records: GeneratedBehaviorContract[]; evidence: GeneratedEvidence[] } {
+    const evidence: GeneratedEvidence[] = []
+    const records = behaviors.map((behavior) => {
+      const anchor = behavior.evidence[0] ?? behavior.nodes[0]?.anchor
+      const item =
+        anchor === undefined
+          ? null
+          : GeneratedEvidenceFactory.fromProvenance(
+              `analysis:${anchor.filePath}:${anchor.startLine}`,
+              behavior.id,
+            )
+      if (item !== null) evidence.push(item)
+
+      return {
+        id: GeneratedSpecIdentity.behaviorContract(behavior.id),
+        symbol_id: behavior.symbolId,
+        owner: componentByImplementation[behavior.symbolId] ?? null,
+        entry_points: [...behavior.entryPointIds].sort(),
+        parameters: behavior.parameters.map((parameter) => ({
+          name: parameter.name,
+          type: parameter.type,
+          optional: parameter.optional,
+          rest: parameter.rest,
+          default_value: parameter.defaultValue,
+        })),
+        returns: behavior.returns.map((expression) => this.behaviorExpression(expression)),
+        throws: behavior.throws.map((expression) => this.behaviorExpression(expression)),
+        side_effects: behavior.sideEffects.map((expression) => this.behaviorExpression(expression)),
+        data_access: behavior.dataAccess.map((access) => ({
+          kind: access.kind,
+          channel: access.channel,
+          target: access.target ?? access.channel,
+          evidence: [],
+        })),
+        external_calls: [...behavior.externalCalls],
+        nodes: behavior.nodes.map((node) => ({
+          id: node.id,
+          kind: node.kind,
+          text: node.text === null ? null : this.behaviorExpression(node.text),
+          anchor: {
+            file: node.anchor.filePath,
+            start_line: node.anchor.startLine,
+            start_column: node.anchor.startColumn,
+            end_line: node.anchor.endLine,
+            end_column: node.anchor.endColumn,
+          },
+        })),
+        edges: behavior.edges.map((edge) => ({
+          source_id: edge.sourceId,
+          target_id: edge.targetId,
+          label: edge.label,
+        })),
+        tests: [],
+        unknowns: [...behavior.unknowns],
+        confidence: behavior.confidence,
+        evidence: item === null ? [] : [item.id],
+      }
+    })
+
+    return { records, evidence }
+  }
+
+  private behaviorExpression(expression: {
+    text: string
+    anchor: {
+      filePath: string
+      startLine: number
+      startColumn: number
+      endLine: number
+      endColumn: number
+    }
+    fingerprint: string
+    redacted: boolean
+  }): GeneratedBehaviorContract["returns"][number] {
+    return {
+      text: expression.text,
+      anchor: {
+        file: expression.anchor.filePath,
+        start_line: expression.anchor.startLine,
+        start_column: expression.anchor.startColumn,
+        end_line: expression.anchor.endLine,
+        end_column: expression.anchor.endColumn,
+      },
+      fingerprint: expression.fingerprint,
+      redacted: expression.redacted,
+    }
   }
 
   async contracts(

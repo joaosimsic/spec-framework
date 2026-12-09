@@ -25,13 +25,14 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_findings`       | Deterministic and AI-assisted findings                  |
 | `spec_snapshots`      | Snapshot history                                        |
 | `spec_validate`       | Run generated consistency checks                        |
+| `spec_equivalence`    | Page the A/B2 equivalence matrix and metrics            |
 | `spec_analyze`        | Start or refresh analysis                               |
 | `spec_workbench`      | Start or open the architecture Map                      |
 | `spec_design_view`    | Target design and every recorded proposal               |
 | `spec_design_propose` | Draft one design change as a pending proposal           |
 | `spec_design_gap`     | Plain-language gaps between code and design             |
-| `spec_interview_*`    | Questions, answers, grading, and interview reports      |
-| `spec_validate_*`     | Independent gating for pending interview reports        |
+| `spec_interview_*`    | Questions, answers, grading, matrix, and reports        |
+| `spec_validate_*`     | Independent gating, matrix, and packet review           |
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,
@@ -62,6 +63,7 @@ workbench.
 - `/spec-check`
 - `/spec-refine-doctor`
 - `/spec-interview`
+- `/spec-equivalence`
 - `/spec-validate`
 
 `/spec-check` runs deterministic gates only against an isolated snapshot. It
@@ -159,39 +161,102 @@ source evidence and must be answerable from correct generated output alone.
 
 The primary delegates answering to `spec-answerer`. The service renders the
 packet once after questions are recorded and freezes it under
-`.spec/interviews/<report-id>/packet/presented/`. The answerer receives a table
-of contents, fetches every required section in small batches, and cites the
-sections used for each answer. It never receives screenshots.
+`.spec/interviews/<report-id>/packet/presented/`. It also freezes the generated
+output hash at start; every recording phase fails if the output changes, so an
+interview interrupted by an analysis rerun must restart. The answerer receives
+a table of contents, fetches every required section in small batches, and cites
+the sections used for each answer. It never receives screenshots.
 
 The answerer records its own answers, so the orchestrator cannot rewrite them.
-The primary then grades every answer against source and records improvement
-suggestions for fair failures. The result is one report under
+The primary then fetches the frozen sections cited by each answer with the
+grading tools and grades every answer against source plus that frozen evidence.
+Grades cite the frozen sections they used, and improvement suggestions are
+recorded for fair failures. The result is one report under
 `.spec/interviews/<report-id>/report.md` and `report.json`, including the frozen
 packet view hash and served sections.
 
-A required System Purpose section exposes the generated system summary. The Component Directory is an index. Each component and interface also gets a
-required dossier with the full summary, public surface, files, tests, data
-access, direct relations, and entry points. Dossiers carry file:line anchors,
-not source excerpts, and split into parts when they exceed the section limit.
-Unknowns are grouped by source category and shared reason with every source
-listed. The packet has no total byte cap; the answerer fetches required parts in
-batches.
+The flows section reports group counts plus total steps, the step histogram,
+flows with reads and writes, and distinct read/write channels. Finding lines
+show bounded representative lists with the full affected total. The census
+prints every canonical element kind and relationship type, including zero
+counts, and every subsystem component count. Relation arrows and verbs are
+literal: `calls` is component invocation, while `reads` and `writes` target data
+stores. The answerer reproduces relation verbs and zero-count lines exactly.
+Long packet table-of-contents listings are paged.
+
+The source-derived implementation from
+[0039](../design-decisions/0039-source-derived-equivalence.md) freezes a matrix
+built from the raw `analysis.gen.json` export and an independent callable
+census. Every dynamic question must cite the matrix rows it tests with
+`matrix_row_ids`. The question set must cover every required matrix area:
+entry-point groups, public contracts, callable families, branches, returns,
+errors, side effects, data channels, external boundaries, and structural
+inventory. Reports record the matrix hash, source hash, inventory hash, row
+metrics, covered and uncovered areas, and threshold results. Secret-like
+literals are redacted before persistence or delivery.
+
+The interview primary delegates the source review sample to
+`spec-source-answerer`, which reads redacted snapshot source only and never
+generated output. It records `source-review.json` with one verdict per sample
+row. The same frozen matrix and source review are available to the validator.
+
+`/spec-equivalence` is the standalone matrix audit. It calls `spec_equivalence`
+in pages, delegates rows to `spec-equivalence-source`, and reports represented,
+missing, wrong, unknown, and `redacted_equivalent` rows. The CLI equivalent is
+`spec equivalence`.
+
+The frozen equivalence matrix lives in `.spec/interviews/<report-id>/matrix.json`;
+the source-only review lives in `.spec/interviews/<report-id>/source-review.json`.
+Interview phase, questions, answers, and report path persist in
+`.spec/interviews/<report-id>/state.json`; an interrupted interview resumes after
+an opencode restart. Validation read receipts persist separately.
+
+A required System Purpose section exposes the generated system summary. The
+Component Directory is an index with counts, dossier pointers, and a bounded
+responsibility excerpt. Each component and interface also gets a required
+dossier with the full summary, public surface, files, tests, data access,
+direct relations, and entry points. Dossiers carry file:line anchors and
+split into parts when they exceed the section limit. Current dossiers do not
+embed source. B2 adds normalized behavior expressions with exact
+anchors and redacted literals; raw function bodies and full files remain
+forbidden. Unknowns are grouped by source category and shared reason with every
+source listed. The packet has no total byte cap; the answerer fetches required
+parts in batches.
 
 `/spec-validate` is independent. It refreshes generated output, scans reports
-whose output hash and packet view hash still match, and marks changed or legacy
-reports `stale`. Pending reports are gated against fixed criteria:
+whose output hash, packet view hash, frozen matrix hash, and source review hash
+still match, and marks changed or legacy reports `stale`. A stale report whose
+frozen bindings match again returns to pending validation; a previous verdict is
+not restored and must be re-gated. It recomputes coverage
+from the frozen matrix and the report question mappings, recomputes matrix
+thresholds, and recomputes source agreement. Pending reports are gated against
+13 fixed criteria with explicit 0–4 anchors:
 `gap-still-present`, `answer-improvement`, `implementation-worth`,
-`evidence-strength`, `scope-safety`, and `novelty`. The validator reads the
-stored packet sections the answerer saw; source tools verify current
-implementation and novelty only. The recorded verdict includes the packet view
-hash. Passing marks a report `validated`; failing marks it `rejected` with
-reasons.
+`evidence-strength`, `scope-safety`, `novelty`, `structural-coverage`,
+`behavior-recall`, `claim-precision`, `contract-completeness`,
+`unknown-calibration`, `output-source-agreement`, and `run-stability`. The
+validator reads report questions with their matrix rows, answers, grades, and
+suggestions in pages, every packet section cited by answers and grades, the
+frozen matrix rows, and the frozen source review. The answerer receipt proves
+every required packet section was served; the validator does not replay the
+full packet. Source tools verify current implementation and novelty only. The recorded verdict includes the packet view
+hash and matrix hash, and lists actionable suggestions even when the
+report-level verdict is rejected.
+
+A validated verdict additionally requires every matrix threshold and every
+required coverage area to pass, and source agreement of at least 95 percent.
+Missing callable, branch, return, error, data, external, or structural areas
+force rejection. Passing marks a report `validated`; failing marks it `rejected`
+with reasons.
 
 Validation never edits files, implements suggestions, or starts refinement.
 Both stages keep boundaries enforced by tool sets rather than prompt discipline.
 See decision records
-[0032](../design-decisions/0032-interview-validation-pipeline.md) and
-[0033](../design-decisions/0033-paged-frozen-interview-evidence.md).
+[0032](../design-decisions/0032-interview-validation-pipeline.md),
+[0033](../design-decisions/0033-paged-frozen-interview-evidence.md),
+[0037](../design-decisions/0037-interview-pipeline-hardening.md),
+[0038](../design-decisions/0038-behavioral-equivalence.md), and
+[0039](../design-decisions/0039-source-derived-equivalence.md).
 
 ## Context injection
 

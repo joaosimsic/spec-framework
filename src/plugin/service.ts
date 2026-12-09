@@ -1,8 +1,12 @@
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
+import { SecretRedactor } from "../ai/redaction"
+import { SourceBrowser } from "../refinement"
+import type { SourceListView, SourceReadView, SourceSearchView } from "../refinement"
 import { conceptualElements } from "../query"
 import { DesignService } from "../design"
 import { GapEngine } from "../gap"
+import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
 import {
   GeneratedSpecValidator,
   type GeneratedConceptualElement,
@@ -114,6 +118,64 @@ export class SpecPluginService {
       return fail({ code: "SPEC-PLUGIN-PROJECT", message: "project unavailable" })
 
     return ok(runtime.snapshots.list(project.id))
+  }
+
+  async equivalenceSourceList(query = ""): Promise<Result<SourceListView, PluginFailure>> {
+    const [source, error] = await SourceBrowser.create(this.target)
+    if (error !== null || source === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
+    }
+
+    return ok(source.list(query))
+  }
+
+  async equivalenceSourceRead(
+    path: string,
+    startLine = 1,
+    endLine?: number,
+  ): Promise<Result<SourceReadView, PluginFailure>> {
+    const [source, error] = await SourceBrowser.create(this.target)
+    if (error !== null || source === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
+    }
+    const [view, readError] = await source.read(path, startLine, endLine)
+    if (readError !== null || view === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: readError ?? "source unavailable" })
+    }
+
+    return ok({ ...view, text: SecretRedactor.redact(view.text) })
+  }
+
+  async equivalenceSourceSearch(query: string): Promise<Result<SourceSearchView, PluginFailure>> {
+    const [source, error] = await SourceBrowser.create(this.target)
+    if (error !== null || source === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
+    }
+    const [view, searchError] = await source.search(query)
+    if (searchError !== null || view === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: searchError ?? "search failed" })
+    }
+
+    return ok({
+      ...view,
+      matches: view.matches.map((match) => ({
+        ...match,
+        text: SecretRedactor.redact(match.text),
+      })),
+    })
+  }
+
+  async equivalence(): Promise<Result<EquivalenceReport, PluginFailure>> {
+    const [spec, specError] = await this.spec()
+    if (specError !== null || spec === null) {
+      return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
+    }
+    const [source, sourceError] = await EquivalenceSourceReader.read(this.target)
+    if (sourceError !== null || source === null) {
+      return fail({ code: "SPEC-PLUGIN-SOURCE", message: sourceError ?? "source unavailable" })
+    }
+
+    return ok(EquivalenceMatrix.build(spec, source))
   }
 
   async validate(): Promise<Result<PluginCheckView, PluginFailure>> {

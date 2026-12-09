@@ -6,6 +6,7 @@ import { ConceptualArchitectureBuilder } from "../src/architecture"
 import { TypeScriptAdapter } from "../src/analysis/adapters/typescript"
 import { RepositoryScanner } from "../src/analysis/scanner"
 import { FlowAnalyzer } from "../src/flows/analyzer"
+import { GENERATED_CONCEPTUAL_ELEMENT_TYPES, GENERATED_RELATIONSHIP_TYPES } from "../src/spec"
 
 const fixture = join(import.meta.dir, "fixtures", "repositories", "typescript-basic")
 
@@ -95,6 +96,24 @@ describe("behavior-derived conceptual architecture", () => {
     for (const store of architecture.architecture.data_stores) {
       expect(store.public_surface.every((target) => target.length > 0)).toBe(true)
       expect(store.data_access.length).toBeGreaterThan(0)
+    }
+  })
+
+  test("keeps emitted element and relationship types inside the canonical vocabulary", async () => {
+    const architecture = await analyze(fixture)
+    const elements = [
+      architecture.architecture.system,
+      ...architecture.architecture.subsystems,
+      ...architecture.architecture.components,
+      ...architecture.architecture.interfaces,
+      ...architecture.architecture.data_stores,
+      ...architecture.architecture.external_systems,
+    ]
+    const kinds = new Set<string>(GENERATED_CONCEPTUAL_ELEMENT_TYPES)
+    const relationshipTypes = new Set<string>(GENERATED_RELATIONSHIP_TYPES)
+    for (const element of elements) expect(kinds.has(element.type)).toBe(true)
+    for (const relationship of architecture.architecture.relationships) {
+      expect(relationshipTypes.has(relationship.type)).toBe(true)
     }
   })
 

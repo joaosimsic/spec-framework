@@ -1,6 +1,6 @@
 # Analysis engine
 
-Status: implemented.
+Status: implemented for the current IR and B2 line-level behavior extraction.
 
 ## Purpose
 
@@ -122,7 +122,10 @@ The first adapter uses the TypeScript compiler API.
 - build a program from the nearest `tsconfig.json`;
 - fall back to explicit compiler options when no tsconfig exists;
 - include production roots such as `src`, `bin`, `plugin`, `scripts`;
-- exclude tests, docs, examples, generated output, and dependencies;
+- exclude tests, docs, examples, generated output, and dependencies from the
+  conceptual architecture;
+- B2 behavior extraction may include test and fixture callables, labeled as
+  test/fixture evidence rather than product behavior;
 - extract modules, classes, interfaces, functions, methods, properties, and
   constants;
 - resolve local references with the type checker;
@@ -131,6 +134,29 @@ The first adapter uses the TypeScript compiler API.
   route registrations, and CLI dispatch;
 - classify data access for filesystem, network, environment, database, queue,
   and standard streams.
+
+## Behavior extraction
+
+[0038](../design-decisions/0038-behavioral-equivalence.md) adds B2 behavior
+extraction for every first-party callable, including private and internal
+callables.
+
+- Extract parameters, returns, throws, side effects, data access, external calls,
+  call ordering, branches, loops, try/catch paths, and async boundaries.
+- Build a bounded control-flow graph per callable.
+- Record conditions, return expressions, throw expressions, and side-effect
+  arguments as normalized text.
+- Attach `file:line:column` anchors and deterministic fingerprints.
+- Redact secret-like literals before persistence or AI delivery.
+- Mark dynamic dispatch, reflection, runtime input, and unresolved calls as
+  explicit unknowns.
+- Keep test and fixture callables labeled separately from product behavior.
+- Run an independent AST callable census, including anonymous arrows and
+  callbacks, and export it with the raw behavior contracts for equivalence
+  review.
+
+Behavior extraction is deterministic. It never executes repository code and
+never claims complete runtime behavior.
 
 ## Uncertainty
 
@@ -171,7 +197,9 @@ Deleting the database is safe. Re-analysis rebuilds it.
 - import and call resolution;
 - entry point detection;
 - data access classification;
-- deterministic output;
+- behavior extraction for branches, returns, throws, side effects, and anchors;
+- secret-like literal redaction;
+- deterministic behavior output;
 - fixture repositories.
 
 ## Non-goals

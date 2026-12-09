@@ -1,7 +1,7 @@
 # Architecture graph and traceability
 
-Status: implemented. Generated-spec v3 uses behavior-derived conceptual
-architecture and relationship code evidence.
+Status: implemented. Generated-spec v4 uses behavior-derived conceptual
+architecture, relationship code evidence, and behavior contracts.
 
 The architecture graph is generated from one analysis snapshot. It separates the
 conceptual system from its implementation.
@@ -19,16 +19,32 @@ conceptual system from its implementation.
 
 Conceptual edges:
 
-| Edge               | Meaning                              |
-| ------------------ | ------------------------------------ |
-| `depends_on`       | Component or subsystem dependency    |
-| `calls`            | Cross-component call                 |
-| `exposes`          | Component exposes an interface       |
-| `reads` / `writes` | Data access                          |
-| `uses_external`    | External system dependency           |
-| `realizes`         | Component realizes observed behavior |
+| Edge               | Meaning                           |
+| ------------------ | --------------------------------- |
+| `calls`            | Cross-component call              |
+| `exposes`          | Component exposes an interface    |
+| `implements`       | Component implements an interface |
+| `imports`          | Cross-component import            |
+| `inherits`         | Cross-component inheritance       |
+| `reads` / `writes` | Data access                       |
+| `references`       | Symbol reference                  |
+| `uses_external`    | External system dependency        |
 
 Every edge carries `confidence`, `provenance`, and `resolution`.
+
+## Behavior links
+
+[0038](../design-decisions/0038-behavioral-equivalence.md) adds behavior
+contracts between implementation symbols and conceptual owners.
+
+- A `BEH-` record belongs to one callable and, when mapped, one component or
+  interface.
+- Behavior links carry `file:line:column` anchors for conditions, returns,
+  throws, side effects, and external calls.
+- Normalized expressions are allowed; raw function bodies and full source files
+  remain forbidden.
+- Secret-like literals are redacted before the record or packet is persisted.
+- Unresolved dynamic behavior is an unknown, not a graph edge.
 
 ## Implementation graph
 

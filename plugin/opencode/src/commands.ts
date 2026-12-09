@@ -51,8 +51,16 @@ export function pluginCommands(): Commands {
       agent: "spec-interview",
       template: [
         "Interview the generated output for the current repository: $ARGUMENTS",
-        "Call spec_interview_start. Write dynamic questions from source, delegate paged packet answers to spec-answerer, grade every answer against source, and record improvement suggestions.",
+        "Call spec_interview_start. Page the frozen equivalence matrix, write dynamic questions with matrix row ids from source, delegate packet answers to spec-answerer, delegate the source review to spec-source-answerer, grade every answer against source, and record improvement suggestions.",
         "Never edit files. Report the written report path and the full report.",
+      ].join("\n\n"),
+    },
+    "spec-equivalence": {
+      description: "Compare output and source with the A/B2 equivalence matrix",
+      agent: "spec-equivalence",
+      template: [
+        "Evaluate output/code equivalence for the current repository.",
+        "Read the full spec_equivalence matrix in pages, delegate source rows to spec-equivalence-source, and report missing, wrong, unknown, and redacted-equivalent rows.",
       ].join("\n\n"),
     },
     "spec-validate": {
@@ -60,7 +68,7 @@ export function pluginCommands(): Commands {
       agent: "spec-validate",
       template: [
         "Validate interview reports for the current repository: $ARGUMENTS",
-        "Call spec_validate_start. For each pending report, read its context, frozen packet sections, and source evidence, gate it against the fixed criteria, and record validated or rejected with the packet view hash.",
+        "Call spec_validate_start. For each pending report, read its context, frozen equivalence matrix, source review, frozen packet sections, and source evidence, gate it against the fixed criteria, and record validated or rejected with the packet and matrix hashes.",
         "Never edit files or implement suggestions. Report statuses, reasons, and artifact paths.",
       ].join("\n\n"),
     },

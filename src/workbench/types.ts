@@ -35,6 +35,9 @@ export interface WorkbenchSourceFile {
   text: string
   snapshot_id: string
   start_line: number
+  end_line: number
+  truncated: boolean
+  next_start_line: number | null
 }
 
 export interface WorkbenchAnalysisJob {

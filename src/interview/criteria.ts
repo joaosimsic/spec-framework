@@ -8,6 +8,7 @@ export const GATE_CRITERIA = [
   "structural-coverage",
   "behavior-recall",
   "claim-precision",
+  "answer-consistency",
   "contract-completeness",
   "unknown-calibration",
   "output-source-agreement",
@@ -82,6 +83,13 @@ export const GATE_CRITERION_ANCHORS: Record<
     "Some behavior claims are overbroad or unverified.",
     "Almost all behavior claims are precise and supported.",
     "Every behavior claim is precise, supported, and bounded by matrix evidence.",
+  ],
+  "answer-consistency": [
+    "Answers contradict each other or the frozen output.",
+    "Most repeated claims disagree or are unsupported.",
+    "Some repeated claims disagree; required claims are missing.",
+    "Repeated claims agree with the frozen output; minor omissions remain.",
+    "Every repeated claim agrees across answers and matches the frozen output.",
   ],
   "contract-completeness": [
     "No contract records parameters, control flow, data access, or boundaries.",

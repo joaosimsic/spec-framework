@@ -49,7 +49,7 @@ export class InterviewReportWriter {
       `Equivalence matrix: ${report.equivalence?.hash ?? "not recorded"}`,
       `Matrix coverage: ${report.equivalence === undefined ? "not recorded" : `${report.equivalence.coverage.covered_areas}/${report.equivalence.coverage.required_areas} areas (${report.equivalence.coverage.percent.toFixed(2)}%)`}`,
       `Matrix thresholds: ${report.equivalence?.thresholds.passed === true ? "passed" : "failed"}`,
-      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} rows, ${report.source_review?.agreement ?? 0}% agreement`,
+      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} sampled rows, ${report.source_review?.agreement ?? 0}% agreement (${report.source_review?.matched_rows ?? 0} matched, ${report.source_review?.mismatched_rows ?? 0} mismatched, ${report.source_review?.unknown_rows ?? 0} unknown verdicts; ${report.source_review?.sample_policy ?? "sample not recorded"})`,
       `Created: ${report.created_at}`,
       "",
       "## Awareness",
@@ -70,6 +70,21 @@ export class InterviewReportWriter {
       ...((report.equivalence?.coverage.uncovered ?? []).length === 0
         ? ["- no uncovered areas"]
         : []),
+      "",
+      "## Source agreement",
+      "",
+      `Matched: ${report.source_review?.matched_rows ?? 0}`,
+      `Mismatched: ${report.source_review?.mismatched_rows ?? 0}`,
+      `Unknown verdicts: ${report.source_review?.unknown_rows ?? 0}`,
+      ...(report.source_review?.mismatches ?? [])
+        .slice(0, 20)
+        .map((item) => `- ${item.row_id}: expected ${item.expected}, source ${item.verdict}`),
+      ...((report.source_review?.mismatches ?? []).length > 20
+        ? [
+            `- ${(report.source_review?.mismatches ?? []).length - 20} more mismatches in source-review.json`,
+          ]
+        : []),
+      ...((report.source_review?.mismatches ?? []).length === 0 ? ["- no source mismatches"] : []),
       "",
       "## Questions",
       "",
@@ -120,7 +135,7 @@ export class InterviewReportWriter {
       `Verdict: ${gate.verdict}`,
       `Packet view: ${gate.packet_view_hash}`,
       `Equivalence matrix: ${gate.matrix_hash}`,
-      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} rows, ${report.source_review?.agreement ?? 0}% agreement`,
+      `Source review: ${report.source_review?.reviewed_rows ?? 0}/${report.source_review?.required_rows ?? 0} sampled rows, ${report.source_review?.agreement ?? 0}% agreement (${report.source_review?.matched_rows ?? 0} matched, ${report.source_review?.mismatched_rows ?? 0} mismatched, ${report.source_review?.unknown_rows ?? 0} unknown verdicts; ${report.source_review?.sample_policy ?? "sample not recorded"})`,
       `Summary: ${gate.summary}`,
       "",
       "## Criteria",

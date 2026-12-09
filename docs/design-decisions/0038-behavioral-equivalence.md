@@ -1,7 +1,9 @@
 # 0038 — Behavioral equivalence evidence
 
 Status: accepted. Amended by
-[0039](0039-source-derived-equivalence.md). Amends
+[0039](0039-source-derived-equivalence.md),
+[0043](0043-interview-consistency-evidence.md), and
+[0045](0045-verifiable-source-review-and-answer-budget.md). Amends
 [0032](0032-interview-validation-pipeline.md),
 [0033](0033-paged-frozen-interview-evidence.md),
 [0036](0036-interview-component-dossiers.md), and
@@ -181,6 +183,8 @@ deterministic behavior summary with explicit anchors and unknowns.
 - The five fixed anchors remain for comparability, but are never sufficient.
 - The answerer remains output-only.
 - A source-only reader answers the same matrix rows without generated output.
+  [0045](0045-verifiable-source-review-and-answer-budget.md) bounds that sample
+  and requires expected-to-source excerpts.
 - The equivalence judge compares the two answer sets and source.
 - Reports map answers to matrix rows, not only to packet sections.
 - Validation criteria add structural coverage, behavior recall, claim

@@ -499,7 +499,7 @@ async function sourceReviewPayloadFor(
 ): Promise<{
   version: 1
   matrix_hash: string
-  sample_policy: "discrepancies-and-area-sample"
+  sample_policy: "bounded-discrepancies-and-area-sample"
   rows: Array<Record<string, unknown>>
 }> {
   const [rows, rowError] = await service.sourceReviewRows(reportId)
@@ -507,26 +507,58 @@ async function sourceReviewPayloadFor(
   const [matrix, matrixError] = await service.equivalence(reportId)
   if (matrixError !== null || matrix === null) throw new Error(matrixError ?? "matrix unavailable")
   const byId = new Map(matrix.rows.map((row) => [row.id, row]))
+  const payloadRows: Array<Record<string, unknown>> = []
+  for (const row of rows) {
+    const expected = byId.get(row.row_id)
+    if (expected === undefined) throw new Error(`matrix row unavailable: ${row.row_id}`)
+    const evidence = {
+      path: row.source_anchor?.file ?? "src/math.ts",
+      start_line: row.source_anchor?.start_line ?? 1,
+      end_line: row.source_anchor?.end_line ?? 1,
+    }
+    const [sourceView, sourceError] = await service.sourceRead(
+      reportId,
+      evidence.path,
+      evidence.start_line,
+      evidence.end_line,
+    )
+    if (sourceError !== null || sourceView === null) {
+      throw new Error(sourceError ?? "source view unavailable")
+    }
+    const observed = sourceView.text
+      .split("\n")
+      .map((line) => line.replace(/^\d+: /, ""))
+      .join("\n")
+      .slice(0, 200)
+    const verdict =
+      expected.status === "redacted_equivalent" || expected.status === "represented"
+        ? "represented"
+        : expected.status
+    const comparison =
+      verdict === "represented"
+        ? "match"
+        : verdict === "wrong"
+          ? "mismatch"
+          : verdict === "missing"
+            ? "absent"
+            : verdict === "not_applicable"
+              ? "not_applicable"
+              : "unknown"
+    payloadRows.push({
+      row_id: row.row_id,
+      verdict,
+      expected_excerpt: expected.expected.slice(0, 80),
+      observed_excerpt: observed,
+      comparison,
+      answer: "Source matches the frozen row.",
+      evidence: [evidence],
+    })
+  }
   return {
     version: 1,
     matrix_hash: EquivalenceMatrix.fingerprint(matrix),
-    sample_policy: "discrepancies-and-area-sample",
-    rows: rows.map((row) => {
-      const status = byId.get(row.row_id)?.status ?? "represented"
-      return {
-        row_id: row.row_id,
-        verdict:
-          status === "redacted_equivalent" || status === "represented" ? "represented" : status,
-        answer: "Source matches the frozen row.",
-        evidence: [
-          {
-            path: row.source_anchor?.file ?? "src/math.ts",
-            start_line: row.source_anchor?.start_line ?? 1,
-            end_line: row.source_anchor?.end_line ?? 1,
-          },
-        ],
-      }
-    }),
+    sample_policy: "bounded-discrepancies-and-area-sample",
+    rows: payloadRows,
   }
 }
 
@@ -552,6 +584,23 @@ const questionIds = [
   "Q3",
 ]
 
+function anchorClaims(
+  questionId: string,
+): Array<{ key: string; value: string; section_id: string }> {
+  const values: Record<string, Record<string, string>> = {
+    purpose: { "system.label": "Fixture", "system.confidence": "observed", "elements.total": "1" },
+    composition: { "subsystems.count": "0", "components.count": "0", "interfaces.count": "0" },
+    responsibilities: { "components.count": "0", "interfaces.count": "0" },
+    interactions: { "relationships.total": "0" },
+    boundaries: { "data_stores.count": "0", "external_systems.count": "0", "unknowns.total": "0" },
+  }
+  return Object.entries(values[questionId] ?? {}).map(([key, value]) => ({
+    key,
+    value,
+    section_id: "census",
+  }))
+}
+
 function answerPayload() {
   return {
     version: 1,
@@ -562,6 +611,7 @@ function answerPayload() {
       clear: questionId !== "Q1",
       answerable_from_output: true,
       evidence_sections: ["census"],
+      claims: anchorClaims(questionId),
     })),
   }
 }
@@ -695,6 +745,8 @@ describe("interview service", () => {
     expect(report?.status).toBe("interviewed")
     expect(report?.report).toContain("How are numbers combined?")
     expect(report?.report).toContain("Show arithmetic flow")
+    expect(report?.report).toContain("## Source agreement")
+    expect(report?.report).toContain("Matched:")
     expect(await Bun.file(report?.path ?? "").exists()).toBe(true)
     const index = await Bun.file(join(root, ".spec", "interviews", "index.json")).text()
     expect(index).toContain("INTERVIEW-test")
@@ -778,6 +830,79 @@ describe("interview service", () => {
     expect(error).toContain("source review row is missing")
   })
 
+  test("rejects an unknown source review verdict without full anchor evidence", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    const row = review.rows.find((candidate) => {
+      const evidence = candidate["evidence"] as Array<{ start_line: number }>
+      return evidence.some((item) => item.start_line > 1)
+    })
+    if (row === undefined) throw new Error("long source row missing")
+    row["verdict"] = "unknown"
+    row["comparison"] = "unknown"
+    const evidence = row["evidence"] as Array<{
+      path: string
+      start_line: number
+      end_line: number
+    }>
+    const first = evidence[0]
+    if (first === undefined) throw new Error("source evidence missing")
+    first.start_line = 1
+    first.end_line = 1
+    const [sourceView, sourceError] = await service.sourceRead("INTERVIEW-test", first.path, 1, 1)
+    if (sourceError !== null || sourceView === null)
+      throw new Error(sourceError ?? "source missing")
+    row["observed_excerpt"] = sourceView.text.replace(/^\d+: /, "")
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("unknown verdict requires full anchor evidence")
+  })
+
+  test("rejects an observed excerpt that is not in the cited source", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    const row = review.rows[0]
+    if (row === undefined) throw new Error("source row missing")
+    row["observed_excerpt"] = "this text is not present in the source"
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("observed excerpt is not in the cited source")
+  })
+
+  test("rejects an expected excerpt that is not in the matrix row", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    const row = review.rows[0]
+    if (row === undefined) throw new Error("source row missing")
+    row["expected_excerpt"] = "this expected text is not in the matrix row"
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("expected excerpt does not match the matrix row")
+  })
+
+  test("rejects a comparison that disagrees with the verdict", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    const review = await sourceReviewPayloadFor(service)
+    const row = review.rows[0]
+    if (row === undefined) throw new Error("source row missing")
+    row["comparison"] = "mismatch"
+    const [recorded, error] = await service.recordSourceReview("INTERVIEW-test", review)
+    expect(recorded).toBeNull()
+    expect(error).toContain("comparison mismatch does not match verdict")
+  })
+
   test("marks a report stale when its frozen source review changes", async () => {
     const root = await workspace()
     await completedInterview(root)
@@ -846,6 +971,40 @@ describe("interview service", () => {
     expect(error).toContain("source agreement does not match")
   })
 
+  test("rejects a validated gate when source review contradicts a represented row", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    await service.recordAnswers("INTERVIEW-test", answerPayload())
+    const [matrix] = await service.equivalence("INTERVIEW-test")
+    const represented = new Set(
+      (matrix?.rows ?? []).filter((row) => row.status === "represented").map((row) => row.id),
+    )
+    const review = await sourceReviewPayloadFor(service)
+    const row = review.rows.find((candidate) => represented.has(String(candidate["row_id"])))
+    if (row === undefined) throw new Error("represented source row missing")
+    row["verdict"] = "missing"
+    row["comparison"] = "absent"
+    await service.recordSourceReview("INTERVIEW-test", review)
+    await service.recordAssessment("INTERVIEW-test", assessmentPayload())
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("source contradictions")
+  })
+
   test("requires cited packet sections that were served", async () => {
     const root = await workspace()
     const service = await interview(root)
@@ -860,6 +1019,42 @@ describe("interview service", () => {
     const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answers)
     expect(recorded).toBeNull()
     expect(error).toContain("unread packet section")
+  })
+
+  test("rejects answer claims that contradict the generated output", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    const answers = answerPayload()
+    answers.answers[0] = {
+      ...answers.answers[0],
+      claims: [
+        { key: "system.label", value: "Fixture", section_id: "census" },
+        { key: "system.confidence", value: "observed", section_id: "census" },
+        { key: "elements.total", value: "99", section_id: "census" },
+      ],
+    }
+    const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answers)
+    expect(recorded).toBeNull()
+    expect(error).toContain("expected 1")
+  })
+
+  test("rejects conflicting values for the same answer claim", async () => {
+    const root = await workspace()
+    const service = await interview(root)
+    await service.start()
+    await service.recordQuestions("INTERVIEW-test", await questionPayloadFor(service))
+    await serveRequired(service, "INTERVIEW-test")
+    const answers = answerPayload()
+    answers.answers[5] = {
+      ...answers.answers[5],
+      claims: [{ key: "elements.total", value: "2", section_id: "census" }],
+    }
+    const [recorded, error] = await service.recordAnswers("INTERVIEW-test", answers)
+    expect(recorded).toBeNull()
+    expect(error).toContain("conflicts with purpose")
   })
 
   test("rejects answers above the delivery length cap", async () => {

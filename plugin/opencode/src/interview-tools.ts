@@ -59,7 +59,7 @@ export function interviewTools(
     }),
 
     spec_interview_source: tool({
-      description: "Read a snapshot source file for question writing or grading.",
+      description: "Read a snapshot source file. Page when truncated.",
       args: {
         report_id: tool.schema.string(),
         path: tool.schema.string(),
@@ -114,7 +114,7 @@ export function interviewTools(
           output: JSON.stringify(
             {
               matrix_hash: EquivalenceMatrix.fingerprint(matrix),
-              sample_policy: "discrepancies-and-area-sample",
+              sample_policy: "bounded-discrepancies-and-area-sample",
               offset,
               total: view.length,
               next_offset: offset + rows.length < view.length ? offset + rows.length : null,
@@ -448,7 +448,7 @@ export function interviewTools(
             `Matrix rows: ${view.report.equivalence.metrics.total}`,
             `Matrix coverage: ${view.report.equivalence.coverage.covered_areas}/${view.report.equivalence.coverage.required_areas} areas`,
             `Matrix thresholds: ${view.report.equivalence.thresholds.passed ? "passed" : "failed"}`,
-            `Source review: ${view.report.source_review.reviewed_rows}/${view.report.source_review.required_rows} rows, ${view.report.source_review.agreement}% agreement`,
+            `Source review: ${view.report.source_review.reviewed_rows}/${view.report.source_review.required_rows} rows, ${view.report.source_review.agreement}% agreement (${view.report.source_review.matched_rows} matched, ${view.report.source_review.mismatched_rows} mismatched, ${view.report.source_review.unknown_rows} unknown verdicts)`,
             `Total bytes: ${view.manifest.total_bytes}`,
             `Questions: ${view.report.questions.length}`,
             `Answers: ${view.report.answers.length}`,

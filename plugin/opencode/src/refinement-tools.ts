@@ -169,20 +169,72 @@ export function refinementTools(
     }),
 
     spec_refine_packet: tool({
-      description: "Return the blind packet text and end-user workbench screenshots.",
-      args: { run_id: tool.schema.string().describe("Refinement run id") },
+      description: "List the blind packet sections and return end-user workbench screenshots.",
+      args: {
+        run_id: tool.schema.string().describe("Refinement run id"),
+        offset: tool.schema.number().int().min(0).optional(),
+        limit: tool.schema.number().int().min(1).max(500).optional(),
+      },
       async execute(args, context) {
         const [view, error] = await service(context.directory).packet(args.run_id)
         if (error !== null || view === null) return failure(error)
+        const offset = args.offset ?? 0
+        const limit = args.limit ?? 200
+        const sections = view.manifest.sections.slice(offset, offset + limit)
+        const next = offset + sections.length
         return {
           title: "Blind output packet",
-          output: view.output,
+          output: [
+            "# Blind output packet",
+            "",
+            `Run: ${args.run_id}`,
+            `Packet view: ${view.manifest.hash}`,
+            `Total bytes: ${view.manifest.total_bytes}`,
+            "",
+            "Fetch every section marked required with spec_refine_packet_section before answering.",
+            "Batch sections so each call stays under 24000 bytes.",
+            "",
+            `## Sections ${offset + 1}-${next} of ${view.manifest.sections.length}`,
+            "",
+            ...sections.map(
+              (section) =>
+                `- ${section.id} — ${section.title} — ${section.bytes} bytes — ${section.required ? "required" : "optional"}`,
+            ),
+            "",
+            next < view.manifest.sections.length
+              ? `Use offset=${next} to read the remaining sections.`
+              : "All sections are listed.",
+            "",
+          ].join("\n"),
           attachments: view.attachments.map((attachment) => ({
             type: "file" as const,
             mime: attachment.mime,
             url: pathToFileURL(attachment.path).href,
             filename: attachment.filename,
           })),
+        }
+      },
+    }),
+
+    spec_refine_packet_section: tool({
+      description: "Return one or more frozen blind packet sections.",
+      args: {
+        run_id: tool.schema.string(),
+        section_ids: tool.schema.array(tool.schema.string()).min(1),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).packetSections(
+          args.run_id,
+          args.section_ids,
+        )
+        if (error !== null || view === null) return failure(error)
+        return {
+          title: "Blind packet sections",
+          output: [
+            `# Packet sections for ${args.run_id}`,
+            "",
+            ...view.flatMap((section) => [`## ${section.title}`, "", section.text, ""]),
+          ].join("\n"),
         }
       },
     }),

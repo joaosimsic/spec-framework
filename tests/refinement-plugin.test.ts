@@ -53,6 +53,7 @@ describe("opencode refinement surface", () => {
     expect(maintainerPermission["spec_refine_apply"]).toBe("allow")
     expect(maintainerPermission["bash"]).toBe("deny")
     expect(agents["spec-blind-reader"]?.tools?.["spec_refine_packet"]).toBe(true)
+    expect(agents["spec-blind-reader"]?.tools?.["spec_refine_packet_section"]).toBe(true)
     expect(agents["spec-blind-reader"]?.tools?.["read"]).toBe(false)
     expect(agents["spec-blind-reader"]?.tools?.["bash"]).toBe(false)
     expect(agents["spec-judge"]?.tools?.["spec_refine_source"]).toBe(true)
@@ -67,6 +68,7 @@ describe("opencode refinement surface", () => {
     expect(blindPermission["read"]).toBe("deny")
     expect(blindPermission["spec_refine_packet"]).toBe("allow")
     expect(judgePermission["read"]).toBe("deny")
+    expect(judgePermission["spec_refine_packet_section"]).toBe("allow")
     expect(judgePermission["spec_refine_source"]).toBe("allow")
     expect(reviserPermission["edit"]).toBe("deny")
     expect(reviserPermission["spec_refine_worktree_edit"]).toBe("allow")
@@ -307,12 +309,25 @@ describe("opencode refinement surface", () => {
     expect(review.output).toContain("/tmp/candidate.patch")
   })
 
-  test("returns packet screenshots as attachments", async () => {
+  test("returns packet table of contents and screenshots", async () => {
     const fake = {
       async packet() {
         return [
           {
-            output: "architecture",
+            manifest: {
+              version: 1,
+              hash: "packet-hash",
+              total_bytes: 24,
+              sections: [
+                {
+                  id: "metadata",
+                  title: "Packet Metadata",
+                  bytes: 24,
+                  hash: "section-hash",
+                  required: true,
+                },
+              ],
+            },
             attachments: [
               { path: join("/tmp", "map.png"), mime: "image/png", filename: "map.png" },
             ],
@@ -326,8 +341,38 @@ describe("opencode refinement surface", () => {
 
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("packet result missing")
-    expect(result.output).toBe("architecture")
+    expect(result.output).toContain("Packet view: packet-hash")
+    expect(result.output).toContain("metadata — Packet Metadata — 24 bytes — required")
     expect(result.attachments?.[0]?.url).toBe("file:///tmp/map.png")
     expect(result.attachments?.[0]?.mime).toBe("image/png")
+  })
+
+  test("returns frozen packet sections", async () => {
+    const fake = {
+      async packetSections() {
+        return [
+          [
+            {
+              id: "metadata",
+              title: "Packet Metadata",
+              text: "- subject: fixture",
+              bytes: 17,
+            },
+          ],
+          null,
+        ]
+      },
+    } as unknown as RefinementService
+    const tools = refinementTools({ service: () => fake })
+    const result = await tools["spec_refine_packet_section"]?.execute(
+      { run_id: "RUN-test", section_ids: ["metadata"] },
+      context,
+    )
+
+    expect(result).not.toBeUndefined()
+    if (result === undefined || typeof result === "string")
+      throw new Error("section result missing")
+    expect(result.output).toContain("## Packet Metadata")
+    expect(result.output).toContain("- subject: fixture")
   })
 })

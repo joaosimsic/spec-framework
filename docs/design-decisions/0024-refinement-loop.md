@@ -29,9 +29,11 @@ The refinement loop is an opencode feature.
 - `/spec` starts the `spec-refine` primary agent for the current working
   directory. It accepts no subject path.
 - `spec-refine` delegates exactly one role at a time with the task tool.
-- `spec-blind-reader` receives only `spec_refine_packet`. The tool returns a
-  compact architecture packet plus workbench screenshots as attachments. It has
-  no filesystem, shell, or generic read access.
+- `spec-blind-reader` receives `spec_refine_packet` and
+  `spec_refine_packet_section`. The first returns a section table of contents
+  plus workbench screenshots as attachments; the second returns frozen sections.
+  It has no filesystem, shell, or generic read access. [0044](0044-paged-complete-packets.md)
+  removes the one-shot packet text path.
 - `spec-judge` receives the packet and only bounded source tools over files from
   the latest analyzed snapshot. It has no shell or edit access.
 - `spec-refiner` reads analyzer code with ordinary read tools and maps defects

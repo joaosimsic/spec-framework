@@ -7,6 +7,7 @@ import { RefinementGateRunner } from "./gates"
 import { GitToolWorkspaceFactory } from "./git-workspace"
 import { PacketDeltaBuilder } from "./packet-delta"
 import { PacketPresenter } from "./packet-presenter"
+import { PacketViewStore } from "./packet-view"
 import { PatchApplier } from "./patch-applier"
 import { PayloadParser } from "./payload"
 import { RefinementPolicy } from "./policy"
@@ -27,13 +28,16 @@ import type {
   BlindPacket,
   EvaluationRecord,
   GateRunner,
+  PacketAttachment,
   PacketBuilder,
   PacketDeltaSectionName,
-  PacketView,
+  PacketManifest,
+  PacketSectionView,
   PersistedRefinementState,
   RefinementApplyView,
   RefinementCheckView,
   RefinementDoctorView,
+  RefinementPacketView,
   RefinementPatchView,
   RefinementPhase,
   RefinementReport,
@@ -431,12 +435,32 @@ export class RefinementService {
     return new RefinementDoctor(this.baseDirectory).check()
   }
 
-  async packet(runId: string): Promise<Result<PacketView, string>> {
+  async packet(runId: string): Promise<Result<RefinementPacketView, string>> {
     const run = this.require(runId, ["blind", "judge", "verify-blind", "verify-judge"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "packet is unavailable")
     if (run[0].packet === null) return fail("packet is unavailable")
+    const manifest = await this.packetManifest(run[0])
+    if (manifest[1] !== null || manifest[0] === null) {
+      return fail(manifest[1] ?? "packet is unavailable")
+    }
+    return ok({ manifest: manifest[0], attachments: this.packetAttachments(run[0].packet) })
+  }
 
-    return PacketPresenter.present(run[0].packet)
+  async packetSections(runId: string, ids: string[]): Promise<Result<PacketSectionView[], string>> {
+    const run = this.require(runId, ["blind", "judge", "verify-blind", "verify-judge"])
+    if (run[1] !== null || run[0] === null) return fail(run[1] ?? "packet is unavailable")
+    if (run[0].packet === null) return fail("packet is unavailable")
+    const store = new PacketViewStore(this.packetViewDirectory(run[0].packet))
+    const manifest = await this.packetManifest(run[0])
+    if (manifest[1] !== null || manifest[0] === null) {
+      return fail(manifest[1] ?? "packet is unavailable")
+    }
+    const read = await store.read(ids)
+    if (read[1] !== null || read[0] === null)
+      return fail(read[1] ?? "packet section is unavailable")
+    const marked = await store.markRead(read[0].map((section) => section.id))
+    if (marked[1] !== null) return fail(marked[1] ?? "packet read receipt failed")
+    return ok(read[0])
   }
 
   async recordBlind(
@@ -446,6 +470,13 @@ export class RefinementService {
   ): Promise<Result<RefinementStatusView, string>> {
     const run = this.require(runId, ["blind", "verify-blind"])
     if (run[1] !== null || run[0] === null) return fail(run[1] ?? "blind recording failed")
+    const missing = await this.missingRequiredPacketSections(run[0])
+    if (missing[1] !== null || missing[0] === null) {
+      return fail(missing[1] ?? "packet read receipt is unavailable")
+    }
+    if (missing[0].length > 0) {
+      return fail(`blind analysis requires reading packet sections: ${missing[0].join(", ")}`)
+    }
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null)
       return fail(parsed[1] ?? "blind payload is invalid")
@@ -1058,6 +1089,47 @@ export class RefinementService {
       cost: usage?.cost ?? 0,
       duration_ms: duration,
     }
+  }
+
+  private packetViewDirectory(packet: BlindPacket): string {
+    return join(packet.directory, "presented")
+  }
+
+  private async packetManifest(run: ActiveRun): Promise<Result<PacketManifest, string>> {
+    if (run.packet === null) return fail("packet is unavailable")
+    const store = new PacketViewStore(this.packetViewDirectory(run.packet))
+    const existing = await store.manifest()
+    if (existing[1] === null && existing[0] !== null) return existing
+    const presented = await PacketPresenter.present(run.packet)
+    if (presented[1] !== null || presented[0] === null) {
+      return fail(presented[1] ?? "packet is unavailable")
+    }
+    return store.ensure({ version: 1, sections: presented[0].sections })
+  }
+
+  private async missingRequiredPacketSections(run: ActiveRun): Promise<Result<string[], string>> {
+    if (run.packet === null) return ok([])
+    const store = new PacketViewStore(this.packetViewDirectory(run.packet))
+    const manifest = await store.manifest()
+    if (manifest[1] !== null || manifest[0] === null) return ok([])
+    const served = await store.served()
+    if (served[1] !== null || served[0] === null) {
+      return fail(served[1] ?? "packet read receipt is unavailable")
+    }
+    const read = new Set(served[0])
+    return ok(
+      manifest[0].sections
+        .filter((section) => section.required && !read.has(section.id))
+        .map((section) => section.id),
+    )
+  }
+
+  private packetAttachments(packet: BlindPacket): PacketAttachment[] {
+    return ["map.png", "node.png", "review.png"].map((name) => ({
+      path: join(packet.directory, "view", name),
+      mime: "image/png",
+      filename: name,
+    }))
   }
 
   private async buildPacket(run: ActiveRun): Promise<Result<BlindPacket, string>> {

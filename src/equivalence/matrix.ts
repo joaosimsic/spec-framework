@@ -55,6 +55,8 @@ type AreaSpec = {
 type AreaAdder = (area: AreaSpec, rowId: string, required: boolean) => void
 
 export class EquivalenceMatrix {
+  static readonly sourceReviewSampleLimit = 120
+
   static build(spec: GeneratedSpec, source: EquivalenceSource): EquivalenceReport {
     const areas = new Map<string, MutableArea>()
     const addArea: AreaAdder = (area, rowId, required) => {
@@ -137,9 +139,15 @@ export class EquivalenceMatrix {
     return createHash("sha256").update(JSON.stringify(report), "utf8").digest("hex")
   }
 
-  static reviewRows(report: EquivalenceReport): EquivalenceRow[] {
+  static reviewRows(
+    report: EquivalenceReport,
+    limit = EquivalenceMatrix.sourceReviewSampleLimit,
+  ): EquivalenceRow[] {
     const discrepancies = report.rows.filter(
-      (row) => row.status !== "represented" && row.status !== "redacted_equivalent",
+      (row) =>
+        row.status !== "represented" &&
+        row.status !== "redacted_equivalent" &&
+        row.source_anchor !== null,
     )
     const rowById = new Map(report.rows.map((row) => [row.id, row]))
     const areaRows = report.areas
@@ -147,10 +155,25 @@ export class EquivalenceMatrix {
       .map((area) =>
         area.row_ids.map((id) => rowById.get(id)).find((row) => row?.source_anchor !== null),
       )
-      .filter((row) => row !== undefined)
-      .map((row) => row.id)
-    const ids = new Set([...discrepancies.map((row) => row.id), ...areaRows])
-    return report.rows.filter((row) => ids.has(row.id) && row.source_anchor !== null)
+      .filter((row): row is EquivalenceRow => row !== undefined)
+    const selected = new Map<string, EquivalenceRow>()
+    for (const row of discrepancies) selected.set(row.id, row)
+    const categoryRows = new Map<string, EquivalenceRow>()
+    for (const row of areaRows) {
+      if (categoryRows.has(row.category)) continue
+      categoryRows.set(row.category, row)
+    }
+    const prioritized = [...categoryRows.values(), ...areaRows].sort((left, right) =>
+      left.id.localeCompare(right.id),
+    )
+    const target = Math.max(limit, discrepancies.length)
+    for (const row of prioritized) {
+      if (selected.size >= target) break
+      selected.set(row.id, row)
+    }
+    return report.rows
+      .filter((row) => selected.has(row.id))
+      .sort((left, right) => left.id.localeCompare(right.id))
   }
 
   private static structuralRows(
@@ -1064,12 +1087,14 @@ export class EquivalenceMatrix {
     target: string,
     fallback: GeneratedSourceAnchor | null,
   ): GeneratedSourceAnchor | null {
-    const node = behavior.nodes.find(
+    const exact = behavior.nodes.find(
       (candidate) =>
         candidate.kind === "call" &&
         candidate.text !== null &&
         candidate.text.text.includes(target),
     )
+    const external = behavior.nodes.find((candidate) => candidate.kind === "external")
+    const node = exact ?? external
     return node === undefined ? fallback : this.toAnchor(node.anchor)
   }
 

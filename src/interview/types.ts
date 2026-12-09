@@ -1,6 +1,9 @@
 import type {
   BlindPacket,
   PacketBuilder,
+  PacketManifest,
+  PacketManifestSection,
+  PacketSectionView,
   SourceBrowser,
   SourceListView,
   SourceReadView,
@@ -44,28 +47,24 @@ export interface InterviewQuestion {
   matrix_row_ids: string[]
 }
 
+export interface InterviewClaim {
+  key: string
+  value: string
+  section_id: string
+}
+
 export interface InterviewAnswer {
   question_id: string
   answer: string
   clear: boolean
   answerable_from_output: boolean
   evidence_sections?: string[]
+  claims: InterviewClaim[]
 }
 
-export interface InterviewPacketSection {
-  id: string
-  title: string
-  bytes: number
-  hash: string
-  required: boolean
-}
+export type InterviewPacketSection = PacketManifestSection
 
-export interface InterviewPacketManifest {
-  version: 1
-  hash: string
-  total_bytes: number
-  sections: InterviewPacketSection[]
-}
+export type InterviewPacketManifest = PacketManifest
 
 export interface InterviewPacketViewRef {
   hash: string
@@ -74,12 +73,7 @@ export interface InterviewPacketViewRef {
   sections_read: string[]
 }
 
-export interface InterviewPacketSectionView {
-  id: string
-  title: string
-  text: string
-  bytes: number
-}
+export type InterviewPacketSectionView = PacketSectionView
 
 export interface InterviewGrade {
   question_id: string
@@ -121,9 +115,17 @@ export interface InterviewMetrics {
 export type InterviewSourceVerdict =
   "represented" | "missing" | "wrong" | "unknown" | "not_applicable"
 
+export type InterviewSourceComparison =
+  "match" | "mismatch" | "absent" | "unknown" | "not_applicable"
+
+export type InterviewSourceSamplePolicy = "bounded-discrepancies-and-area-sample"
+
 export interface InterviewSourceReviewRow {
   row_id: string
   verdict: InterviewSourceVerdict
+  expected_excerpt: string
+  observed_excerpt: string
+  comparison: InterviewSourceComparison
   answer: string
   evidence: QuestionEvidence[]
 }
@@ -131,17 +133,30 @@ export interface InterviewSourceReviewRow {
 export interface InterviewSourceReview {
   version: 1
   matrix_hash: string
-  sample_policy: "discrepancies-and-area-sample"
+  sample_policy: InterviewSourceSamplePolicy
   rows: InterviewSourceReviewRow[]
 }
 
-export interface InterviewSourceReviewRef {
+export interface InterviewSourceAgreementMismatch {
+  row_id: string
+  expected: string
+  verdict: InterviewSourceVerdict
+}
+
+export interface InterviewSourceAgreement {
+  reviewed_rows: number
+  matched_rows: number
+  mismatched_rows: number
+  unknown_rows: number
+  agreement: number
+  mismatches: InterviewSourceAgreementMismatch[]
+}
+
+export interface InterviewSourceReviewRef extends InterviewSourceAgreement {
   path: string
   hash: string
-  sample_policy: "discrepancies-and-area-sample"
+  sample_policy: InterviewSourceSamplePolicy
   required_rows: number
-  reviewed_rows: number
-  agreement: number
 }
 
 export interface InterviewSourceRowView {
@@ -283,6 +298,9 @@ export interface InterviewStatusView {
   source_review_rows: number
   source_review_required: number
   source_agreement: number
+  source_matched: number
+  source_mismatched: number
+  source_unknown: number
   sections: number
   sections_read: number
   report_path: string | null

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { InterviewPacketView } from "../src/interview"
+import { PacketViewStore } from "../src/refinement"
 import { PacketPresenter } from "../src/refinement/packet-presenter"
 import type { BlindPacket, PresentedPacket } from "../src/refinement"
 
@@ -353,6 +353,7 @@ describe("interview packet profile", () => {
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("## System Purpose")
+    expect(output).toContain("- id: SYS")
     expect(output).toContain("Purpose.")
     expect(output).toContain("## Element Census")
     expect(output).toContain("- system: 1")
@@ -369,6 +370,11 @@ describe("interview packet profile", () => {
     expect(output).toContain("- edge.references: 0")
     expect(output).toContain("- edge.uses_external: 1")
     expect(output).toContain("- components.Subsystem: 2")
+    expect(output).toContain("### Element IDs")
+    expect(output).toContain("- [system] System id=SYS")
+    expect(output).toContain("- [subsystem] Subsystem id=SUB parent=System")
+    expect(output).toContain("- [data_store] Database id=DATA-1")
+    expect(output).toContain("- [external_system] Network id=EXT-1")
     expect(output).toContain("relation verbs are literal")
     expect(output).toContain("## Boundaries")
     expect(output).toContain("- boundary elements: 3 (data stores 2, external systems 1)")
@@ -391,11 +397,20 @@ describe("interview packet profile", () => {
     expect(output).toContain("- flows with writes: 1")
     expect(output).toContain("- read channels: filesystem (1 flow)")
     expect(output).toContain("- write channels: database (1 flow)")
-    expect(output).toContain("### Representative Flows")
-    expect(output).toContain("#### CLI: FLOW-CLI-1")
+    expect(output).toContain("### Entry Point Census")
+    expect(output).toContain("- FLOW-CLI-1 entry=ENTRY-cli-a")
     expect(output).toContain("1. [entry] src/a.ts:1")
     expect(output).toContain("coverage.unassigned: 2 ids (FILE-a, FILE-b)")
+    const entryPoints = presented?.sections.find((section) => section.id === "entry-points")
+    expect(entryPoints?.required).toBe(true)
+    expect(entryPoints?.text).toContain("- flows: 3")
+    expect(entryPoints?.text).toContain("ENTRY-cli-a flow=FLOW-CLI-1 trigger=CLI steps=3")
+    expect(entryPoints?.text).toContain(
+      "ENTRY-http-c flow=FLOW-HTTP-1 trigger=HTTP steps=1 no-downstream",
+    )
     const directory = presented?.sections.find((section) => section.id === "directory")
+    expect(directory?.text).toContain("id=CMP-1")
+    expect(directory?.text).toContain("id=IF-1")
     expect(directory?.text).toContain("— Does one thing.")
     expect(directory?.text).toContain("— Does another thing.")
     expect(output).not.toContain("[packet truncated]")
@@ -465,8 +480,15 @@ describe("interview packet profile", () => {
         returns: [],
         throws: [],
         side_effects: [],
-        data_access: [],
-        external_calls: [],
+        data_access: [
+          {
+            kind: "read",
+            channel: "filesystem",
+            target: "src/a.ts",
+            evidence: ["src/a.ts:1"],
+          },
+        ],
+        external_calls: ["Node fs"],
         nodes: [
           { id: "BEH-1#0", kind: "entry", text: null, anchor },
           { id: "BEH-1#1", kind: "if", text: expression, anchor },
@@ -490,6 +512,26 @@ describe("interview packet profile", () => {
     expect(output).toContain("- nodes 2, edges 1: Capability One — SYM-src/a.ts#run (BEH-1)")
     expect(output).toContain("- nodes: 2")
     expect(output).toContain("- edges: 1")
+    const census = presented?.sections.find((section) => section.id === "behavior-census")
+    expect(census?.required).toBe(true)
+    expect(census?.text).toContain("- callables: 1")
+    expect(census?.text).toContain("- members: SYM-src/a.ts#run")
+    expect(census?.text).toContain("- anchor: src/a.ts:2:3")
+    expect(census?.text).toContain("- data accesses: 1")
+    expect(census?.text).toContain("- external boundaries: 1")
+    expect(census?.text).toContain("data accesses: 1 (read:filesystem=1)")
+    expect(census?.text).toContain("external boundaries: 1 (Node fs)")
+    expect(census?.text).toContain("- branches: 1")
+    expect(census?.text).toContain("- parameters: 1")
+    expect(census?.text).toContain("if token")
+    const details = (presented?.sections ?? []).filter(
+      (section) =>
+        section.id.startsWith("behavior-") &&
+        section.id !== "behavior-summary" &&
+        section.id !== "behavior-census",
+    )
+    expect(details.length).toBeGreaterThan(0)
+    expect(details.every((section) => section.required)).toBe(false)
   })
 
   test("ranks behavior contracts by node count in a summary", async () => {
@@ -559,7 +601,7 @@ describe("interview packet profile", () => {
     const packet = await createLargePacket()
     const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
     expect(presentError).toBeNull()
-    const built = InterviewPacketView.build(presented ?? { version: 1, sections: [] })
+    const built = PacketViewStore.build(presented ?? { version: 1, sections: [] })
     expect(built.manifest.sections.some((section) => section.id === "findings")).toBe(true)
     expect(built.manifest.sections.some((section) => section.required)).toBe(true)
     for (const section of built.manifest.sections) {
@@ -598,20 +640,23 @@ describe("interview packet profile", () => {
     expect(output).toContain("- steps per flow: 1=0, 2=0, 3=0, 4+=227")
     expect(output).toContain("affected=CMP-000, CMP-001, CMP-002, CMP-003, CMP-004 (+16 more)")
     expect(output).toContain("#### CLI")
-    expect(output).toContain("### Representative Flows")
+    expect(output).toContain("### Entry Point Census")
+    expect(output).toContain("- FLOW-cli-0 entry=ENTRY-cli-0")
     expect(output).toContain("import: Unresolved call target")
     expect(output).toContain("coverage.mapped: 30 ids")
     expect(output).toContain("components.Subsystem")
     expect(output).not.toContain("[packet truncated]\n\n## Findings")
   })
 
-  test("keeps the refinement profile bounded and unchanged", async () => {
+  test("keeps the refinement profile complete and paged", async () => {
     const packet = await createPacket()
     const [presented, presentError] = await PacketPresenter.present(packet, questions)
     expect(presentError).toBeNull()
-    const output = presented?.output ?? ""
+    const output = (presented?.sections ?? [])
+      .map((section) => `## ${section.title}\n\n${section.text}`)
+      .join("\n\n")
     expect(output).not.toContain("## Element Census")
-    expect(output).not.toContain("### Representative Flows")
-    expect(output.length).toBeLessThanOrEqual(40100)
+    expect(output).toContain("## Flows")
+    expect(output).not.toContain("[packet truncated]")
   })
 })

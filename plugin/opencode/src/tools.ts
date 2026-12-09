@@ -145,7 +145,8 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     }),
 
     spec_equivalence_source_read: tool({
-      description: "Read redacted snapshot source for the source-only equivalence reader.",
+      description:
+        "Read redacted snapshot source for the source-only equivalence reader. Page when truncated.",
       args: {
         path: tool.schema.string(),
         start_line: tool.schema.number().int().positive().optional(),

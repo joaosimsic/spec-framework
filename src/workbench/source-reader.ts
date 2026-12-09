@@ -4,6 +4,7 @@ import { attemptAsync, fail, ok, type Result } from "../core/result"
 import type { AnalysisRuntime } from "./analysis-runtime"
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024
+const SOURCE_PAGE_LINES = 400
 
 export interface WorkbenchSourceFile {
   path: string
@@ -12,6 +13,9 @@ export interface WorkbenchSourceFile {
   text: string
   snapshot_id: string
   start_line: number
+  end_line: number
+  truncated: boolean
+  next_start_line: number | null
 }
 
 interface SourceRange {
@@ -57,12 +61,17 @@ export class WorkbenchSourceReader {
 
     const [text, readError] = await attemptAsync(() => Bun.file(canonical).text())
     if (readError !== null || text === null) return fail("source file is unreadable")
-    const lines = text.split(/\r?\n/)
+    const lines = text.replace(/\r?\n$/, "").split(/\r?\n/)
     if (range !== undefined && !this.validRange(range, lines.length)) {
       return fail("source range is not valid")
     }
     const start = range?.start ?? 1
-    const end = range?.end ?? lines.length
+    const requestedEnd = range?.end ?? lines.length
+    const end =
+      range === undefined
+        ? lines.length
+        : Math.min(requestedEnd, lines.length, start + SOURCE_PAGE_LINES - 1)
+    const truncated = end < requestedEnd
     const snippet = range === undefined ? text : lines.slice(start - 1, end).join("\n")
 
     return ok({
@@ -72,13 +81,15 @@ export class WorkbenchSourceReader {
       text: snippet,
       snapshot_id: snapshot.id,
       start_line: start,
+      end_line: end,
+      truncated,
+      next_start_line: truncated ? end + 1 : null,
     })
   }
 
   private validRange(range: SourceRange, lineCount: number): boolean {
     if (!Number.isInteger(range.start) || !Number.isInteger(range.end)) return false
     if (range.start < 1 || range.end < range.start) return false
-    if (range.end - range.start > 80) return false
 
     return range.end <= lineCount
   }

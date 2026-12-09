@@ -285,7 +285,8 @@ export class TypeScriptElementExtractor {
   }
 
   private exported(node: ts.Node): boolean {
-    const modifiers = ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : []
+    const target = ts.isVariableDeclaration(node) ? node.parent.parent : node
+    const modifiers = ts.canHaveModifiers(target) ? (ts.getModifiers(target) ?? []) : []
 
     return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
   }

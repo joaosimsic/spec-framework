@@ -48,9 +48,16 @@ async function createPacket(): Promise<BlindPacket> {
     reason: `unresolved call ${index}`,
     source: "src/main.ts",
   }))
+  const edges = Array.from({ length: 150 }, (_, index) => ({
+    sourceId: `CMP-${index % 80}`,
+    targetId: `CMP-${(index + 1) % 80}`,
+    type: "calls",
+    label: "calls",
+    confidence: "observed",
+  }))
   await envelope(directory, "graph-depth-4.json", {
     nodes,
-    edges: [],
+    edges,
   })
   await envelope(directory, "findings.json", findings)
   await envelope(directory, "flows.json", flows)
@@ -87,18 +94,25 @@ async function createPacket(): Promise<BlindPacket> {
 }
 
 describe("plan packet", () => {
-  test("keeps findings, unknowns, and coverage before capped flow detail", async () => {
+  test("keeps findings, unknowns, and coverage before complete flow detail", async () => {
     const packet = await createPacket()
     const [presented, presentError] = await PacketPresenter.present(packet)
     expect(presentError).toBeNull()
-    const output = presented?.output ?? ""
-    expect(output).toContain("## Findings")
-    expect(output).toContain("## Unknowns")
-    expect(output).toContain("## Coverage")
-    expect(output).toContain("## Flows")
-    expect(output.length).toBeLessThanOrEqual(40100)
-    expect(output.indexOf("## Findings")).toBeLessThan(output.indexOf("## Flows"))
-    expect(output.indexOf("## Unknowns")).toBeLessThan(output.indexOf("## Flows"))
-    expect(output.indexOf("## Coverage")).toBeLessThan(output.indexOf("## Flows"))
+    const sections = presented?.sections ?? []
+    const text = sections.map((section) => `## ${section.title}\n\n${section.text}`).join("\n\n")
+    expect(text).toContain("## Findings")
+    expect(text).toContain("## Unknowns")
+    expect(text).toContain("## Coverage")
+    expect(text).toContain("## Flows")
+    expect(text).toContain("FLOW-0 ")
+    expect(text).toContain("FLOW-299 ")
+    expect(text).toContain("- total: 150")
+    expect(text).toContain("Component 79")
+    expect(text).not.toContain("- more:")
+    expect(text).not.toContain("[packet truncated]")
+    const ids = sections.map((section) => section.id)
+    expect(ids.indexOf("findings")).toBeLessThan(ids.indexOf("flows"))
+    expect(ids.indexOf("unknowns")).toBeLessThan(ids.indexOf("flows"))
+    expect(ids.indexOf("coverage")).toBeLessThan(ids.indexOf("flows"))
   })
 })

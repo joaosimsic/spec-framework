@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EquivalenceMatrix, EquivalenceReportWriter } from "../src/equivalence"
-import type { EquivalenceSource } from "../src/equivalence"
+import type { EquivalenceReport, EquivalenceSource } from "../src/equivalence"
 import { GENERATED_SPEC_VERSION, type GeneratedSpec } from "../src/spec"
 
 function spec(): GeneratedSpec {
@@ -256,6 +256,66 @@ describe("equivalence matrix", () => {
     expect(new Set(report.rows.map((row) => row.id)).size).toBe(report.rows.length)
   })
 
+  test("anchors external rows to the external call node", () => {
+    const output = spec()
+    const input = source()
+    output.behaviors[0]!.external_calls = ["fetch"]
+    output.behaviors[0]!.nodes.push({
+      id: "BEH-1#external",
+      kind: "external",
+      text: {
+        text: "fetch(input)",
+        anchor: {
+          file: "src/a.ts",
+          start_line: 2,
+          start_column: 3,
+          end_line: 2,
+          end_column: 15,
+        },
+        fingerprint: "external-hash",
+        redacted: false,
+      },
+      anchor: {
+        file: "src/a.ts",
+        start_line: 2,
+        start_column: 3,
+        end_line: 2,
+        end_column: 15,
+      },
+    })
+    input.behaviors[0]!.externalCalls = ["fetch"]
+    input.behaviors[0]!.nodes.push({
+      id: "BEH-1#external",
+      kind: "external",
+      text: {
+        text: "fetch(input)",
+        anchor: {
+          filePath: "src/a.ts",
+          startLine: 2,
+          startColumn: 3,
+          endLine: 2,
+          endColumn: 15,
+        },
+        fingerprint: "external-hash",
+        redacted: false,
+      },
+      anchor: {
+        filePath: "src/a.ts",
+        startLine: 2,
+        startColumn: 3,
+        endLine: 2,
+        endColumn: 15,
+      },
+    })
+    const report = EquivalenceMatrix.build(output, input)
+    const external = report.rows.find(
+      (row) => row.category === "external" && row.expected === "fetch",
+    )
+    expect(external?.source_anchor?.file).toBe("src/a.ts")
+    expect(external?.source_anchor?.start_line).toBe(2)
+    expect(external?.source_anchor?.end_line).toBe(2)
+  })
+
   test("adds missing callables from the source inventory", () => {
     const altered = source()
     altered.callables.push({
@@ -292,6 +352,45 @@ describe("equivalence matrix", () => {
     )
     expect(all.passed).toBe(true)
     expect(all.uncovered).toEqual([])
+  })
+
+  test("bounds the source review sample and keeps discrepancies", () => {
+    const rows = Array.from({ length: 200 }, (_, index) => ({
+      id: `ROW-${index.toString().padStart(3, "0")}`,
+      level: "A" as const,
+      category: `category-${index % 10}`,
+      source_anchor: {
+        file: "src/a.ts",
+        start_line: index + 1,
+        start_column: 1,
+        end_line: index + 1,
+        end_column: 1,
+      },
+      output_id: `OUT-${index}`,
+      expected: `expected-${index}`,
+      actual: `actual-${index}`,
+      status: index === 0 ? ("missing" as const) : ("represented" as const),
+      redacted: false,
+      scope: "production" as const,
+      anchor_precision: "exact" as const,
+    }))
+    const report = {
+      rows,
+      areas: rows.map((row, index) => ({
+        id: `AREA-${index}`,
+        level: "A" as const,
+        category: row.category,
+        label: row.category,
+        required: true,
+        row_ids: [row.id],
+      })),
+    } as unknown as EquivalenceReport
+    const first = EquivalenceMatrix.reviewRows(report)
+    const second = EquivalenceMatrix.reviewRows(report)
+    expect(first.length).toBeLessThanOrEqual(EquivalenceMatrix.sourceReviewSampleLimit)
+    expect(first.some((row) => row.status === "missing")).toBe(true)
+    expect(first.length).toBeGreaterThan(0)
+    expect(first.map((row) => row.id)).toEqual(second.map((row) => row.id))
   })
 
   test("writes the report artifacts", async () => {

@@ -2,11 +2,12 @@ import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
-import type { PresentedPacket, PresentedPacketSection } from "../refinement"
 import type {
-  InterviewPacketManifest,
-  InterviewPacketSection,
-  InterviewPacketSectionView,
+  PacketManifest,
+  PacketManifestSection,
+  PacketSectionView,
+  PresentedPacket,
+  PresentedPacketSection,
 } from "./types"
 
 const MAX_SECTION_BYTES = 24 * 1024
@@ -24,7 +25,7 @@ interface StoredSection {
   required: boolean
 }
 
-export class InterviewPacketView {
+export class PacketViewStore {
   constructor(
     private readonly directory: string,
     private readonly receipt = "served.json",
@@ -34,21 +35,13 @@ export class InterviewPacketView {
     return join(this.directory, "manifest.json")
   }
 
-  private sectionPath(id: string): string {
-    return join(this.directory, `${id}.txt`)
-  }
-
-  private servedPath(): string {
-    return join(this.directory, this.receipt)
-  }
-
-  async ensure(packet: PresentedPacket): Promise<Result<InterviewPacketManifest, string>> {
+  async ensure(packet: PresentedPacket): Promise<Result<PacketManifest, string>> {
     const current = await this.manifest()
     if (current[1] === null && current[0] !== null) return current
     return this.write(packet)
   }
 
-  async manifest(): Promise<Result<InterviewPacketManifest, string>> {
+  async manifest(): Promise<Result<PacketManifest, string>> {
     const [text, readError] = await attemptAsync(() => Bun.file(this.manifestPath()).text())
     if (readError !== null || text === null) return fail("packet view is unavailable")
     const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
@@ -61,13 +54,13 @@ export class InterviewPacketView {
   async read(
     ids: string[],
     maximumBytes = MAX_FETCH_BYTES,
-  ): Promise<Result<InterviewPacketSectionView[], string>> {
+  ): Promise<Result<PacketSectionView[], string>> {
     const manifest = await this.manifest()
     if (manifest[1] !== null || manifest[0] === null) {
       return fail(manifest[1] ?? "packet view is unavailable")
     }
     const byId = new Map(manifest[0].sections.map((section) => [section.id, section]))
-    const selected: InterviewPacketSection[] = []
+    const selected: PacketManifestSection[] = []
     for (const id of ids) {
       const section = byId.get(id)
       if (section === undefined) return fail(`unknown packet section: ${id}`)
@@ -77,7 +70,7 @@ export class InterviewPacketView {
     if (total > maximumBytes) {
       return fail(`packet section batch is too large: ${total} bytes; request fewer sections`)
     }
-    const views: InterviewPacketSectionView[] = []
+    const views: PacketSectionView[] = []
     for (const section of selected) {
       const [text, readError] = await attemptAsync(() =>
         Bun.file(this.sectionPath(section.id)).text(),
@@ -85,7 +78,7 @@ export class InterviewPacketView {
       if (readError !== null || text === null) {
         return fail(`packet section is unavailable: ${section.id}`)
       }
-      if (InterviewPacketView.hash(text) !== section.hash) {
+      if (PacketViewStore.hash(text) !== section.hash) {
         return fail(`packet section changed after presentation: ${section.id}`)
       }
       views.push({ id: section.id, title: section.title, text, bytes: section.bytes })
@@ -123,18 +116,18 @@ export class InterviewPacketView {
   }
 
   static build(packet: PresentedPacket): {
-    manifest: InterviewPacketManifest
+    manifest: PacketManifest
     sections: StoredSection[]
   } {
     const sections = packet.sections.flatMap((section) => this.split(section))
-    const manifestSections: InterviewPacketSection[] = sections.map((section) => ({
+    const manifestSections: PacketManifestSection[] = sections.map((section) => ({
       id: section.id,
       title: section.title,
       bytes: Buffer.byteLength(section.text, "utf-8"),
       hash: this.hash(section.text),
       required: section.required,
     }))
-    const manifest: InterviewPacketManifest = {
+    const manifest: PacketManifest = {
       version: 1,
       hash: this.hash(
         JSON.stringify({
@@ -154,8 +147,20 @@ export class InterviewPacketView {
     return { manifest, sections }
   }
 
-  private async write(packet: PresentedPacket): Promise<Result<InterviewPacketManifest, string>> {
-    const built = InterviewPacketView.build(packet)
+  static hash(value: string): string {
+    return createHash("sha256").update(value, "utf-8").digest("hex")
+  }
+
+  private sectionPath(id: string): string {
+    return join(this.directory, `${id}.txt`)
+  }
+
+  private servedPath(): string {
+    return join(this.directory, this.receipt)
+  }
+
+  private async write(packet: PresentedPacket): Promise<Result<PacketManifest, string>> {
+    const built = PacketViewStore.build(packet)
     const manifest = built.manifest
     const stored = built.sections
     const created = await attemptAsync(() => mkdir(this.directory, { recursive: true }))
@@ -234,26 +239,20 @@ export class InterviewPacketView {
     return chunks
   }
 
-  private static hash(value: string): string {
-    return createHash("sha256").update(value, "utf-8").digest("hex")
-  }
-
   private async writeJson(path: string, value: unknown): Promise<Result<true, string>> {
-    const [written, writeError] = await attemptAsync(() =>
-      Bun.write(path, `${JSON.stringify(value, null, 2)}\n`),
-    )
-    if (writeError !== null || written === 0) return fail(writeError ?? "write failed")
+    const written = await attemptAsync(() => Bun.write(path, `${JSON.stringify(value, null, 2)}\n`))
+    if (written[1] !== null || written[0] === 0) return fail(written[1] ?? "write failed")
     return ok(true)
   }
 
-  private isManifest(value: unknown): value is InterviewPacketManifest {
+  private isManifest(value: unknown): value is PacketManifest {
     if (!this.isRecord(value)) return false
     if (value["version"] !== 1 || typeof value["hash"] !== "string") return false
     if (typeof value["total_bytes"] !== "number" || !Array.isArray(value["sections"])) return false
     return value["sections"].every((section) => this.isSection(section))
   }
 
-  private isSection(value: unknown): value is InterviewPacketSection {
+  private isSection(value: unknown): value is PacketManifestSection {
     return (
       this.isRecord(value) &&
       typeof value["id"] === "string" &&

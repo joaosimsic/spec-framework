@@ -166,8 +166,46 @@ export interface PacketAttachment {
   filename: string
 }
 
-export interface PacketView {
-  output: string
+export interface PresentedPacketSection {
+  id: string
+  title: string
+  text: string
+  required: boolean
+}
+
+export interface PresentedPacket {
+  version: 1
+  sections: PresentedPacketSection[]
+}
+
+export interface PresentedRefinementPacket extends PresentedPacket {
+  attachments: PacketAttachment[]
+}
+
+export interface PacketManifestSection {
+  id: string
+  title: string
+  bytes: number
+  hash: string
+  required: boolean
+}
+
+export interface PacketManifest {
+  version: 1
+  hash: string
+  total_bytes: number
+  sections: PacketManifestSection[]
+}
+
+export interface PacketSectionView {
+  id: string
+  title: string
+  text: string
+  bytes: number
+}
+
+export interface RefinementPacketView {
+  manifest: PacketManifest
   attachments: PacketAttachment[]
 }
 
@@ -180,6 +218,9 @@ export interface SourceReadView {
   path: string
   start_line: number
   end_line: number
+  line_count: number
+  truncated: boolean
+  next_start_line: number | null
   text: string
 }
 

@@ -23,8 +23,10 @@ import {
   type SubjectAnalysis,
   type WorkbenchAssetManager,
 } from "../refinement"
-import { InterviewPacketView } from "./packet-view"
+import { InterviewConsistency } from "./consistency"
+import { PacketViewStore } from "../refinement/packet-view"
 import { InterviewReportWriter } from "./report-writer"
+import { SourceAgreement } from "./source-agreement"
 import { InterviewStore } from "./store"
 import type {
   ActiveInterview,
@@ -42,7 +44,6 @@ import type {
   InterviewReport,
   InterviewReportView,
   InterviewServiceOptions,
-  InterviewSourceReview,
   InterviewSourceReviewRef,
   InterviewSourceRowView,
   InterviewStatusView,
@@ -213,7 +214,7 @@ export class InterviewService {
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "packet failed")
     }
-    const packetView = new InterviewPacketView(this.presentedDirectory(interview[0]))
+    const packetView = new PacketViewStore(this.presentedDirectory(interview[0]))
     const sections = await packetView.read(ids)
     if (sections[1] !== null || sections[0] === null) {
       return fail(sections[1] ?? "packet section failed")
@@ -258,7 +259,7 @@ export class InterviewService {
         return fail(`packet section was not cited by an answer: ${id}`)
       }
     }
-    return new InterviewPacketView(this.presentedDirectory(interview[0])).read(ids)
+    return new PacketViewStore(this.presentedDirectory(interview[0])).read(ids)
   }
 
   async recordAnswers(
@@ -301,6 +302,12 @@ export class InterviewService {
         }
       }
     }
+    const [spec, specError] = await this.readSpec()
+    if (specError !== null || spec === null) {
+      return fail(specError ?? "generated spec is unavailable")
+    }
+    const consistent = InterviewConsistency.verify(validated[0].answers, spec)
+    if (consistent[1] !== null) return fail(consistent[1])
     const written = await this.store.writeJson(
       join(interview[0].directory, "answers.json"),
       validated[0],
@@ -404,7 +411,7 @@ export class InterviewService {
       interview[0].sourceReview = {
         version: 1,
         matrix_hash: this.matrixHash(interview[0].matrix),
-        sample_policy: "discrepancies-and-area-sample",
+        sample_policy: "bounded-discrepancies-and-area-sample",
         rows: [],
       }
       const written = await this.store.writeJson(
@@ -453,7 +460,7 @@ export class InterviewService {
   }
 
   async sourceList(reportId: string, query = ""): Promise<Result<SourceListView, string>> {
-    const interview = await this.require(reportId, ["questions", "assessment"])
+    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
     if (interview[1] !== null || interview[0] === null) return fail(interview[1] ?? "source failed")
     return ok(interview[0].source.list(query))
   }
@@ -464,7 +471,7 @@ export class InterviewService {
     startLine = 1,
     endLine?: number,
   ): Promise<Result<SourceReadView, string>> {
-    const interview = await this.require(reportId, ["questions", "assessment"])
+    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "source failed")
     }
@@ -472,7 +479,7 @@ export class InterviewService {
   }
 
   async sourceSearch(reportId: string, query: string): Promise<Result<SourceSearchView, string>> {
-    const interview = await this.require(reportId, ["questions", "assessment"])
+    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "source failed")
     }
@@ -587,6 +594,13 @@ export class InterviewService {
   }
 
   private view(interview: ActiveInterview): InterviewStatusView {
+    const review = interview.sourceReview ?? {
+      version: 1 as const,
+      matrix_hash: this.matrixHash(interview.matrix),
+      sample_policy: "bounded-discrepancies-and-area-sample" as const,
+      rows: [],
+    }
+    const agreement = SourceAgreement.compute(interview.matrix, review)
     return {
       report_id: interview.reportId,
       phase: interview.phase,
@@ -603,15 +617,10 @@ export class InterviewService {
       matrix_percent: this.coverage(interview).percent,
       source_review_rows: interview.sourceReview?.rows.length ?? 0,
       source_review_required: this.sourceSample(interview).length,
-      source_agreement:
-        interview.sourceReview === null
-          ? this.sourceAgreement(interview.matrix, {
-              version: 1,
-              matrix_hash: this.matrixHash(interview.matrix),
-              sample_policy: "discrepancies-and-area-sample",
-              rows: [],
-            })
-          : this.sourceAgreement(interview.matrix, interview.sourceReview),
+      source_agreement: agreement.agreement,
+      source_matched: agreement.matched_rows,
+      source_mismatched: agreement.mismatched_rows,
+      source_unknown: agreement.unknown_rows,
       sections: interview.packetManifest?.sections.length ?? 0,
       sections_read: interview.sectionsRead.length,
       report_path: interview.reportPath,
@@ -632,7 +641,7 @@ export class InterviewService {
     if (presented[1] !== null || presented[0] === null) {
       return fail(presented[1] ?? "packet presentation failed")
     }
-    return new InterviewPacketView(this.presentedDirectory(interview)).ensure(presented[0])
+    return new PacketViewStore(this.presentedDirectory(interview)).ensure(presented[0])
   }
 
   private async packetReceipts(
@@ -642,7 +651,7 @@ export class InterviewService {
     if (manifest[1] !== null || manifest[0] === null) {
       return fail(manifest[1] ?? "packet manifest is unavailable")
     }
-    const served = await new InterviewPacketView(this.presentedDirectory(interview)).served()
+    const served = await new PacketViewStore(this.presentedDirectory(interview)).served()
     if (served[1] !== null || served[0] === null) {
       return fail(served[1] ?? "packet read receipt is unavailable")
     }
@@ -671,7 +680,7 @@ export class InterviewService {
     const [source, sourceError] = await SourceBrowser.create(this.baseDirectory)
     if (sourceError !== null || source === null) return fail(sourceError ?? "source is unavailable")
     const directory = this.store.reportDirectory(reportId)
-    const packetView = new InterviewPacketView(join(directory, "packet", "presented"))
+    const packetView = new PacketViewStore(join(directory, "packet", "presented"))
     let manifest: InterviewPacketManifest | null = null
     let served: string[] = []
     if (state[0].phase !== "questions") {
@@ -724,47 +733,23 @@ export class InterviewService {
   }
 
   private sourceReviewRef(interview: ActiveInterview): InterviewSourceReviewRef {
-    const review = interview.sourceReview
-    const required = this.sourceSample(interview).length
-    if (review === null) {
-      return {
-        path: this.sourceReviewPath(interview),
-        hash: this.hashValue(""),
-        sample_policy: "discrepancies-and-area-sample",
-        required_rows: required,
-        reviewed_rows: 0,
-        agreement: required === 0 ? 100 : 0,
-      }
+    const review = interview.sourceReview ?? {
+      version: 1 as const,
+      matrix_hash: this.matrixHash(interview.matrix),
+      sample_policy: "bounded-discrepancies-and-area-sample" as const,
+      rows: [],
     }
+    const required = this.sourceSample(interview).length
     return {
       path: this.sourceReviewPath(interview),
-      hash: this.hashValue(JSON.stringify(review)),
+      hash:
+        interview.sourceReview === null
+          ? this.hashValue("")
+          : this.hashValue(JSON.stringify(review)),
       sample_policy: review.sample_policy,
       required_rows: required,
-      reviewed_rows: review.rows.length,
-      agreement: this.sourceAgreement(interview.matrix, review),
+      ...SourceAgreement.compute(interview.matrix, review),
     }
-  }
-
-  private sourceAgreement(matrix: EquivalenceReport, review: InterviewSourceReview): number {
-    const rowById = new Map(matrix.rows.map((row) => [row.id, row]))
-    let matched = 0
-    for (const row of review.rows) {
-      const expected = rowById.get(row.row_id)
-      if (expected === undefined) continue
-      if (
-        (expected.status === "represented" || expected.status === "redacted_equivalent") &&
-        row.verdict === "represented"
-      ) {
-        matched++
-      } else if (expected.status === row.verdict) {
-        matched++
-      }
-    }
-    if (review.rows.length === 0) {
-      return EquivalenceMatrix.reviewRows(matrix).length === 0 ? 100 : 0
-    }
-    return Math.round((matched / review.rows.length) * 10000) / 100
   }
 
   private hashValue(value: string): string {

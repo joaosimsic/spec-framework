@@ -3,6 +3,7 @@ import { fail, ok, type Result } from "../core/result"
 import { EquivalenceMatrix, type EquivalenceReport } from "../equivalence"
 import type { SourceBrowser } from "../refinement"
 import { GATE_CRITERIA, GATE_PASS_SCORE } from "./criteria"
+import { SourceAgreement } from "./source-agreement"
 import {
   ANSWERS_SCHEMA,
   ASSESSMENT_SCHEMA,
@@ -169,6 +170,7 @@ export class InterviewValidation {
       return fail("source review matrix hash does not match the frozen matrix")
     }
     const required = new Set(requiredRowIds)
+    const byId = new Map(matrix.rows.map((row) => [row.id, row]))
     const seen = new Set<string>()
     for (const row of review.rows) {
       if (seen.has(row.row_id)) return fail(`source review row is duplicated: ${row.row_id}`)
@@ -178,6 +180,44 @@ export class InterviewValidation {
       seen.add(row.row_id)
       const evidence = await this.checkEvidenceList(row.evidence, source)
       if (evidence[1] !== null) return fail(`source review ${row.row_id}: ${evidence[1]}`)
+      const expected = byId.get(row.row_id)
+      if (expected === undefined) {
+        return fail(`source review cites an unknown row: ${row.row_id}`)
+      }
+      const expectedText = this.normalize(expected.expected)
+      const expectedExcerpt = this.normalize(row.expected_excerpt)
+      if (expectedText === "") {
+        if (expectedExcerpt !== "") {
+          return fail(`source review ${row.row_id}: expected excerpt does not match the matrix row`)
+        }
+      } else if (expectedExcerpt.length === 0 || !expectedText.includes(expectedExcerpt)) {
+        return fail(`source review ${row.row_id}: expected excerpt does not match the matrix row`)
+      }
+      const observedExcerpt = this.normalize(row.observed_excerpt)
+      if (observedExcerpt.length < 1) {
+        return fail(`source review ${row.row_id}: observed excerpt is empty`)
+      }
+      const sourceText = await this.evidenceText(row.evidence, source)
+      if (sourceText[1] !== null || sourceText[0] === null) {
+        return fail(`source review ${row.row_id}: ${sourceText[1] ?? "source is unavailable"}`)
+      }
+      if (!this.normalize(sourceText[0]).includes(observedExcerpt)) {
+        return fail(`source review ${row.row_id}: observed excerpt is not in the cited source`)
+      }
+      const comparison = this.comparisonFor(row.verdict)
+      if (row.comparison !== comparison) {
+        return fail(
+          `source review ${row.row_id}: comparison ${row.comparison} does not match verdict ${row.verdict}`,
+        )
+      }
+      if (
+        row.verdict === "unknown" &&
+        expected.source_anchor !== null &&
+        expected.source_anchor !== undefined &&
+        !this.coversAnchor(row.evidence, expected.source_anchor)
+      ) {
+        return fail(`source review ${row.row_id}: unknown verdict requires full anchor evidence`)
+      }
     }
     for (const rowId of required) {
       if (!seen.has(rowId)) return fail(`source review row is missing: ${rowId}`)
@@ -236,11 +276,15 @@ export class InterviewValidation {
         return fail(`source review is missing required row ${row.id}`)
       }
     }
-    const agreement = this.sourceAgreement(matrix, sourceReview)
+    const agreement = SourceAgreement.compute(matrix, sourceReview)
     if (
-      agreement !== report.source_review.agreement ||
-      requiredReview.length !== report.source_review.required_rows ||
-      sourceReview.rows.length !== report.source_review.reviewed_rows
+      agreement.agreement !== report.source_review.agreement ||
+      agreement.reviewed_rows !== report.source_review.reviewed_rows ||
+      agreement.matched_rows !== report.source_review.matched_rows ||
+      agreement.mismatched_rows !== report.source_review.mismatched_rows ||
+      agreement.unknown_rows !== report.source_review.unknown_rows ||
+      JSON.stringify(agreement.mismatches) !== JSON.stringify(report.source_review.mismatches) ||
+      requiredReview.length !== report.source_review.required_rows
     ) {
       return fail("report source agreement does not match the source review")
     }
@@ -269,8 +313,16 @@ export class InterviewValidation {
       if (!matrix.thresholds.passed) {
         return fail("validated gate does not pass the equivalence matrix thresholds")
       }
-      if (agreement < 95) {
-        return fail(`validated gate source agreement is below 95 percent (${agreement})`)
+      const contradictions = agreement.mismatches.filter(SourceAgreement.hardContradiction)
+      if (contradictions.length > 0) {
+        return fail(
+          `validated gate has source contradictions: ${contradictions
+            .map((item) => item.row_id)
+            .join(", ")}`,
+        )
+      }
+      if (agreement.agreement < 95) {
+        return fail(`validated gate source agreement is below 95 percent (${agreement.agreement})`)
       }
       if (gate.criteria.some((criterion) => criterion.score < GATE_PASS_SCORE)) {
         return fail("validated gate has a criterion below the pass score")
@@ -284,27 +336,6 @@ export class InterviewValidation {
     }
 
     return ok(gate)
-  }
-
-  private sourceAgreement(matrix: EquivalenceReport, review: InterviewSourceReview): number {
-    const rowById = new Map(matrix.rows.map((row) => [row.id, row]))
-    let matched = 0
-    for (const row of review.rows) {
-      const expected = rowById.get(row.row_id)
-      if (expected === undefined) continue
-      if (
-        (expected.status === "represented" || expected.status === "redacted_equivalent") &&
-        row.verdict === "represented"
-      ) {
-        matched++
-      } else if (expected.status === row.verdict) {
-        matched++
-      }
-    }
-    if (review.rows.length === 0) {
-      return EquivalenceMatrix.reviewRows(matrix).length === 0 ? 100 : 0
-    }
-    return Math.round((matched / review.rows.length) * 10000) / 100
   }
 
   private categoryMatches(
@@ -371,16 +402,70 @@ export class InterviewValidation {
       if (item.start_line > item.end_line) {
         return fail(`evidence line range is inverted in ${item.path}`)
       }
-      const [view, readError] = await source.read(item.path, item.start_line, item.end_line)
-      if (readError !== null || view === null) {
-        return fail(readError ?? `evidence file is not readable: ${item.path}`)
-      }
-      if (view.end_line < item.end_line) {
-        return fail(`evidence range exceeds ${item.path}`)
+      let cursor = item.start_line
+      while (cursor <= item.end_line) {
+        const [view, readError] = await source.read(item.path, cursor, item.end_line)
+        if (readError !== null || view === null) {
+          return fail(readError ?? `evidence file is not readable: ${item.path}`)
+        }
+        if (view.end_line >= item.end_line) break
+        if (view.next_start_line === null || view.next_start_line <= cursor) {
+          return fail(`evidence range exceeds ${item.path}`)
+        }
+        cursor = view.next_start_line
       }
     }
 
     return ok(true)
+  }
+
+  private async evidenceText(
+    evidence: QuestionEvidence[],
+    source: SourceBrowser,
+  ): Promise<Result<string, string>> {
+    const lines: string[] = []
+    for (const item of evidence) {
+      let cursor = item.start_line
+      while (cursor <= item.end_line) {
+        const [view, readError] = await source.read(item.path, cursor, item.end_line)
+        if (readError !== null || view === null) {
+          return fail(readError ?? `evidence file is not readable: ${item.path}`)
+        }
+        lines.push(...view.text.split("\n").map((line) => line.replace(/^\d+: /, "")))
+        if (view.end_line >= item.end_line) break
+        if (view.next_start_line === null || view.next_start_line <= cursor) {
+          return fail(`evidence range exceeds ${item.path}`)
+        }
+        cursor = view.next_start_line
+      }
+    }
+    return ok(lines.join("\n"))
+  }
+
+  private comparisonFor(
+    verdict: InterviewSourceReview["rows"][number]["verdict"],
+  ): InterviewSourceReview["rows"][number]["comparison"] {
+    if (verdict === "represented") return "match"
+    if (verdict === "wrong") return "mismatch"
+    if (verdict === "missing") return "absent"
+    if (verdict === "not_applicable") return "not_applicable"
+    return "unknown"
+  }
+
+  private normalize(value: string): string {
+    return value.replace(/\s+/g, " ").trim()
+  }
+
+  private coversAnchor(
+    evidence: QuestionEvidence[],
+    anchor: { file: string; start_line: number; end_line: number },
+  ): boolean {
+    return evidence.some(
+      (item) =>
+        item.path === anchor.file &&
+        item.start_line <= anchor.start_line &&
+        item.end_line >= anchor.end_line,
+    )
   }
 
   private leakage(prompt: string, evidence: QuestionEvidence[]): string | null {

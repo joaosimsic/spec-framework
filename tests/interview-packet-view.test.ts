@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { InterviewPacketView } from "../src/interview"
+import { PacketViewStore } from "../src/refinement"
 import type { PresentedPacket } from "../src/refinement"
 
 function largePacket(text: string): PresentedPacket {
@@ -18,7 +18,7 @@ function largePacket(text: string): PresentedPacket {
 describe("interview packet view", () => {
   test("splits oversized sections and freezes the manifest", async () => {
     const packet = largePacket("x".repeat(60 * 1024))
-    const built = InterviewPacketView.build(packet)
+    const built = PacketViewStore.build(packet)
     expect(built.manifest.sections.length).toBeGreaterThan(1)
     for (const section of built.manifest.sections) {
       expect(section.bytes).toBeLessThanOrEqual(24 * 1024)
@@ -28,7 +28,7 @@ describe("interview packet view", () => {
     )
 
     const directory = await mkdtemp(join(tmpdir(), "interview-view-"))
-    const view = new InterviewPacketView(directory)
+    const view = new PacketViewStore(directory)
     const [manifest, manifestError] = await view.ensure(packet)
     expect(manifestError).toBeNull()
     expect(manifest?.hash).toBe(built.manifest.hash)
@@ -44,8 +44,8 @@ describe("interview packet view", () => {
   })
 
   test("changes the hash when section text changes", () => {
-    const first = InterviewPacketView.build(largePacket("a"))
-    const second = InterviewPacketView.build(largePacket("b"))
+    const first = PacketViewStore.build(largePacket("a"))
+    const second = PacketViewStore.build(largePacket("b"))
     expect(first.manifest.hash).not.toBe(second.manifest.hash)
   })
 
@@ -58,7 +58,7 @@ describe("interview packet view", () => {
       ],
     }
     const directory = await mkdtemp(join(tmpdir(), "interview-view-"))
-    const view = new InterviewPacketView(directory)
+    const view = new PacketViewStore(directory)
     await view.ensure(packet)
     const [read, error] = await view.read(["a", "b"], 8000)
     expect(read).toBeNull()

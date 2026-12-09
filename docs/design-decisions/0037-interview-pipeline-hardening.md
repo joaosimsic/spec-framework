@@ -48,8 +48,8 @@ A later validated run exposed two presentation gaps:
   entry-point group: flow count, total steps, the one/two/three/four-plus step
   histogram, flows with reads, flows with writes, and distinct read/write
   channels.
-- Each group’s representative prefers a flow with reads or writes when one
-  exists.
+- [0044](0044-paged-complete-packets.md) replaces representative-only flow
+  detail with every entry point, every ordered flow, and a no-downstream marker.
 
 ### Finding totals are truthful
 

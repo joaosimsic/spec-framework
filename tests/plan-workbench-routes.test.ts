@@ -35,6 +35,7 @@ async function createRepository(): Promise<string> {
       "export class DesignApiRouter {",
       "  async handle(method: string, path: string[]): Promise<void> {",
       '    if (path[1] === "target" && method === "GET") return this.target()',
+      '    if (path[1] === "proposals" && method === "POST" && path.length === 4 && (path[3] === "accept" || path[3] === "reject")) return this.target()',
       "  }",
       "",
       "  private async target(): Promise<void> {}",
@@ -60,5 +61,7 @@ describe("plan workbench routes", () => {
       .map((entry) => entry.label)
     expect(labels).toContain("ANY /api/v1/projects")
     expect(labels).toContain("GET /api/v1/design/target")
+    expect(labels).toContain("POST /api/v1/design/proposals/:id/accept")
+    expect(labels).toContain("POST /api/v1/design/proposals/:id/reject")
   })
 })

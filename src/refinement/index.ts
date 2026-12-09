@@ -1,10 +1,6 @@
 export { RefinementDoctor } from "./doctor"
-export {
-  PacketPresenter,
-  type PresentedPacket,
-  type PresentedPacketSection,
-  type PresentedQuestion,
-} from "./packet-presenter"
+export { PacketPresenter, type PresentedQuestion } from "./packet-presenter"
+export { PacketViewStore } from "./packet-view"
 export { WorkbenchPacketBuilder } from "./packet-builder"
 export { ChromeViewCapture } from "./chrome-view-capture"
 export { PatchApplier } from "./patch-applier"
@@ -37,11 +33,17 @@ export type {
   PacketAttachment,
   PacketBuildRequest,
   PacketBuilder,
+  PacketManifest,
+  PacketManifestSection,
+  PacketSectionView,
   PacketDelta,
   PacketDeltaSection,
   PacketDeltaSectionName,
   PersistedRefinementState,
-  PacketView,
+  PresentedPacket,
+  PresentedPacketSection,
+  PresentedRefinementPacket,
+  RefinementPacketView,
   RefinementApplyView,
   RefinementCheckView,
   RefinementArtifactPaths,

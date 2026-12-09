@@ -1,5 +1,10 @@
+export {
+  InterviewConsistency,
+  INTERVIEW_CLAIM_KEYS,
+  INTERVIEW_REQUIRED_CLAIMS,
+} from "./consistency"
 export { InterviewGateService } from "./gate-service"
-export { InterviewPacketView } from "./packet-view"
+export { SourceAgreement } from "./source-agreement"
 export { InterviewReportWriter } from "./report-writer"
 export { InterviewService } from "./service"
 export { InterviewStore } from "./store"
@@ -25,6 +30,7 @@ export type {
   ActiveInterview,
   InterviewAnswer,
   InterviewAnswerPayload,
+  InterviewClaim,
   InterviewArtifactView,
   InterviewEquivalenceRef,
   InterviewAssessmentPayload,

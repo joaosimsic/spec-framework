@@ -3,6 +3,8 @@ import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChildProcess } from "./process"
 import type { SourceListView, SourceReadView, SourceSearchMatch, SourceSearchView } from "./types"
 
+const SOURCE_PAGE_LINES = 400
+
 export class SourceBrowser {
   private constructor(
     private readonly root: string,
@@ -50,15 +52,20 @@ export class SourceBrowser {
       return fail(allowed[1] ?? "source is unavailable")
     const [text, readError] = await this.text(allowed[0] ?? "")
     if (readError !== null || text === null) return fail(readError ?? "source is unavailable")
-    const lines = text.split(/\r?\n/)
+    const lines = text.replace(/\r?\n$/, "").split(/\r?\n/)
     if (startLine < 1 || startLine > lines.length) return fail("start line is outside the file")
-    const end = Math.min(endLine ?? startLine + 399, lines.length, startLine + 399)
-    if (end < startLine) return fail("end line is before start line")
+    const requestedEnd = endLine ?? startLine + SOURCE_PAGE_LINES - 1
+    if (requestedEnd < startLine) return fail("end line is before start line")
+    const end = Math.min(requestedEnd, lines.length, startLine + SOURCE_PAGE_LINES - 1)
+    const truncated = end < Math.min(requestedEnd, lines.length)
 
     return ok({
       path,
       start_line: startLine,
       end_line: end,
+      line_count: lines.length,
+      truncated,
+      next_start_line: truncated ? end + 1 : null,
       text: lines
         .slice(startLine - 1, end)
         .map((line, index) => `${startLine + index}: ${line}`)

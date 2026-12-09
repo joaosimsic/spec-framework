@@ -228,7 +228,13 @@ export class TypeScriptEdgeExtractor {
     expression: ts.Expression,
     sourceFile: ts.SourceFile,
   ): SymbolResolution {
-    let symbol = this.typeScript.checker.getSymbolAtLocation(expression)
+    const shorthand =
+      ts.isIdentifier(expression) &&
+      ts.isShorthandPropertyAssignment(expression.parent) &&
+      expression.parent.name === expression
+    let symbol = shorthand
+      ? this.typeScript.checker.getShorthandAssignmentValueSymbol(expression.parent)
+      : this.typeScript.checker.getSymbolAtLocation(expression)
     if (symbol === undefined && ts.isPropertyAccessExpression(expression)) {
       symbol = this.typeScript.checker.getSymbolAtLocation(expression.name)
     }

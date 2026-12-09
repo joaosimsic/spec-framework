@@ -520,14 +520,18 @@ export class TypeScriptEntryPointExtractor {
     prefix: string[],
     entries: Map<string, IrEntryPoint>,
   ): void {
-    const literals = new Map<number, string>()
-    let method = "ANY"
+    const literals = new Map<number, Set<string>>()
+    const methods = new Set<string>()
     const visit = (expression: ts.Node): void => {
       if (ts.isBinaryExpression(expression)) {
         const segment = this.pathSegment(expression, sourceFile)
-        if (segment !== null) literals.set(segment.index, segment.value)
+        if (segment !== null) {
+          const values = literals.get(segment.index) ?? new Set<string>()
+          values.add(segment.value)
+          literals.set(segment.index, values)
+        }
         const detected = this.methodValue(expression, sourceFile)
-        if (detected !== null) method = detected
+        if (detected !== null) methods.add(detected)
       }
       ts.forEachChild(expression, visit)
     }
@@ -536,19 +540,40 @@ export class TypeScriptEntryPointExtractor {
     const reference = this.index.find(file.path, node.getStart()) ?? IrIdentity.file(file.path)
     const element = this.byId.get(reference)
     if (element !== undefined && element.name !== "handle") return
-    const route = this.manualRoutePath(prefix, literals)
-    if (prefix.length === 1 && route === "/api/v1") return
-    const id = IrIdentity.entry("http", `${file.path}#${method}:${route}`)
-    const entry: IrEntryPoint = {
-      id,
-      nodeId: reference,
-      kind: "http_route",
-      label: `${method} ${route}`,
-      provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
-      confidence: "observed",
-      metadata: { method, route },
+    const routeAlternatives = this.routeAlternatives(literals)
+    const methodAlternatives = methods.size === 0 ? ["ANY"] : [...methods].sort()
+    for (const method of methodAlternatives) {
+      for (const routeLiterals of routeAlternatives) {
+        const route = this.manualRoutePath(prefix, routeLiterals)
+        if (prefix.length === 1 && route === "/api/v1") continue
+        const id = IrIdentity.entry("http", `${file.path}#${method}:${route}`)
+        entries.set(id, {
+          id,
+          nodeId: reference,
+          kind: "http_route",
+          label: `${method} ${route}`,
+          provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
+          confidence: "observed",
+          metadata: { method, route },
+        })
+      }
     }
-    entries.set(entry.id, entry)
+  }
+
+  private routeAlternatives(literals: Map<number, Set<string>>): Array<Map<number, string>> {
+    let combinations: Array<Map<number, string>> = [new Map()]
+    for (const [index, values] of [...literals.entries()].sort(([left], [right]) => left - right)) {
+      const next: Array<Map<number, string>> = []
+      for (const combination of combinations) {
+        for (const value of [...values].sort()) {
+          const extended = new Map(combination)
+          extended.set(index, value)
+          next.push(extended)
+        }
+      }
+      combinations = next
+    }
+    return combinations
   }
 
   private pathSegment(

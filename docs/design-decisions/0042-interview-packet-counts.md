@@ -1,7 +1,8 @@
 # 0042 — Interview packet completeness counts
 
 Status: accepted. Amends [0037](0037-interview-pipeline-hardening.md) and
-[0038](0038-behavioral-equivalence.md).
+[0038](0038-behavioral-equivalence.md). Amended by
+[0043](0043-interview-consistency-evidence.md).
 
 ## Context
 
@@ -39,5 +40,5 @@ the frozen packet data but were not presented.
   from the frozen packet without sampling.
 - The packet view hash changes; frozen reports from the previous packet become
   stale and must be rerun.
-- Callable-family totals remain absent. This change does not make the
-  callable-family question fair.
+- Callable-family totals were absent in this change. [0044](0044-paged-complete-packets.md)
+  adds the required compact behavior census.

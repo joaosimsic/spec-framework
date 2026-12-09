@@ -3,8 +3,10 @@
 Status: accepted. Complements the refinement loop of
 [0024](0024-refinement-loop.md) and the comprehension questions of
 [0029](0029-comprehensible-capability-graph.md). Amended by
-[0038](0038-behavioral-equivalence.md) and
-[0040](0040-stale-report-recovery.md).
+[0038](0038-behavioral-equivalence.md),
+[0040](0040-stale-report-recovery.md),
+[0043](0043-interview-consistency-evidence.md), and
+[0045](0045-verifiable-source-review-and-answer-budget.md).
 
 ## Context
 
@@ -84,8 +86,8 @@ and does not imply complete runtime behavior.
 - Fixed criteria make verdicts comparable: `gap-still-present`,
   `answer-improvement`, `implementation-worth`, `evidence-strength`,
   `scope-safety`, `novelty`, `structural-coverage`, `behavior-recall`,
-  `claim-precision`, `contract-completeness`, `unknown-calibration`,
-  `output-source-agreement`, and `run-stability`.
+  `claim-precision`, `answer-consistency`, `contract-completeness`,
+  `unknown-calibration`, `output-source-agreement`, and `run-stability`.
 - A validated verdict requires every criterion to score at least 2, every
   matrix threshold to pass, every required matrix area to be covered, every
   suggestion to improve the output, and every suggestion to be worth

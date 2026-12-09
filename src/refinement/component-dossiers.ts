@@ -84,7 +84,7 @@ export class ComponentDossiers {
             ? ` dossier=directory-${node.id}`
             : ""
         const summary = this.indexSummary(node.summary)
-        return `- [${node.kind}] ${node.label} (${node.confidence})${parent} — ${counts}${dossier}${summary}`
+        return `- [${node.kind}] ${node.label} id=${node.id} (${node.confidence})${parent} — ${counts}${dossier}${summary}`
       })
 
     return lines.length === 0 ? ["- none"] : lines

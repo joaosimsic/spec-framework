@@ -3,8 +3,10 @@
 Status: accepted. Amends the delivery rules of
 [0032](0032-interview-validation-pipeline.md). Amended by
 [0038](0038-behavioral-equivalence.md),
-[0040](0040-stale-report-recovery.md), and
-[0041](0041-validator-cited-packet-evidence.md).
+[0040](0040-stale-report-recovery.md),
+[0041](0041-validator-cited-packet-evidence.md),
+[0044](0044-paged-complete-packets.md), and
+[0045](0045-verifiable-source-review-and-answer-budget.md).
 
 ## Context
 

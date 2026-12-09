@@ -12,7 +12,9 @@ import {
   type SubjectAnalysis,
 } from "../refinement"
 import type { EquivalenceReport } from "../equivalence"
-import { InterviewPacketView } from "./packet-view"
+import type { GeneratedSpec } from "../spec"
+import { InterviewConsistency } from "./consistency"
+import { PacketViewStore } from "../refinement/packet-view"
 import { InterviewReportWriter } from "./report-writer"
 import { InterviewStore } from "./store"
 import type {
@@ -30,6 +32,7 @@ import { InterviewValidation } from "./validation"
 
 interface ValidationBatch {
   outputHash: string
+  spec: GeneratedSpec
   source: SourceBrowser
   views: Map<string, string>
   sections: Map<string, Set<string>>
@@ -59,7 +62,11 @@ export class InterviewGateService {
     if (hashError !== null || outputHash === null) return fail(hashError ?? "output is unavailable")
     const [source, sourceError] = await SourceBrowser.create(this.baseDirectory)
     if (sourceError !== null || source === null) return fail(sourceError ?? "source is unavailable")
-    this.batch = { outputHash, source, views: new Map(), sections: new Map() }
+    const [spec, specError] = await this.readSpec()
+    if (specError !== null || spec === null) {
+      return fail(specError ?? "generated spec is unavailable")
+    }
+    this.batch = { outputHash, spec, source, views: new Map(), sections: new Map() }
     const [reports, reportsError] = await this.store.list()
     if (reportsError !== null || reports === null)
       return fail(reportsError ?? "reports are unavailable")
@@ -187,6 +194,8 @@ export class InterviewGateService {
     if (batch === null) return fail("validation has not started")
     const report = await this.currentReport(reportId, batch)
     if (report[1] !== null || report[0] === null) return fail(report[1] ?? "report failed")
+    const consistent = InterviewConsistency.verify(report[0].answers, batch.spec)
+    if (consistent[1] !== null) return fail(consistent[1])
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null) {
       return fail(parsed[1] ?? "validation payload is invalid")
@@ -344,15 +353,15 @@ export class InterviewGateService {
     return ok(stored[0])
   }
 
-  private packetView(reportId: string): InterviewPacketView {
-    return new InterviewPacketView(
+  private packetView(reportId: string): PacketViewStore {
+    return new PacketViewStore(
       join(this.store.reportDirectory(reportId), "packet", "presented"),
       "validation-served.json",
     )
   }
 
-  private answererView(reportId: string): InterviewPacketView {
-    return new InterviewPacketView(
+  private answererView(reportId: string): PacketViewStore {
+    return new PacketViewStore(
       join(this.store.reportDirectory(reportId), "packet", "presented"),
       "served.json",
     )
@@ -422,7 +431,7 @@ export class InterviewGateService {
     if (presented[1] !== null || presented[0] === null) {
       return fail(presented[1] ?? "packet presentation failed")
     }
-    return ok(InterviewPacketView.build(presented[0]).manifest.hash)
+    return ok(PacketViewStore.build(presented[0]).manifest.hash)
   }
 
   private async reportSourceReview(
@@ -455,6 +464,19 @@ export class InterviewGateService {
 
   private hash(value: string): string {
     return createHash("sha256").update(value).digest("hex")
+  }
+
+  private async readSpec(): Promise<Result<GeneratedSpec, string>> {
+    const path = join(this.baseDirectory, "spec", "generated", "spec.gen.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) {
+      return fail(readError ?? "generated spec is unavailable")
+    }
+    try {
+      return ok(JSON.parse(text) as GeneratedSpec)
+    } catch {
+      return fail("generated spec is invalid JSON")
+    }
   }
 
   private async outputHash(): Promise<Result<string, string>> {

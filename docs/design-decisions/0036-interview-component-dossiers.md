@@ -2,7 +2,8 @@
 
 Status: accepted. Extends [0032](0032-interview-validation-pipeline.md) and
 [0033](0033-paged-frozen-interview-evidence.md). Amended by
-[0038](0038-behavioral-equivalence.md).
+[0038](0038-behavioral-equivalence.md) and
+[0044](0044-paged-complete-packets.md).
 
 ## Context
 
@@ -52,6 +53,8 @@ interface dossiers.
 - Conditions and return/throw expressions are normalized and secret-like
   literals are redacted before the packet is frozen.
 - Oversized behavior dossiers split into numbered parts under the section limit.
+- [0044](0044-paged-complete-packets.md) makes per-contract behavior detail
+  optional reading; the compact behavior census is required.
 - The dossier never embeds a raw function body or full source file.
 
 ## Consequences

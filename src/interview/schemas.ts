@@ -90,13 +90,33 @@ export const ANSWERS_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["question_id", "answer", "clear", "answerable_from_output", "evidence_sections"],
+        required: [
+          "question_id",
+          "answer",
+          "clear",
+          "answerable_from_output",
+          "evidence_sections",
+          "claims",
+        ],
         properties: {
           question_id: nonEmptyString,
           answer: answerString,
           clear: { type: "boolean" },
           answerable_from_output: { type: "boolean" },
           evidence_sections: evidenceSectionList,
+          claims: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["key", "value", "section_id"],
+              properties: {
+                key: nonEmptyString,
+                value: nonEmptyString,
+                section_id: nonEmptyString,
+              },
+            },
+          },
         },
       },
     },
@@ -177,7 +197,7 @@ export const SOURCE_REVIEW_SCHEMA = {
   properties: {
     version: { const: 1 },
     matrix_hash: nonEmptyString,
-    sample_policy: { const: "discrepancies-and-area-sample" },
+    sample_policy: { const: "bounded-discrepancies-and-area-sample" },
     rows: {
       type: "array",
       minItems: 0,
@@ -185,12 +205,26 @@ export const SOURCE_REVIEW_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["row_id", "verdict", "answer", "evidence"],
+        required: [
+          "row_id",
+          "verdict",
+          "expected_excerpt",
+          "observed_excerpt",
+          "comparison",
+          "answer",
+          "evidence",
+        ],
         properties: {
           row_id: nonEmptyString,
           verdict: {
             type: "string",
             enum: ["represented", "missing", "wrong", "unknown", "not_applicable"],
+          },
+          expected_excerpt: { type: "string", maxLength: 500 },
+          observed_excerpt: boundedString(1000),
+          comparison: {
+            type: "string",
+            enum: ["match", "mismatch", "absent", "unknown", "not_applicable"],
           },
           answer: boundedString(2000),
           evidence: evidenceList,

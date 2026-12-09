@@ -192,6 +192,37 @@ describe("TypeScript analysis", () => {
     ).toBe(true)
   })
 
+  test("marks exported variables and resolves shorthand references", async () => {
+    const target = await mkdtemp(join(tmpdir(), "analysis-variables-"))
+    await mkdir(join(target, "src"), { recursive: true })
+    await writeFile(
+      join(target, "src", "schema.ts"),
+      [
+        "export const VERSION = 1",
+        "const local = { type: 'object' }",
+        "export const schema = { local }",
+        "",
+      ].join("\n"),
+    )
+    const [scan, scanError] = await new RepositoryScanner().scan(target)
+    expect(scanError).toBeNull()
+    if (scan === null) throw new Error("scan unavailable")
+    const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(target, scan.files)
+    expect(snapshotError).toBeNull()
+    if (snapshot === null) return
+    const version = snapshot.elements.find((element) => element.name === "VERSION")
+    const local = snapshot.elements.find((element) => element.name === "local")
+    expect(version?.exported).toBe(true)
+    expect(local).toBeDefined()
+    expect(
+      snapshot.relationships.some(
+        (relationship) =>
+          relationship.targetId === local?.id &&
+          (relationship.type === "references" || relationship.type === "calls"),
+      ),
+    ).toBe(true)
+  })
+
   test("produces deterministic output", async () => {
     const first = await analyze()
     const second = await analyze()

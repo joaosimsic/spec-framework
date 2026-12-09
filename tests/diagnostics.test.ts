@@ -185,6 +185,29 @@ describe("architectural diagnostics", () => {
     expect(findings.some((finding) => finding.ruleId === "ARC-007")).toBe(false)
   })
 
+  test("does not flag exported or locally referenced constants as unused", () => {
+    const exported = { ...element("src/a.ts", "VERSION", "constant"), exported: true }
+    const local = { ...element("src/a.ts", "local", "constant") }
+    const module = element("src/a.ts", "src/a.ts", "module")
+    const findings = new DiagnosticsEngine().run({
+      elements: [module, exported, local],
+      relationships: [relationship(module.id, local.id, "references")],
+      entryPoints: [],
+      coverage: {
+        mapped: [],
+        partial: [],
+        unmapped: [],
+        unassigned: [],
+        stale: [],
+        ambiguous: [],
+        entry_points_without_sinks: [],
+        behavior_without_implementation: [],
+        external_systems: [],
+      },
+    })
+    expect(findings.some((finding) => finding.ruleId === "ARC-007")).toBe(false)
+  })
+
   test("does not emit AI-assisted rules deterministically", () => {
     const findings = new DiagnosticsEngine().run({
       elements: [element("src/a.ts", "a")],

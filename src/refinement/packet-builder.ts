@@ -102,6 +102,13 @@ export class WorkbenchPacketBuilder implements PacketBuilder {
       )
       files.push(behaviorsPath)
     }
+    const runtimeSource = join(request.subjectRoot, ".spec", "runtime", "latest", "runtime.json")
+    const runtimeFile = Bun.file(runtimeSource)
+    if (await runtimeFile.exists()) {
+      const runtimePath = join(request.outputDirectory, "runtime.json")
+      await Bun.write(runtimePath, await runtimeFile.text())
+      files.push(runtimePath)
+    }
     const manifestPath = join(request.outputDirectory, "packet.json")
     const manifest = {
       version: 1,

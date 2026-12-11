@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { basename, join } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
+import { RuntimeStore } from "../runtime"
 import type { GeneratedSpec } from "../spec"
 import {
   COMPREHENSION_PROMPTS,
@@ -97,7 +98,16 @@ export class InterviewService {
     if (equivalenceError !== null || equivalenceSource === null) {
       return fail(equivalenceError ?? "analysis export is unavailable")
     }
-    const matrix = EquivalenceMatrix.build(spec, equivalenceSource)
+    const [runtimeEvidence, runtimeError] = await RuntimeStore.read(this.baseDirectory)
+    if (runtimeError !== null) return fail(runtimeError)
+    if (
+      runtimeEvidence !== null &&
+      (runtimeEvidence.source_hash !== equivalenceSource.hash ||
+        runtimeEvidence.inventory_hash !== equivalenceSource.inventory_hash)
+    ) {
+      return fail("runtime evidence is stale; rerun spec runtime collect")
+    }
+    const matrix = EquivalenceMatrix.build(spec, equivalenceSource, runtimeEvidence)
     const subjectName = basename(this.baseDirectory)
     const directory = this.store.reportDirectory(reportId)
     const packet = await this.packetBuilder.build({

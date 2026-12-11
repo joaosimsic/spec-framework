@@ -65,6 +65,8 @@ are reproducible.
 - Two snapshots can be compared by commit.
 - Removing AI does not change the generated architecture, flows, or findings.
 - Removing the LLM does not make the output unauditable.
+- Runtime evidence can classify observed and unobserved behavior for a declared
+  scenario without claiming completeness outside it.
 
 ## What success does not look like
 

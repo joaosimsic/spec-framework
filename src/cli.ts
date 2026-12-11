@@ -1,9 +1,13 @@
+import { resolve } from "node:path"
 import pkg from "../package.json"
 import { GeneratedBundleWriter } from "./bundle"
 import { GeneratedCheck, VerificationRunRecorder } from "./checks"
+import { SpecFrameworkConfigLoader } from "./config"
+import { attemptAsync } from "./core/result"
 import { InterpretationRunner } from "./interpretations"
 import { EquivalenceReportWriter, EquivalenceSourceReader } from "./equivalence"
 import { GeneratedQuery, conceptualElements } from "./query"
+import { LcovParser, RuntimeCollector, RuntimeStore } from "./runtime"
 import { GeneratedSpecWriter, type GeneratedSpec } from "./spec"
 import { AnalysisRuntime } from "./workbench/analysis-runtime"
 import { WorkbenchServer } from "./workbench/index"
@@ -19,6 +23,7 @@ Usage:
   spec snapshots [list|show <id>|compare <from> <to>] [--json]
   spec export [--json]
   spec query [--name <text>] [--kind <kind>] [--section <name>] [--json]
+  spec runtime collect [--coverage <path>] [--scenario <id>] [--json]
   spec equivalence [--run <id>] [--json]
   spec check [--json]
   spec interpret [--kind contract|verification|all] [--json]
@@ -365,11 +370,27 @@ async function commandEquivalence(args: string[]): Promise<number> {
     console.error(`equivalence: ${sourceError ?? "analysis export is unavailable"}`)
     return 1
   }
+  const [runtimeEvidence, evidenceError] = await RuntimeStore.read(project.repositoryPath)
+  if (evidenceError !== null) {
+    runtime.close()
+    console.error(`equivalence: ${evidenceError}`)
+    return 1
+  }
+  if (
+    runtimeEvidence !== null &&
+    (runtimeEvidence.source_hash !== source.hash ||
+      runtimeEvidence.inventory_hash !== source.inventory_hash)
+  ) {
+    runtime.close()
+    console.error("equivalence: runtime evidence is stale; rerun spec runtime collect")
+    return 1
+  }
   const runId = option(args, "--run") ?? "latest"
   const [path, writeError] = await new EquivalenceReportWriter(project.repositoryPath).write(
     spec,
     source,
     runId,
+    runtimeEvidence,
   )
   runtime.close()
   if (writeError !== null || path === null) {
@@ -379,6 +400,66 @@ async function commandEquivalence(args: string[]): Promise<number> {
   if (hasFlag(args, "--json")) console.log(JSON.stringify({ path }, null, 2))
   else console.log(`equivalence report ${path}`)
 
+  return 0
+}
+
+async function commandRuntime(args: string[]): Promise<number> {
+  const [, subcommand] = withoutFlags(args)
+  if (subcommand !== "collect") {
+    console.error("runtime: expected collect")
+    return 2
+  }
+  const scenarioId = option(args, "--scenario") ?? "default"
+  let coverage = option(args, "--coverage")
+  if (coverage === undefined) {
+    const [config, configError] = await new SpecFrameworkConfigLoader(process.cwd()).load()
+    if (configError !== null || config === null) {
+      console.error(`runtime: ${configError ?? "configuration unavailable"}`)
+      return 1
+    }
+    const scenario = config.runtime.scenarios.find((entry) => entry.id === scenarioId)
+    if (scenario === undefined) {
+      console.error(`runtime: unknown scenario ${scenarioId}`)
+      return 2
+    }
+    coverage = scenario.coverage
+  }
+  const [text, readError] = await attemptAsync(async () => {
+    const file = Bun.file(resolve(process.cwd(), coverage))
+    return (await file.exists()) ? file.text() : null
+  })
+  if (readError !== null || text === null) {
+    console.error(`runtime: ${readError ?? "coverage file is unavailable"}`)
+    return 1
+  }
+  const [source, sourceError] = await EquivalenceSourceReader.read(process.cwd())
+  if (sourceError !== null || source === null) {
+    console.error(`runtime: ${sourceError ?? "analysis export is unavailable"}`)
+    return 1
+  }
+  const [files, parseError] = LcovParser.parse(process.cwd(), text)
+  if (parseError !== null || files === null) {
+    console.error(`runtime: ${parseError ?? "coverage file is invalid"}`)
+    return 1
+  }
+  const evidence = RuntimeCollector.collect(source, files, scenarioId, text)
+  const [path, writeError] = await RuntimeStore.write(process.cwd(), evidence)
+  if (writeError !== null || path === null) {
+    console.error(`runtime: ${writeError ?? "runtime evidence was not written"}`)
+    return 1
+  }
+  if (hasFlag(args, "--json")) {
+    console.log(JSON.stringify({ path, scenario: scenarioId, metrics: evidence.metrics }, null, 2))
+    return 0
+  }
+  console.log(
+    [
+      `runtime evidence ${path}`,
+      `scenario: ${scenarioId}`,
+      `callables: ${evidence.metrics.callables_observed}/${evidence.metrics.callables_total} observed`,
+      `behavior nodes: ${evidence.metrics.behavior_nodes_observed}/${evidence.metrics.behavior_nodes_total} observed`,
+    ].join("\n"),
+  )
   return 0
 }
 
@@ -669,6 +750,8 @@ export async function main(args: string[]): Promise<number> {
       return commandExport(args)
     case "query":
       return commandQuery(args)
+    case "runtime":
+      return commandRuntime(args)
     case "equivalence":
       return commandEquivalence(args)
     case "check":

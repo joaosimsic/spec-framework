@@ -19,7 +19,7 @@
 - Which unresolved call patterns should become unknowns versus omitted edges?
 - How should branches be represented without a full control-flow graph?
 - What limits keep large-repository flows useful?
-- When should runtime evidence be added?
+- When should runtime evidence move from LCOV ingestion to sandboxed execution?
 
 ## AI
 

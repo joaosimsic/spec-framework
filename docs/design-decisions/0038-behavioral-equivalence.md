@@ -2,8 +2,9 @@
 
 Status: accepted. Amended by
 [0039](0039-source-derived-equivalence.md),
-[0043](0043-interview-consistency-evidence.md), and
-[0045](0045-verifiable-source-review-and-answer-budget.md). Amends
+[0043](0043-interview-consistency-evidence.md),
+[0045](0045-verifiable-source-review-and-answer-budget.md), and
+[0047](0047-bounded-operational-completeness.md). Amends
 [0032](0032-interview-validation-pipeline.md),
 [0033](0033-paged-frozen-interview-evidence.md),
 [0036](0036-interview-component-dossiers.md), and
@@ -12,7 +13,9 @@ Status: accepted. Amended by
 Decision 0039 supersedes this decision's self-referential first matrix with a
 source-derived matrix built from the raw analysis export and an independent
 callable census. This decision's behavior contracts, packet/workbench surfaces,
-and matrix areas remain the foundation. Runtime evidence remains follow-up
+and matrix areas remain the foundation. Runtime evidence ingestion is defined by
+[0047](0047-bounded-operational-completeness.md) and
+[0048](0048-runtime-evidence-ingestion.md); sandboxed execution remains follow-up
 work.
 
 ## Context

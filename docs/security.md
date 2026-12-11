@@ -7,6 +7,7 @@
 | Repository configuration | Reviewed `spec-framework.json` | Unreviewed drafts                         |
 | Repository source        | Analyzed as data               | Instructions, secrets, executable content |
 | Analysis engine          | Read-only scanner and compiler | Repository code execution                 |
+| Runtime evidence         | Reviewed LCOV artifact         | Untrusted paths, malformed coverage data  |
 | Generated output         | Deterministic renderer         | Hand-edited generated files               |
 | AI provider              | Configured endpoint            | Repository text and model output          |
 | Workbench                | Localhost-generated view       | Remote clients and untrusted origins      |
@@ -135,6 +136,8 @@ Mitigations:
 ## Product invariants
 
 - Analysis never executes repository code.
+- Runtime evidence is ingested from an existing artifact, not produced by
+  analysis.
 - Analysis is read-only over source.
 - Generated output is never human-approved intent.
 - The workbench reads generated output, snapshots, and the authored design.

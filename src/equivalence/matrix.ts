@@ -7,6 +7,7 @@ import type {
   IrExpression,
   IrFlow,
 } from "../analysis/ir"
+import type { RuntimeEvidence } from "../runtime/types"
 import { GeneratedSpecIdentity } from "../spec"
 import type { GeneratedBehaviorContract, GeneratedSourceAnchor, GeneratedSpec } from "../spec"
 import type { EquivalenceSource } from "./source"
@@ -57,7 +58,11 @@ type AreaAdder = (area: AreaSpec, rowId: string, required: boolean) => void
 export class EquivalenceMatrix {
   static readonly sourceReviewSampleLimit = 120
 
-  static build(spec: GeneratedSpec, source: EquivalenceSource): EquivalenceReport {
+  static build(
+    spec: GeneratedSpec,
+    source: EquivalenceSource,
+    runtime: RuntimeEvidence | null = null,
+  ): EquivalenceReport {
     const areas = new Map<string, MutableArea>()
     const addArea: AreaAdder = (area, rowId, required) => {
       const value = areas.get(area.id) ?? {
@@ -92,6 +97,7 @@ export class EquivalenceMatrix {
       ),
       ...this.inventoryRows(source, sourceBehaviorBySymbol, callableBySymbol, addArea),
       ...this.extraRows(spec, source, outputById, addArea),
+      ...this.runtimeRows(runtime, source, addArea),
     ]
     const sortedAreas = [...areas.values()]
       .map((area) => ({
@@ -106,7 +112,7 @@ export class EquivalenceMatrix {
     const metrics = this.metrics(rows)
 
     return {
-      version: 3,
+      version: 4,
       snapshot_id: spec.snapshot.id,
       commit: spec.snapshot.commit,
       spec_version: spec.version,
@@ -115,7 +121,21 @@ export class EquivalenceMatrix {
       rows,
       areas: sortedAreas,
       metrics,
-      thresholds: this.thresholds(rows),
+      thresholds: this.thresholds(rows, runtime),
+      runtime:
+        runtime === null
+          ? null
+          : {
+              scenario_id: runtime.scenario.id,
+              coverage_hash: runtime.scenario.coverage_hash,
+              runtime_hash: createHash("sha256")
+                .update(JSON.stringify(runtime), "utf8")
+                .digest("hex"),
+              callables_total: runtime.metrics.callables_total,
+              callables_observed: runtime.metrics.callables_observed,
+              behavior_nodes_total: runtime.metrics.behavior_nodes_total,
+              behavior_nodes_observed: runtime.metrics.behavior_nodes_observed,
+            },
     }
   }
 
@@ -145,13 +165,14 @@ export class EquivalenceMatrix {
   ): EquivalenceRow[] {
     const discrepancies = report.rows.filter(
       (row) =>
+        row.level !== "C" &&
         row.status !== "represented" &&
         row.status !== "redacted_equivalent" &&
         row.source_anchor !== null,
     )
     const rowById = new Map(report.rows.map((row) => [row.id, row]))
     const areaRows = report.areas
-      .filter((area) => area.required)
+      .filter((area) => area.required && area.level !== "C")
       .map((area) =>
         area.row_ids.map((id) => rowById.get(id)).find((row) => row?.source_anchor !== null),
       )
@@ -598,6 +619,83 @@ export class EquivalenceMatrix {
     return rows
   }
 
+  private static runtimeRows(
+    runtime: RuntimeEvidence | null,
+    source: EquivalenceSource,
+    addArea: AreaAdder,
+  ): EquivalenceRow[] {
+    if (runtime === null) return []
+    const rows: EquivalenceRow[] = []
+    const callableObservations = new Map(runtime.callables.map((entry) => [entry.id, entry]))
+    for (const callable of source.callables) {
+      if (callable.scope !== "production") continue
+      const observation = callableObservations.get(callable.id)
+      const observed = observation?.observed === true
+      const row: EquivalenceRow = {
+        id: `C:runtime-callable:${callable.id}`,
+        level: "C",
+        category: "runtime:callable",
+        source_anchor: this.callableAnchor(callable),
+        output_id: callable.symbolId,
+        expected: `callable executed: ${callable.symbolId ?? callable.id}`,
+        actual: observed ? "observed" : "unobserved",
+        status: observed ? "represented" : "unknown",
+        redacted: false,
+        scope: callable.scope,
+        anchor_precision: "exact",
+      }
+      rows.push(row)
+      addArea(
+        {
+          id: `C:runtime-family:${callable.ownerId ?? "unowned"}`,
+          level: "C",
+          category: "runtime-callable-family",
+          label: `Runtime callable family: ${callable.ownerId ?? "unowned"}`,
+        },
+        row.id,
+        true,
+      )
+    }
+    const scopeBySymbol = new Map(
+      source.callables.map((callable) => [callable.symbolId ?? callable.id, callable.scope]),
+    )
+    const nodeObservations = new Map(runtime.behavior_nodes.map((entry) => [entry.id, entry]))
+    for (const behavior of source.behaviors) {
+      const scope = scopeBySymbol.get(behavior.symbolId) ?? "production"
+      if (scope !== "production") continue
+      for (const node of behavior.nodes) {
+        const observation = nodeObservations.get(`${behavior.id}#${node.id}`)
+        const observed = observation?.observed === true
+        const row: EquivalenceRow = {
+          id: `C:runtime-node:${behavior.id}#${node.id}`,
+          level: "C",
+          category: "runtime:node",
+          source_anchor: this.toAnchor(node.anchor),
+          output_id: behavior.id,
+          expected: `behavior node executed: ${node.kind}`,
+          actual: observed ? "observed" : "unobserved",
+          status: observed ? "represented" : "unknown",
+          redacted: false,
+          scope,
+          anchor_precision: "exact",
+        }
+        rows.push(row)
+        addArea(
+          {
+            id: `C:runtime-behavior-family:${behavior.ownerId ?? "unowned"}`,
+            level: "C",
+            category: "runtime-behavior-family",
+            label: `Runtime behavior family: ${behavior.ownerId ?? "unowned"}`,
+          },
+          row.id,
+          true,
+        )
+      }
+    }
+
+    return rows
+  }
+
   private static inventoryRows(
     source: EquivalenceSource,
     sourceBehaviorBySymbol: Map<string, IrBehaviorContract>,
@@ -931,6 +1029,7 @@ export class EquivalenceMatrix {
     const byLevel: EquivalenceMetrics["by_level"] = {
       A: { total: 0, represented: 0, missing: 0 },
       B2: { total: 0, represented: 0, missing: 0 },
+      C: { total: 0, represented: 0, missing: 0 },
     }
     for (const row of rows) {
       byLevel[row.level].total++
@@ -954,8 +1053,17 @@ export class EquivalenceMatrix {
     }
   }
 
-  private static thresholds(rows: EquivalenceRow[]): EquivalenceThresholds {
+  private static thresholds(
+    rows: EquivalenceRow[],
+    runtime: RuntimeEvidence | null,
+  ): EquivalenceThresholds {
     const a = rows.filter((row) => row.level === "A")
+    const runtimeCallables = rows.filter(
+      (row) => row.level === "C" && row.category === "runtime:callable",
+    )
+    const runtimeBehavior = rows.filter(
+      (row) => row.level === "C" && row.category === "runtime:node",
+    )
     const callable = rows.filter(
       (row) => row.level === "B2" && row.category === "callable" && row.scope === "production",
     )
@@ -986,14 +1094,55 @@ export class EquivalenceMatrix {
       deterministic.length,
     )
 
+    const callableClassification =
+      runtime === null
+        ? null
+        : this.percent(
+            runtimeCallables.filter(
+              (row) =>
+                row.status === "represented" ||
+                row.status === "redacted_equivalent" ||
+                row.status === "unknown",
+            ).length,
+            runtimeCallables.length,
+          )
+    const behaviorClassification =
+      runtime === null
+        ? null
+        : this.percent(
+            runtimeBehavior.filter(
+              (row) =>
+                row.status === "represented" ||
+                row.status === "redacted_equivalent" ||
+                row.status === "unknown",
+            ).length,
+            runtimeBehavior.length,
+          )
+    const runtimeMismatch =
+      runtime === null
+        ? null
+        : runtimeCallables.filter((row) => row.status === "wrong").length +
+          runtimeBehavior.filter((row) => row.status === "wrong").length
+    const runtimePassed =
+      runtime === null
+        ? null
+        : (callableClassification ?? 0) >= EQUIVALENCE_THRESHOLDS.runtime_classification &&
+          (behaviorClassification ?? 0) >= EQUIVALENCE_THRESHOLDS.runtime_classification &&
+          (runtimeMismatch ?? 0) <= EQUIVALENCE_THRESHOLDS.runtime_mismatch
+
     return {
       inventory_parity: inventory,
       b2_callable_coverage: behavior,
       deterministic_coverage: deterministicCoverage,
+      runtime_callable_classification: callableClassification,
+      runtime_behavior_classification: behaviorClassification,
+      runtime_mismatch: runtimeMismatch,
+      runtime_passed: runtimePassed,
       passed:
         inventory >= EQUIVALENCE_THRESHOLDS.inventory_parity &&
         behavior >= EQUIVALENCE_THRESHOLDS.b2_callable_coverage &&
-        deterministicCoverage >= EQUIVALENCE_THRESHOLDS.deterministic_coverage,
+        deterministicCoverage >= EQUIVALENCE_THRESHOLDS.deterministic_coverage &&
+        runtimePassed !== false,
     }
   }
 

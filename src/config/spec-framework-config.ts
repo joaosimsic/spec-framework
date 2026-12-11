@@ -1,5 +1,8 @@
 import { basename, join } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import type { RuntimeScenarioConfig } from "../runtime/types"
+
+export type { RuntimeScenarioConfig } from "../runtime/types"
 
 export interface EntryPointOverride {
   kind: string
@@ -31,6 +34,7 @@ export interface SpecFrameworkConfig {
   analysis: AnalysisConfig
   diagnostics: Record<string, unknown>
   checks: CheckConfig[]
+  runtime: { scenarios: RuntimeScenarioConfig[] }
   ai: { provider: "local" | "remote" } | null
 }
 
@@ -61,6 +65,7 @@ export class SpecFrameworkConfigLoader {
       analysis: this.analysis(record["analysis"]),
       diagnostics: this.record(record["diagnostics"]),
       checks: this.checks(record["checks"]),
+      runtime: this.runtime(record["runtime"]),
       ai: this.ai(record["ai"]),
     })
   }
@@ -77,6 +82,7 @@ export class SpecFrameworkConfigLoader {
       },
       diagnostics: {},
       checks: [],
+      runtime: { scenarios: [] },
       ai: null,
     }
   }
@@ -141,6 +147,22 @@ export class SpecFrameworkConfigLoader {
         },
       ]
     })
+  }
+
+  private runtime(value: unknown): { scenarios: RuntimeScenarioConfig[] } {
+    const record = this.record(value)
+    const scenarios = Array.isArray(record["scenarios"]) ? record["scenarios"] : []
+    return {
+      scenarios: scenarios.flatMap((entry) => {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return []
+        const scenario = entry as Record<string, unknown>
+        const id = scenario["id"]
+        const coverage = scenario["coverage"]
+        if (typeof id !== "string" || id.trim() === "") return []
+        if (typeof coverage !== "string" || coverage.trim() === "") return []
+        return [{ id: id.trim(), coverage: coverage.trim() }]
+      }),
+    }
   }
 
   private ai(value: unknown): SpecFrameworkConfig["ai"] {

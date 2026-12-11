@@ -156,7 +156,8 @@ callables.
   review.
 
 Behavior extraction is deterministic. It never executes repository code and
-never claims complete runtime behavior.
+never claims complete runtime behavior. Runtime evidence is a separate artifact
+ingested from a declared scenario, not part of static extraction.
 
 ## Uncertainty
 

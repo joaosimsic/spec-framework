@@ -102,7 +102,7 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     }),
 
     spec_equivalence: tool({
-      description: "Build the deterministic A/B2 equivalence matrix for the generated spec.",
+      description: "Build the deterministic A/B2/C equivalence matrix for the generated spec.",
       args: {
         offset: tool.schema.number().int().min(0).optional(),
         limit: tool.schema.number().int().min(1).max(200).optional(),

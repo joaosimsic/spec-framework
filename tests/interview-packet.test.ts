@@ -477,9 +477,9 @@ describe("interview packet profile", () => {
         parameters: [
           { name: "input", type: "number", optional: false, rest: false, default_value: null },
         ],
-        returns: [],
-        throws: [],
-        side_effects: [],
+        returns: [expression],
+        throws: [expression],
+        side_effects: [expression],
         data_access: [
           {
             kind: "read",
@@ -492,8 +492,12 @@ describe("interview packet profile", () => {
         nodes: [
           { id: "BEH-1#0", kind: "entry", text: null, anchor },
           { id: "BEH-1#1", kind: "if", text: expression, anchor },
+          { id: "BEH-1#2", kind: "loop", text: null, anchor },
         ],
-        edges: [{ source_id: "BEH-1#0", target_id: "BEH-1#1", label: null }],
+        edges: [
+          { source_id: "BEH-1#0", target_id: "BEH-1#1", label: null },
+          { source_id: "BEH-1#1", target_id: "BEH-1#2", label: null },
+        ],
         tests: [],
         unknowns: [],
         confidence: "observed",
@@ -509,9 +513,20 @@ describe("interview packet profile", () => {
     expect(output).toContain("- if:")
     expect(output).toContain("## Behavior Contracts")
     expect(output).toContain("- contracts: 1")
-    expect(output).toContain("- nodes 2, edges 1: Capability One — SYM-src/a.ts#run (BEH-1)")
-    expect(output).toContain("- nodes: 2")
-    expect(output).toContain("- edges: 1")
+    const summary = presented?.sections.find((section) => section.id === "behavior-summary")
+    expect(summary?.text).toContain("- contracts: 1")
+    expect(summary?.text).toContain("- families: 1")
+    expect(summary?.text).toContain("- branches: 1")
+    expect(summary?.text).toContain("- loops: 1")
+    expect(summary?.text).toContain("- parameters: 1")
+    expect(summary?.text).toContain("- returns: 1")
+    expect(summary?.text).toContain("- throws: 1")
+    expect(summary?.text).toContain("- side effects: 1")
+    expect(summary?.text).toContain("- data accesses: 1")
+    expect(summary?.text).toContain("- external boundaries: 1")
+    expect(summary?.text).toContain("- nodes 3, edges 2: Capability One — SYM-src/a.ts#run (BEH-1)")
+    expect(output).toContain("- nodes: 3")
+    expect(output).toContain("- edges: 2")
     const census = presented?.sections.find((section) => section.id === "behavior-census")
     expect(census?.required).toBe(true)
     expect(census?.text).toContain("- callables: 1")
@@ -522,7 +537,11 @@ describe("interview packet profile", () => {
     expect(census?.text).toContain("data accesses: 1 (read:filesystem=1)")
     expect(census?.text).toContain("external boundaries: 1 (Node fs)")
     expect(census?.text).toContain("- branches: 1")
+    expect(census?.text).toContain("- loops: 1")
     expect(census?.text).toContain("- parameters: 1")
+    expect(census?.text).toContain("- returns: 1")
+    expect(census?.text).toContain("- throws: 1")
+    expect(census?.text).toContain("- side effects: 1")
     expect(census?.text).toContain("if token")
     const details = (presented?.sections ?? []).filter(
       (section) =>
@@ -584,6 +603,170 @@ describe("interview packet profile", () => {
     expect(text).toContain("- nodes 5, edges 4: Capability Two — SYM-src/z.ts#large (BEH-C)")
     expect(text.indexOf("SYM-src/z.ts#large")).toBeLessThan(text.indexOf("SYM-src/a.ts#alpha"))
     expect(text.indexOf("SYM-src/a.ts#alpha")).toBeLessThan(text.indexOf("SYM-src/b.ts#beta"))
+  })
+
+  test("aggregates global behavior totals across contracts", async () => {
+    const packet = await createPacket()
+    const anchor = {
+      file: "src/a.ts",
+      start_line: 1,
+      start_column: 1,
+      end_line: 1,
+      end_column: 2,
+    }
+    const expression = (text: string) => ({ text, anchor, fingerprint: text, redacted: false })
+    const parameter = (name: string) => ({
+      name,
+      type: "string",
+      optional: false,
+      rest: false,
+      default_value: null,
+    })
+    const access = (target: string) => ({
+      kind: "read" as const,
+      channel: "filesystem",
+      target,
+      evidence: [target],
+    })
+    const contract = (
+      id: string,
+      symbol: string,
+      owner: string,
+      counts: {
+        branches: number
+        loops: number
+        parameters: number
+        returns: number
+        throws: number
+        sideEffects: number
+        dataAccesses: number
+        externalBoundaries: number
+      },
+    ) => {
+      const nodes = [
+        { id: `${id}#0`, kind: "entry", text: null, anchor },
+        ...Array.from({ length: counts.branches }, (_, index) => ({
+          id: `${id}#branch-${index}`,
+          kind: "if",
+          text: expression("condition"),
+          anchor,
+        })),
+        ...Array.from({ length: counts.loops }, (_, index) => ({
+          id: `${id}#loop-${index}`,
+          kind: "loop",
+          text: null,
+          anchor,
+        })),
+      ]
+      return {
+        id,
+        symbol_id: symbol,
+        owner,
+        entry_points: [],
+        parameters: Array.from({ length: counts.parameters }, (_, index) =>
+          parameter(`input${index}`),
+        ),
+        returns: Array.from({ length: counts.returns }, (_, index) =>
+          expression(`return ${index}`),
+        ),
+        throws: Array.from({ length: counts.throws }, (_, index) => expression(`throw ${index}`)),
+        side_effects: Array.from({ length: counts.sideEffects }, (_, index) =>
+          expression(`effect ${index}`),
+        ),
+        data_access: Array.from({ length: counts.dataAccesses }, (_, index) =>
+          access(`target-${index}`),
+        ),
+        external_calls: Array.from(
+          { length: counts.externalBoundaries },
+          (_, index) => `Boundary ${index}`,
+        ),
+        nodes,
+        edges: nodes.slice(1).map((node, index) => ({
+          source_id: nodes[index].id,
+          target_id: node.id,
+          label: null,
+        })),
+        tests: [],
+        unknowns: [],
+        confidence: "observed",
+        evidence: [],
+      }
+    }
+    await envelope(packet.directory, "behaviors.json", [
+      contract("BEH-A", "SYM-src/a.ts#alpha", "CMP-1", {
+        branches: 1,
+        loops: 0,
+        parameters: 1,
+        returns: 1,
+        throws: 0,
+        sideEffects: 0,
+        dataAccesses: 1,
+        externalBoundaries: 1,
+      }),
+      contract("BEH-B", "SYM-src/b.ts#beta", "CMP-2", {
+        branches: 0,
+        loops: 1,
+        parameters: 2,
+        returns: 0,
+        throws: 1,
+        sideEffects: 1,
+        dataAccesses: 2,
+        externalBoundaries: 2,
+      }),
+    ])
+    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    expect(presentError).toBeNull()
+    const summary = presented?.sections.find((section) => section.id === "behavior-summary")
+    expect(summary?.text).toContain("- contracts: 2")
+    expect(summary?.text).toContain("- families: 2")
+    expect(summary?.text).toContain("- branches: 1")
+    expect(summary?.text).toContain("- loops: 1")
+    expect(summary?.text).toContain("- parameters: 3")
+    expect(summary?.text).toContain("- returns: 1")
+    expect(summary?.text).toContain("- throws: 1")
+    expect(summary?.text).toContain("- side effects: 1")
+    expect(summary?.text).toContain("- data accesses: 3")
+    expect(summary?.text).toContain("- external boundaries: 3")
+  })
+
+  test("renders runtime evidence summary", async () => {
+    const packet = await createPacket()
+    await writeFile(
+      join(packet.directory, "runtime.json"),
+      JSON.stringify({
+        version: 1,
+        snapshot_id: "SNAP-1",
+        source_hash: "source-hash",
+        inventory_hash: "inventory-hash",
+        scenario: {
+          id: "tests",
+          coverage_hash: "coverage-hash",
+          hit_files: 1,
+          hit_lines: 2,
+        },
+        files: [],
+        callables: [],
+        behavior_nodes: [],
+        metrics: {
+          callables_total: 10,
+          callables_observed: 6,
+          callables_unobserved: 4,
+          behavior_nodes_total: 20,
+          behavior_nodes_observed: 5,
+          behavior_nodes_unobserved: 15,
+        },
+      }),
+    )
+    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    expect(presentError).toBeNull()
+    const summary = presented?.sections.find((section) => section.id === "runtime-summary")
+    expect(summary?.title).toBe("Runtime Evidence")
+    expect(summary?.required).toBe(true)
+    expect(summary?.text).toContain("- scenario: tests")
+    expect(summary?.text).toContain("- callables observed: 6")
+    expect(summary?.text).toContain("- callables unobserved: 4")
+    expect(summary?.text).toContain("- behavior nodes observed: 5")
+    expect(summary?.text).toContain("- behavior nodes unobserved: 15")
   })
 
   test("groups unknowns by source category and shared reason", async () => {

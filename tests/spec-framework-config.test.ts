@@ -23,6 +23,7 @@ describe("spec-framework config", () => {
         analysis: { roots: ["."], exclude: ["dist"], flow_analysis: false },
         diagnostics: { "ARC-002": { threshold: 3 } },
         checks: [{ id: "typecheck", kind: "typecheck", command: ["bun", "run", "typecheck"] }],
+        runtime: { scenarios: [{ id: "tests", coverage: "coverage/lcov.info" }] },
       }),
     )
     const [config, error] = await new SpecFrameworkConfigLoader(target).load()
@@ -30,5 +31,6 @@ describe("spec-framework config", () => {
     expect(config?.project.name).toBe("sample")
     expect(config?.analysis.flowAnalysis).toBe(false)
     expect(config?.checks[0]?.id).toBe("typecheck")
+    expect(config?.runtime.scenarios[0]?.id).toBe("tests")
   })
 })

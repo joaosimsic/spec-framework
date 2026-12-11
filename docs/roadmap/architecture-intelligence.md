@@ -29,7 +29,7 @@ the behavior it produces.
 | Drill-down        | System to subsystem or component to file to function or class     |
 | Mapping           | Generated from structure and ownership                            |
 | Entry points      | Heuristics plus root configuration overrides                      |
-| Flow analysis     | Static call and IO paths; runtime evidence later                  |
+| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion         |
 
 ## Phase 0 — Product contract
 

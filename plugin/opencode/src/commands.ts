@@ -56,7 +56,7 @@ export function pluginCommands(): Commands {
       ].join("\n\n"),
     },
     "spec-equivalence": {
-      description: "Compare output and source with the A/B2 equivalence matrix",
+      description: "Compare output and source with the A/B2/C equivalence matrix",
       agent: "spec-equivalence",
       template: [
         "Evaluate output/code equivalence for the current repository.",

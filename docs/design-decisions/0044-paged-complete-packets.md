@@ -5,7 +5,8 @@ Status: accepted. Amends [0024](0024-refinement-loop.md),
 [0036](0036-interview-component-dossiers.md),
 [0037](0037-interview-pipeline-hardening.md), and
 [0042](0042-interview-packet-counts.md). Amended by
-[0045](0045-verifiable-source-review-and-answer-budget.md).
+[0045](0045-verifiable-source-review-and-answer-budget.md) and
+[0046](0046-behavior-summary-global-totals.md).
 
 ## Context
 

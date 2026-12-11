@@ -2,7 +2,8 @@
 
 Status: accepted. Amends [0037](0037-interview-pipeline-hardening.md) and
 [0038](0038-behavioral-equivalence.md). Amended by
-[0043](0043-interview-consistency-evidence.md).
+[0043](0043-interview-consistency-evidence.md) and
+[0046](0046-behavior-summary-global-totals.md).
 
 ## Context
 

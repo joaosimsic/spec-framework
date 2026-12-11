@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EquivalenceMatrix, EquivalenceReportWriter } from "../src/equivalence"
 import type { EquivalenceReport, EquivalenceSource } from "../src/equivalence"
+import type { RuntimeEvidence } from "../src/runtime"
 import { GENERATED_SPEC_VERSION, type GeneratedSpec } from "../src/spec"
 
 function spec(): GeneratedSpec {
@@ -226,6 +227,57 @@ function source(): EquivalenceSource {
   }
 }
 
+function runtime(): RuntimeEvidence {
+  return {
+    version: 1,
+    snapshot_id: "SNAP-1",
+    source_hash: "source-hash",
+    inventory_hash: "inventory-hash",
+    scenario: {
+      id: "tests",
+      coverage_hash: "coverage-hash",
+      hit_files: 1,
+      hit_lines: 2,
+    },
+    files: [{ path: "src/a.ts", hit_lines: [1, 2] }],
+    callables: [
+      {
+        id: "SYM-src/a.ts#run",
+        symbol_id: "SYM-src/a.ts#run",
+        owner_id: null,
+        scope: "production",
+        observed: true,
+      },
+    ],
+    behavior_nodes: [
+      {
+        id: "SRC-BEH-1#BEH-1#0",
+        behavior_id: "SRC-BEH-1",
+        owner_id: null,
+        scope: "production",
+        kind: "entry",
+        observed: true,
+      },
+      {
+        id: "SRC-BEH-1#BEH-1#1",
+        behavior_id: "SRC-BEH-1",
+        owner_id: null,
+        scope: "production",
+        kind: "return",
+        observed: false,
+      },
+    ],
+    metrics: {
+      callables_total: 1,
+      callables_observed: 1,
+      callables_unobserved: 0,
+      behavior_nodes_total: 2,
+      behavior_nodes_observed: 1,
+      behavior_nodes_unobserved: 1,
+    },
+  }
+}
+
 describe("equivalence matrix", () => {
   test("builds A and B2 rows with deterministic metrics", () => {
     const report = EquivalenceMatrix.build(spec(), source())
@@ -234,11 +286,29 @@ describe("equivalence matrix", () => {
     expect(report.metrics.missing).toBe(0)
     expect(report.rows.some((row) => row.level === "B2" && row.category === "callable")).toBe(true)
     expect(report.rows.some((row) => row.level === "B2" && row.category === "parameter")).toBe(true)
-    expect(report.version).toBe(3)
+    expect(report.version).toBe(4)
     expect(report.areas.some((area) => area.id === "B2:returns")).toBe(true)
     expect(report.areas.some((area) => area.id === "B2:control-flow")).toBe(true)
     expect(report.thresholds.passed).toBe(true)
     expect(new Set(report.rows.map((row) => row.id)).size).toBe(report.rows.length)
+  })
+
+  test("adds level C runtime rows and thresholds", () => {
+    const report = EquivalenceMatrix.build(spec(), source(), runtime())
+    expect(report.metrics.by_level.C.total).toBe(3)
+    expect(report.metrics.by_level.C.represented).toBe(2)
+    expect(report.metrics.by_level.C.missing).toBe(0)
+    expect(report.rows.some((row) => row.level === "C" && row.status === "unknown")).toBe(true)
+    expect(report.areas.some((area) => area.id === "C:runtime-family:unowned")).toBe(true)
+    expect(report.areas.some((area) => area.id === "C:runtime-behavior-family:unowned")).toBe(true)
+    expect(report.thresholds.runtime_callable_classification).toBe(100)
+    expect(report.thresholds.runtime_behavior_classification).toBe(100)
+    expect(report.thresholds.runtime_mismatch).toBe(0)
+    expect(report.thresholds.runtime_passed).toBe(true)
+    expect(report.thresholds.passed).toBe(true)
+    expect(report.runtime?.scenario_id).toBe("tests")
+    expect(report.runtime?.callables_observed).toBe(1)
+    expect(report.runtime?.behavior_nodes_observed).toBe(1)
   })
 
   test("reports source/output mismatches as wrong and keeps row ids unique", () => {

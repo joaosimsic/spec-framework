@@ -144,7 +144,7 @@ export function interviewTools(
     }),
 
     spec_interview_equivalence: tool({
-      description: "Page the frozen A/B2 equivalence matrix for an interview.",
+      description: "Page the frozen A/B2/C equivalence matrix for an interview.",
       args: {
         report_id: tool.schema.string(),
         offset: tool.schema.number().int().min(0).optional(),
@@ -513,7 +513,7 @@ export function interviewTools(
     }),
 
     spec_validate_equivalence: tool({
-      description: "Page the frozen A/B2 equivalence matrix for a report being validated.",
+      description: "Page the frozen A/B2/C equivalence matrix for a report being validated.",
       args: {
         report_id: tool.schema.string(),
         offset: tool.schema.number().int().min(0).optional(),

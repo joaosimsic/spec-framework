@@ -44,7 +44,7 @@ Agents may:
 - run analysis;
 - read generated architecture, flows, findings, contracts, verification, and
   behavior contracts;
-- page the A/B2 equivalence matrix, frozen interview matrices, and source-only
+- page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
   review rows;
 - ask evidence-bound questions;
 - cite generated IDs and source locations;

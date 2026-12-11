@@ -100,6 +100,8 @@ contract per first-party callable.
 
 The first release produces static flows. Test, runtime, AI, and human classes
 exist in the model so later evidence can be added without changing the shape.
+Runtime evidence is ingested from a declared LCOV artifact and never produced
+by analysis itself.
 
 ## Algorithm
 

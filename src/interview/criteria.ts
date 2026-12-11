@@ -138,6 +138,7 @@ export const QUESTION_CATEGORIES = [
   "boundaries",
   "data_and_externals",
   "behavior",
+  "runtime",
 ] as const
 
 export type QuestionCategory = (typeof QUESTION_CATEGORIES)[number]

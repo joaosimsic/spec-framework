@@ -6,6 +6,7 @@ import {
   GENERATED_RELATIONSHIP_TYPES,
   type GeneratedBehaviorContract,
 } from "../spec/types"
+import type { RuntimeEvidence } from "../runtime/types"
 import { ComponentDossiers } from "./component-dossiers"
 import type {
   Flow,
@@ -43,6 +44,17 @@ interface Finding {
   recommendation?: string
 }
 
+interface BehaviorCensusCounts {
+  branches: number
+  loops: number
+  parameters: number
+  returns: number
+  throws: number
+  sideEffects: number
+  dataAccesses: number
+  externalBoundaries: number
+}
+
 interface ArchitectureData {
   coverage?: Record<string, unknown>
   summary?: Record<string, unknown>
@@ -56,6 +68,7 @@ interface LoadedPacket {
   flows: Flow[]
   architecture: ArchitectureData
   implementation: ImplementationData | null
+  runtime: RuntimeEvidence | null
   delta: unknown | null
   viewText: string | null
 }
@@ -106,6 +119,7 @@ export class PacketPresenter {
         data.flows,
         data.architecture,
         data.implementation,
+        data.runtime,
         data.delta,
         data.viewText,
       ),
@@ -120,6 +134,7 @@ export class PacketPresenter {
       return fail(findings[1] ?? "findings are unavailable")
     }
     const behaviors = await this.readOptional(join(packet.directory, "behaviors.json"))
+    const runtime = await this.readOptional(join(packet.directory, "runtime.json"))
     const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
     if (flows[1] !== null || flows[0] === null) {
       return fail(flows[1] ?? "flows are unavailable")
@@ -153,6 +168,7 @@ export class PacketPresenter {
       flows: flowData,
       architecture: architectureData,
       implementation: implementationData,
+      runtime: this.runtime(runtime),
       delta,
       viewText,
     })
@@ -255,6 +271,7 @@ export class PacketPresenter {
     flows: Flow[],
     architecture: ArchitectureData,
     implementation: ImplementationData | null,
+    runtime: RuntimeEvidence | null,
     delta: unknown | null,
     viewText: string | null,
   ): PresentedPacketSection[] {
@@ -327,6 +344,16 @@ export class PacketPresenter {
     )
     sections.push(...ComponentDossiers.sections(graph, implementation, flows))
     sections.push(...this.behaviorSections(behaviors, graph))
+    if (runtime !== null) {
+      sections.push(
+        this.presentedSection(
+          "runtime-summary",
+          "Runtime Evidence",
+          this.runtimeLines(runtime),
+          true,
+        ),
+      )
+    }
     if (viewText !== null) {
       sections.push(
         this.presentedSection("workbench-view", "Workbench text view", [viewText], true),
@@ -354,6 +381,19 @@ export class PacketPresenter {
     required: boolean,
   ): PresentedPacketSection {
     return { id, title, text: lines.length === 0 ? "- none" : lines.join("\n"), required }
+  }
+
+  private static runtimeLines(runtime: RuntimeEvidence): string[] {
+    return [
+      `- scenario: ${runtime.scenario.id}`,
+      `- coverage hash: ${runtime.scenario.coverage_hash}`,
+      `- callables total: ${runtime.metrics.callables_total}`,
+      `- callables observed: ${runtime.metrics.callables_observed}`,
+      `- callables unobserved: ${runtime.metrics.callables_unobserved}`,
+      `- behavior nodes total: ${runtime.metrics.behavior_nodes_total}`,
+      `- behavior nodes observed: ${runtime.metrics.behavior_nodes_observed}`,
+      `- behavior nodes unobserved: ${runtime.metrics.behavior_nodes_unobserved}`,
+    ]
   }
 
   private static behaviorSections(
@@ -414,8 +454,19 @@ export class PacketPresenter {
           left.id.localeCompare(right.id),
       )
       .slice(0, 10)
+    const families = new Set(behaviors.map((behavior) => this.behaviorOwner(behavior, labels)))
+    const counts = this.behaviorCensusCounts(behaviors)
     const lines = [
       `- contracts: ${behaviors.length}`,
+      `- families: ${families.size}`,
+      `- branches: ${counts.branches}`,
+      `- loops: ${counts.loops}`,
+      `- parameters: ${counts.parameters}`,
+      `- returns: ${counts.returns}`,
+      `- throws: ${counts.throws}`,
+      `- side effects: ${counts.sideEffects}`,
+      `- data accesses: ${counts.dataAccesses}`,
+      `- external boundaries: ${counts.externalBoundaries}`,
       "",
       "Largest by node count:",
       "",
@@ -469,42 +520,44 @@ export class PacketPresenter {
     return lines.length === 0 ? ["- none"] : lines
   }
 
+  private static behaviorCensusCounts(
+    behaviors: GeneratedBehaviorContract[],
+  ): BehaviorCensusCounts {
+    return {
+      branches: behaviors.reduce(
+        (total, behavior) => total + this.behaviorBranchNodes(behavior).length,
+        0,
+      ),
+      loops: behaviors.reduce(
+        (total, behavior) => total + this.behaviorLoopNodes(behavior).length,
+        0,
+      ),
+      parameters: behaviors.reduce((total, behavior) => total + behavior.parameters.length, 0),
+      returns: behaviors.reduce((total, behavior) => total + behavior.returns.length, 0),
+      throws: behaviors.reduce((total, behavior) => total + behavior.throws.length, 0),
+      sideEffects: behaviors.reduce((total, behavior) => total + behavior.side_effects.length, 0),
+      dataAccesses: behaviors.reduce((total, behavior) => total + behavior.data_access.length, 0),
+      externalBoundaries: behaviors.reduce(
+        (total, behavior) => total + behavior.external_calls.length,
+        0,
+      ),
+    }
+  }
+
   private static behaviorFamilySummaryLines(behaviors: GeneratedBehaviorContract[]): string[] {
-    const branches = behaviors.reduce(
-      (total, behavior) => total + this.behaviorBranchNodes(behavior).length,
-      0,
-    )
-    const loops = behaviors.reduce(
-      (total, behavior) => total + this.behaviorLoopNodes(behavior).length,
-      0,
-    )
-    const parameters = behaviors.reduce((total, behavior) => total + behavior.parameters.length, 0)
-    const returns = behaviors.reduce((total, behavior) => total + behavior.returns.length, 0)
-    const throws = behaviors.reduce((total, behavior) => total + behavior.throws.length, 0)
-    const sideEffects = behaviors.reduce(
-      (total, behavior) => total + behavior.side_effects.length,
-      0,
-    )
-    const dataAccesses = behaviors.reduce(
-      (total, behavior) => total + behavior.data_access.length,
-      0,
-    )
-    const externalBoundaries = behaviors.reduce(
-      (total, behavior) => total + behavior.external_calls.length,
-      0,
-    )
+    const counts = this.behaviorCensusCounts(behaviors)
     return [
       `- callables: ${behaviors.length}`,
       `- members: ${behaviors.map((behavior) => behavior.symbol_id).join(", ")}`,
       `- anchor: ${this.behaviorAnchor(behaviors[0])}`,
-      `- branches: ${branches}`,
-      `- loops: ${loops}`,
-      `- parameters: ${parameters}`,
-      `- returns: ${returns}`,
-      `- throws: ${throws}`,
-      `- side effects: ${sideEffects}`,
-      `- data accesses: ${dataAccesses}`,
-      `- external boundaries: ${externalBoundaries}`,
+      `- branches: ${counts.branches}`,
+      `- loops: ${counts.loops}`,
+      `- parameters: ${counts.parameters}`,
+      `- returns: ${counts.returns}`,
+      `- throws: ${counts.throws}`,
+      `- side effects: ${counts.sideEffects}`,
+      `- data accesses: ${counts.dataAccesses}`,
+      `- external boundaries: ${counts.externalBoundaries}`,
     ]
   }
 
@@ -611,6 +664,13 @@ export class PacketPresenter {
   ): string {
     const text = expression.text === "" ? "empty" : expression.text
     return `${text}${expression.redacted ? " [redacted]" : ""} [${expression.anchor.file}:${expression.anchor.start_line}:${expression.anchor.start_column}]`
+  }
+
+  private static runtime(value: unknown): RuntimeEvidence | null {
+    if (!this.isRecord(value)) return null
+    if (value["version"] !== 1) return null
+    if (!this.isRecord(value["scenario"]) || !this.isRecord(value["metrics"])) return null
+    return value as unknown as RuntimeEvidence
   }
 
   private static behaviors(value: unknown): GeneratedBehaviorContract[] {

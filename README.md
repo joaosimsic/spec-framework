@@ -107,6 +107,7 @@ spec projects [list|add <path>|remove <id>] [--json]
 spec snapshots [list|show <id>|compare <from> <to>] [--json]
 spec export [--json]
 spec query [--json]
+spec runtime collect [--coverage <path>] [--scenario <id>] [--json]
 spec equivalence [--run <id>] [--json]
 spec check [--json]
 spec interpret [--kind contract|verification|all] [--json]
@@ -152,11 +153,18 @@ The target root configuration file is `spec-framework.json`:
     "ARC-002": { "threshold": 12 },
     "ARC-003": { "threshold": 12 }
   },
+  "runtime": {
+    "scenarios": [{ "id": "tests", "coverage": "coverage/lcov.info" }]
+  },
   "ai": {
     "provider": "local"
   }
 }
 ```
+
+Runtime evidence is ingested from an existing LCOV file. Analysis never executes
+repository code. Operational completeness is claimed only for the declared
+scenario.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers

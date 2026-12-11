@@ -39,17 +39,20 @@ are redacted; rows that depend on them are marked `redacted_equivalent`.
 
 ### Equivalence metrics
 
-| Metric                | Meaning                                                           |
-| --------------------- | ----------------------------------------------------------------- |
-| Inventory parity      | Share of deterministic elements and relations represented exactly |
-| Matrix coverage       | Share of source-derived behavior rows asked and answered          |
-| Behavior recall       | Share of source behaviors represented or explicitly unknown       |
-| Claim precision       | Share of substantive output claims supported by source            |
-| Unsupported claims    | Number of substantive claims with no source or packet evidence    |
-| Unknown calibration   | Share of declared unknowns that source also cannot determine      |
-| Reader agreement      | Share of rows where output-only and source-only readers agree     |
-| Redaction equivalence | Share of secret-dependent rows equivalent after redaction         |
-| Run stability         | Byte-identical deterministic rows across repeated analysis runs   |
+| Metric                 | Meaning                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| Inventory parity       | Share of deterministic elements and relations represented exactly                     |
+| Matrix coverage        | Share of source-derived behavior rows asked and answered                              |
+| Behavior recall        | Share of source behaviors represented or explicitly unknown                           |
+| Claim precision        | Share of substantive output claims supported by source                                |
+| Unsupported claims     | Number of substantive claims with no source or packet evidence                        |
+| Unknown calibration    | Share of declared unknowns that source also cannot determine                          |
+| Reader agreement       | Share of rows where output-only and source-only readers agree                         |
+| Redaction equivalence  | Share of secret-dependent rows equivalent after redaction                             |
+| Run stability          | Byte-identical deterministic rows across repeated analysis runs                       |
+| Runtime classification | Share of production callables and behavior nodes classified as observed or unobserved |
+| Runtime observation    | Share of production callables and behavior nodes observed in the declared scenario    |
+| Runtime mismatch       | Runtime rows contradicted by evidence                                                 |
 
 Suggested thresholds are recorded per repository:
 
@@ -146,6 +149,8 @@ Measured outcomes:
 - Workbench and query consume conceptual architecture plus explicit implementation mappings.
 - Removing AI does not break analysis or review.
 - A source-derived equivalence matrix passes A and B2 thresholds.
+- An ingested runtime artifact adds level C rows with explicit observed and
+  unobserved behavior for a declared scenario.
 - Anonymous and test/fixture callables are classified rather than silently missing.
 - Output-only and source-only readers agree on in-scope behavior.
 - Secret-like literals are redacted before persistence and delivery.
@@ -159,5 +164,6 @@ Measured outcomes:
 - Generated records imply approval or completeness.
 - The product only works for HTTP services.
 - The interview validates without matrix coverage.
+- A report claims operational completeness outside its declared scenario.
 - Output-only and source-only readers disagree on in-scope behavior.
 - Normalized behavior expressions leak secret-like literals.

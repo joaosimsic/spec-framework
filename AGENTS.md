@@ -40,6 +40,9 @@ direction. The tool has three capabilities and one audience, the human engineer:
 - **Compare**: a deterministic gap engine reports, in plain language, target
   elements with no implementation, derived behavior with no place in the
   design, and code connections the design does not have.
+- **Operate**: an ingested LCOV artifact adds level C runtime rows. Observed and
+  unobserved behavior is explicit, and operational completeness is claimed only
+  for the declared scenario. Analysis never executes repository code.
 - The workbench is the human surface: Map, Pipeline, and Review. Map holds the
   derived architecture, node dossier, and source reader. Pipeline holds the
   generated entry-point flows. Review holds pending design proposals, gaps, and

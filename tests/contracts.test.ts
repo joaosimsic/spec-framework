@@ -34,6 +34,7 @@ const config = {
   },
   diagnostics: {},
   checks: [],
+  runtime: { scenarios: [] },
   ai: null,
 } satisfies SpecFrameworkConfig
 

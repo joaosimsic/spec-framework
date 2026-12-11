@@ -342,6 +342,7 @@ export class InterviewValidation {
     category: string,
     row: { level: string; category: string; expected: string },
   ): boolean {
+    if (row.level === "C") return category === "runtime" || category === "behavior"
     if (row.level === "A") {
       if (row.category === "element") {
         if (category === "purpose") return row.expected.startsWith("system:")

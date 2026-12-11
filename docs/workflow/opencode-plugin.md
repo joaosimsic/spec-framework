@@ -25,7 +25,7 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_findings`       | Deterministic and AI-assisted findings                  |
 | `spec_snapshots`      | Snapshot history                                        |
 | `spec_validate`       | Run generated consistency checks                        |
-| `spec_equivalence`    | Page the A/B2 equivalence matrix and metrics            |
+| `spec_equivalence`    | Page the A/B2/C equivalence matrix and metrics          |
 | `spec_analyze`        | Start or refresh analysis                               |
 | `spec_workbench`      | Start or open the architecture Map                      |
 | `spec_design_view`    | Target design and every recorded proposal               |

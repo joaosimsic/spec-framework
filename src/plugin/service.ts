@@ -7,6 +7,7 @@ import { conceptualElements } from "../query"
 import { DesignService } from "../design"
 import { GapEngine } from "../gap"
 import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
+import { RuntimeStore } from "../runtime"
 import {
   GeneratedSpecValidator,
   type GeneratedConceptualElement,
@@ -174,8 +175,21 @@ export class SpecPluginService {
     if (sourceError !== null || source === null) {
       return fail({ code: "SPEC-PLUGIN-SOURCE", message: sourceError ?? "source unavailable" })
     }
+    const [runtime, runtimeError] = await RuntimeStore.read(this.target)
+    if (runtimeError !== null) {
+      return fail({ code: "SPEC-PLUGIN-RUNTIME", message: runtimeError })
+    }
+    if (
+      runtime !== null &&
+      (runtime.source_hash !== source.hash || runtime.inventory_hash !== source.inventory_hash)
+    ) {
+      return fail({
+        code: "SPEC-PLUGIN-RUNTIME",
+        message: "runtime evidence is stale; rerun spec runtime collect",
+      })
+    }
 
-    return ok(EquivalenceMatrix.build(spec, source))
+    return ok(EquivalenceMatrix.build(spec, source, runtime))
   }
 
   async validate(): Promise<Result<PluginCheckView, PluginFailure>> {

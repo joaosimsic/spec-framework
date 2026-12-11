@@ -161,7 +161,7 @@ export interface InterviewSourceReviewRef extends InterviewSourceAgreement {
 
 export interface InterviewSourceRowView {
   row_id: string
-  level: "A" | "B2"
+  level: EquivalenceReport["rows"][number]["level"]
   category: string
   expected: string
   source_anchor: EquivalenceReport["rows"][number]["source_anchor"]

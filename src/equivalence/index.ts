@@ -13,6 +13,7 @@ export type {
   EquivalenceMetrics,
   EquivalenceReport,
   EquivalenceRow,
+  EquivalenceRuntimeEvidence,
   EquivalenceScope,
   EquivalenceStatus,
   EquivalenceThresholds,

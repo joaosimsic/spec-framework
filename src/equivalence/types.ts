@@ -1,6 +1,6 @@
 import type { GeneratedSourceAnchor, GeneratedSpec } from "../spec"
 
-export type EquivalenceLevel = "A" | "B2"
+export type EquivalenceLevel = "A" | "B2" | "C"
 
 export type EquivalenceStatus =
   "represented" | "missing" | "wrong" | "unknown" | "not_applicable" | "redacted_equivalent"
@@ -53,11 +53,25 @@ export interface EquivalenceThresholds {
   inventory_parity: number
   b2_callable_coverage: number
   deterministic_coverage: number
+  runtime_callable_classification: number | null
+  runtime_behavior_classification: number | null
+  runtime_mismatch: number | null
+  runtime_passed: boolean | null
   passed: boolean
 }
 
+export interface EquivalenceRuntimeEvidence {
+  scenario_id: string
+  coverage_hash: string
+  runtime_hash: string
+  callables_total: number
+  callables_observed: number
+  behavior_nodes_total: number
+  behavior_nodes_observed: number
+}
+
 export interface EquivalenceReport {
-  version: 3
+  version: 4
   snapshot_id: string
   commit: string
   spec_version: GeneratedSpec["version"]
@@ -67,11 +81,14 @@ export interface EquivalenceReport {
   areas: EquivalenceArea[]
   metrics: EquivalenceMetrics
   thresholds: EquivalenceThresholds
+  runtime: EquivalenceRuntimeEvidence | null
 }
 
 export const EQUIVALENCE_THRESHOLDS = {
   inventory_parity: 100,
   b2_callable_coverage: 100,
   deterministic_coverage: 100,
+  runtime_classification: 100,
+  runtime_mismatch: 0,
   question_coverage: 100,
 } as const

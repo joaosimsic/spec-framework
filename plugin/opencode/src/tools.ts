@@ -12,7 +12,8 @@ import {
   type PluginWorkbenchRegistry,
   type Result,
 } from "@spec-framework/cli/plugin"
-import { tool, type ToolDefinition } from "./compat"
+import { defineTool, type ToolDefinition } from "./tool"
+import { z } from "zod"
 import type {
   DesignOperation,
   InterviewGateService,
@@ -36,76 +37,76 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
   const service = (directory: string) => dependencies.service(directory)
 
   return {
-    spec_status: tool({
+    spec_status: defineTool({
       description:
         "Show generated project, snapshot, architecture, flow, finding, and unknown counts.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).status()
         if (error !== null || view === null) return failure(error)
-        return { output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_context: tool({
+    spec_context: defineTool({
       description: "Return bounded generated-spec context.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).context()
         if (error !== null || view === null) return failure(error)
-        return { output: formatContext(view) }
+        return { content: formatContext(view) }
       },
     }),
 
-    spec_query: tool({
+    spec_query: defineTool({
       description: "Query generated architecture elements by name, id, or kind.",
-      args: {
-        name: tool.schema.string().optional().describe("Element label"),
-        ref: tool.schema.string().optional().describe("Generated element id"),
-        kind: tool.schema.string().optional().describe("Element kind"),
+      input: {
+        name: z.string().optional().describe("Element label"),
+        ref: z.string().optional().describe("Generated element id"),
+        kind: z.string().optional().describe("Element kind"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).query(args)
         if (error !== null || view === null) return failure(error)
-        return { output: formatQuery(view) }
+        return { content: formatQuery(view) }
       },
     }),
 
-    spec_flows: tool({
+    spec_flows: defineTool({
       description: "List generated static flows.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).flows()
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_findings: tool({
+    spec_findings: defineTool({
       description: "List generated architectural findings.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).findings()
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_snapshots: tool({
+    spec_snapshots: defineTool({
       description: "List generated analysis snapshots.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).snapshots()
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_equivalence: tool({
+    spec_equivalence: defineTool({
       description: "Build the deterministic A/B2/C equivalence matrix for the generated spec.",
-      args: {
-        offset: tool.schema.number().int().min(0).optional(),
-        limit: tool.schema.number().int().min(1).max(200).optional(),
+      input: {
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).equivalence()
@@ -114,7 +115,7 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
         const limit = args.limit ?? 50
         const rows = view.rows.slice(offset, offset + limit)
         return {
-          output: JSON.stringify(
+          content: JSON.stringify(
             {
               snapshot_id: view.snapshot_id,
               commit: view.commit,
@@ -132,25 +133,25 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
-    spec_equivalence_source_list: tool({
+    spec_equivalence_source_list: defineTool({
       description: "List snapshot source files for the source-only equivalence reader.",
-      args: { query: tool.schema.string().optional() },
+      input: { query: z.string().optional() },
       async execute(args, context) {
         const [view, error] = await service(context.directory).equivalenceSourceList(
           args.query ?? "",
         )
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_equivalence_source_read: tool({
+    spec_equivalence_source_read: defineTool({
       description:
         "Read redacted snapshot source for the source-only equivalence reader. Page when truncated.",
-      args: {
-        path: tool.schema.string(),
-        start_line: tool.schema.number().int().positive().optional(),
-        end_line: tool.schema.number().int().positive().optional(),
+      input: {
+        path: z.string(),
+        start_line: z.number().int().positive().optional(),
+        end_line: z.number().int().positive().optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).equivalenceSourceRead(
@@ -159,55 +160,55 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
           args.end_line,
         )
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_equivalence_source_search: tool({
+    spec_equivalence_source_search: defineTool({
       description: "Search redacted snapshot source for the source-only equivalence reader.",
-      args: { query: tool.schema.string() },
+      input: { query: z.string() },
       async execute(args, context) {
         const [view, error] = await service(context.directory).equivalenceSourceSearch(args.query)
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_validate: tool({
+    spec_validate: defineTool({
       description: "Validate generated spec schema and references.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).validate()
         if (error !== null || view === null) return failure(error)
-        return { output: formatCheck(view) }
+        return { content: formatCheck(view) }
       },
     }),
 
-    spec_analyze: tool({
+    spec_analyze: defineTool({
       description: "Start a generated analysis job for the current project.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).analyze()
         if (error !== null || view === null) return failure(error)
-        return { output: formatAnalyze(view) }
+        return { content: formatAnalyze(view) }
       },
     }),
 
-    spec_workbench: tool({
+    spec_workbench: defineTool({
       description: "Start the workbench and return its URL.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [url, openError] = await dependencies.workbench.open(context.directory)
         if (openError !== null || url === null) {
-          return { title: "Workbench unavailable", output: openError ?? "workbench did not start" }
+          return { content: openError ?? "workbench did not start" }
         }
-        return { title: "Workbench open", output: `workbench: ${url}\ninitial view: Map` }
+        return { content: `workbench: ${url}\ninitial view: Map` }
       },
     }),
 
-    spec_design_view: tool({
+    spec_design_view: defineTool({
       description: "Show the target design (design/architecture.json) and every recorded proposal.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, viewError] = await service(context.directory).designTarget()
         if (viewError !== null || view === null) return failure(viewError)
@@ -215,16 +216,16 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
         if (proposalsError !== null || proposals === null) return failure(proposalsError)
 
         return {
-          output: `${JSON.stringify(view.design, null, 2)}\n\nproposals:\n${JSON.stringify(proposals, null, 2)}`,
+          content: `${JSON.stringify(view.design, null, 2)}\n\nproposals:\n${JSON.stringify(proposals, null, 2)}`,
         }
       },
     }),
 
-    spec_design_propose: tool({
+    spec_design_propose: defineTool({
       description:
         "Draft one target-design change as a pending proposal. A human accepts or rejects it in the workbench; the design file is never changed by this tool.",
-      args: {
-        action: tool.schema
+      input: {
+        action: z
           .enum([
             "add_element",
             "update_element",
@@ -234,55 +235,46 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
             "remove_relation",
           ])
           .describe("Design change to propose"),
-        element: tool.schema
+        element: z
           .object({
-            id: tool.schema.string(),
-            name: tool.schema.string(),
-            kind: tool.schema.enum([
-              "system",
-              "component",
-              "interface",
-              "data_store",
-              "external_system",
-            ]),
-            parent_id: tool.schema.string().nullable().optional(),
-            responsibility: tool.schema.string(),
-            notes: tool.schema.string().optional(),
-            anchors: tool.schema
-              .array(tool.schema.string())
+            id: z.string(),
+            name: z.string(),
+            kind: z.enum(["system", "component", "interface", "data_store", "external_system"]),
+            parent_id: z.string().nullable().optional(),
+            responsibility: z.string(),
+            notes: z.string().optional(),
+            anchors: z
+              .array(z.string())
               .optional()
               .describe("Code hints that identify this element (package names, commands, routes)"),
           })
           .optional()
           .describe("Element record for add_element or update_element"),
-        element_id: tool.schema
+        element_id: z
           .string()
           .optional()
           .describe("Existing element id for update_element or remove_element"),
-        relation: tool.schema
+        relation: z
           .object({
-            id: tool.schema.string(),
-            source_id: tool.schema.string(),
-            target_id: tool.schema.string(),
-            kind: tool.schema.enum(["uses", "owns", "reads", "writes", "sends"]),
-            note: tool.schema.string().optional(),
+            id: z.string(),
+            source_id: z.string(),
+            target_id: z.string(),
+            kind: z.enum(["uses", "owns", "reads", "writes", "sends"]),
+            note: z.string().optional(),
           })
           .optional()
           .describe("Relation record for add_relation or update_relation"),
-        relation_id: tool.schema
+        relation_id: z
           .string()
           .optional()
           .describe("Existing relation id for update_relation or remove_relation"),
-        title: tool.schema
-          .string()
-          .optional()
-          .describe("Short discussion title for the review queue"),
-        rationale: tool.schema.string().describe("Why this change follows from the discussion"),
+        title: z.string().optional().describe("Short discussion title for the review queue"),
+        rationale: z.string().describe("Why this change follows from the discussion"),
       },
       async execute(args, context) {
         const [operation, operationError] = designOperation(args)
         if (operationError !== null || operation === null) {
-          return { title: "Proposal rejected", output: operationError ?? "invalid proposal" }
+          return { content: operationError ?? "invalid proposal" }
         }
         const [view, viewError] = await service(context.directory).designPropose(
           operation,
@@ -292,21 +284,20 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
         if (viewError !== null || view === null) return failure(viewError)
 
         return {
-          title: `Proposal ${view.proposal.id} pending`,
-          output: `The change is recorded as ${view.proposal.id} and waits for human review in the workbench Review surface.`,
+          content: `The change is recorded as ${view.proposal.id} and waits for human review in the workbench Review surface.`,
         }
       },
     }),
 
-    spec_design_gap: tool({
+    spec_design_gap: defineTool({
       description:
         "Compare the latest derived architecture with the target design and list the gaps in plain language.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, viewError] = await service(context.directory).designGap()
         if (viewError !== null || view === null) return failure(viewError)
 
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
@@ -420,13 +411,11 @@ function designOperation(args: {
 }
 
 function failure(error: PluginFailure | null): {
-  title: string
-  output: string
+  content: string
   metadata: { code: string }
 } {
   return {
-    title: "Spec request failed",
-    output: redactInternalIds(error?.message ?? "The request did not return a result."),
+    content: redactInternalIds(error?.message ?? "The request did not return a result."),
     metadata: { code: error?.code ?? "SPEC-PLUGIN-UNKNOWN" },
   }
 }

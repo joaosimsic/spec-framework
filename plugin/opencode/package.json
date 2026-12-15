@@ -8,7 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@opencode-ai/plugin": "1.18.13",
-    "@spec-framework/cli": "file:../.."
+    "@opencode/plugin": "2.5.1",
+    "@spec-framework/cli": "file:../..",
+    "zod": "4.1.8"
   }
 }

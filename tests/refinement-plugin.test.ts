@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import type { RefinementService } from "../src/refinement"
-import { mergePluginAgents, pluginAgents } from "../plugin/opencode/src/agents"
-import { pluginCommands } from "../plugin/opencode/src/commands"
+import {
+  applyPluginAgents,
+  pluginAgents,
+  type AgentPermissionRule,
+} from "../plugin/opencode/src/agents"
+import { applyPluginCommands, pluginCommands } from "../plugin/opencode/src/commands"
+import plugin from "../plugin/opencode/src/index"
 import { refinementTools } from "../plugin/opencode/src/refinement-tools"
+import { pluginSkills } from "../plugin/opencode/src/skills"
+import { allows, contentOf, effectOf, fileContents } from "./plugin-test-helpers"
 
 const context = {
   sessionID: "session",
@@ -17,6 +24,79 @@ const context = {
 }
 
 describe("opencode refinement surface", () => {
+  test("exports an OpenCode v2 plugin definition", () => {
+    expect(plugin.id).toBe("spec-framework")
+    expect(typeof plugin.setup).toBe("function")
+  })
+
+  test("loads the bundled skills", async () => {
+    const [skills, error] = await pluginSkills()
+    expect(error).toBeNull()
+    expect(skills?.map((skill) => String(skill.id)).sort()).toEqual([
+      "spec-audit",
+      "spec-design",
+      "spec-refactor-impact",
+    ])
+  })
+
+  test("registers v2 command handlers with agent switching and arguments", async () => {
+    const definitions: Array<{
+      name: string
+      execute(input: {
+        sessionID: string
+        prompt: { text: string }
+        delivery: "steer" | "queue"
+      }): Promise<void>
+    }> = []
+    const switches: unknown[] = []
+    const prompts: Record<string, unknown>[] = []
+    const context = {
+      command: {
+        transform: async (
+          callback: (editor: {
+            add(definition: {
+              name: string
+              execute(input: {
+                sessionID: string
+                prompt: { text: string }
+                delivery: "steer" | "queue"
+              }): Promise<void>
+            }): void
+          }) => void,
+        ) => {
+          callback({ add: (definition) => definitions.push(definition) })
+        },
+      },
+      session: {
+        switchAgent: async (input: unknown) => {
+          switches.push(input)
+        },
+        prompt: async (input: unknown) => {
+          prompts.push(input as Record<string, unknown>)
+        },
+      },
+    } as unknown as Parameters<typeof applyPluginCommands>[0]
+    await applyPluginCommands(context)
+
+    const spec = definitions.find((definition) => definition.name === "spec")
+    await spec?.execute({
+      sessionID: "session",
+      prompt: { text: "2 1 0" },
+      delivery: "steer",
+    })
+    expect(switches).toEqual([{ sessionID: "session", agent: "spec-refine" }])
+    expect(prompts[0]?.text).toContain("Arguments: 2 1 0")
+
+    const status = definitions.find((definition) => definition.name === "spec-status")
+    await status?.execute({
+      sessionID: "session",
+      prompt: { text: "" },
+      delivery: "queue",
+    })
+    expect(switches).toHaveLength(1)
+    expect(prompts[1]?.delivery).toBe("queue")
+  })
+
   test("registers the spec command and agent boundaries", () => {
     const agents = pluginAgents()
     const commands = pluginCommands()
@@ -36,42 +116,36 @@ describe("opencode refinement surface", () => {
       expect(commands[command]?.agent).toBe("spec-refine-maintainer")
     }
     expect(agents["spec-refine"]?.mode).toBe("primary")
-    expect(agents["spec-refine"]?.tools?.["spec_refine_start"]).toBe(true)
-    expect(agents["spec-refine"]?.tools?.["spec_refine_apply"]).toBe(false)
-    expect(agents["spec-refine"]?.tools?.["spec_refine_cancel"]).toBe(false)
+    expect(allows(agents["spec-refine"], "spec_refine_start")).toBe(true)
+    expect(allows(agents["spec-refine"], "spec_refine_apply")).toBe(false)
+    expect(allows(agents["spec-refine"], "spec_refine_cancel")).toBe(false)
     expect(agents["spec-refine-maintainer"]?.mode).toBe("primary")
-    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_apply"]).toBe(true)
-    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_cancel"]).toBe(true)
-    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_review"]).toBe(true)
-    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_check"]).toBe(true)
-    expect(agents["spec-refine-maintainer"]?.tools?.["spec_refine_start"]).toBe(false)
-    expect(agents["spec-refine-maintainer"]?.tools?.["read"]).toBe(false)
-    const maintainerPermission = agents["spec-refine-maintainer"]?.permission as Record<
-      string,
-      string
-    >
-    expect(maintainerPermission["spec_refine_apply"]).toBe("allow")
-    expect(maintainerPermission["bash"]).toBe("deny")
-    expect(agents["spec-blind-reader"]?.tools?.["spec_refine_packet"]).toBe(true)
-    expect(agents["spec-blind-reader"]?.tools?.["spec_refine_packet_section"]).toBe(true)
-    expect(agents["spec-blind-reader"]?.tools?.["read"]).toBe(false)
-    expect(agents["spec-blind-reader"]?.tools?.["bash"]).toBe(false)
-    expect(agents["spec-judge"]?.tools?.["spec_refine_source"]).toBe(true)
-    expect(agents["spec-judge"]?.tools?.["edit"]).toBe(false)
-    expect(agents["spec-refiner"]?.tools?.["read"]).toBe(true)
-    expect(agents["spec-refiner"]?.tools?.["spec_refine_source"]).toBe(false)
-    expect(agents["spec-reviser"]?.tools?.["spec_refine_worktree_edit"]).toBe(true)
-    expect(agents["spec-reviser"]?.tools?.["edit"]).toBe(false)
-    const blindPermission = agents["spec-blind-reader"]?.permission as Record<string, string>
-    const judgePermission = agents["spec-judge"]?.permission as Record<string, string>
-    const reviserPermission = agents["spec-reviser"]?.permission as Record<string, string>
-    expect(blindPermission["read"]).toBe("deny")
-    expect(blindPermission["spec_refine_packet"]).toBe("allow")
-    expect(judgePermission["read"]).toBe("deny")
-    expect(judgePermission["spec_refine_packet_section"]).toBe("allow")
-    expect(judgePermission["spec_refine_source"]).toBe("allow")
-    expect(reviserPermission["edit"]).toBe("deny")
-    expect(reviserPermission["spec_refine_worktree_edit"]).toBe("allow")
+    expect(allows(agents["spec-refine-maintainer"], "spec_refine_apply")).toBe(true)
+    expect(allows(agents["spec-refine-maintainer"], "spec_refine_cancel")).toBe(true)
+    expect(allows(agents["spec-refine-maintainer"], "spec_refine_review")).toBe(true)
+    expect(allows(agents["spec-refine-maintainer"], "spec_refine_check")).toBe(true)
+    expect(allows(agents["spec-refine-maintainer"], "spec_refine_start")).toBe(false)
+    expect(allows(agents["spec-refine-maintainer"], "read")).toBe(false)
+    expect(effectOf(agents["spec-refine-maintainer"], "spec_refine_apply")).toBe("allow")
+    expect(effectOf(agents["spec-refine-maintainer"], "shell")).toBe("deny")
+    expect(allows(agents["spec-blind-reader"], "spec_refine_packet")).toBe(true)
+    expect(allows(agents["spec-blind-reader"], "spec_refine_packet_section")).toBe(true)
+    expect(allows(agents["spec-blind-reader"], "read")).toBe(false)
+    expect(allows(agents["spec-blind-reader"], "shell")).toBe(false)
+    expect(allows(agents["spec-judge"], "spec_refine_source")).toBe(true)
+    expect(allows(agents["spec-judge"], "edit")).toBe(false)
+    expect(allows(agents["spec-refiner"], "read")).toBe(true)
+    expect(allows(agents["spec-refiner"], "spec_refine_source")).toBe(false)
+    expect(allows(agents["spec-reviser"], "spec_refine_worktree_edit")).toBe(true)
+    expect(allows(agents["spec-reviser"], "edit")).toBe(false)
+    expect(effectOf(agents["spec-blind-reader"], "read")).toBe("deny")
+    expect(effectOf(agents["spec-blind-reader"], "spec_refine_packet")).toBe("allow")
+    expect(effectOf(agents["spec-judge"], "read")).toBe("deny")
+    expect(effectOf(agents["spec-judge"], "spec_refine_packet_section")).toBe("allow")
+    expect(effectOf(agents["spec-judge"], "spec_refine_source")).toBe("allow")
+    expect(effectOf(agents["spec-reviser"], "edit")).toBe("deny")
+    expect(effectOf(agents["spec-reviser"], "spec_refine_worktree_edit")).toBe("allow")
+    expect(allows(agents["spec-equivalence"], "subagent")).toBe(true)
   })
 
   test("starts refinement for the current working directory", async () => {
@@ -154,7 +228,7 @@ describe("opencode refinement surface", () => {
     const result = await tools["spec_refine_patch"]?.execute({}, context)
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("patch missing")
-    expect(result.output).toContain("No accepted changes.")
+    expect(contentOf(result)).toContain("No accepted changes.")
   })
 
   test("runs a gate-only check", async () => {
@@ -180,16 +254,31 @@ describe("opencode refinement surface", () => {
     const result = await tools["spec_refine_check"]?.execute({}, context)
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("check missing")
-    expect(result.output).toContain('"passed": true')
+    expect(contentOf(result)).toContain('"passed": true')
   })
 
   test("keeps agent prompts and tools when a model is configured", () => {
     const defaults = pluginAgents()
-    const merged = mergePluginAgents({ "spec-judge": { model: "opencode/gpt-5" } })
+    const judge = {
+      id: "spec-judge",
+      model: "opencode/gpt-5",
+      description: "",
+      mode: "primary",
+      system: "",
+      permissions: [] as AgentPermissionRule[],
+    }
+    const editor = {
+      update(id: string, update: (agent: typeof judge) => void) {
+        if (id === "spec-judge") update(judge)
+      },
+    } as unknown as Parameters<typeof applyPluginAgents>[0]
+    applyPluginAgents(editor)
 
-    expect(merged["spec-judge"]?.model).toBe("opencode/gpt-5")
-    expect(merged["spec-judge"]?.prompt).toBe(defaults["spec-judge"]?.prompt)
-    expect(merged["spec-judge"]?.tools?.["spec_refine_source"]).toBe(true)
+    expect(judge.model).toBe("opencode/gpt-5")
+    expect(judge.system).toBe(defaults["spec-judge"]?.system)
+    expect(judge.permissions.find((rule) => rule.action === "spec_refine_source")?.effect).toBe(
+      "allow",
+    )
   })
 
   test("status defaults to the latest run and review renders the patch summary", async () => {
@@ -257,12 +346,12 @@ describe("opencode refinement surface", () => {
     const status = await tools["spec_refine_status"]?.execute({}, context)
     expect(status).not.toBeUndefined()
     if (status === undefined || typeof status === "string") throw new Error("status missing")
-    expect(status.output).toContain("RUN-latest")
+    expect(contentOf(status)).toContain("RUN-latest")
     const review = await tools["spec_refine_review"]?.execute({}, context)
     expect(review).not.toBeUndefined()
     if (review === undefined || typeof review === "string") throw new Error("review missing")
-    expect(review.output).toContain("1 file changed")
-    expect(review.output).toContain("src/analysis/value.ts")
+    expect(contentOf(review)).toContain("1 file changed")
+    expect(contentOf(review)).toContain("src/analysis/value.ts")
   })
 
   test("shows no accepted changes and rejected candidate patches", async () => {
@@ -304,9 +393,9 @@ describe("opencode refinement surface", () => {
     const review = await tools["spec_refine_review"]?.execute({}, context)
     expect(review).not.toBeUndefined()
     if (review === undefined || typeof review === "string") throw new Error("review missing")
-    expect(review.output).toContain("Accepted revision: 0")
-    expect(review.output).toContain("No accepted changes.")
-    expect(review.output).toContain("/tmp/candidate.patch")
+    expect(contentOf(review)).toContain("Accepted revision: 0")
+    expect(contentOf(review)).toContain("No accepted changes.")
+    expect(contentOf(review)).toContain("/tmp/candidate.patch")
   })
 
   test("returns packet table of contents and screenshots", async () => {
@@ -341,10 +430,11 @@ describe("opencode refinement surface", () => {
 
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("packet result missing")
-    expect(result.output).toContain("Packet view: packet-hash")
-    expect(result.output).toContain("metadata — Packet Metadata — 24 bytes — required")
-    expect(result.attachments?.[0]?.url).toBe("file:///tmp/map.png")
-    expect(result.attachments?.[0]?.mime).toBe("image/png")
+    expect(contentOf(result)).toContain("Packet view: packet-hash")
+    expect(contentOf(result)).toContain("metadata — Packet Metadata — 24 bytes — required")
+    expect(fileContents(result)[0]?.uri).toBe("file:///tmp/map.png")
+    expect(fileContents(result)[0]?.mime).toBe("image/png")
+    expect(fileContents(result)[0]?.name).toBe("map.png")
   })
 
   test("returns frozen packet sections", async () => {
@@ -372,7 +462,7 @@ describe("opencode refinement surface", () => {
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string")
       throw new Error("section result missing")
-    expect(result.output).toContain("## Packet Metadata")
-    expect(result.output).toContain("- subject: fixture")
+    expect(contentOf(result)).toContain("## Packet Metadata")
+    expect(contentOf(result)).toContain("- subject: fixture")
   })
 })

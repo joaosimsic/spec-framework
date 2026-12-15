@@ -288,7 +288,10 @@ The block uses labels by default. Technical identity is available on request.
 ## Packaging
 
 - standalone package in `plugin/opencode/`;
-- local self-hosting loader under `.opencode/plugins/spec/`.
+- local self-hosting loader under `.opencode/plugins/spec/`;
+- OpenCode V2 plugin API (`@opencode/plugin`) with a default `Plugin.define`
+  export (`id: "spec-framework"`). Tools, agents, commands, and skills register
+  through plugin transforms and setup hooks.
 
 ## Permissions
 

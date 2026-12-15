@@ -1,8 +1,12 @@
-import type { Config } from "./compat"
+import type { Context } from "@opencode/plugin/promise/plugin"
 
-type Commands = NonNullable<Config["command"]>
+export interface PluginCommandDefinition {
+  description: string
+  agent?: string
+  template: string
+}
 
-export function pluginCommands(): Commands {
+export function pluginCommands(): Record<string, PluginCommandDefinition> {
   return {
     "spec-analyze": {
       description: "Analyze the repository into a generated snapshot",
@@ -137,4 +141,29 @@ export function pluginCommands(): Commands {
       ].join("\n\n"),
     },
   }
+}
+
+export async function applyPluginCommands(context: Context): Promise<void> {
+  await context.command.transform((editor) => {
+    for (const [name, definition] of Object.entries(pluginCommands())) {
+      editor.add({
+        name,
+        description: definition.description,
+        execute: async (invocation) => {
+          if (definition.agent !== undefined) {
+            await context.session.switchAgent({
+              sessionID: invocation.sessionID,
+              agent: definition.agent,
+            })
+          }
+          await context.session.prompt({
+            ...invocation.prompt,
+            text: definition.template.replaceAll("$ARGUMENTS", invocation.prompt.text),
+            sessionID: invocation.sessionID,
+            delivery: invocation.delivery,
+          })
+        },
+      })
+    }
+  })
 }

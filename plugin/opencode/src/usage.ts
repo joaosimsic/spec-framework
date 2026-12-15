@@ -1,7 +1,10 @@
-import { attemptAsync, type RefinementUsage } from "@spec-framework/cli/plugin"
-import type { PluginInput } from "./compat"
-
-type Client = PluginInput["client"]
+import {
+  attemptAsync,
+  fail,
+  ok,
+  type RefinementUsage,
+  type Result,
+} from "@spec-framework/cli/plugin"
 
 interface UsageTotals {
   input_tokens: number
@@ -10,6 +13,29 @@ interface UsageTotals {
   cache_read_tokens: number
   cache_write_tokens: number
   cost: number
+}
+
+interface UsageSessionInfo {
+  id: string
+  cost?: number
+  tokens?: {
+    input?: number
+    output?: number
+    reasoning?: number
+    cache?: {
+      read?: number
+      write?: number
+    }
+  }
+}
+
+export interface UsageSessionSource {
+  list(input: { parentID: string; limit?: number; cursor?: string }): Promise<{
+    data: readonly UsageSessionInfo[]
+    cursor?: {
+      next?: string | null
+    }
+  }>
 }
 
 const ZERO: UsageTotals = {
@@ -22,10 +48,9 @@ const ZERO: UsageTotals = {
 }
 
 export class RefinementUsageReader {
-  private readonly sessions = new Map<string, UsageTotals>()
   private readonly totals = new Map<string, UsageTotals>()
 
-  constructor(private readonly client: Client) {}
+  constructor(private readonly session: UsageSessionSource) {}
 
   async capture(runId: string, sessionID: string): Promise<RefinementUsage | null> {
     const previous = this.totals.get(runId) ?? ZERO
@@ -34,7 +59,6 @@ export class RefinementUsageReader {
     let delta = this.subtract(total, previous)
     if (this.hasUsage(delta) === false) {
       await Bun.sleep(250)
-      this.sessions.clear()
       total = await this.captureTotal(sessionID)
       if (total === null) return null
       delta = this.subtract(total, previous)
@@ -45,16 +69,66 @@ export class RefinementUsageReader {
   }
 
   private async captureTotal(sessionID: string): Promise<UsageTotals | null> {
-    const [sessions, sessionsError] = await attemptAsync(() => this.descendants(sessionID))
-    if (sessionsError !== null || sessions === null) return null
+    const descendants = await this.descendants(sessionID)
     let total = { ...ZERO }
-    for (const id of sessions) {
-      const [usage] = await attemptAsync(() => this.sessionUsage(id))
-      if (usage === null) continue
-      total = this.add(total, usage)
+    for (const session of descendants) {
+      total = this.add(total, this.usageOf(session))
     }
 
     return total
+  }
+
+  private async descendants(sessionID: string): Promise<UsageSessionInfo[]> {
+    const pending = [sessionID]
+    const seen = new Set<string>([sessionID])
+    const values: UsageSessionInfo[] = []
+    for (let index = 0; index < pending.length; index++) {
+      const id = pending[index]
+      if (id === undefined) continue
+      const [children, error] = await this.children(id)
+      if (error !== null) continue
+      for (const child of children) {
+        if (seen.has(child.id)) continue
+        seen.add(child.id)
+        values.push(child)
+        pending.push(child.id)
+      }
+    }
+
+    return values
+  }
+
+  private async children(sessionID: string): Promise<Result<UsageSessionInfo[], string>> {
+    const values: UsageSessionInfo[] = []
+    let cursor: string | undefined
+    do {
+      const [page, error] = await attemptAsync(() =>
+        this.session.list({
+          parentID: sessionID,
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      )
+      if (error !== null) return fail(error)
+      values.push(...page.data)
+      cursor = page.cursor?.next ?? undefined
+    } while (cursor !== undefined)
+
+    return ok(values)
+  }
+
+  private usageOf(session: UsageSessionInfo): UsageTotals {
+    const tokens = session.tokens ?? {}
+    const cache = tokens.cache ?? {}
+
+    return {
+      input_tokens: this.number(tokens.input),
+      output_tokens: this.number(tokens.output),
+      reasoning_tokens: this.number(tokens.reasoning),
+      cache_read_tokens: this.number(cache.read),
+      cache_write_tokens: this.number(cache.write),
+      cost: this.number(session.cost),
+    }
   }
 
   private hasUsage(value: UsageTotals): boolean {
@@ -66,77 +140,6 @@ export class RefinementUsageReader {
       value.cache_write_tokens > 0 ||
       value.cost > 0
     )
-  }
-
-  private async descendants(sessionID: string): Promise<string[]> {
-    const pending = [sessionID]
-    const seen = new Set<string>()
-    const values: string[] = []
-    for (let index = 0; index < pending.length; index++) {
-      const id = pending[index]
-      if (id === undefined || seen.has(id)) continue
-      seen.add(id)
-      const [response, error] = await attemptAsync(() =>
-        this.client.session.children({ path: { id } }),
-      )
-      if (error !== null || response === null) continue
-      const data = this.payload(response)
-      if (!Array.isArray(data)) continue
-      for (const item of data) {
-        const child = this.sessionId(item)
-        if (child === null || seen.has(child)) continue
-        values.push(child)
-        pending.push(child)
-      }
-    }
-
-    return values
-  }
-
-  private async sessionUsage(sessionID: string): Promise<UsageTotals> {
-    const cached = this.sessions.get(sessionID)
-    if (cached !== undefined) return cached
-    const [response, error] = await attemptAsync(() =>
-      this.client.session.messages({ path: { id: sessionID } }),
-    )
-    if (error !== null || response === null) return { ...ZERO }
-    const data = this.payload(response)
-    if (!Array.isArray(data)) return { ...ZERO }
-    const usage = data.reduce((total, item) => this.add(total, this.messageUsage(item)), {
-      ...ZERO,
-    })
-    this.sessions.set(sessionID, usage)
-
-    return usage
-  }
-
-  private messageUsage(value: unknown): UsageTotals {
-    if (!this.isRecord(value) || !this.isRecord(value["info"])) return { ...ZERO }
-    const info = value["info"]
-    if (info["role"] !== "assistant") return { ...ZERO }
-    const tokens = this.isRecord(info["tokens"]) ? info["tokens"] : {}
-    const cache = this.isRecord(tokens["cache"]) ? tokens["cache"] : {}
-
-    return {
-      input_tokens: this.number(tokens["input"]),
-      output_tokens: this.number(tokens["output"]),
-      reasoning_tokens: this.number(tokens["reasoning"]),
-      cache_read_tokens: this.number(cache["read"]),
-      cache_write_tokens: this.number(cache["write"]),
-      cost: this.number(info["cost"]),
-    }
-  }
-
-  private payload(value: unknown): unknown {
-    if (!this.isRecord(value)) return null
-
-    return value["data"] ?? value
-  }
-
-  private sessionId(value: unknown): string | null {
-    if (!this.isRecord(value) || typeof value["id"] !== "string") return null
-
-    return value["id"]
   }
 
   private add(left: UsageTotals, right: UsageTotals): UsageTotals {
@@ -163,9 +166,5 @@ export class RefinementUsageReader {
 
   private number(value: unknown): number {
     return typeof value === "number" && Number.isFinite(value) ? value : 0
-  }
-
-  private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value)
   }
 }

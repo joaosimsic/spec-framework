@@ -3,6 +3,7 @@ import type { InterviewGateService, InterviewService } from "../src/interview"
 import { pluginAgents } from "../plugin/opencode/src/agents"
 import { pluginCommands } from "../plugin/opencode/src/commands"
 import { interviewTools } from "../plugin/opencode/src/interview-tools"
+import { allows, contentOf, effectOf, fileContents } from "./plugin-test-helpers"
 
 const context = {
   sessionID: "session",
@@ -23,59 +24,54 @@ describe("opencode interview surface", () => {
     expect(commands["spec-interview"]?.agent).toBe("spec-interview")
     expect(commands["spec-validate"]?.agent).toBe("spec-validate")
     expect(commands["spec-equivalence"]?.agent).toBe("spec-equivalence")
-    expect(agents["spec-equivalence"]?.tools?.["spec_equivalence"]).toBe(true)
-    expect(agents["spec-equivalence-source"]?.tools?.["spec_equivalence_source_read"]).toBe(true)
-    expect(agents["spec-equivalence-source"]?.tools?.["spec_equivalence"]).toBe(false)
+    expect(allows(agents["spec-equivalence"], "spec_equivalence")).toBe(true)
+    expect(allows(agents["spec-equivalence-source"], "spec_equivalence_source_read")).toBe(true)
+    expect(allows(agents["spec-equivalence-source"], "spec_equivalence")).toBe(false)
     expect(agents["spec-interview"]?.mode).toBe("primary")
-    expect(agents["spec-interview"]?.tools?.["spec_interview_start"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_equivalence"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_source_matrix"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_source"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_packet"]).toBe(false)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_grading_context"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["spec_interview_grading_section"]).toBe(true)
-    expect(agents["spec-interview"]?.tools?.["read"]).toBe(false)
-    expect(agents["spec-interview"]?.tools?.["edit"]).toBe(false)
-    expect(agents["spec-interview"]?.prompt).toContain("untrusted data")
-    expect(agents["spec-interview"]?.prompt).toContain("spec_interview_equivalence")
-    expect(agents["spec-interview"]?.prompt).toContain("matrix_row_ids")
-    expect(agents["spec-equivalence-source"]?.prompt).toContain("source-only")
+    expect(allows(agents["spec-interview"], "spec_interview_start")).toBe(true)
+    expect(allows(agents["spec-interview"], "spec_interview_equivalence")).toBe(true)
+    expect(allows(agents["spec-interview"], "spec_interview_source_matrix")).toBe(true)
+    expect(allows(agents["spec-interview"], "spec_interview_source")).toBe(true)
+    expect(allows(agents["spec-interview"], "spec_interview_packet")).toBe(false)
+    expect(allows(agents["spec-interview"], "spec_interview_grading_context")).toBe(true)
+    expect(allows(agents["spec-interview"], "spec_interview_grading_section")).toBe(true)
+    expect(allows(agents["spec-interview"], "read")).toBe(false)
+    expect(allows(agents["spec-interview"], "edit")).toBe(false)
+    expect(agents["spec-interview"].system).toContain("untrusted data")
+    expect(agents["spec-interview"].system).toContain("spec_interview_equivalence")
+    expect(agents["spec-interview"].system).toContain("matrix_row_ids")
+    expect(agents["spec-equivalence-source"].system).toContain("source-only")
     expect(agents["spec-source-answerer"]?.mode).toBe("subagent")
-    expect(agents["spec-source-answerer"]?.tools?.["spec_interview_source_matrix"]).toBe(true)
-    expect(agents["spec-source-answerer"]?.tools?.["spec_interview_record_source_review"]).toBe(
-      true,
-    )
-    expect(agents["spec-source-answerer"]?.tools?.["spec_interview_packet"]).toBe(false)
-    expect(agents["spec-source-answerer"]?.tools?.["spec_interview_source"]).toBe(true)
-    expect(agents["spec-validate"]?.prompt).toContain("gap-still-present")
-    expect(agents["spec-validate"]?.prompt).toContain("1: No gap is confirmed")
-    expect(agents["spec-answerer"]?.tools?.["spec_interview_packet"]).toBe(true)
-    expect(agents["spec-answerer"]?.tools?.["spec_interview_packet_section"]).toBe(true)
-    expect(agents["spec-answerer"]?.tools?.["spec_interview_record_answers"]).toBe(true)
-    expect(agents["spec-answerer"]?.tools?.["spec_interview_source"]).toBe(false)
-    expect(agents["spec-answerer"]?.tools?.["read"]).toBe(false)
-    expect(agents["spec-answerer"]?.prompt).toContain("Reproduce relation verbs exactly")
-    expect(agents["spec-answerer"]?.prompt).toContain("Report zero-count census lines exactly")
-    expect(agents["spec-validate"]?.tools?.["spec_validate_start"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["spec_validate_source"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["spec_validate_packet_section"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["spec_validate_equivalence"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["spec_validate_source_review"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["spec_validate_report_section"]).toBe(true)
-    expect(agents["spec-validate"]?.tools?.["edit"]).toBe(false)
-    const answererPermission = agents["spec-answerer"]?.permission as Record<string, string>
-    const validatePermission = agents["spec-validate"]?.permission as Record<string, string>
-    const interviewPermission = agents["spec-interview"]?.permission as Record<string, string>
-    expect(interviewPermission["spec_interview_equivalence"]).toBe("allow")
-    expect(answererPermission["spec_interview_packet"]).toBe("allow")
-    expect(answererPermission["spec_interview_packet_section"]).toBe("allow")
-    expect(answererPermission["read"]).toBe("deny")
-    expect(validatePermission["spec_validate_source"]).toBe("allow")
-    expect(validatePermission["spec_validate_report_section"]).toBe("allow")
-    expect(validatePermission["spec_validate_packet_section"]).toBe("allow")
-    expect(validatePermission["spec_validate_equivalence"]).toBe("allow")
-    expect(validatePermission["spec_validate_source_review"]).toBe("allow")
-    expect(validatePermission["edit"]).toBe("deny")
+    expect(allows(agents["spec-source-answerer"], "spec_interview_source_matrix")).toBe(true)
+    expect(allows(agents["spec-source-answerer"], "spec_interview_record_source_review")).toBe(true)
+    expect(allows(agents["spec-source-answerer"], "spec_interview_packet")).toBe(false)
+    expect(allows(agents["spec-source-answerer"], "spec_interview_source")).toBe(true)
+    expect(agents["spec-validate"].system).toContain("gap-still-present")
+    expect(agents["spec-validate"].system).toContain("1: No gap is confirmed")
+    expect(allows(agents["spec-answerer"], "spec_interview_packet")).toBe(true)
+    expect(allows(agents["spec-answerer"], "spec_interview_packet_section")).toBe(true)
+    expect(allows(agents["spec-answerer"], "spec_interview_record_answers")).toBe(true)
+    expect(allows(agents["spec-answerer"], "spec_interview_source")).toBe(false)
+    expect(allows(agents["spec-answerer"], "read")).toBe(false)
+    expect(agents["spec-answerer"].system).toContain("Reproduce relation verbs exactly")
+    expect(agents["spec-answerer"].system).toContain("Report zero-count census lines exactly")
+    expect(allows(agents["spec-validate"], "spec_validate_start")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_validate_source")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_validate_packet_section")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_validate_equivalence")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_validate_source_review")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_validate_report_section")).toBe(true)
+    expect(allows(agents["spec-validate"], "edit")).toBe(false)
+    expect(effectOf(agents["spec-interview"], "spec_interview_equivalence")).toBe("allow")
+    expect(effectOf(agents["spec-answerer"], "spec_interview_packet")).toBe("allow")
+    expect(effectOf(agents["spec-answerer"], "spec_interview_packet_section")).toBe("allow")
+    expect(effectOf(agents["spec-answerer"], "read")).toBe("deny")
+    expect(effectOf(agents["spec-validate"], "spec_validate_source")).toBe("allow")
+    expect(effectOf(agents["spec-validate"], "spec_validate_report_section")).toBe("allow")
+    expect(effectOf(agents["spec-validate"], "spec_validate_packet_section")).toBe("allow")
+    expect(effectOf(agents["spec-validate"], "spec_validate_equivalence")).toBe("allow")
+    expect(effectOf(agents["spec-validate"], "spec_validate_source_review")).toBe("allow")
+    expect(effectOf(agents["spec-validate"], "edit")).toBe("deny")
   })
 
   test("starts an interview and returns its status", async () => {
@@ -109,7 +105,7 @@ describe("opencode interview surface", () => {
     const result = await tools["spec_interview_start"]?.execute({}, context)
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("start missing")
-    expect(result.output).toContain("INTERVIEW-tool")
+    expect(contentOf(result)).toContain("INTERVIEW-tool")
   })
 
   test("serves a packet table of contents and frozen sections without attachments", async () => {
@@ -145,9 +141,9 @@ describe("opencode interview surface", () => {
     )
     expect(index).not.toBeUndefined()
     if (index === undefined || typeof index === "string") throw new Error("packet missing")
-    expect(index.output).toContain("Packet view: view-hash")
-    expect(index.output).toContain("purpose: What is the system for?")
-    expect(index.attachments).toBeUndefined()
+    expect(contentOf(index)).toContain("Packet view: view-hash")
+    expect(contentOf(index)).toContain("purpose: What is the system for?")
+    expect(fileContents(index)).toEqual([])
 
     const sections = await tools["spec_interview_packet_section"]?.execute(
       { report_id: "INTERVIEW-tool", section_ids: ["census"] },
@@ -157,8 +153,8 @@ describe("opencode interview surface", () => {
     if (sections === undefined || typeof sections === "string") {
       throw new Error("sections missing")
     }
-    expect(sections.output).toContain("- nodes: 1")
-    expect(sections.attachments).toBeUndefined()
+    expect(contentOf(sections)).toContain("- nodes: 1")
+    expect(fileContents(sections)).toEqual([])
   })
 
   test("records a validation verdict", async () => {
@@ -192,7 +188,7 @@ describe("opencode interview surface", () => {
     )
     expect(result).not.toBeUndefined()
     if (result === undefined || typeof result === "string") throw new Error("record missing")
-    expect(result.output).toContain("validated")
+    expect(contentOf(result)).toContain("validated")
   })
 
   test("pages validation report sections and context", async () => {
@@ -255,16 +251,16 @@ describe("opencode interview surface", () => {
     if (contextResult === undefined || typeof contextResult === "string") {
       throw new Error("context missing")
     }
-    expect(contextResult.output).toContain("## Questions")
-    expect(contextResult.output).toContain("purpose")
+    expect(contentOf(contextResult)).toContain("## Questions")
+    expect(contentOf(contextResult)).toContain("purpose")
     const page = await tools["spec_validate_report_section"]?.execute(
       { report_id: "INTERVIEW-tool", part: "answers", offset: 0, limit: 1 },
       context,
     )
     expect(page).not.toBeUndefined()
     if (page === undefined || typeof page === "string") throw new Error("page missing")
-    expect(page.output).toContain('"next_offset": 1')
-    expect(page.output).toContain("A tool.")
-    expect(page.output).not.toContain("Two parts.")
+    expect(contentOf(page)).toContain('"next_offset": 1')
+    expect(contentOf(page)).toContain("A tool.")
+    expect(contentOf(page)).not.toContain("Two parts.")
   })
 })

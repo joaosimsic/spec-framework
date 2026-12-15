@@ -10,7 +10,8 @@ import type {
   RefinementStatusView,
   RefinementUsage,
 } from "@spec-framework/cli/plugin"
-import { tool, type ToolDefinition } from "./compat"
+import { defineTool, type ToolDefinition } from "./tool"
+import { z } from "zod"
 
 export interface RefinementToolDependencies {
   service(target: string): RefinementService
@@ -23,25 +24,25 @@ export function refinementTools(
   const service = (directory: string) => dependencies.service(directory)
 
   return {
-    spec_refine_start: tool({
+    spec_refine_start: defineTool({
       description:
         "Start an opencode-native refinement run for the current working directory after a baseline preflight.",
-      args: {
-        max_revisions: tool.schema
+      input: {
+        max_revisions: z
           .number()
           .int()
           .positive()
           .max(20)
           .optional()
           .describe("Maximum isolated candidate revisions; each accepted revision is verified"),
-        max_gate_retries: tool.schema
+        max_gate_retries: z
           .number()
           .int()
           .min(0)
           .max(5)
           .optional()
           .describe("Extra candidate attempts allowed after gate failures"),
-        max_verification_retries: tool.schema
+        max_verification_retries: z
           .number()
           .int()
           .min(0)
@@ -57,85 +58,73 @@ export function refinementTools(
           args.max_verification_retries ?? 1,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: `Refinement ${view.run_id}`, output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_list: tool({
+    spec_refine_list: defineTool({
       description: "List refinement runs, newest activity first.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [runs, error] = await service(context.directory).listRuns()
         if (error !== null || runs === null) return failure(error)
-        return { title: "Refinement runs", output: formatRuns(runs) }
+        return { content: formatRuns(runs) }
       },
     }),
 
-    spec_refine_status: tool({
+    spec_refine_status: defineTool({
       description: "Show refinement phase, revision, score, timing, and artifact paths.",
-      args: {
-        run_id: tool.schema
-          .string()
-          .optional()
-          .describe("Refinement run id; defaults to the latest run"),
+      input: {
+        run_id: z.string().optional().describe("Refinement run id; defaults to the latest run"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).status(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_review: tool({
+    spec_refine_review: defineTool({
       description: "Read the report, scorecard, latest judgment summary, and patch summary.",
-      args: {
-        run_id: tool.schema
-          .string()
-          .optional()
-          .describe("Refinement run id; defaults to the latest run"),
+      input: {
+        run_id: z.string().optional().describe("Refinement run id; defaults to the latest run"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).review(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { title: `Review ${view.run_id}`, output: formatReview(view) }
+        return { content: formatReview(view) }
       },
     }),
 
-    spec_refine_patch: tool({
+    spec_refine_patch: defineTool({
       description: "Return the final refinement patch text and summary for inspection.",
-      args: {
-        run_id: tool.schema
-          .string()
-          .optional()
-          .describe("Refinement run id; defaults to the latest run"),
+      input: {
+        run_id: z.string().optional().describe("Refinement run id; defaults to the latest run"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).patch(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { title: `Patch ${view.run_id}`, output: formatPatch(view) }
+        return { content: formatPatch(view) }
       },
     }),
 
-    spec_refine_apply: tool({
+    spec_refine_apply: defineTool({
       description:
         "Apply the final refinement patch to the main working tree, unstaged. Never commits.",
-      args: {
-        run_id: tool.schema
-          .string()
-          .optional()
-          .describe("Refinement run id; defaults to the latest run"),
+      input: {
+        run_id: z.string().optional().describe("Refinement run id; defaults to the latest run"),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).apply(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { title: `Applied ${view.run_id}`, output: formatApply(view) }
+        return { content: formatApply(view) }
       },
     }),
 
-    spec_refine_cancel: tool({
+    spec_refine_cancel: defineTool({
       description: "Stop an active refinement run and write its current patch and report.",
-      args: {
-        run_id: tool.schema
+      input: {
+        run_id: z
           .string()
           .optional()
           .describe("Refinement run id; defaults to the latest active run"),
@@ -143,37 +132,37 @@ export function refinementTools(
       async execute(args, context) {
         const [view, error] = await service(context.directory).cancel(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { title: `Cancelled ${view.run_id}`, output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_check: tool({
+    spec_refine_check: defineTool({
       description:
         "Run deterministic gates only for the current repository; no blind, judge, refiner, or reviser.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).check()
         if (error !== null || view === null) return failure(error)
-        return { title: "Gate check complete", output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_doctor: tool({
+    spec_refine_doctor: defineTool({
       description: "Check refinement dependencies without modifying anything.",
-      args: {},
+      input: {},
       async execute(_args, context) {
         const [view, error] = await service(context.directory).doctor()
         if (error !== null || view === null) return failure(error)
-        return { title: "Refinement doctor", output: formatDoctor(view) }
+        return { content: formatDoctor(view) }
       },
     }),
 
-    spec_refine_packet: tool({
+    spec_refine_packet: defineTool({
       description: "List the blind packet sections and return end-user workbench screenshots.",
-      args: {
-        run_id: tool.schema.string().describe("Refinement run id"),
-        offset: tool.schema.number().int().min(0).optional(),
-        limit: tool.schema.number().int().min(1).max(500).optional(),
+      input: {
+        run_id: z.string().describe("Refinement run id"),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).packet(args.run_id)
@@ -182,45 +171,47 @@ export function refinementTools(
         const limit = args.limit ?? 200
         const sections = view.manifest.sections.slice(offset, offset + limit)
         const next = offset + sections.length
+        const text = [
+          "# Blind output packet",
+          "",
+          `Run: ${args.run_id}`,
+          `Packet view: ${view.manifest.hash}`,
+          `Total bytes: ${view.manifest.total_bytes}`,
+          "",
+          "Fetch every section marked required with spec_refine_packet_section before answering.",
+          "Batch sections so each call stays under 24000 bytes.",
+          "",
+          `## Sections ${offset + 1}-${next} of ${view.manifest.sections.length}`,
+          "",
+          ...sections.map(
+            (section) =>
+              `- ${section.id} — ${section.title} — ${section.bytes} bytes — ${section.required ? "required" : "optional"}`,
+          ),
+          "",
+          next < view.manifest.sections.length
+            ? `Use offset=${next} to read the remaining sections.`
+            : "All sections are listed.",
+          "",
+        ].join("\n")
         return {
-          title: "Blind output packet",
-          output: [
-            "# Blind output packet",
-            "",
-            `Run: ${args.run_id}`,
-            `Packet view: ${view.manifest.hash}`,
-            `Total bytes: ${view.manifest.total_bytes}`,
-            "",
-            "Fetch every section marked required with spec_refine_packet_section before answering.",
-            "Batch sections so each call stays under 24000 bytes.",
-            "",
-            `## Sections ${offset + 1}-${next} of ${view.manifest.sections.length}`,
-            "",
-            ...sections.map(
-              (section) =>
-                `- ${section.id} — ${section.title} — ${section.bytes} bytes — ${section.required ? "required" : "optional"}`,
-            ),
-            "",
-            next < view.manifest.sections.length
-              ? `Use offset=${next} to read the remaining sections.`
-              : "All sections are listed.",
-            "",
-          ].join("\n"),
-          attachments: view.attachments.map((attachment) => ({
-            type: "file" as const,
-            mime: attachment.mime,
-            url: pathToFileURL(attachment.path).href,
-            filename: attachment.filename,
-          })),
+          content: [
+            { type: "text", text },
+            ...view.attachments.map((attachment) => ({
+              type: "file" as const,
+              uri: pathToFileURL(attachment.path).href,
+              mime: attachment.mime,
+              name: attachment.filename,
+            })),
+          ],
         }
       },
     }),
 
-    spec_refine_packet_section: tool({
+    spec_refine_packet_section: defineTool({
       description: "Return one or more frozen blind packet sections.",
-      args: {
-        run_id: tool.schema.string(),
-        section_ids: tool.schema.array(tool.schema.string()).min(1),
+      input: {
+        run_id: z.string(),
+        section_ids: z.array(z.string()).min(1),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).packetSections(
@@ -229,8 +220,7 @@ export function refinementTools(
         )
         if (error !== null || view === null) return failure(error)
         return {
-          title: "Blind packet sections",
-          output: [
+          content: [
             `# Packet sections for ${args.run_id}`,
             "",
             ...view.flatMap((section) => [`## ${section.title}`, "", section.text, ""]),
@@ -239,27 +229,27 @@ export function refinementTools(
       },
     }),
 
-    spec_refine_source_list: tool({
+    spec_refine_source_list: defineTool({
       description: "List files from the latest analyzed snapshot.",
-      args: {
-        run_id: tool.schema.string(),
-        query: tool.schema.string().optional(),
+      input: {
+        run_id: z.string(),
+        query: z.string().optional(),
       },
       async execute(args, context) {
         const [view, error] = service(context.directory).sourceList(args.run_id, args.query ?? "")
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_source: tool({
+    spec_refine_source: defineTool({
       description:
         "Read a file from the latest analyzed snapshot. Paths outside the snapshot are rejected.",
-      args: {
-        run_id: tool.schema.string(),
-        path: tool.schema.string(),
-        start_line: tool.schema.number().int().positive().optional(),
-        end_line: tool.schema.number().int().positive().optional(),
+      input: {
+        run_id: z.string(),
+        path: z.string(),
+        start_line: z.number().int().positive().optional(),
+        end_line: z.number().int().positive().optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).sourceRead(
@@ -269,28 +259,28 @@ export function refinementTools(
           args.end_line,
         )
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_source_search: tool({
+    spec_refine_source_search: defineTool({
       description: "Search only files from the latest analyzed snapshot.",
-      args: {
-        run_id: tool.schema.string(),
-        query: tool.schema.string(),
+      input: {
+        run_id: z.string(),
+        query: z.string(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).sourceSearch(args.run_id, args.query)
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_record_blind: tool({
+    spec_refine_record_blind: defineTool({
       description: "Record the blind analyst JSON for the current packet and advance to judgment.",
-      args: {
-        run_id: tool.schema.string(),
-        analysis: tool.schema.unknown(),
+      input: {
+        run_id: z.string(),
+        analysis: z.unknown(),
       },
       async execute(args, context) {
         const usage = await dependencies.usage?.(args.run_id, context.sessionID)
@@ -300,15 +290,15 @@ export function refinementTools(
           usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: "Blind analysis recorded", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_record_judgment: tool({
+    spec_refine_record_judgment: defineTool({
       description: "Validate and record the judge JSON. Evidence paths and lines are checked.",
-      args: {
-        run_id: tool.schema.string(),
-        judgment: tool.schema.unknown(),
+      input: {
+        run_id: z.string(),
+        judgment: z.unknown(),
       },
       async execute(args, context) {
         const usage = await dependencies.usage?.(args.run_id, context.sessionID)
@@ -318,16 +308,16 @@ export function refinementTools(
           usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: "Judgment recorded", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_artifact: tool({
+    spec_refine_artifact: defineTool({
       description:
         "Read a recorded blind analysis, judgment, plan, revision, gate report, or candidate patch.",
-      args: {
-        run_id: tool.schema.string(),
-        kind: tool.schema.enum(["blind", "judgment", "plan", "revision", "gate", "patch"]),
+      input: {
+        run_id: z.string(),
+        kind: z.enum(["blind", "judgment", "plan", "revision", "gate", "patch"]),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).artifact(
@@ -335,15 +325,15 @@ export function refinementTools(
           args.kind as ArtifactKind,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: `${view.kind} artifact`, output: view.text }
+        return { content: view.text }
       },
     }),
 
-    spec_refine_record_plan: tool({
+    spec_refine_record_plan: defineTool({
       description: "Record the refiner plan and advance to the reviser phase.",
-      args: {
-        run_id: tool.schema.string(),
-        plan: tool.schema.unknown(),
+      input: {
+        run_id: z.string(),
+        plan: z.unknown(),
       },
       async execute(args, context) {
         const usage = await dependencies.usage?.(args.run_id, context.sessionID)
@@ -353,17 +343,17 @@ export function refinementTools(
           usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: "Refinement plan recorded", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_worktree_read: tool({
+    spec_refine_worktree_read: defineTool({
       description: "Read a file from the isolated analyzer worktree.",
-      args: {
-        run_id: tool.schema.string(),
-        path: tool.schema.string(),
-        start_line: tool.schema.number().int().positive().optional(),
-        end_line: tool.schema.number().int().positive().optional(),
+      input: {
+        run_id: z.string(),
+        path: z.string(),
+        start_line: z.number().int().positive().optional(),
+        end_line: z.number().int().positive().optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).readWorktree(
@@ -373,16 +363,16 @@ export function refinementTools(
           args.end_line,
         )
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_worktree_write: tool({
+    spec_refine_worktree_write: defineTool({
       description: "Write a new file inside the isolated analyzer worktree.",
-      args: {
-        run_id: tool.schema.string(),
-        path: tool.schema.string(),
-        content: tool.schema.string(),
+      input: {
+        run_id: z.string(),
+        path: z.string(),
+        content: z.string(),
       },
       async execute(args, context) {
         const [written, error] = await service(context.directory).writeWorktree(
@@ -391,17 +381,17 @@ export function refinementTools(
           args.content,
         )
         if (error !== null || written === null) return failure(error)
-        return { output: `wrote ${args.path}` }
+        return { content: `wrote ${args.path}` }
       },
     }),
 
-    spec_refine_worktree_edit: tool({
+    spec_refine_worktree_edit: defineTool({
       description: "Replace unique text in an isolated worktree file.",
-      args: {
-        run_id: tool.schema.string(),
-        path: tool.schema.string(),
-        old_text: tool.schema.string(),
-        new_text: tool.schema.string(),
+      input: {
+        run_id: z.string(),
+        path: z.string(),
+        old_text: z.string(),
+        new_text: z.string(),
       },
       async execute(args, context) {
         const [edited, error] = await service(context.directory).editWorktree(
@@ -411,15 +401,15 @@ export function refinementTools(
           args.new_text,
         )
         if (error !== null || edited === null) return failure(error)
-        return { output: `edited ${args.path}` }
+        return { content: `edited ${args.path}` }
       },
     }),
 
-    spec_refine_worktree_bash: tool({
+    spec_refine_worktree_bash: defineTool({
       description: "Run an allowed command inside the isolated analyzer worktree.",
-      args: {
-        run_id: tool.schema.string(),
-        command: tool.schema.array(tool.schema.string()).min(1),
+      input: {
+        run_id: z.string(),
+        command: z.array(z.string()).min(1),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).bashWorktree(
@@ -427,15 +417,15 @@ export function refinementTools(
           args.command,
         )
         if (error !== null || view === null) return failure(error)
-        return { output: JSON.stringify(view, null, 2) }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_refine_record_revision: tool({
+    spec_refine_record_revision: defineTool({
       description: "Commit the candidate revision, save its patch, and advance to the gate phase.",
-      args: {
-        run_id: tool.schema.string(),
-        revision: tool.schema.unknown(),
+      input: {
+        run_id: z.string(),
+        revision: z.unknown(),
       },
       async execute(args, context) {
         const usage = await dependencies.usage?.(args.run_id, context.sessionID)
@@ -445,26 +435,26 @@ export function refinementTools(
           usage ?? undefined,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: "Revision recorded", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_gate: tool({
+    spec_refine_gate: defineTool({
       description:
         "Run format check, lint, typecheck, tests, path guards, and determinism gates on the candidate.",
-      args: { run_id: tool.schema.string() },
+      input: { run_id: z.string() },
       async execute(args, context) {
         const [view, error] = await service(context.directory).gate(args.run_id)
         if (error !== null || view === null) return failure(error)
-        return { title: "Gate complete", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
 
-    spec_refine_finish: tool({
+    spec_refine_finish: defineTool({
       description: "Write the final patch and report for human review.",
-      args: {
-        run_id: tool.schema.string(),
-        keep_worktree: tool.schema.boolean().optional(),
+      input: {
+        run_id: z.string(),
+        keep_worktree: z.boolean().optional(),
       },
       async execute(args, context) {
         const [view, error] = await service(context.directory).finish(
@@ -472,7 +462,7 @@ export function refinementTools(
           args.keep_worktree ?? false,
         )
         if (error !== null || view === null) return failure(error)
-        return { title: "Refinement finished", output: formatStatus(view) }
+        return { content: formatStatus(view) }
       },
     }),
   }
@@ -574,13 +564,11 @@ function formatDoctor(view: RefinementDoctorView): string {
 }
 
 function failure(error: string | null): {
-  title: string
-  output: string
+  content: string
   metadata: { code: string }
 } {
   return {
-    title: "Refinement request failed",
-    output: error ?? "The refinement request did not return a result.",
+    content: error ?? "The refinement request did not return a result.",
     metadata: { code: "SPEC-REFINE" },
   }
 }

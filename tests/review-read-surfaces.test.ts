@@ -107,6 +107,16 @@ describe("review read surfaces", () => {
     expect(findings.some((finding) => finding.rule_id === "REV-005")).toBe(true)
     expect(findingsQuery.output).toBe(CanonicalJson.indent(findings))
 
+    const [leakQuery, leakQueryError] = await new GeneratedQuery(target).run({
+      section: "review-findings",
+      name: "Leaked boundary flow",
+      json: true,
+    })
+    expect(leakQueryError).toBeNull()
+    if (leakQuery === null) return
+    const leakFindings = JSON.parse(leakQuery.output) as Array<{ rule_id: string }>
+    expect(leakFindings.some((finding) => finding.rule_id === "REV-012")).toBe(true)
+
     const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
       section: "boundary-endpoints",
       name: "environment",

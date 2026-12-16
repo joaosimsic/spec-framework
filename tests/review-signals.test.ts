@@ -132,6 +132,85 @@ function component(id: string, label: string): GeneratedConceptualElement {
   }
 }
 
+function boundaryEndpoint(
+  id: string,
+  channel: IrBoundaries["endpoints"][number]["channel"],
+  role: "source" | "sink",
+  identity: string,
+): IrBoundaries["endpoints"][number] {
+  let kind: IrBoundaries["endpoints"][number]["kind"] = "stream"
+  if (channel === "environment") kind = "configuration"
+  if (channel === "filesystem") kind = "storage"
+  return {
+    id,
+    kind,
+    channel,
+    target: { status: "resolved", identity, reason: null },
+    roles: [role],
+    label: `${channel} ${identity}`,
+    evidence: ["anchor"],
+    confidence: "inferred",
+    unknowns: [],
+    expressionFingerprint: identity,
+  }
+}
+
+function boundaryCrossing(
+  id: string,
+  endpointId: string,
+  role: "source" | "sink",
+  ownerId: string,
+  line: number,
+  operation: IrBoundaries["crossings"][number]["operation"],
+): IrBoundaries["crossings"][number] {
+  return {
+    id,
+    endpointId,
+    role,
+    direction: role === "source" ? "in" : "out",
+    owner: { implementationId: ownerId, symbolId: ownerId },
+    operation,
+    resolution: "resolved",
+    basis: "static-inferred",
+    evidence: ["anchor"],
+    confidence: "inferred",
+    unknowns: [],
+    source: operation,
+    provenance: `analysis:src/io.ts:${line}`,
+    line,
+    expressionFingerprint: operation,
+  }
+}
+
+function lineageNode(
+  id: string,
+  kind: IrLineage["nodes"][number]["kind"],
+  ref: string | null,
+  label: string,
+): IrLineage["nodes"][number] {
+  return {
+    id,
+    kind,
+    ref,
+    label,
+    evidence: [ref ?? id],
+    provenance: "test",
+    confidence: "inferred",
+    unknowns: [],
+  }
+}
+
+function lineageStep(
+  nodeId: string,
+  state: IrLineage["paths"][number]["steps"][number]["state"] = null,
+): IrLineage["paths"][number]["steps"][number] {
+  return {
+    node_id: nodeId,
+    branch: { condition: null, case: null, edge: null },
+    state,
+  }
+}
+
 describe("deterministic review signals", () => {
   test("detects duplicated nontrivial behavior and ignores tests and trivial contracts", () => {
     const alpha = behavior("SYM-src/a.ts#first", {
@@ -500,6 +579,359 @@ describe("deterministic review signals", () => {
       })
       .filter((item) => item.rule_id === "REV-009")
     expect(sameOwner).toEqual([])
+  })
+
+  test("detects mixed source and sink boundary responsibility without policy", () => {
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        boundaryEndpoint("BND-env", "environment", "source", "TARGET"),
+        boundaryEndpoint("BND-file", "filesystem", "sink", "out.txt"),
+      ],
+      crossings: [
+        boundaryCrossing("CROSS-sink", "BND-file", "sink", "SYM-src/io.ts#relay", 13, "write"),
+        boundaryCrossing("CROSS-source", "BND-env", "source", "SYM-src/io.ts#relay", 12, "read"),
+      ],
+    }
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [element("SYM-src/io.ts#relay", "src/io.ts", "relay", 10)],
+      boundaries,
+      components: [component("CMP-RELAY", "Relay")],
+      mappings: [mapping("SYM-src/io.ts#relay", "CMP-RELAY")],
+    })
+    const mixed = findings.filter((finding) => finding.rule_id === "REV-010")
+    expect(mixed).toHaveLength(1)
+    const finding = mixed[0]!
+    expect(finding.category).toBe("boundary_violation")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-010-")
+    expect(finding.scope.symbol_id).toBe("SYM-src/io.ts#relay")
+    expect(finding.affected_ids).toEqual(["CROSS-sink", "CROSS-source"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "CROSS-sink",
+        anchor: { file: "src/io.ts", line: 13 },
+        note: "resolved filesystem sink crossing handled by relay",
+      },
+      {
+        ref: "CROSS-source",
+        anchor: { file: "src/io.ts", line: 12 },
+        note: "resolved environment source crossing handled by relay",
+      },
+    ])
+    expect(finding.explanation).toContain("relay")
+    expect(finding.explanation).toContain("environment")
+    expect(finding.explanation).toContain("filesystem")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Mixed source and sink boundary responsibilities are static structure and may be intentional for a focused adapter or relay.",
+    ])
+    const reordered = engine.run({
+      elements: [element("SYM-src/io.ts#relay", "src/io.ts", "relay", 10)],
+      boundaries: {
+        endpoints: [...boundaries.endpoints].reverse(),
+        crossings: [...boundaries.crossings].reverse(),
+      },
+      components: [component("CMP-RELAY", "Relay")],
+      mappings: [mapping("SYM-src/io.ts#relay", "CMP-RELAY")],
+    })[0]!
+    expect(reordered.id).toBe(finding.id)
+    const sourceOnly = engine
+      .run({
+        elements: [element("SYM-src/io.ts#relay", "src/io.ts", "relay", 10)],
+        boundaries: {
+          endpoints: [boundaries.endpoints[0]!],
+          crossings: [boundaries.crossings[1]!],
+        },
+        components: [component("CMP-RELAY", "Relay")],
+        mappings: [mapping("SYM-src/io.ts#relay", "CMP-RELAY")],
+      })
+      .filter((item) => item.rule_id === "REV-010")
+    expect(sourceOnly).toEqual([])
+  })
+
+  test("detects single-owner source-to-sink boundary bypass on complete lineage paths", () => {
+    const relayId = "SYM-src/io.ts#relay"
+    const relayBehavior = "BEH-SYM-src/io.ts#relay"
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        boundaryEndpoint("BND-env", "environment", "source", "TARGET"),
+        boundaryEndpoint("BND-file", "filesystem", "sink", "out.txt"),
+      ],
+      crossings: [
+        boundaryCrossing("CROSS-source", "BND-env", "source", relayId, 12, "read"),
+        boundaryCrossing("CROSS-sink", "BND-file", "sink", relayId, 13, "write"),
+      ],
+    }
+    const lineage: IrLineage = {
+      nodes: [
+        lineageNode("LN-source", "crossing", "CROSS-source", "source read TARGET"),
+        lineageNode("LN-relay", "callable", relayBehavior, "relay"),
+        lineageNode("LN-declare", "state", "relay#1", "declare target"),
+        lineageNode("LN-sink", "crossing", "CROSS-sink", "sink write out.txt"),
+      ],
+      paths: [
+        {
+          id: "LIN-relay",
+          entry_point_id: "ENTRY-cli-relay",
+          source_crossing_id: "CROSS-source",
+          sink_crossing_id: "CROSS-sink",
+          status: "complete",
+          steps: [
+            lineageStep("LN-source"),
+            lineageStep("LN-relay"),
+            lineageStep("LN-declare", { operation: "declare", target: "target", ref: relayId }),
+            lineageStep("LN-sink"),
+          ],
+          unknowns: [],
+          evidence: ["CROSS-source", "CROSS-sink"],
+          confidence: "inferred",
+        },
+      ],
+    }
+    const entryPoints: IrEntryPoint[] = [
+      {
+        id: "ENTRY-cli-relay",
+        nodeId: relayId,
+        kind: "cli",
+        label: "relay",
+        provenance: "test",
+        confidence: "observed",
+        metadata: {},
+      },
+    ]
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [element(relayId, "src/io.ts", "relay", 10)],
+      entryPoints,
+      behaviors: [behavior(relayId)],
+      boundaries,
+      lineage,
+      components: [component("CMP-RELAY", "Relay")],
+      mappings: [mapping(relayId, "CMP-RELAY")],
+    })
+    const bypassed = findings.filter((finding) => finding.rule_id === "REV-011")
+    expect(bypassed).toHaveLength(1)
+    const finding = bypassed[0]!
+    expect(finding.category).toBe("boundary_bypass")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-011-")
+    expect(finding.scope.entry_point_id).toBe("ENTRY-cli-relay")
+    expect(finding.affected_ids).toEqual(["LIN-relay"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "LIN-relay",
+        anchor: { file: "src/io.ts", line: 12 },
+        note: "complete lineage path environment -> filesystem stays within Relay",
+      },
+    ])
+    expect(finding.explanation).toContain("relay")
+    expect(finding.explanation).toContain("Relay")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Single-owner source-to-sink pass-through is static evidence and may be an intentional adapter, relay, or interface implementation.",
+    ])
+    const otherId = "SYM-src/other.ts#other"
+    const withOtherCallable: IrLineage = {
+      nodes: [
+        ...lineage.nodes,
+        lineageNode("LN-other", "callable", "BEH-SYM-src/other.ts#other", "other"),
+      ],
+      paths: [
+        {
+          ...lineage.paths[0]!,
+          steps: [
+            lineageStep("LN-source"),
+            lineageStep("LN-relay"),
+            lineageStep("LN-other"),
+            lineageStep("LN-sink"),
+          ],
+        },
+      ],
+    }
+    const crossed = engine
+      .run({
+        elements: [
+          element(relayId, "src/io.ts", "relay", 10),
+          element(otherId, "src/other.ts", "other", 1),
+        ],
+        entryPoints,
+        behaviors: [behavior(relayId), behavior(otherId)],
+        boundaries,
+        lineage: withOtherCallable,
+        components: [component("CMP-RELAY", "Relay"), component("CMP-OTHER", "Other")],
+        mappings: [mapping(relayId, "CMP-RELAY"), mapping(otherId, "CMP-OTHER")],
+      })
+      .filter((item) => item.rule_id === "REV-011")
+    expect(crossed).toEqual([])
+    const incomplete = engine
+      .run({
+        elements: [element(relayId, "src/io.ts", "relay", 10)],
+        entryPoints,
+        behaviors: [behavior(relayId)],
+        boundaries,
+        lineage: {
+          nodes: lineage.nodes,
+          paths: [{ ...lineage.paths[0]!, status: "unresolved" }],
+        },
+        components: [component("CMP-RELAY", "Relay")],
+        mappings: [mapping(relayId, "CMP-RELAY")],
+      })
+      .filter((item) => item.rule_id === "REV-011")
+    expect(incomplete).toEqual([])
+  })
+
+  test("detects direct cross-component boundary leaks without observed processing", () => {
+    const leakId = "SYM-src/leak.ts#leak"
+    const forwardId = "SYM-src/forward.ts#printValue"
+    const leakBehavior = "BEH-SYM-src/leak.ts#leak"
+    const forwardBehavior = "BEH-SYM-src/forward.ts#printValue"
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        boundaryEndpoint("BND-env", "environment", "source", "TARGET"),
+        boundaryEndpoint("BND-stdout", "stdout", "sink", "stdout"),
+      ],
+      crossings: [
+        boundaryCrossing("CROSS-source", "BND-env", "source", leakId, 4, "read"),
+        boundaryCrossing("CROSS-sink", "BND-stdout", "sink", forwardId, 3, "write"),
+      ],
+    }
+    const lineage: IrLineage = {
+      nodes: [
+        lineageNode("LN-source", "crossing", "CROSS-source", "source read TARGET"),
+        lineageNode("LN-leak", "callable", leakBehavior, "leak"),
+        lineageNode("LN-declare-a", "state", "leak#1", "declare value"),
+        lineageNode("LN-forward", "callable", forwardBehavior, "printValue"),
+        lineageNode("LN-declare-b", "state", "forward#1", "declare payload"),
+        lineageNode("LN-sink", "crossing", "CROSS-sink", "sink write stdout"),
+      ],
+      paths: [
+        {
+          id: "LIN-leak",
+          entry_point_id: "ENTRY-cli-leak",
+          source_crossing_id: "CROSS-source",
+          sink_crossing_id: "CROSS-sink",
+          status: "complete",
+          steps: [
+            lineageStep("LN-source"),
+            lineageStep("LN-leak"),
+            lineageStep("LN-declare-a", { operation: "declare", target: "value", ref: leakId }),
+            lineageStep("LN-forward"),
+            lineageStep("LN-declare-b", {
+              operation: "declare",
+              target: "payload",
+              ref: forwardId,
+            }),
+            lineageStep("LN-sink"),
+          ],
+          unknowns: [],
+          evidence: ["CROSS-source", "CROSS-sink"],
+          confidence: "inferred",
+        },
+      ],
+    }
+    const entryPoints: IrEntryPoint[] = [
+      {
+        id: "ENTRY-cli-leak",
+        nodeId: leakId,
+        kind: "cli",
+        label: "leak",
+        provenance: "test",
+        confidence: "observed",
+        metadata: {},
+      },
+    ]
+    const engine = new ReviewSignalEngine()
+    const input = {
+      elements: [
+        element(leakId, "src/leak.ts", "leak", 1),
+        element(forwardId, "src/forward.ts", "printValue", 1),
+      ],
+      entryPoints,
+      behaviors: [behavior(leakId), behavior(forwardId)],
+      boundaries,
+      lineage,
+      components: [component("CMP-LEAK", "Leak"), component("CMP-FORWARD", "Forward")],
+      mappings: [mapping(leakId, "CMP-LEAK"), mapping(forwardId, "CMP-FORWARD")],
+    }
+    const findings = engine.run(input)
+    const leaks = findings.filter((finding) => finding.rule_id === "REV-012")
+    expect(leaks).toHaveLength(1)
+    const finding = leaks[0]!
+    expect(finding.category).toBe("boundary_violation")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-012-")
+    expect(finding.scope.entry_point_id).toBe("ENTRY-cli-leak")
+    expect(finding.affected_ids).toEqual(["LIN-leak"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "LIN-leak",
+        anchor: { file: "src/leak.ts", line: 4 },
+        note: "complete lineage path environment -> stdout passes from Leak to Forward without observed processing",
+      },
+    ])
+    expect(finding.explanation).toContain("Leak")
+    expect(finding.explanation).toContain("Forward")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Direct cross-component source-to-sink flow is static evidence; component decomposition may differ from intended boundaries and delegation may be intentional.",
+    ])
+    const withCondition = engine
+      .run({
+        ...input,
+        lineage: {
+          nodes: [
+            ...lineage.nodes,
+            lineageNode("LN-condition", "condition", "leak#2", "value.length === 0"),
+          ],
+          paths: [
+            {
+              ...lineage.paths[0]!,
+              steps: [
+                lineageStep("LN-source"),
+                lineageStep("LN-leak"),
+                lineageStep("LN-condition"),
+                lineageStep("LN-forward"),
+                lineageStep("LN-sink"),
+              ],
+            },
+          ],
+        },
+      })
+      .filter((item) => item.rule_id === "REV-012")
+    expect(withCondition).toEqual([])
+    const withWrite = engine
+      .run({
+        ...input,
+        lineage: {
+          nodes: lineage.nodes,
+          paths: [
+            {
+              ...lineage.paths[0]!,
+              steps: [
+                lineageStep("LN-source"),
+                lineageStep("LN-leak"),
+                lineageStep("LN-declare-a", {
+                  operation: "write",
+                  target: "value",
+                  ref: leakId,
+                }),
+                lineageStep("LN-forward"),
+                lineageStep("LN-sink"),
+              ],
+            },
+          ],
+        },
+      })
+      .filter((item) => item.rule_id === "REV-012")
+    expect(withWrite).toEqual([])
+    const sameComponent = engine
+      .run({
+        ...input,
+        mappings: [mapping(leakId, "CMP-LEAK"), mapping(forwardId, "CMP-LEAK")],
+      })
+      .filter((item) => item.rule_id === "REV-012")
+    expect(sameComponent).toEqual([])
   })
 
   test("reports repeated boundary work within one callable with access evidence", () => {
@@ -1039,6 +1471,49 @@ describe("review signal fixture output", () => {
     expect(repeated?.evidence.every((item) => item.anchor?.file === "src/relay.ts")).toBe(true)
     expect(repeated?.confidence).toBe("inferred")
 
+    const mixed = review.find((finding) => finding.rule_id === "REV-010")
+    expect(mixed).toBeDefined()
+    expect(mixed?.category).toBe("boundary_violation")
+    expect(mixed?.scope.symbol_id).toBe("SYM-src/relay.ts#relay")
+    expect(mixed?.affected_ids.every((id) => id.startsWith("CROSS-"))).toBe(true)
+    expect(mixed?.affected_ids).toHaveLength(2)
+    expect(mixed?.evidence.every((item) => item.anchor?.file === "src/relay.ts")).toBe(true)
+    expect(mixed?.explanation).toContain("relay")
+    expect(mixed?.explanation).toContain("environment")
+    expect(mixed?.explanation).toContain("filesystem")
+    expect(mixed?.confidence).toBe("inferred")
+    expect(mixed?.unknowns).toContain(
+      "Mixed source and sink boundary responsibilities are static structure and may be intentional for a focused adapter or relay.",
+    )
+
+    const bypassed = review.find((finding) => finding.rule_id === "REV-011")
+    expect(bypassed).toBeDefined()
+    expect(bypassed?.category).toBe("boundary_bypass")
+    expect(bypassed?.scope.entry_point_id).toBe("ENTRY-library_api-SYM-src/relay.ts#relay")
+    expect(bypassed?.affected_ids.every((id) => id.startsWith("LIN-"))).toBe(true)
+    expect(bypassed?.evidence[0]?.anchor?.file).toBe("src/relay.ts")
+    expect(bypassed?.explanation).toContain("Relay")
+    expect(bypassed?.explanation).toContain("environment")
+    expect(bypassed?.explanation).toContain("filesystem")
+    expect(bypassed?.confidence).toBe("inferred")
+    expect(bypassed?.unknowns).toContain(
+      "Single-owner source-to-sink pass-through is static evidence and may be an intentional adapter, relay, or interface implementation.",
+    )
+
+    const leaked = review.find((finding) => finding.rule_id === "REV-012")
+    expect(leaked).toBeDefined()
+    expect(leaked?.category).toBe("boundary_violation")
+    expect(leaked?.scope.entry_point_id).toBe("ENTRY-library_api-SYM-src/leak.ts#leak")
+    expect(leaked?.affected_ids.every((id) => id.startsWith("LIN-"))).toBe(true)
+    expect(leaked?.evidence[0]?.anchor?.file).toBe("src/leak.ts")
+    expect(leaked?.explanation).toContain("Leak")
+    expect(leaked?.explanation).toContain("Print value")
+    expect(leaked?.explanation).toContain("stdout")
+    expect(leaked?.confidence).toBe("inferred")
+    expect(leaked?.unknowns).toContain(
+      "Direct cross-component source-to-sink flow is static evidence; component decomposition may differ from intended boundaries and delegation may be intentional.",
+    )
+
     const lineage = review.find((finding) => finding.rule_id === "REV-003")
     expect(lineage).toBeDefined()
     expect(lineage?.category).toBe("unknown_boundary")
@@ -1104,6 +1579,9 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-007-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-008-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-009-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-010-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-011-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-012-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

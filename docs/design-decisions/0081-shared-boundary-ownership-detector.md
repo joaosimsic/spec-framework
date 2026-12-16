@@ -6,8 +6,10 @@ ownership from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md), and
 [0072](0072-boundary-ownership-policy.md). Remaining poorly organized
-behavior/ownership findings, unconfigured boundary violations, and consistency
-drift remain target direction.
+behavior/ownership findings, unconfigured unexpected lineage, and consistency
+drift remain target direction; policy-free mixed, bypassed, and leaked boundary
+detectors are implemented by decision
+[0083](0083-boundary-violation-detectors.md).
 
 ## Context
 

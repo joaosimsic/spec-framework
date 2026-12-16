@@ -5,8 +5,10 @@ review findings (`REV-006`) over directional boundary crossings from decisions
 [0054](0054-directional-boundary-model.md),
 [0056](0056-review-finding-contract.md), and
 [0066](0066-review-signal-detectors.md). Mixed, bypassed, and leaked boundaries
-without an explicit policy, unexpected lineage, inefficient logic,
-consistency drift, and ownership remain target direction.
+without an explicit policy are implemented by decision
+[0083](0083-boundary-violation-detectors.md); unconfigured unexpected lineage,
+inefficient logic, consistency drift, and remaining ownership remain target
+direction.
 
 ## Context
 

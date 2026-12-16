@@ -14,6 +14,9 @@ import {
 import { IrIdentity } from "../analysis/ir"
 import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
 import type { BoundaryOwnershipRule, SourceSinkPolicyRule } from "./config"
+import { BypassedBoundarySignal } from "./review-boundary-bypass"
+import { LeakedBoundarySignal } from "./review-boundary-leak"
+import { MixedBoundarySignal } from "./review-boundary-mixing"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
 import { RepeatedWorkSignal } from "./review-repeated-work"
 import { SharedBoundarySignal } from "./review-shared-boundary"
@@ -94,6 +97,30 @@ export class ReviewSignalEngine {
       ...new SharedBoundarySignal().run({
         elements: input.elements,
         boundaries: input.boundaries,
+        components: input.components,
+        mappings: input.mappings,
+      }),
+      ...new MixedBoundarySignal().run({
+        elements: input.elements,
+        boundaries: input.boundaries,
+        components: input.components,
+        mappings: input.mappings,
+      }),
+      ...new BypassedBoundarySignal().run({
+        elements: input.elements,
+        entryPoints: input.entryPoints,
+        behaviors: input.behaviors,
+        boundaries: input.boundaries,
+        lineage: input.lineage,
+        components: input.components,
+        mappings: input.mappings,
+      }),
+      ...new LeakedBoundarySignal().run({
+        elements: input.elements,
+        entryPoints: input.entryPoints,
+        behaviors: input.behaviors,
+        boundaries: input.boundaries,
+        lineage: input.lineage,
         components: input.components,
         mappings: input.mappings,
       }),

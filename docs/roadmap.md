@@ -76,11 +76,20 @@ Detailed phase gates live in
 ## Next direction (target) — review and lineage
 
 Status: directional boundaries, branch-aware lineage paths, review finding
-records, comparative snapshot fields, and the first deterministic review signal
-detectors (`REV-001`–`REV-003` from decision
-[0066](design-decisions/0066-review-signal-detectors.md)) and scattered behavior
-(`REV-005` from decision
-[0071](design-decisions/0071-scattered-behavior-detector.md)) and the first
+records, comparative snapshot fields, and deterministic review signal detectors
+`REV-001`–`REV-003` (decision
+[0066](design-decisions/0066-review-signal-detectors.md)), `REV-005` (decision
+[0071](design-decisions/0071-scattered-behavior-detector.md)), `REV-006`
+(decision
+[0072](design-decisions/0072-boundary-ownership-policy.md)), `REV-007`
+(decision
+[0073](design-decisions/0073-source-to-sink-policy-detector.md)), `REV-008`
+(decision
+[0078](design-decisions/0078-repeated-boundary-work-detector.md)), `REV-009`
+(decision
+[0081](design-decisions/0081-shared-boundary-ownership-detector.md)), and
+`REV-010`–`REV-012` (decision
+[0083](design-decisions/0083-boundary-violation-detectors.md)), and the first
 runtime divergence rule (`REV-004` from decision
 [0068](design-decisions/0068-runtime-reconciliation.md)) and its Review,
 local-annotation, query, and plugin exposure from decision
@@ -110,9 +119,10 @@ lineage, and review finding contracts are defined by decisions
 - [x] Configured unexpected source-to-sink paths (`REV-007`).
 - [x] Repeated boundary work within one callable (`REV-008`).
 - [x] Shared boundary ownership across derived components (`REV-009`).
-- [ ] Remaining review diagnostics for boundary bypasses, unconfigured
-      unexpected lineage, broader inefficiency, consistency drift, and
-      remaining ownership cases.
+- [x] Mixed, bypassed, and leaked boundaries beyond configured ownership rules
+      (`REV-010`–`REV-012`).
+- [ ] Remaining review diagnostics for unconfigured unexpected lineage, broader
+      inefficiency, consistency drift, and remaining ownership cases.
 - [x] Source/sink boundary and lineage presentation in Pipeline.
 - [x] Directional boundary and lineage evidence in Map node dossiers.
 - [ ] Map-wide directional boundary geometry and lineage path highlighting.

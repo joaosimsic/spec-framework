@@ -50,6 +50,9 @@ Both appear in the findings panel. They never share an evidence class.
 | REV-007 | Unexpected source-to-sink path  | Configured forbidden source/sink channel pair        | Deterministic |
 | REV-008 | Repeated boundary work          | Repeated matching static access in one callable      | Deterministic |
 | REV-009 | Shared boundary ownership       | One boundary endpoint crossed by multiple components | Deterministic |
+| REV-010 | Mixed boundary responsibility   | One owner crossing both source and sink boundaries   | Deterministic |
+| REV-011 | Bypassed boundary               | Single-owner complete source-to-sink lineage path    | Deterministic |
+| REV-012 | Leaked boundary flow            | Direct cross-component source-to-sink flow           | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -74,12 +77,14 @@ configured unexpected source-to-sink paths as `REV-007`, and decision
 [0078](../design-decisions/0078-repeated-boundary-work-detector.md) implements
 repeated boundary work as `REV-008`, and decision
 [0081](../design-decisions/0081-shared-boundary-ownership-detector.md) implements
-shared boundary ownership as `REV-009`. Remaining candidate families are target:
+shared boundary ownership as `REV-009`, and decision
+[0083](../design-decisions/0083-boundary-violation-detectors.md) implements
+policy-free mixed boundary responsibility (`REV-010`), single-owner boundary
+bypasses (`REV-011`), and direct cross-component boundary leaks (`REV-012`).
+Remaining candidate families are target:
 
 | Family                            | Detection                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------- |
-| Boundary violation (unconfigured) | Source/sink crossing from an owner without an explicit ownership rule       |
-| Boundary bypass                   | Source-to-sink path skipping an expected interface or capability            |
 | Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership or design      |
 | Logic inefficiency (broader)      | Cross-callable repeated work, unnecessary indirection, complex control flow |
 | Consistency drift                 | Divergent error, state, type, configuration, or data handling for peers     |

@@ -90,10 +90,12 @@ The model supports deterministic review signals for:
 - unresolved or truncated lineage paths (`REV-003`);
 - scattered behavior repeated across derived components (`REV-005`);
 - configured boundary ownership violations (`REV-006`), configured unexpected
-  source-to-sink paths (`REV-007`), repeated boundary work (`REV-008`), and
-  shared boundary ownership (`REV-009`);
-- target direction: unconfigured boundary bypasses, unconfigured unexpected
-  source-to-sink reachability, and long or cross-callable processing paths.
+  source-to-sink paths (`REV-007`), repeated boundary work (`REV-008`), shared
+  boundary ownership (`REV-009`), mixed boundary responsibility (`REV-010`),
+  single-owner boundary bypasses (`REV-011`), and direct cross-component
+  boundary leaks (`REV-012`);
+- target direction: unconfigured unexpected source-to-sink reachability and
+  long or cross-callable processing paths.
 
 AI-assisted hypotheses may suggest interpretation or missing findings, but never
 become boundary facts or verdicts.

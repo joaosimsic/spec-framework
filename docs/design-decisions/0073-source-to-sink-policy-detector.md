@@ -6,8 +6,10 @@ boundary endpoints from decisions
 [0054](0054-directional-boundary-model.md),
 [0055](0055-lineage-path-contract.md), and
 [0056](0056-review-finding-contract.md). Boundary bypasses beyond explicit
-channel policy, unconfigured unexpected lineage, inefficient logic,
-consistency drift, and ownership remain target direction.
+channel policy are implemented by decision
+[0083](0083-boundary-violation-detectors.md); unconfigured unexpected lineage,
+inefficient logic, consistency drift, and remaining ownership remain target
+direction.
 
 ## Context
 

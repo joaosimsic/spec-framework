@@ -74,8 +74,8 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Detect duplicated behavior with evidence and confidence (`REV-001`).
 - [x] Detect scattered behavior across unrelated owners (`REV-005`).
 - [x] Detect configured wrong-owner and forbidden boundary access (`REV-006`).
-- [ ] Detect mixed, bypassed, and leaked boundaries beyond configured ownership
-      rules.
+- [x] Detect mixed, bypassed, and leaked boundaries beyond configured ownership
+      rules (`REV-010`–`REV-012`).
 - [x] Detect configured unexpected source-to-sink paths (`REV-007`).
 - [x] Detect repeated boundary work within one callable (`REV-008`).
 - [ ] Detect broader inefficient or accidental logic and unnecessary

@@ -1,3 +1,4 @@
+import type { IrFinding } from "../analysis"
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureIdentity,
@@ -20,6 +21,7 @@ export class WorkbenchCapturePromotion {
     private readonly snapshot: () => RuntimeCaptureSnapshotRef | null,
     private readonly isActive: (sessionId: string) => boolean,
     private readonly links: (loaded: RuntimeCaptureLoaded) => RuntimeCaptureObservationLink[],
+    private readonly findings: (loaded: RuntimeCaptureLoaded) => IrFinding[],
   ) {}
 
   async promote(sessionId: string): Promise<Result<CaptureSessionDetail, CaptureLaunchFailure>> {
@@ -58,6 +60,7 @@ export class WorkbenchCapturePromotion {
       observations: loaded.observations,
       manifest: loaded.manifest,
       links: this.links(loaded),
+      findings: this.findings(loaded),
     })
   }
 

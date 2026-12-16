@@ -12,9 +12,11 @@ implemented by decision
 implemented by decision
 [0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
 is implemented by decision
-[0067](0067-capture-static-linkage.md); broker-native queue transports,
-internal callable-level linkage, static trace overlays, and static/runtime
-reconciliation remain target direction.
+[0067](0067-capture-static-linkage.md), and the first runtime reconciliation
+rule is implemented by decision
+[0068](0068-runtime-reconciliation.md); broker-native queue transports,
+internal callable-level linkage, static trace overlays, and remaining
+static/runtime reconciliation remain target direction.
 
 ## Context
 
@@ -70,7 +72,8 @@ inside the sandbox without exposing arbitrary host services.
   route matches; decision [0067](0067-capture-static-linkage.md) links matching
   call/result/error steps to the matched route entry symbol while preserving
   the explicit unknown that internal callable execution was not observed.
-  Redaction markers record omitted response bodies and, when present, request
+  Runtime-derived pathnames in step summaries and link reasons are redacted
+  before persistence. Redaction markers record omitted response bodies and, when present, request
   headers, request bodies, and query strings. Raw headers, bodies, query
   values, and response payloads are never persisted.
 

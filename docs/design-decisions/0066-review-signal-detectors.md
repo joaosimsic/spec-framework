@@ -6,8 +6,10 @@ paths from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md),
 [0055](0055-lineage-path-contract.md), and
-[0056](0056-review-finding-contract.md). Remaining review categories,
-runtime divergence, and comparative/query presentation remain target direction.
+[0056](0056-review-finding-contract.md); the first runtime divergence rule is
+implemented by decision
+[0068](0068-runtime-reconciliation.md). Remaining review categories, runtime
+divergence kinds, and comparative/query presentation remain target direction.
 
 ## Context
 

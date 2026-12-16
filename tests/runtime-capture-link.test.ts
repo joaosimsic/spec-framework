@@ -11,6 +11,7 @@ import {
   RuntimeCaptureIdentity,
   RuntimeCaptureStaticIndex,
   type RuntimeCaptureLinkRequest,
+  type RuntimeCaptureSession,
   type RuntimeObservation,
   type RuntimeObservationStep,
 } from "../src/runtime"
@@ -379,6 +380,45 @@ describe("runtime capture static linkage", () => {
     expect(validator.observation(ambiguous.observation)[1]).toBeNull()
   })
 
+  test("redacts runtime-derived path and topic values in unlinked reasons", () => {
+    const http = index().linkObservation(httpObservation(), {
+      adapter: "http",
+      method: "GET",
+      path: "/missing/token=path-secret",
+    })
+    expect(http.observation.steps[0]?.unknown_reason).toBe(
+      "no static http route matches GET /missing/[REDACTED]",
+    )
+    expect(JSON.stringify(http.observation)).not.toContain("path-secret")
+    expect(validator.observation(http.observation)[1]).toBeNull()
+
+    const queueObservation = observation(
+      "queue",
+      [
+        {
+          kind: "call",
+          ref: null,
+          linked: false,
+          summary: "Queue event delivered to sandbox worker input",
+          unknown_reason: "sandbox queue event delivery is not linked to a static callable",
+          timing_ms: 1,
+        },
+      ],
+      ["sandbox queue event delivery is not linked to a static callable"],
+      "Event [REDACTED]",
+      "unknown",
+    )
+    const queue = index().linkObservation(queueObservation, {
+      adapter: "queue",
+      topic: "orders token=topic-secret",
+    })
+    expect(queue.observation.steps[0]?.unknown_reason).toBe(
+      "no static event handler matches topic orders [REDACTED]",
+    )
+    expect(JSON.stringify(queue.observation)).not.toContain("topic-secret")
+    expect(validator.observation(queue.observation)[1]).toBeNull()
+  })
+
   test("links unique CLI and queue entry surfaces and keeps unobservable work unknown", () => {
     const cli = observation(
       "cli",
@@ -507,5 +547,44 @@ describe("runtime capture static linkage", () => {
     expect(second).toEqual(first)
     expect(first[0]?.component_labels).toEqual(["Orders"])
     expect(first[0]?.flow_ids).toEqual(["FLOW-ORDERS"])
+  })
+
+  test("reconciles only observations bound to the indexed snapshot", () => {
+    const source = index()
+    const unmatched = source.linkObservation(httpObservation(), {
+      adapter: "http",
+      method: "GET",
+      path: "/missing",
+    })
+    const session: RuntimeCaptureSession = {
+      id: "CAP-0123456789abcdef",
+      scenario_id: "SCN-link",
+      binding: {
+        commit: "abc",
+        snapshot_id: "SNAP-1",
+        analyzer_version: "2",
+        scenario_hash: "scenario",
+        session_hash: "session",
+      },
+      status: "completed",
+      observations: [unmatched.observation.id],
+    }
+    const findings = source.reconcile(session, [unmatched.observation])
+    expect(findings).toHaveLength(1)
+    expect(findings[0]?.rule_id).toBe("REV-004")
+    expect(findings[0]?.scope.scenario_id).toBe("SCN-link")
+    expect(findings[0]?.scope.session_id).toBe("CAP-0123456789abcdef")
+    expect(findings[0]?.affected_ids).toEqual([unmatched.observation.id])
+    expect(
+      source.reconcile({ ...session, binding: { ...session.binding, snapshot_id: "SNAP-2" } }, [
+        unmatched.observation,
+      ]),
+    ).toEqual([])
+    const linked = source.linkObservation(httpObservation(), {
+      adapter: "http",
+      method: "GET",
+      path: "/orders/42",
+    })
+    expect(source.reconcile(session, [linked.observation])).toEqual([])
   })
 })

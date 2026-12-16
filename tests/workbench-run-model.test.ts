@@ -260,6 +260,10 @@ describe("run surface model", () => {
       boundary_crossing_ids: [],
     }
     expect(RunModel.linkLabels(link)).toEqual(["GET /orders", "Orders"])
+    expect(RunModel.confidenceLabel("observed")).toBe("Observed")
+    expect(RunModel.confidenceLabel("inferred")).toBe("Inferred")
+    expect(RunModel.confidenceLabel("ambiguous")).toBe("Ambiguous")
+    expect(RunModel.confidenceLabel("unknown")).toBe("Unknown")
     expect(RunModel.stepKindLabel("sink_crossing")).toBe("Sink crossing")
     expect(RunModel.stepKindLabel("weird")).toBe("Unknown")
     expect(RunModel.resultLabel("ok")).toBe("Succeeded")

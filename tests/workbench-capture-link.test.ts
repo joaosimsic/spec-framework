@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { cp, mkdtemp, writeFile } from "node:fs/promises"
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ok, type Result } from "../src/core/result"
@@ -245,12 +245,71 @@ describe("workbench capture static linkage", () => {
       expect(inputBody.data.result).toEqual({ status: "ok", summary: "HTTP 200" })
       expect(JSON.stringify(inputBody)).not.toContain("query-secret")
 
+      const unmatched = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          adapter: "http",
+          request: {
+            method: "GET",
+            url: "http://127.0.0.1:3000/missing/token=path-secret",
+          },
+        }),
+      })
+      expect(unmatched.status).toBe(201)
+      const unmatchedBody = (await unmatched.json()) as {
+        data: {
+          id: string
+          input: { summary: string }
+          steps: Array<{
+            kind: string
+            linked: boolean
+            ref: string | null
+            unknown_reason: string | null
+          }>
+          unknowns: string[]
+        }
+      }
+      expect(unmatchedBody.data.input.summary).toBe("GET /missing/[REDACTED]")
+      expect(unmatchedBody.data.steps[0]).toMatchObject({
+        kind: "call",
+        linked: false,
+        ref: null,
+        unknown_reason: "no static http route matches GET /missing/[REDACTED]",
+      })
+      expect(unmatchedBody.data.unknowns).toContain(
+        "no static http route matches GET /missing/[REDACTED]",
+      )
+      expect(JSON.stringify(unmatchedBody)).not.toContain("path-secret")
+      const persistedText = await readFile(
+        join(root, ".spec", "runtime", "SCN-link-http", sessionId, "observations.ndjson"),
+        "utf8",
+      )
+      expect(persistedText).not.toContain("path-secret")
+      expect(persistedText).not.toContain("query-secret")
+
       const detailResponse = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}`)
       expect(detailResponse.status).toBe(200)
       const detail = (await detailResponse.json()) as {
         data: {
           session: { binding: { snapshot_id: string } } | null
           observations: Array<{ id: string; steps: Array<{ ref: string | null; linked: boolean }> }>
+          findings: Array<{
+            id: string
+            rule_id: string
+            category: string
+            family: string
+            title: string
+            severity: string
+            scope: Record<string, string | null>
+            affected_ids: string[]
+            evidence: Array<{ ref: string | null; anchor: unknown; note: string }>
+            explanation: string
+            recommendation: string
+            confidence: string
+            unknowns: string[]
+            comparative: unknown
+          }>
           links: Array<{
             observation_id: string
             ref: string
@@ -287,6 +346,44 @@ describe("workbench capture static linkage", () => {
       ])
       expect(detail.data.links[0]?.component_ids).toHaveLength(1)
       expect(detail.data.links[0]?.component_ids[0]).toStartWith("CMP-")
+      expect(detail.data.observations.map((observation) => observation.id)).toEqual([
+        inputBody.data.id,
+        unmatchedBody.data.id,
+      ])
+      expect(detail.data.findings).toHaveLength(1)
+      const finding = detail.data.findings[0]
+      expect(finding).toBeDefined()
+      if (finding === undefined) return
+      expect(finding.id).toStartWith("FIND-REV-004-")
+      expect(finding.rule_id).toBe("REV-004")
+      expect(finding.category).toBe("runtime_unexpected_path")
+      expect(finding.family).toBe("deterministic")
+      expect(finding.title).toBe("Unexpected runtime path")
+      expect(finding.severity).toBe("warning")
+      expect(finding.scope).toEqual({
+        entry_point_id: null,
+        component_id: null,
+        symbol_id: null,
+        lineage_path_id: null,
+        scenario_id: "SCN-link-http",
+        session_id: sessionId,
+      })
+      expect(finding.affected_ids).toEqual([unmatchedBody.data.id])
+      expect(finding.evidence).toEqual([
+        {
+          ref: unmatchedBody.data.id,
+          anchor: null,
+          note: "no static http route matches GET /missing/[REDACTED]",
+        },
+      ])
+      expect(finding.explanation).toContain("Observed HTTP input GET /missing/[REDACTED]")
+      expect(finding.recommendation).toContain("Add an explicit static entry point")
+      expect(finding.confidence).toBe("inferred")
+      expect(finding.unknowns).toEqual([
+        "Runtime evidence covers only the declared capture scenario and session; unobserved behavior remains inferred or unknown.",
+        "Static analysis may not detect dynamically registered entry points.",
+      ])
+      expect(finding.comparative).toBeNull()
 
       const stopped = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/stop`, {
         method: "POST",
@@ -300,8 +397,11 @@ describe("workbench capture static linkage", () => {
         body: JSON.stringify({ confirmed: true }),
       })
       expect(promoted.status).toBe(200)
-      const promotedBody = (await promoted.json()) as { data: { links: unknown[] } }
+      const promotedBody = (await promoted.json()) as {
+        data: { links: unknown[]; findings: unknown[] }
+      }
       expect(promotedBody.data.links).toEqual(detail.data.links)
+      expect(promotedBody.data.findings).toEqual(detail.data.findings)
     } finally {
       handle.close()
       target.stop(true)

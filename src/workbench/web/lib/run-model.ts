@@ -237,6 +237,13 @@ export class RunModel {
     return allowlist.length === 0 ? "Loopback only" : allowlist.join(", ")
   }
 
+  static confidenceLabel(confidence: string): string {
+    if (confidence === "observed") return "Observed"
+    if (confidence === "inferred") return "Inferred"
+    if (confidence === "ambiguous") return "Ambiguous"
+    return "Unknown"
+  }
+
   static linkLabels(link: WorkbenchCaptureObservationLink): string[] {
     return [...new Set([...link.entry_point_labels, ...link.component_labels])]
   }

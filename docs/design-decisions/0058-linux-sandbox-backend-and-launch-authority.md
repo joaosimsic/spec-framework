@@ -13,10 +13,11 @@ is implemented by decision
 decision
 [0064](0064-workbench-run-surface.md), and the queue/event adapter is
 implemented by decision
-[0065](0065-queue-event-capture-adapter.md). Broker-native queue transports,
-entry-surface static linkage is implemented by decision
-[0067](0067-capture-static-linkage.md); internal callable-level linkage, static
-trace overlays, and reconciliation remain target direction.
+[0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
+is implemented by decision
+[0067](0067-capture-static-linkage.md). Broker-native queue transports,
+internal callable-level linkage, static trace overlays, and remaining
+reconciliation remain target direction.
 
 ## Context
 

@@ -63,7 +63,7 @@ export class RuntimeCaptureHttpAdapter {
         kind: "call",
         ref: null,
         linked: false,
-        summary: `HTTP ${request.summary()}`,
+        summary: `HTTP ${RuntimeCaptureRedactor.summary(request.summary())}`,
         unknown_reason: "sandbox HTTP request is not linked to a static callable",
         timing_ms: timing,
       },

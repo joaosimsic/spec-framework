@@ -193,7 +193,9 @@ requests, or queue events delivered as JSON envelopes on sandbox stdin;
 broker-native queue transports remain target direction. A session groups
 inputs that share fresh sandbox state; captured observations show linked static
 entry labels and context when uniquely matched, explicit unlinked/unknown
-markers, and redaction markers, while internal callable evidence and overlay of
+markers, and redaction markers. Session detail also reports scenario-scoped
+divergence findings (`REV-004` unexpected entry surface), while internal
+callable evidence, dead-behavior/resolved-unknown findings, and overlay of
 observed calls, branches, state changes, and sink crossings on Map and Pipeline
 remain target direction.
 Captured sessions can be promoted by the reviewer to committed replayable

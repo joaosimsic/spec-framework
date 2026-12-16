@@ -8,9 +8,11 @@ decision
 stdin channel, and the Run surface from decision
 [0064](0064-workbench-run-surface.md), and entry-surface static linkage is
 implemented by decision
-[0067](0067-capture-static-linkage.md). External broker-native transports,
-internal callable-level linkage, static trace overlays, and static/runtime
-reconciliation remain target direction.
+[0067](0067-capture-static-linkage.md), and the first runtime reconciliation
+rule is implemented by decision
+[0068](0068-runtime-reconciliation.md). External broker-native transports,
+internal callable-level linkage, static trace overlays, and remaining
+static/runtime reconciliation remain target direction.
 
 ## Context
 

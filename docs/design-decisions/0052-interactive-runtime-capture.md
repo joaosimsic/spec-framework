@@ -13,7 +13,9 @@ from decision [0061](0061-http-capture-adapter.md), and the Run surface from
 decision [0064](0064-workbench-run-surface.md), and the queue/event adapter
 from decision
 [0065](0065-queue-event-capture-adapter.md), while broker-native queue
-transports, captured trace overlays, and reconciliation remain pending. Amends
+transports, captured trace overlays, and reconciliation remain pending except
+the first scenario-scoped unexpected-path rule implemented by decision
+[0068](0068-runtime-reconciliation.md). Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality

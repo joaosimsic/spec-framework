@@ -89,8 +89,10 @@ attach and CLI/agent launch are not authorized.
   fail-closed Linux sandbox launch, allowlisted TCP networking and TCP/HTTP
   readiness, the CLI live input adapter with active-session artifact
   persistence, and the HTTP request composer from decisions 0052, 0057, 0058,
-  0059, 0060, 0061, and 0065; broker-native queue transports and
-  static/runtime divergence findings remain target direction;
+  0059, 0060, 0061, and 0065; entry-surface static linkage and the first
+  scenario-scoped divergence rule (0067, 0068) are implemented, while
+  broker-native queue transports and dead-behavior/resolved-unknown divergence
+  findings remain target direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.

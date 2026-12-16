@@ -8,7 +8,9 @@ observations over the runtime capture contracts from decisions
 [0064](0064-workbench-run-surface.md), and
 [0065](0065-queue-event-capture-adapter.md). Internal callable-level,
 branch, state, data-access, and sink-crossing linkage, static trace overlays,
-and static/runtime reconciliation remain target direction.
+and remaining static/runtime reconciliation remain target direction; the first
+runtime divergence rule is implemented by decision
+[0068](0068-runtime-reconciliation.md).
 
 ## Context
 
@@ -52,6 +54,9 @@ exercised, and later reconciliation had no trustworthy static link to consume.
   multiple matches keep it unlinked with an explicit reason. Worker handling
   remains unobservable and the result status stays `unknown`.
 - Unsupported or missing metadata never guesses a link.
+- Runtime-derived pathnames and queue topics in unlinked or ambiguous reasons
+  are redacted through the capture redactor before persistence; HTTP call-step
+  summaries use the redacted summary.
 
 ### Observation and artifact changes
 

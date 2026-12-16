@@ -133,9 +133,11 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Promote a captured session to a named replayable scenario committed
       under `scenarios/` through the local workbench promotion action; verify
       deterministic replay from the redacted fixture without a live process.
-- [ ] Reconcile static and runtime evidence: overlay observed paths and report
-      divergence (dead behavior, unexpected runtime path, newly resolved or
-      contradicted static edge).
+- [x] Report unmatched captured HTTP, CLI, and queue inputs as scenario/session
+      scoped `runtime_unexpected_path` findings (`REV-004`).
+- [ ] Reconcile remaining static and runtime evidence: overlay observed paths
+      and report dead behavior, newly resolved or contradicted static edges,
+      and deeper divergence.
 - [x] Add the workbench Run surface: human-confirmed sandboxed launch, CLI/HTTP
       console actions, stop, session inspection, and promotion.
 - [ ] Add captured trace overlay in Map and Pipeline and observation evidence

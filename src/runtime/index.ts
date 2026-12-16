@@ -120,3 +120,5 @@ export type {
   RuntimeCaptureObservationLink,
   RuntimeCaptureStaticIndexInput,
 } from "./capture-static-types"
+export { RuntimeCaptureReconciliationEngine } from "./capture-reconciliation"
+export type { RuntimeReconciliationInput } from "./capture-reconciliation"

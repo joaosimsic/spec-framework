@@ -161,8 +161,9 @@ Mitigations:
 - HTTP capture inputs use bounded method/URL/header/body validation, reach only
   loopback targets matching tcp/http readiness ports or allowlisted TCP targets,
   send through the resolved sandbox endpoint, discard response headers and
-  bodies, and persist only the method/path summary, canonical request hash,
-  numeric status, and redaction markers;
+  bodies, and persist only the redacted method/path summary, canonical request
+  hash, numeric status, and redaction markers; runtime-derived paths and topics
+  in unlinked static-link reasons are redacted before persistence;
 - queue event inputs validate topic, header, and body bounds, write one
   canonical JSON event line to sandbox stdin, keep raw fields in sandbox
   memory, and persist only the topic summary, canonical hash, delivery step
@@ -178,7 +179,8 @@ Mitigations:
   artifacts are rejected;
 - capture never writes `spec/generated/`, source files, or `design/`;
 - observations are scenario-scoped evidence, never complete runtime behavior or
-  approval.
+  approval; reconciliation findings are recomputed read-only and carry explicit
+  scenario/session scope.
 
 ### Supply chain
 

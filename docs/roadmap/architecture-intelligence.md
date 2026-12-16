@@ -4,8 +4,10 @@ Status: generated spec v8 implemented with behavior-derived conceptual
 architecture, relationship code evidence, complete behavior contracts,
 type/value definitions, branch-aware flows, directional boundary endpoints and
 crossings, branch-aware source-system-sink lineage paths, and review finding
-records with comparative snapshot fields. Review signal detectors remain
-target direction from decision
+records with comparative snapshot fields. First deterministic review signal
+detectors and the first runtime reconciliation rule are implemented; remaining
+review categories and runtime divergence kinds remain target direction from
+decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Product question
@@ -36,14 +38,17 @@ adds:
   (`REV-001`–`REV-003`); remaining review signal categories for scattered
   behavior, boundary violations, inefficient logic, and inconsistent handling
   remain target direction;
+- implemented first runtime reconciliation rule (`REV-004`
+  `runtime_unexpected_path`) for captured inputs that match no static entry
+  point, scoped to scenario/session;
 - target direction: source-free review validation on AI-generated code fixtures;
 - target direction: query, packet, workbench, and API surfaces for lineage and
   review findings (generated query sections and bundle records exist);
 - target direction from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
   human-launched sandboxed runtime capture from the workbench console, sessions
-  and observations bound to snapshots, static/runtime reconciliation, and
-  replayable scenarios (UI proxy deferred).
+  and observations bound to snapshots, static/runtime reconciliation (first
+  rule implemented), and replayable scenarios (UI proxy deferred).
 
 ## Locked decisions
 
@@ -216,7 +221,7 @@ Status: complete for validation and generated-product verification.
 - [x] Document generated-only operation.
 - [x] Run full verification.
 
-## Phase 11 — Runtime capture and Run surface (partial; broker transports, overlays, reconciliation target)
+## Phase 11 — Runtime capture and Run surface (partial; broker transports, overlays, remaining reconciliation target)
 
 Status: contracts from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
@@ -236,9 +241,12 @@ from decision
 adapter over sandbox stdin from decision
 [0065](../design-decisions/0065-queue-event-capture-adapter.md), and
 entry-surface static linkage from decision
-[0067](../design-decisions/0067-capture-static-linkage.md)
+[0067](../design-decisions/0067-capture-static-linkage.md), and the first
+runtime reconciliation rule from decision
+[0068](../design-decisions/0068-runtime-reconciliation.md)
 are implemented; broker-native queue transports, internal callable-level
-linkage, static trace overlays, and reconciliation remain target direction.
+linkage, static trace overlays, and remaining reconciliation remain target
+direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
@@ -264,7 +272,10 @@ linkage, static trace overlays, and reconciliation remain target direction.
 - [x] Link captured HTTP, CLI, and queue inputs to uniquely matched static
       entry surfaces, symbols, components, flows, lineage paths, and boundary
       crossings with explicit unlinked reasons.
-- [ ] Static/runtime reconciliation and divergence diagnostics.
+- [x] Scenario-scoped `REV-004` unexpected-entry-surface reconciliation
+      findings from linked capture observations.
+- [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
+      diagnostics.
 - [x] Workbench Run surface with scenario launch, CLI/HTTP console, session
       inspection, stop, and promotion.
 - [ ] Observed overlay in Map and Pipeline and observation evidence in Review.

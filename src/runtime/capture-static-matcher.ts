@@ -1,4 +1,5 @@
 import type { IrEntryPoint } from "../analysis/ir"
+import { RuntimeCaptureRedactor } from "./capture-redactor"
 import type {
   RuntimeCaptureLinkRequest,
   RuntimeCaptureLinkResolution,
@@ -6,6 +7,15 @@ import type {
 
 export class RuntimeCaptureStaticMatcher {
   constructor(private readonly entryPoints: IrEntryPoint[]) {}
+
+  static missingMatchReason(reason: string | null): boolean {
+    if (reason === null) return false
+    return (
+      reason.startsWith("no static http route matches ") ||
+      reason === "declared scenario command does not match a static CLI entry point" ||
+      reason.startsWith("no static event handler matches topic ")
+    )
+  }
 
   resolve(request: RuntimeCaptureLinkRequest): RuntimeCaptureLinkResolution {
     switch (request.adapter) {
@@ -25,6 +35,7 @@ export class RuntimeCaptureStaticMatcher {
   private http(method: string, path: string): RuntimeCaptureLinkResolution {
     const normalizedMethod = method.toUpperCase()
     const normalizedPath = this.normalizePath(path)
+    const safePath = RuntimeCaptureRedactor.summary(normalizedPath)
     const pathSegments = this.segments(normalizedPath)
     const matches = this.unique(
       this.entryPoints.filter((entryPoint) =>
@@ -38,12 +49,12 @@ export class RuntimeCaptureStaticMatcher {
     if (matched === undefined) {
       return {
         linked: false,
-        reason: `no static http route matches ${normalizedMethod} ${normalizedPath}`,
+        reason: `no static http route matches ${normalizedMethod} ${safePath}`,
       }
     }
     return {
       linked: false,
-      reason: `multiple static http routes match ${normalizedMethod} ${normalizedPath}: ${this.labels(matches)}`,
+      reason: `multiple static http routes match ${normalizedMethod} ${safePath}: ${this.labels(matches)}`,
     }
   }
 
@@ -74,6 +85,7 @@ export class RuntimeCaptureStaticMatcher {
   }
 
   private queue(topic: string): RuntimeCaptureLinkResolution {
+    const safeTopic = RuntimeCaptureRedactor.summary(topic)
     const matches = this.unique(
       this.entryPoints.filter((entryPoint) => {
         if (entryPoint.kind !== "event_handler") return false
@@ -86,11 +98,11 @@ export class RuntimeCaptureStaticMatcher {
       return { linked: true, entry_point: matched }
     }
     if (matched === undefined) {
-      return { linked: false, reason: `no static event handler matches topic ${topic}` }
+      return { linked: false, reason: `no static event handler matches topic ${safeTopic}` }
     }
     return {
       linked: false,
-      reason: `multiple static event handlers match topic ${topic}: ${this.labels(matches)}`,
+      reason: `multiple static event handlers match topic ${safeTopic}: ${this.labels(matches)}`,
     }
   }
 

@@ -12,8 +12,10 @@ implemented by decision
 is implemented by decision
 [0067](0067-capture-static-linkage.md); broker-native queue transports,
 captured trace overlays in Map and Pipeline, observation evidence in Review,
-internal callable-level linkage, and static/runtime reconciliation remain
-target direction.
+internal callable-level linkage, and remaining static/runtime reconciliation
+remain target direction; decision
+[0068](0068-runtime-reconciliation.md) adds scenario-scoped divergence findings
+to session detail and the Run panel.
 
 ## Context
 

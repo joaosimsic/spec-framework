@@ -249,6 +249,15 @@ lineage path IDs, and boundary crossing IDs. A linked step only claims static
 entry-surface linkage; internal callable execution remains an explicit
 unknown.
 
+They also include `findings` recomputed read-only from the bound snapshot and
+stored observations under decision
+[0068](../design-decisions/0068-runtime-reconciliation.md): deterministic
+scenario/session-scoped `REV-004` (`runtime_unexpected_path`) entries for
+observed inputs that match no static entry point. Findings are empty for
+invalid/tampered sessions or unavailable snapshot indexes and are not persisted
+in generated spec or capture artifacts. Runtime-derived paths and topics in
+unlinked reasons are redacted before persistence.
+
 Promotion request:
 
 ```json
@@ -268,7 +277,9 @@ and
 define the sandbox, observation, authority, artifact, and HTTP adapter
 contracts; decision
 [0067](../design-decisions/0067-capture-static-linkage.md) defines entry-surface
-static linkage and derived capture link context. Launch
+static linkage and derived capture link context; decision
+[0068](../design-decisions/0068-runtime-reconciliation.md) defines the first
+scenario-scoped runtime reconciliation findings. Launch
 requires a current analysis snapshot, runs only declared start scenarios
 through the fail-closed OS-level backend, and applies one active session per
 scenario plus bounded concurrency. Active session artifacts persist under

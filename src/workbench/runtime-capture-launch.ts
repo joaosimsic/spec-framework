@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { IrFinding } from "../analysis"
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureIdentity,
@@ -61,6 +62,7 @@ export class WorkbenchRuntimeCaptureLaunch {
       () => this.snapshot(),
       (sessionId) => this.active.has(sessionId),
       (loaded) => this.linksForLoaded(loaded),
+      (loaded) => this.findingsForLoaded(loaded),
     )
   }
 
@@ -194,7 +196,14 @@ export class WorkbenchRuntimeCaptureLaunch {
       reasons: entry.inspection.reasons,
     }
     if (entry.inspection.integrity !== "valid") {
-      return ok({ ...base, session: null, observations: [], manifest: null, links: [] })
+      return ok({
+        ...base,
+        session: null,
+        observations: [],
+        manifest: null,
+        links: [],
+        findings: [],
+      })
     }
     const scenario = await this.scenarios.optional(entry.inspection.scenario_id)
     const loaded = await this.store.readLocal(entry.inspection.scenario_id, sessionId, {
@@ -211,6 +220,7 @@ export class WorkbenchRuntimeCaptureLaunch {
       observations: loaded[0].observations,
       manifest: loaded[0].manifest,
       links: this.linksForLoaded(loaded[0]),
+      findings: this.findingsForLoaded(loaded[0]),
     })
   }
 
@@ -238,14 +248,24 @@ export class WorkbenchRuntimeCaptureLaunch {
     return index
   }
 
-  private linksForLoaded(loaded: RuntimeCaptureLoaded): RuntimeCaptureObservationLink[] {
+  private indexForLoaded(loaded: RuntimeCaptureLoaded): RuntimeCaptureStaticIndex | null {
     const binding = loaded.session.binding
-    const index = this.staticIndexFor({
+    return this.staticIndexFor({
       commit: binding.commit,
       snapshot_id: binding.snapshot_id,
       analyzer_version: binding.analyzer_version,
     })
+  }
+
+  private linksForLoaded(loaded: RuntimeCaptureLoaded): RuntimeCaptureObservationLink[] {
+    const index = this.indexForLoaded(loaded)
     if (index === null) return []
     return index.observationLinks(loaded.observations)
+  }
+
+  private findingsForLoaded(loaded: RuntimeCaptureLoaded): IrFinding[] {
+    const index = this.indexForLoaded(loaded)
+    if (index === null) return []
+    return index.reconcile(loaded.session, loaded.observations)
   }
 }

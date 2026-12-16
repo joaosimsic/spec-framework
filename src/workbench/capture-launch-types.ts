@@ -1,3 +1,4 @@
+import type { IrFinding } from "../analysis"
 import type {
   RuntimeCaptureIntegrity,
   RuntimeCaptureManifest,
@@ -87,4 +88,5 @@ export interface CaptureSessionDetail {
   observations: RuntimeObservation[]
   manifest: RuntimeCaptureManifest | null
   links: RuntimeCaptureObservationLink[]
+  findings: IrFinding[]
 }

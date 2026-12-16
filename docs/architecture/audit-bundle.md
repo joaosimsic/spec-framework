@@ -26,7 +26,10 @@ review findings with enum confidence and comparative fields in
 decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 runtime capture session/observation summaries, artifact hashes, and
 static/runtime divergence findings when present, clearly labeled
-scenario-scoped evidence.
+scenario-scoped evidence. Decision
+[0068](../design-decisions/0068-runtime-reconciliation.md) recomputes
+`REV-004` unexpected-entry-surface findings read-only on capture session detail;
+bundle inclusion and dead-behavior/resolved-unknown findings remain target.
 
 ## Rules
 

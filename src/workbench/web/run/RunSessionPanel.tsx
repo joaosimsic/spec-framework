@@ -46,6 +46,7 @@ export function RunSessionPanel({
   const reasons = detail?.reasons ?? summary.reasons
   const observations = detail !== null && detail.integrity === "valid" ? detail.observations : []
   const staticLinks = detail !== null && detail.integrity === "valid" ? detail.links : []
+  const divergenceFindings = detail !== null && detail.integrity === "valid" ? detail.findings : []
   const stopState = RunModel.stopState(status)
   const promoteState = RunModel.promoteState(status, integrity)
   const integrityTone = RunModel.integrityTone(integrity)
@@ -243,6 +244,47 @@ export function RunSessionPanel({
         <p className="run-note run-closed-note">
           Inputs are closed because this session is {RunModel.statusLabel(status).toLowerCase()}.
         </p>
+      )}
+
+      {detail === null || detail.integrity !== "valid" || divergenceFindings.length === 0 ? null : (
+        <section className="run-card" aria-label="Runtime divergence findings">
+          <div className="run-observations-header">
+            <h2 className="card-label">Runtime divergence findings</h2>
+            <span className="run-observations-count">
+              {divergenceFindings.length} finding
+              {divergenceFindings.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <ol className="run-observation-list">
+            {divergenceFindings.map((finding) => (
+              <li key={finding.id}>
+                <article className="run-observation">
+                  <header className="run-observation-header">
+                    <span className={`reader-eyebrow reader-eyebrow-${finding.severity}`}>
+                      {finding.severity}
+                    </span>
+                    <span className="run-step-summary">{finding.title}</span>
+                    <span className="run-chip">
+                      {RunModel.confidenceLabel(finding.confidence)} confidence
+                    </span>
+                  </header>
+                  <p className="run-observation-result">{finding.explanation}</p>
+                  <p className="run-note">{finding.recommendation}</p>
+                  {finding.unknowns.length === 0 ? null : (
+                    <div className="run-marker-block">
+                      <h3 className="card-label">Unknowns</h3>
+                      <ul className="run-marker-list">
+                        {finding.unknowns.map((unknown) => (
+                          <li key={unknown}>{unknown}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </article>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       {detail === null || detail.integrity !== "valid" ? null : (

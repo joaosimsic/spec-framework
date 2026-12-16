@@ -1,5 +1,7 @@
 import type { IrEntryPoint } from "../analysis/ir"
+import type { IrFinding } from "../analysis"
 import type { GeneratedSpec } from "../spec"
+import { RuntimeCaptureReconciliationEngine } from "./capture-reconciliation"
 import { RuntimeCaptureStaticLinker } from "./capture-static-linker"
 import { RuntimeCaptureStaticMatcher } from "./capture-static-matcher"
 import type {
@@ -8,7 +10,7 @@ import type {
   RuntimeCaptureObservationLink,
   RuntimeCaptureStaticIndexInput,
 } from "./capture-static-types"
-import type { RuntimeObservation } from "./capture-types"
+import type { RuntimeCaptureSession, RuntimeObservation } from "./capture-types"
 
 export class RuntimeCaptureStaticIndex {
   private constructor(
@@ -45,6 +47,15 @@ export class RuntimeCaptureStaticIndex {
       observation: linked,
       link: this.linkFor(observation.id, resolution.entry_point.nodeId),
     }
+  }
+
+  reconcile(session: RuntimeCaptureSession, observations: RuntimeObservation[]): IrFinding[] {
+    if (!this.matchesSnapshot(session.binding.snapshot_id)) return []
+    return new RuntimeCaptureReconciliationEngine().run({
+      scenario_id: session.scenario_id,
+      session_id: session.id,
+      observations,
+    })
   }
 
   observationLinks(observations: RuntimeObservation[]): RuntimeCaptureObservationLink[] {

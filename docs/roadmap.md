@@ -59,8 +59,10 @@ The product consists of:
 - SQLite snapshots and `spec/generated/spec.gen.json`;
 - runtime capture session/observation records, hash-bound artifacts, read-only
   replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch,
-  CLI/HTTP/queue live input capture, and the Run surface; target direction:
-  broker-native queue transports, static trace overlays, and divergence
+  CLI/HTTP/queue live input capture, entry-surface static linkage,
+  scenario-scoped unexpected-path findings, and the Run surface; target
+  direction: broker-native queue transports, static trace overlays,
+  dead-behavior/resolved-unknown reconciliation, and deeper divergence
   findings;
 - the human workbench: Map, Pipeline, Review, and Run;
 - typed design records and the proposal flow in `design/`;
@@ -74,8 +76,10 @@ Detailed phase gates live in
 Status: directional boundaries, branch-aware lineage paths, review finding
 records, comparative snapshot fields, and the first deterministic review signal
 detectors (`REV-001`–`REV-003` from decision
-[0066](design-decisions/0066-review-signal-detectors.md)) are implemented;
-remaining review signal categories and runtime divergence remain target
+[0066](design-decisions/0066-review-signal-detectors.md)) and the first
+runtime divergence rule (`REV-004` from decision
+[0068](design-decisions/0068-runtime-reconciliation.md)) are implemented;
+remaining review signal categories and runtime divergence kinds remain target
 direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
 lineage, and review finding contracts are defined by decisions
@@ -119,9 +123,11 @@ decision [0064](design-decisions/0064-workbench-run-surface.md), and the
 queue/event adapter over sandbox stdin from decision
 [0065](design-decisions/0065-queue-event-capture-adapter.md), and
 entry-surface observation static linkage from decision
-[0067](design-decisions/0067-capture-static-linkage.md)
+[0067](design-decisions/0067-capture-static-linkage.md), and the first runtime
+reconciliation rule from decision
+[0068](design-decisions/0068-runtime-reconciliation.md)
 are implemented; broker-native queue transports, internal callable linkage,
-static trace overlays, and reconciliation remain target direction.
+static trace overlays, and remaining reconciliation remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
@@ -147,8 +153,10 @@ static trace overlays, and reconciliation remain target direction.
       crossings with explicit reasons when unlinked.
 - [ ] Environment and sink-payload redaction. Broker-native queue transports
       remain target direction.
-- [ ] Static/runtime reconciliation and divergence findings for dead behavior,
-      unexpected paths, and resolved unknowns.
+- [x] Report unmatched runtime inputs as scenario/session-scoped
+      `runtime_unexpected_path` findings (`REV-004`) with explicit unknowns.
+- [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
+      findings.
 - [ ] Observation overlay on Map and Pipeline with observed, inferred, and
       unknown labels kept distinct.
 - [x] Promoted scenario artifact validation, deterministic replay without a live

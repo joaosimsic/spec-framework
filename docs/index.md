@@ -25,9 +25,10 @@ runtime capture from the workbench console; decisions
 [0065](design-decisions/0065-queue-event-capture-adapter.md)
 implement capture contracts, launch authority, CLI/HTTP/queue live input,
 session artifacts, promotion, read-only plugin capture tools, network
-allowlists, TCP/HTTP readiness, and the Run surface, while broker-native queue
-transports, captured trace overlays, and reconciliation remain target
-direction. Decision record
+allowlists, TCP/HTTP readiness, the Run surface, entry-surface static linkage,
+and the first scenario-scoped runtime divergence rule (decisions 0067 and
+0068), while broker-native queue transports, captured trace overlays, and
+remaining reconciliation remain target direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
@@ -181,3 +182,4 @@ lineage, review finding, and runtime capture contracts.
 - [0065 Queue/event capture adapter](design-decisions/0065-queue-event-capture-adapter.md)
 - [0066 Deterministic review signal detectors](design-decisions/0066-review-signal-detectors.md)
 - [0067 Capture observation static linkage](design-decisions/0067-capture-static-linkage.md)
+- [0068 Runtime reconciliation first slice](design-decisions/0068-runtime-reconciliation.md)

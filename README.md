@@ -23,9 +23,11 @@ artifacts, and local read routes exist from decisions
 the workbench Run surface, declared scenario listing, CLI/HTTP/queue console,
 and promotion controls are implemented, and captured inputs link to uniquely
 matched static entry surfaces and components from decision
-[0067](docs/design-decisions/0067-capture-static-linkage.md); broker-native
-queue transports, internal callable linkage, static trace overlays, and
-reconciliation remain target direction.
+[0067](docs/design-decisions/0067-capture-static-linkage.md), and the first
+scenario-scoped unexpected-path divergence rule from decision
+[0068](docs/design-decisions/0068-runtime-reconciliation.md); broker-native
+queue transports, internal callable linkage, dead-behavior/resolved-unknown
+reconciliation, and static trace overlays remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -48,10 +50,11 @@ reconciliation remain target direction.
   design does not have.
 - **Capture (partial)**: launch a declared scenario from the workbench Run
   console, drive HTTP, CLI, or queue/event inputs, inspect redacted
-  observations linked to matched static entry surfaces, and promote replays.
-  Internal callable linkage, observed trace overlays on Map and Pipeline,
-  divergence findings, and broker-native queue transports remain target
-  direction.
+  observations linked to matched static entry surfaces, review
+  scenario-scoped divergence findings for unmatched inputs, and promote
+  replays. Internal callable linkage, dead-behavior/resolved-unknown findings,
+  observed trace overlays on Map and Pipeline, and broker-native queue
+  transports remain target direction.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
@@ -106,10 +109,11 @@ reachable through the CLI and plugin.
   stdin envelope adapter, driven from the workbench Run surface. Sessions and
   observations are hash-bound to the snapshot and redacted at capture, and
   HTTP, CLI, and queue inputs link to uniquely matched static entry surfaces,
-  symbols, components, flows, lineage paths, and boundary crossings. Broker-
-  native transports, internal callable linkage, static-model overlays, and
-  reconciliation remain target direction, and unobserved behavior stays
-  inferred or unknown.
+  symbols, components, flows, lineage paths, and boundary crossings, and
+  unmatched inputs produce scenario-scoped divergence findings. Broker-native
+  transports, internal callable linkage, dead-behavior/resolved-unknown
+  reconciliation, and static-model overlays remain target direction, and
+  unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics, including duplicated
   behavior, unresolved boundary access, and unresolved lineage paths; other
   review categories remain target direction.
@@ -284,7 +288,8 @@ Derived architecture + design/architecture.json
 Declared scenario (partial)
   -> human launch from workbench Run console
   -> sandboxed capture session and observations
-  -> static/runtime reconciliation over Map and Pipeline
+  -> entry-surface static linkage and REV-004 mismatch findings
+  -> target: deeper reconciliation over Map and Pipeline
 ```
 
 See:

@@ -24,9 +24,11 @@ implemented by decision
 implemented by decision
 [0065](0065-queue-event-capture-adapter.md), and entry-surface observation
 static linkage is implemented by decision
-[0067](0067-capture-static-linkage.md). Broker-native queue transports,
-internal callable-level linkage, static trace overlays, and static/runtime
-reconciliation remain target direction. Amends
+[0067](0067-capture-static-linkage.md), and the first runtime reconciliation
+rule (`REV-004` unexpected entry-surface path) is implemented by decision
+[0068](0068-runtime-reconciliation.md). Broker-native queue transports,
+internal callable-level linkage, static trace overlays, and remaining
+static/runtime reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run
 configuration, authority, and input-adapter contract. Amended by

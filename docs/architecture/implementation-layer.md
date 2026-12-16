@@ -37,7 +37,7 @@ Commands live in `spec-framework.json`:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "checks": [
     {
       "id": "typecheck",

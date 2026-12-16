@@ -354,7 +354,7 @@ store or channel may be both. Lineage record shapes and stable identity
 prefixes are summarized in [analysis schemas](analysis-schemas.md) and
 [data lineage](data-lineage.md).
 
-## Runtime capture (target)
+## Runtime capture artifacts (implemented records; execution target)
 
 Decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) adds runtime
@@ -363,10 +363,10 @@ that share state, and observations record inputs, calls, branches, state
 changes, data access, sink crossings, results, errors, and unresolved steps
 linked to static symbols and flows. Captures are hash-bound to commit,
 snapshot, analyzer version, scenario, and session, and are labeled
-scenario-scoped observed evidence. Record shapes, storage layout, authority,
-and sandbox constraints are defined by decision
-[0057](../design-decisions/0057-runtime-capture-contracts.md); schema
-implementation is target direction.
+scenario-scoped observed evidence. Decision 0057 version 1 records, local and
+promoted artifact storage, hash chains, redaction helpers, validation, replay,
+and read-only CLI/query inspection are implemented; sandbox execution, console
+adapters, and the workbench Run surface remain target direction.
 
 ## Contracts
 
@@ -395,7 +395,8 @@ interfaces, contracts, and conceptual components.
 - Version 8 migrates findings to decision 0056: review categories, stable
   `FIND-`/`HYP-` identities, structured scope and evidence, enum confidence,
   and comparative snapshot fields.
-- Next version (target) adds runtime capture fields from decisions 0052 and 0057.
+- Runtime capture session/observation records are separate version 1 artifacts
+  from decisions 0052 and 0057, not fields of the static generated spec.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

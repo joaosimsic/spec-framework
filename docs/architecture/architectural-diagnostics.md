@@ -140,7 +140,7 @@ Rules are configured in `spec-framework.json`:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "diagnostics": {
     "ARC-002": { "threshold": 12 },
     "ARC-003": { "threshold": 12 },

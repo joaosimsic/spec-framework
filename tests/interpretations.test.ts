@@ -38,7 +38,7 @@ async function createRepository(): Promise<string> {
     join(target, "spec-framework.json"),
     `${JSON.stringify(
       {
-        version: 1,
+        version: 2,
         checks: [
           {
             id: "failing",

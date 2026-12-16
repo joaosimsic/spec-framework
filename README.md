@@ -154,6 +154,10 @@ spec snapshots [list|show <id>|compare <from> <to>] [--json]
 spec export [--json]
 spec query [--json]
 spec runtime collect [--coverage <path>] [--scenario <id>] [--json]
+spec runtime list [--json]
+spec runtime show <scenario-id> <session-id> [--json]
+spec runtime validate [--json]
+spec runtime replay <scenario-id> [--json]
 spec equivalence [--run <id>] [--json]
 spec check [--json]
 spec interpret [--kind contract|verification|all] [--json]
@@ -193,7 +197,7 @@ The target root configuration file is `spec-framework.json`:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": { "name": "my-project" },
   "analysis": {
     "roots": ["."],

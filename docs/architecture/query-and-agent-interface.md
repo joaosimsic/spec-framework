@@ -16,9 +16,17 @@ spec query --section boundaries [--json]
 spec query --section lineage [--json]
 # review findings (0056):
 spec query --section review-findings [--json]
+# runtime capture records (0057):
+spec query --section runtime-captures [--name <text>] [--json]
+spec query --section runtime-sessions [--json]
+spec query --section runtime-observations [--json]
 # target source/sink queries (0051):
 # spec query --section sources [--json]
 # spec query --section sinks [--json]
+spec runtime list [--json]
+spec runtime show <scenario-id> <session-id> [--json]
+spec runtime validate [--json]
+spec runtime replay <scenario-id> [--json]
 spec snapshots list [--json]
 spec snapshots show <id> [--json]
 spec snapshots compare <from> <to> [--json]
@@ -67,11 +75,17 @@ them the substrate for source-free review of AI-generated code.
   and `review-findings` query sections.
 - Target review queries from decision 0051 add dedicated source and sink
   sections; these are not yet implemented in v8.
+- Runtime capture artifact queries from decision
+  [0057](../design-decisions/0057-runtime-capture-contracts.md) expose
+  `runtime-captures`, `runtime-sessions`, and `runtime-observations`, including
+  integrity and current-snapshot staleness separately. Tampered or missing
+  captures remain visible with reasons and without session/observation payloads.
+  Read-only `spec runtime list`, `show`, `validate`, and `replay` inspect local
+  and promoted artifacts without launching processes.
 - Target runtime-capture queries from decision
-  [0052](../design-decisions/0052-interactive-runtime-capture.md) expose captured
-  sessions, scenario-scoped observations, and static/runtime divergence with
-  observed, inferred, and unknown labels distinct; these are not yet
-  implemented in v8.
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) add
+  static/runtime divergence views with observed, inferred, and unknown labels
+  distinct; these are not yet implemented in v8.
 
 ## Agent access
 

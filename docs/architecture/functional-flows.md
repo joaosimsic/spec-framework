@@ -36,7 +36,7 @@ Entry-point overrides live in `spec-framework.json`:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "analysis": {
     "entry_points": {
       "include": [{ "kind": "cli", "path": "bin/spec.ts" }],

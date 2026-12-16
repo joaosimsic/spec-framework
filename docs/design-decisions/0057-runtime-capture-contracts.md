@@ -1,6 +1,12 @@
 # 0057 — Runtime capture contracts
 
-Status: accepted target direction contracts; implementation pending. Amends
+Status: accepted contracts. Capture session/observation records, runnable
+scenario configuration (configuration version 2), `.spec/runtime/` and
+`scenarios/` artifact storage with hash binding and hash chains, redaction
+helpers, structural/reference validation, stale/tamper detection, and read-only
+CLI/query inspection and replay are implemented. Sandbox execution, console
+adapters, the workbench Run surface, and static/runtime reconciliation remain
+target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run
 configuration, authority, and input-adapter contract. Amended by
@@ -78,9 +84,10 @@ commit no secrets. The contract fields are:
 }
 ```
 
-The current `runtime.scenarios` configuration supports LCOV ingestion only;
-this runnable shape requires a later configuration version. The `kind` field
-reserves `attach` for the deferred contract; initial scenarios use `start`.
+Configuration version 2 implements this runnable scenario shape alongside LCOV
+`coverage` scenarios; earlier configuration version 1 supported LCOV ingestion
+only. The `kind` field reserves `attach` for the deferred contract; initial
+scenarios use `start`, and `attach` is rejected by validation.
 
 ### Authority
 

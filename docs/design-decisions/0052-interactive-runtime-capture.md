@@ -1,6 +1,8 @@
 # 0052 — Interactive runtime capture
 
-Status: accepted target direction; implementation pending. Amends
+Status: accepted target direction; capture records and artifact storage are
+implemented from decision 0057, while sandbox execution, console adapters, the
+Run surface, and reconciliation remain pending. Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality

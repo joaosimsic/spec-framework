@@ -18,7 +18,7 @@ describe("spec-framework config", () => {
     await writeFile(
       join(target, "spec-framework.json"),
       JSON.stringify({
-        version: 1,
+        version: 2,
         project: { name: "sample" },
         analysis: { roots: ["."], exclude: ["dist"], flow_analysis: false },
         diagnostics: { "ARC-002": { threshold: 3 } },

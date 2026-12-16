@@ -50,10 +50,14 @@ export interface RuntimeEvidence {
   metrics: RuntimeMetrics
 }
 
-export interface RuntimeScenarioConfig {
+import type { RuntimeCaptureScenario } from "./capture-scenario"
+
+export interface RuntimeCoverageScenarioConfig {
   id: string
   coverage: string
 }
+
+export type RuntimeScenarioConfig = RuntimeCoverageScenarioConfig | RuntimeCaptureScenario
 
 export interface RuntimeConfig {
   scenarios: RuntimeScenarioConfig[]

@@ -215,21 +215,26 @@ Status: complete for validation and generated-product verification.
 
 ## Phase 11 — Runtime capture and Run surface (target)
 
-Status: target direction from decisions
+Status: contracts from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md); contracts
-defined, implementation not started.
+[0057](../design-decisions/0057-runtime-capture-contracts.md) and the capture
+record/artifact layer are implemented; sandbox execution, console adapters, Run
+surface, and reconciliation remain target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
 - [ ] Implement sandboxed runner and console adapters: HTTP request composer,
       CLI command runner, queue/event injector.
-- [ ] Capture sessions and observations bound to commit, snapshot, and hashes.
-- [ ] Redaction at capture and stale/tamper rejection.
+- [x] Capture sessions and observations bound to commit, snapshot, and hashes.
+- [x] Capture artifact storage under `.spec/runtime/` and `scenarios/`, exact
+      artifact hashes, observation hash chain, redaction schema, and
+      stale/tamper validation.
+- [ ] Capture-time redaction through sandbox adapters and Run enforcement.
 - [ ] Static/runtime reconciliation and divergence diagnostics.
 - [ ] Workbench Run surface and observed overlay in Map and Pipeline.
-- [ ] Replay promotion and deterministic replay.
-- [ ] Seeded validation fixtures and security tests.
+- [x] Promoted scenario validation and deterministic replay without a live
+      process (read-only CLI/store path).
+- [ ] Workbench promotion action and seeded validation/security fixtures.
 - [ ] Deferred proxied-UI adapter on the same contract.
 
 Exit criteria: the reviewer launches a declared scenario in the workbench,

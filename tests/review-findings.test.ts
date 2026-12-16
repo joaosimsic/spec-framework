@@ -243,6 +243,16 @@ describe("review findings contract", () => {
     runtimeWithoutScope.findings[0]!.category = "runtime_dead_behavior"
     expect(validator.check(runtimeWithoutScope)[1]).toContain("runtime")
 
+    const runtimeWithScope = structuredClone(spec)
+    runtimeWithScope.findings[0]!.category = "runtime_dead_behavior"
+    runtimeWithScope.findings[0]!.scope.scenario_id = "SCN-checkout-smoke"
+    runtimeWithScope.findings[0]!.scope.session_id = "CAP-0123456789abcdef"
+    expect(validator.check(runtimeWithScope)[1]).toBeNull()
+
+    const runtimeHalfScope = structuredClone(spec)
+    runtimeHalfScope.findings[0]!.scope.scenario_id = "SCN-checkout-smoke"
+    expect(validator.check(runtimeHalfScope)[1]).toContain("paired")
+
     const missingRef = structuredClone(spec)
     missingRef.findings[0]!.evidence = [{ ref: "CMP-missing", anchor: null, note: "missing" }]
     expect(validator.checkReferences(missingRef)[1]).toContain("missing evidence identity")

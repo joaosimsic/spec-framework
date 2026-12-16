@@ -37,7 +37,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Add branch-aware source → processing/state → sink lineage paths with
       explicit unresolved markers and no initial configured budgets.
 - [x] Add review finding records and comparative snapshot fields.
-- [ ] Add runtime capture session and observation records bound to commit,
+- [x] Add runtime capture session and observation records bound to commit,
       snapshot, analyzer version, scenario, and session hashes.
 - [ ] Version bump, schema validation, migrations, and stale-output detection.
 - [ ] Deterministic canonical writer and export for all new records.

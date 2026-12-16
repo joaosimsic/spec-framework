@@ -63,22 +63,25 @@ target direction and not yet satisfied by generated-spec v8:
 - repeated analyses produce identical lineage paths, findings, and packet
   hashes.
 
-Decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md) adds target
-runtime-capture checks, not yet satisfied:
+Decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md) define
+runtime-capture checks. Capture record validation, artifact hash binding,
+redaction schema, read-only replay, and stale/tamper rejection are implemented;
+sandbox execution checks remain target direction:
 
-- static analysis and workbench rendering never execute repository code;
-- human-launched capture runs only a declared scenario in a sandbox, stops and
-  cleans up, and resets session state;
+- capture records include scenario/session bindings, observation schema,
+  hash chain, exact artifact hashes, and leaf-only redacted fields;
 - captured observations keep observed, inferred, and unknown labels distinct
   and remain scenario-scoped, never claiming complete runtime behavior;
-- capture artifacts are redacted at capture and hash-bound to commit, snapshot,
-  analyzer version, scenario, and session; stale or tampered artifacts are
-  rejected;
-- replay from a promoted captured session reproduces identical evidence without
-  a live process;
-- capture writes only runtime artifacts under `.spec/`, never generated output,
-  source files, or `design/`.
+- promoted replay validates stored hashes without a live process and computes
+  current-snapshot staleness separately;
+- capture artifact writers target only `.spec/runtime/` and `scenarios/`,
+  never generated output, source files, or `design/`;
+- target direction: static analysis and workbench rendering never execute
+  repository code; human-launched capture runs only a declared scenario in a
+  sandbox, stops and cleans up, resets session state, and redacts raw values at
+  capture before persistence.
 
 Date: 2026-11-13
 

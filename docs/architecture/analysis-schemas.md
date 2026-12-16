@@ -7,9 +7,10 @@ relationship code evidence, complete behavior contracts, behavior outlines,
 type/value definitions, branch-aware flow paths, directional boundary
 endpoints and crossings, branch-aware source → processing/state → sink lineage
 paths, and review finding records with comparative snapshot fields. Older
-versions fail closed; the workbench requires version 8. Runtime capture record
-contracts remain target direction from decision
-[0057](../design-decisions/0057-runtime-capture-contracts.md).
+versions fail closed; the workbench requires version 8. Runtime capture
+artifacts are separate version 1 artifacts implemented from decision
+[0057](../design-decisions/0057-runtime-capture-contracts.md); sandbox
+execution and capture adapters remain target direction.
 
 ## Input configuration
 
@@ -17,7 +18,7 @@ Path: `spec-framework.json`.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": { "name": "my-project" },
   "analysis": {
     "roots": ["."],
@@ -39,6 +40,12 @@ Path: `spec-framework.json`.
 ```
 
 Inputs live outside `spec/`. No secrets in committed configuration.
+Configuration version 2 adds runnable capture scenarios under `runtime.scenarios`
+alongside LCOV `coverage` scenarios. Capture scenarios are `kind: "start"`
+entries with `name`, `command`, `args`, `cwd`, `env_allowlist`, `readiness`,
+`stop`, `adapters`, and `sandbox` policy fields from decision 0057. `attach` is
+reserved and rejected until a later decision defines it. `cwd` is a safe
+relative path; environment allowlists contain variable names only.
 
 ## Generated spec artifact
 
@@ -172,22 +179,91 @@ Contains the IR details:
 }
 ```
 
-## Runtime capture artifacts (target)
+## Runtime capture artifacts (implemented records; execution target)
 
 Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md) add separate
-runtime capture artifacts. A session groups sequential inputs that share state,
-and observations record inputs, calls, branches, state changes, data access,
-sink crossings, results, errors, and unresolved steps linked to static symbols
-and flows. Artifacts are hash-bound to the repository commit, snapshot,
-analyzer version, scenario, and session. Secrets and raw payloads are redacted
-at capture. Decision 0057 defines the observation schema, local `.spec/runtime/`
-layout, committed `scenarios/<scenario-id>/` promotion layout, enum evidence
-fields, and hash chain; the next schema version implements them.
+[0057](../design-decisions/0057-runtime-capture-contracts.md) define separate
+runtime capture artifacts, implemented as version 1 records outside the static
+spec. A session groups sequential inputs that share state, and observations
+record inputs, calls, branches, state changes, data access, sink crossings,
+results, errors, and unresolved steps linked to static symbols and flows.
 
-Current `runtime.scenarios` configuration supports LCOV ingestion only.
-Runnable scenario configuration for console capture is target direction and
-will require a later configuration version; its fields are defined by decision 0057.
+Local captures live under `.spec/runtime/<scenario-id>/<session-id>/` with
+`manifest.json`, `session.json`, and `observations.ndjson`. Promoted replay
+fixtures live under `scenarios/<scenario-id>/` with `scenario.json`,
+`manifest.json`, and `observations.ndjson`. `scenario.json` carries the
+redacted scenario definition and captured session record. Capture writes only
+these locations, never `spec/generated/`, source files, or `design/`.
+
+```json
+{
+  "version": 1,
+  "sessions": [
+    {
+      "id": "CAP-...",
+      "scenario_id": "SCN-...",
+      "binding": {
+        "commit": "a1b2c3d",
+        "snapshot_id": "SNAP-...",
+        "analyzer_version": "2",
+        "scenario_hash": "sha256:...",
+        "session_hash": "sha256:..."
+      },
+      "status": "active|completed|stopped|failed",
+      "observations": ["OBS-..."]
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-...",
+      "session_id": "CAP-...",
+      "sequence": 1,
+      "basis": "observed",
+      "input": {
+        "adapter": "http|cli|queue",
+        "summary": "POST /checkout",
+        "hash": "sha256:..."
+      },
+      "steps": [
+        {
+          "kind": "call|branch|state|data_access|sink_crossing|result|error|unknown",
+          "ref": "SYM-...|CROSS-...|FLOW-...|null",
+          "linked": true,
+          "summary": "validateCart()",
+          "unknown_reason": null,
+          "timing_ms": 4
+        }
+      ],
+      "result": { "status": "ok|error|unknown", "summary": "201 Created" },
+      "unknowns": [],
+      "redactions": ["authorization", "request-body"]
+    }
+  ]
+}
+```
+
+Rules:
+
+- `CAP-` identities derive from scenario, session seed, and session scope;
+  `OBS-` identities derive from scenario, session, sequence, and input hash.
+  Timestamps are metadata only and never identity material;
+- linked steps carry a static identity and no `unknown_reason`; unlinked steps
+  carry `ref: null` and an explicit `unknown_reason`;
+- observation records reject unknown fields so raw headers, bodies, environment
+  values, and sink payloads cannot be persisted; redaction helpers replace them
+  with summaries, hashes, or markers before persistence;
+- manifests record commit, snapshot ID, analyzer version, scenario ID, session
+  ID, schema version, exact artifact hashes, and the sequential observation hash
+  chain; `session_hash` binds the chain;
+- artifact integrity (hashes and chain) is validated separately from
+  current-snapshot staleness; tampered or missing artifacts are rejected and
+  remain visible in catalog/query listings with explicit reasons;
+- promotion copies validated redacted local evidence into `scenarios/`;
+  replay validates stored hashes and renders the fixture without executing a
+  live process;
+- read-only CLI and query surfaces expose captures, sessions, and observations;
+  sandbox execution, console adapters, workbench Run, and reconciliation remain
+  target direction.
 
 ## Directional boundaries (implemented since v6)
 
@@ -405,9 +481,9 @@ Rules:
 - Version 8: review finding records, enum confidence, family separation, and
   comparative snapshot fields from decision
   [0056](../design-decisions/0056-review-finding-contract.md).
-- Next version (target): runtime capture session/observation artifact fields
-  from decisions
-  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-  [0057](../design-decisions/0057-runtime-capture-contracts.md).
+- Runtime capture session/observation artifacts are version 1 records from
+  decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](../design-decisions/0057-runtime-capture-contracts.md), stored
+  separately from the generated spec.
 - Readers reject unknown major versions.
 - Workbench refuses to render incompatible snapshots.

@@ -1,6 +1,7 @@
 import { cp, mkdir, rm, stat, writeFile } from "node:fs/promises"
 import { basename, join, relative, resolve } from "node:path"
 import { tmpdir } from "node:os"
+import { SPEC_FRAMEWORK_CONFIG_VERSION } from "../config"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChildProcess } from "./process"
 
@@ -150,7 +151,7 @@ spec-framework.json
     const path = join(root, "spec-framework.json")
     if (await Bun.file(path).exists()) return
     const configuration = {
-      version: 1,
+      version: SPEC_FRAMEWORK_CONFIG_VERSION,
       project: { name },
       analysis: { roots: ["."], exclude: [], flow_analysis: true },
       diagnostics: {},

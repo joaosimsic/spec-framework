@@ -29,7 +29,7 @@ Commit `spec-framework.json` at the repository root:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "project": { "name": "my-project" },
   "analysis": {
     "roots": ["."],
@@ -46,18 +46,19 @@ Commit `spec-framework.json` at the repository root:
 Do not hand-write architecture or requirement files. Analysis reconstructs them
 from the repository.
 
-## Runnable scenarios (target direction)
+## Runnable scenarios (records implemented; launch target direction)
 
 Decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md) and
-[0057](design-decisions/0057-runtime-capture-contracts.md) add an explicit
-human-launched runtime capture path from the workbench Run surface. Decision
-0057 defines the declarative scenario fields for start commands, readiness
-checks, state reset, environment allowlist, sandbox policy, and adapter kind,
-but the current `runtime.scenarios` configuration supports LCOV ingestion only.
-Do not assume runnable capture configuration is available until a later schema
-version implements it. Initial capture launches sandboxed start commands only;
-host-process attach and CLI/agent launch are not authorized.
+[0057](design-decisions/0057-runtime-capture-contracts.md) define an explicit
+human-launched runtime capture path from the workbench Run surface.
+Configuration version 2 accepts runnable `kind: "start"` scenarios under
+`runtime.scenarios` with start commands, readiness checks, stop policy,
+environment allowlists, adapters, and sandbox policy; the capture artifact
+record layer validates and replays redacted observations. Sandbox execution,
+console adapters, and the workbench Run surface remain target direction.
+Initial capture launches sandboxed start commands only; host-process attach
+and CLI/agent launch are not authorized.
 
 ## What is generated
 
@@ -71,8 +72,9 @@ host-process attach and CLI/agent launch are not authorized.
   directional boundary crossings;
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
-- target direction: runtime capture sessions, observed observations, and
-  static/runtime divergence findings from decision 0052;
+- runtime capture artifact records and read-only query/replay surfaces from
+  decisions 0052 and 0057; sandboxed capture and static/runtime divergence
+  findings remain target direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.

@@ -1,6 +1,11 @@
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
 import { BehaviorOutline } from "../comprehension"
+import {
+  RuntimeCaptureStore,
+  type RuntimeCaptureCatalogEntry,
+  type RuntimeCaptureSnapshotRef,
+} from "../runtime"
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
 
@@ -31,17 +36,20 @@ export class GeneratedQuery {
     if (spec === null)
       return ok({ output: JSON.stringify({ error: "no generated spec" }, null, 2), code: 1 })
     if (options.section !== undefined) {
-      const section = this.section(
+      const section = await this.section(
         spec,
         options.section,
         verification,
         interpretations,
         options.name,
       )
-      if (section === null) return fail(`unknown generated section: ${options.section}`)
+      if (section[1] !== null) return fail(section[1])
+      if (section[0] === null) return fail(`unknown generated section: ${options.section}`)
 
       return ok({
-        output: options.json ? JSON.stringify(section, null, 2) : JSON.stringify(section, null, 2),
+        output: options.json
+          ? JSON.stringify(section[0], null, 2)
+          : JSON.stringify(section[0], null, 2),
         code: 0,
       })
     }
@@ -67,39 +75,52 @@ export class GeneratedQuery {
     return `${element.label} (${element.type}, ${element.confidence})`
   }
 
-  private section(
+  private async section(
     spec: GeneratedSpec,
     section: string,
     verification: VerificationRunDetails | null,
     interpretations: InterpretationRunDetails | null,
     name?: string,
-  ): unknown {
+  ): Promise<Result<unknown | null, string>> {
+    if (
+      section === "runtime-captures" ||
+      section === "runtime-sessions" ||
+      section === "runtime-observations"
+    ) {
+      return this.runtimeSection(spec, section, name)
+    }
     const matches = (value: string): boolean =>
       name === undefined || name.trim() === "" || value.toLowerCase().includes(name.toLowerCase())
     if (section === "behavior-outlines") {
-      return spec.behaviors
-        .filter(
-          (behavior) =>
-            matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
-        )
-        .map((behavior) => ({
-          id: behavior.id,
-          symbol_id: behavior.symbol_id,
-          owner: behavior.owner,
-          outline: BehaviorOutline.text(behavior),
-        }))
+      return ok(
+        spec.behaviors
+          .filter(
+            (behavior) =>
+              matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+          )
+          .map((behavior) => ({
+            id: behavior.id,
+            symbol_id: behavior.symbol_id,
+            owner: behavior.owner,
+            outline: BehaviorOutline.text(behavior),
+          })),
+      )
     }
     if (section === "behaviors") {
-      return spec.behaviors.filter(
-        (behavior) =>
-          matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+      return ok(
+        spec.behaviors.filter(
+          (behavior) =>
+            matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+        ),
       )
     }
     if (section === "types") {
-      return spec.contracts.filter(
-        (contract) =>
-          (contract.kind === "type_definition" || contract.kind === "value_definition") &&
-          (matches(contract.title) || matches(contract.surface.join(" "))),
+      return ok(
+        spec.contracts.filter(
+          (contract) =>
+            (contract.kind === "type_definition" || contract.kind === "value_definition") &&
+            (matches(contract.title) || matches(contract.surface.join(" "))),
+        ),
       )
     }
     const values: Record<string, unknown> = {
@@ -122,7 +143,70 @@ export class GeneratedQuery {
       evidence: spec.evidence,
       unknowns: spec.unknowns,
     }
-    return values[section] ?? null
+    return ok(values[section] ?? null)
+  }
+
+  private async runtimeSection(
+    spec: GeneratedSpec,
+    section: string,
+    name?: string,
+  ): Promise<Result<unknown, string>> {
+    const store = new RuntimeCaptureStore(this.target)
+    const current: RuntimeCaptureSnapshotRef = {
+      commit: spec.snapshot.commit,
+      snapshot_id: spec.snapshot.id,
+      analyzer_version: spec.snapshot.analyzer_version,
+    }
+    const local = await store.catalogLocal(current)
+    if (local[1] !== null) return fail(local[1])
+    const promoted = await store.catalogPromoted(current)
+    if (promoted[1] !== null) return fail(promoted[1])
+    const entries = [
+      ...local[0].map((entry) => ({ source: "local" as const, entry })),
+      ...promoted[0].map((entry) => ({ source: "promoted" as const, entry })),
+    ]
+      .filter(({ entry }) => this.runtimeEntryMatches(entry, name))
+      .map(({ source, entry }) => ({ ...entry, source }))
+    if (section === "runtime-sessions") {
+      return ok(
+        entries.flatMap((entry) =>
+          entry.session === null
+            ? []
+            : [
+                {
+                  source: entry.source,
+                  integrity: entry.inspection.integrity,
+                  staleness: entry.inspection.staleness,
+                  session: entry.session,
+                },
+              ],
+        ),
+      )
+    }
+    if (section === "runtime-observations") {
+      return ok(
+        entries.flatMap((entry) =>
+          entry.observations.map((observation) => ({
+            source: entry.source,
+            scenario_id: entry.inspection.scenario_id,
+            staleness: entry.inspection.staleness,
+            observation,
+          })),
+        ),
+      )
+    }
+    return ok({ current, local: local[0], promoted: promoted[0] })
+  }
+
+  private runtimeEntryMatches(entry: RuntimeCaptureCatalogEntry, name?: string): boolean {
+    if (name === undefined || name.trim() === "") return true
+    const query = name.toLowerCase()
+    const scenarioName = entry.scenario?.name.toLowerCase() ?? ""
+    return (
+      entry.inspection.scenario_id.toLowerCase().includes(query) ||
+      entry.inspection.session_id.toLowerCase().includes(query) ||
+      scenarioName.includes(query)
+    )
   }
 }
 

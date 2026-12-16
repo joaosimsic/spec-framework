@@ -87,8 +87,8 @@ Inputs:
 - optional analysis roots and exclusions;
 - optional configured external checks;
 - optional AI provider configuration outside the repository;
-- target direction: declared runnable scenario configuration and captured
-  runtime sessions from the workbench console (decision 0052).
+- declared runnable scenario configuration and captured runtime sessions from
+  decision 0057; human console launch remains target direction (decision 0052).
 
 Outputs:
 
@@ -99,7 +99,7 @@ spec/generated/analysis.gen.json
 spec/generated/architecture.gen.c4
 spec/generated/requirements.gen.sdoc
 spec/audit/
-.spec/runtime/                   # target direction: runtime capture sessions/observations
+.spec/runtime/                   # runtime capture sessions/observations and LCOV evidence
 ```
 
 Runtime capture writes only runtime observation artifacts under `.spec/`; it

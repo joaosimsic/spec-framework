@@ -8,7 +8,9 @@ direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 Interactive runtime capture from the workbench is target direction from
 decision
-[0052](design-decisions/0052-interactive-runtime-capture.md). Output-quality
+[0052](design-decisions/0052-interactive-runtime-capture.md); capture records
+and artifacts are implemented from decision
+[0057](design-decisions/0057-runtime-capture-contracts.md). Output-quality
 evaluation of what reviewers can understand and judge from output is target
 direction from decision
 [0053](design-decisions/0053-output-quality-tests.md).
@@ -47,8 +49,9 @@ The product consists of:
 - static flows and deterministic diagnostics;
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
-- target direction: runtime capture sessions, observations, and divergence
-  findings under `.spec/runtime/` with promoted scenarios under `scenarios/`;
+- runtime capture session/observation records, hash-bound artifacts, and
+  read-only replay under `.spec/runtime/` and `scenarios/`; target direction:
+  sandboxed launch and divergence findings;
 - the human workbench: Map, Pipeline, Review, and target Run;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
@@ -84,23 +87,27 @@ lineage, and review finding contracts are defined by decisions
 
 ## Next direction (target) — interactive runtime capture
 
-Status: target direction from decisions
+Status: contracts from decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md) and
-[0057](design-decisions/0057-runtime-capture-contracts.md); implementation
-pending.
+[0057](design-decisions/0057-runtime-capture-contracts.md) and the capture
+record/artifact layer are implemented; sandbox execution, Run surface, and
+reconciliation remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
 - [ ] Explicit human-launched sandboxed capture from the workbench Run surface.
 - [ ] HTTP request composer, CLI command runner, and queue/event injector on
       one session/observation contract.
-- [ ] Redaction at capture, hash binding to snapshot/session, stale and tamper
-      rejection.
+- [x] Capture session/observation records, hash binding to commit/snapshot/
+      scenario/session, artifact hash chains, redaction schema, and stale/tamper
+      validation.
+- [ ] Capture-time redaction through sandbox adapters and Run enforcement.
 - [ ] Static/runtime reconciliation and divergence findings for dead behavior,
       unexpected paths, and resolved unknowns.
 - [ ] Observation overlay on Map and Pipeline with observed, inferred, and
       unknown labels kept distinct.
-- [ ] Session promotion to deterministic replayable scenario.
+- [x] Promoted scenario artifact validation and deterministic replay without a
+      live process (read-only CLI/store path); workbench promotion pending.
 - [ ] Deferred proxied-UI input adapter on the same contract.
 - [ ] Seeded review fixtures and security tests for capture.
 

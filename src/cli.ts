@@ -7,7 +7,14 @@ import { attemptAsync } from "./core/result"
 import { InterpretationRunner } from "./interpretations"
 import { EquivalenceReportWriter, EquivalenceSourceReader } from "./equivalence"
 import { GeneratedQuery, conceptualElements } from "./query"
-import { LcovParser, RuntimeCollector, RuntimeStore } from "./runtime"
+import {
+  LcovParser,
+  RuntimeCaptureStore,
+  RuntimeCollector,
+  RuntimeStore,
+  type RuntimeCaptureScenario,
+  type RuntimeCaptureSnapshotRef,
+} from "./runtime"
 import { GeneratedSpecWriter, type GeneratedSpec } from "./spec"
 import { AnalysisRuntime } from "./workbench/analysis-runtime"
 import { WorkbenchServer } from "./workbench/index"
@@ -24,6 +31,10 @@ Usage:
   spec export [--json]
   spec query [--name <text>] [--kind <kind>] [--section <name>] [--json]
   spec runtime collect [--coverage <path>] [--scenario <id>] [--json]
+  spec runtime list [--json]
+  spec runtime show <scenario-id> <session-id> [--json]
+  spec runtime validate [--json]
+  spec runtime replay <scenario-id> [--json]
   spec equivalence [--run <id>] [--json]
   spec check [--json]
   spec interpret [--kind contract|verification|all] [--json]
@@ -405,10 +416,190 @@ async function commandEquivalence(args: string[]): Promise<number> {
 
 async function commandRuntime(args: string[]): Promise<number> {
   const [, subcommand] = withoutFlags(args)
-  if (subcommand !== "collect") {
-    console.error("runtime: expected collect")
+  if (subcommand === "collect") return commandRuntimeCollect(args)
+  if (subcommand === "list") return commandRuntimeList(args)
+  if (subcommand === "show") return commandRuntimeShow(args)
+  if (subcommand === "validate") return commandRuntimeValidate(args)
+  if (subcommand === "replay") return commandRuntimeReplay(args)
+  console.error("runtime: expected collect, list, show, validate, or replay")
+  return 2
+}
+
+async function captureScenarios(root: string): Promise<Map<string, RuntimeCaptureScenario> | null> {
+  const [config, configError] = await new SpecFrameworkConfigLoader(root).load()
+  if (configError !== null || config === null) {
+    console.error(`runtime: ${configError ?? "configuration unavailable"}`)
+    return null
+  }
+  const scenarios = new Map<string, RuntimeCaptureScenario>()
+  for (const scenario of config.runtime.scenarios) {
+    if (!("coverage" in scenario)) scenarios.set(scenario.id, scenario)
+  }
+  return scenarios
+}
+
+async function currentCaptureRef(root: string): Promise<RuntimeCaptureSnapshotRef | undefined> {
+  const [runtime, runtimeError] = await AnalysisRuntime.create(root)
+  if (runtimeError !== null || runtime === null) return undefined
+  const project = runtime.currentProject()
+  const snapshot = project === null ? null : runtime.latest(project)
+  runtime.close()
+  if (snapshot === null) return undefined
+  return {
+    commit: snapshot.commit,
+    snapshot_id: snapshot.id,
+    analyzer_version: snapshot.analyzerVersion,
+  }
+}
+
+async function commandRuntimeList(args: string[]): Promise<number> {
+  const root = process.cwd()
+  const current = await currentCaptureRef(root)
+  const store = new RuntimeCaptureStore(root)
+  const [local, localError] = await store.listLocal(current)
+  if (localError !== null) {
+    console.error(`runtime: ${localError}`)
+    return 1
+  }
+  const [promoted, promotedError] = await store.listPromoted(current)
+  if (promotedError !== null) {
+    console.error(`runtime: ${promotedError}`)
+    return 1
+  }
+  if (hasFlag(args, "--json")) {
+    console.log(JSON.stringify({ local, promoted }, null, 2))
+    return 0
+  }
+  for (const entry of [...local, ...promoted]) {
+    console.log(
+      `${entry.source} ${entry.scenario_id} ${entry.session_id} ${entry.integrity} ${entry.staleness}`,
+    )
+  }
+  return 0
+}
+
+async function commandRuntimeShow(args: string[]): Promise<number> {
+  const positional = withoutFlags(args).slice(2)
+  const scenarioId = positional[0]
+  const sessionId = positional[1]
+  if (scenarioId === undefined || sessionId === undefined) {
+    console.error("runtime show requires <scenario-id> <session-id>")
     return 2
   }
+  const root = process.cwd()
+  const scenarios = await captureScenarios(root)
+  if (scenarios === null) return 1
+  const current = await currentCaptureRef(root)
+  const [loaded, readError] = await new RuntimeCaptureStore(root).readLocal(scenarioId, sessionId, {
+    scenario: scenarios.get(scenarioId),
+    current,
+  })
+  if (readError !== null || loaded === null) {
+    console.error(`runtime: ${readError ?? "capture unavailable"}`)
+    return 1
+  }
+  if (hasFlag(args, "--json")) {
+    console.log(JSON.stringify(loaded, null, 2))
+    return 0
+  }
+  console.log(
+    [
+      `session ${loaded.session_id} (${loaded.session.status}, ${loaded.staleness})`,
+      `scenario ${loaded.scenario_id}`,
+      `observations: ${loaded.observations.length}`,
+      ...loaded.observations.map(
+        (observation) =>
+          `${observation.sequence}. ${observation.id} ${observation.input.summary} -> ${observation.result.status}`,
+      ),
+    ].join("\n"),
+  )
+  return 0
+}
+
+async function commandRuntimeValidate(args: string[]): Promise<number> {
+  const root = process.cwd()
+  const current = await currentCaptureRef(root)
+  const scenarios = await captureScenarios(root)
+  if (scenarios === null) return 1
+  const store = new RuntimeCaptureStore(root)
+  const issues: string[] = []
+  const warnings: string[] = []
+  const [local, localError] = await store.listLocal(current)
+  if (localError !== null) issues.push(localError)
+  const [promoted, promotedError] = await store.listPromoted(current)
+  if (promotedError !== null) issues.push(promotedError)
+  for (const entry of local ?? []) {
+    const scenario = scenarios.get(entry.scenario_id)
+    const [verified, verifyError] =
+      entry.integrity === "valid"
+        ? await store.readLocal(entry.scenario_id, entry.session_id, { scenario, current })
+        : [null, null]
+    if (verifyError !== null) {
+      issues.push(`local ${entry.scenario_id}/${entry.session_id}: ${verifyError}`)
+      continue
+    }
+    if (entry.integrity !== "valid") {
+      issues.push(
+        `local ${entry.scenario_id}/${entry.session_id}: ${entry.reasons.join("; ") || entry.integrity}`,
+      )
+      continue
+    }
+    if (verified?.staleness === "stale") {
+      warnings.push(
+        `local ${entry.scenario_id}/${entry.session_id} is stale for the current snapshot`,
+      )
+    }
+  }
+  for (const entry of promoted ?? []) {
+    if (entry.integrity !== "valid") {
+      issues.push(`promoted ${entry.scenario_id}: ${entry.reasons.join("; ") || entry.integrity}`)
+      continue
+    }
+    if (entry.staleness === "stale") {
+      warnings.push(`promoted ${entry.scenario_id} is stale for the current snapshot`)
+    }
+  }
+  const result = { errors: issues, warnings, local: local ?? [], promoted: promoted ?? [] }
+  if (hasFlag(args, "--json")) console.log(JSON.stringify(result, null, 2))
+  else {
+    for (const issue of issues) console.error(`error: ${issue}`)
+    for (const warning of warnings) console.warn(`warning: ${warning}`)
+    console.log(`${issues.length} errors, ${warnings.length} warnings`)
+  }
+  return issues.length === 0 ? 0 : 1
+}
+
+async function commandRuntimeReplay(args: string[]): Promise<number> {
+  const positional = withoutFlags(args).slice(2)
+  const scenarioId = positional[0]
+  if (scenarioId === undefined) {
+    console.error("runtime replay requires <scenario-id>")
+    return 2
+  }
+  const root = process.cwd()
+  const current = await currentCaptureRef(root)
+  const [loaded, replayError] = await new RuntimeCaptureStore(root).replayPromoted(scenarioId, {
+    current,
+  })
+  if (replayError !== null || loaded === null) {
+    console.error(`runtime: ${replayError ?? "replay unavailable"}`)
+    return 1
+  }
+  if (hasFlag(args, "--json")) {
+    console.log(JSON.stringify(loaded, null, 2))
+    return 0
+  }
+  console.log(
+    [
+      `replayed ${scenarioId} (${loaded.staleness})`,
+      `session ${loaded.session_id}: ${loaded.session.status}`,
+      `observations: ${loaded.observations.length}`,
+    ].join("\n"),
+  )
+  return 0
+}
+
+async function commandRuntimeCollect(args: string[]): Promise<number> {
   const scenarioId = option(args, "--scenario") ?? "default"
   let coverage = option(args, "--coverage")
   if (coverage === undefined) {
@@ -417,9 +608,11 @@ async function commandRuntime(args: string[]): Promise<number> {
       console.error(`runtime: ${configError ?? "configuration unavailable"}`)
       return 1
     }
-    const scenario = config.runtime.scenarios.find((entry) => entry.id === scenarioId)
-    if (scenario === undefined) {
-      console.error(`runtime: unknown scenario ${scenarioId}`)
+    const scenario = config.runtime.scenarios.find(
+      (entry) => entry.id === scenarioId && "coverage" in entry,
+    )
+    if (scenario === undefined || !("coverage" in scenario)) {
+      console.error(`runtime: unknown coverage scenario ${scenarioId}`)
       return 2
     }
     coverage = scenario.coverage

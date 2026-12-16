@@ -70,21 +70,22 @@ notes or local finding annotations.
 
 ## Commands
 
-| Command                                  | Agent          | Effect                                                |
-| ---------------------------------------- | -------------- | ----------------------------------------------------- |
-| `spec analyze`                           | human or agent | Generate a new snapshot                               |
-| `spec query --json`                      | agent          | Query generated output                                |
-| `spec query --section behaviors`         | agent          | Read callable behavior contracts                      |
-| `spec query --section behavior-outlines` | agent          | Read deterministic behavior outlines                  |
-| `spec query --section types`             | agent          | Read generated type/value definitions                 |
-| `spec_behavior`                          | agent          | Query behavior outlines and type/value definitions    |
-| `spec snapshots compare`                 | agent          | Compare generated snapshots                           |
-| `spec check`                             | agent          | Run consistency and checks; record a verification run |
-| `spec runtime collect`                   | human or agent | Ingest LCOV runtime evidence for a declared scenario  |
-| Workbench Run capture (target)           | human          | Launch a declared scenario and capture observations   |
-| `spec interpret`                         | agent          | Record derived AI contract/check interpretations      |
-| `spec bundle`                            | agent          | Generate audit bundle                                 |
-| `spec workbench`                         | human          | Open the architecture Map                             |
+| Command                                  | Agent          | Effect                                                 |
+| ---------------------------------------- | -------------- | ------------------------------------------------------ |
+| `spec analyze`                           | human or agent | Generate a new snapshot                                |
+| `spec query --json`                      | agent          | Query generated output                                 |
+| `spec query --section behaviors`         | agent          | Read callable behavior contracts                       |
+| `spec query --section behavior-outlines` | agent          | Read deterministic behavior outlines                   |
+| `spec query --section types`             | agent          | Read generated type/value definitions                  |
+| `spec_behavior`                          | agent          | Query behavior outlines and type/value definitions     |
+| `spec snapshots compare`                 | agent          | Compare generated snapshots                            |
+| `spec check`                             | agent          | Run consistency and checks; record a verification run  |
+| `spec runtime collect`                   | human or agent | Ingest LCOV runtime evidence for a declared scenario   |
+| `spec runtime list/show/validate/replay` | human or agent | Read, validate, and replay capture artifacts read-only |
+| Workbench Run capture (target)           | human          | Launch a declared scenario and capture observations    |
+| `spec interpret`                         | agent          | Record derived AI contract/check interpretations       |
+| `spec bundle`                            | agent          | Generate audit bundle                                  |
+| `spec workbench`                         | human          | Open the architecture Map                              |
 
 Retired: `spec start`, `spec change`, `spec refactor`, `spec next`,
 `spec approve`, `spec map`, and `spec architecture generate`.

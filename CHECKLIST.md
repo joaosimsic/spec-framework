@@ -76,7 +76,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Detect configured wrong-owner and forbidden boundary access (`REV-006`).
 - [ ] Detect mixed, bypassed, and leaked boundaries beyond configured ownership
       rules.
-- [ ] Detect unexpected source-to-sink paths.
+- [x] Detect configured unexpected source-to-sink paths (`REV-007`).
 - [ ] Detect inefficient or accidental logic, unnecessary indirection, repeated
       work.
 - [ ] Detect inconsistent handling of errors, state, types, configuration, data.

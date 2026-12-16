@@ -13,8 +13,9 @@ import {
 } from "../analysis"
 import { IrIdentity } from "../analysis/ir"
 import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
-import type { BoundaryOwnershipRule } from "./config"
+import type { BoundaryOwnershipRule, SourceSinkPolicyRule } from "./config"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
+import { SourceSinkPolicySignal } from "./review-source-sink-policy"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
   "call",
@@ -45,6 +46,7 @@ export interface ReviewSignalInput {
   components?: GeneratedConceptualElement[]
   mappings?: GeneratedMapping[]
   boundaryOwnership?: BoundaryOwnershipRule[]
+  sourceSinkPolicy?: SourceSinkPolicyRule[]
 }
 
 interface UnresolvedBoundaryGroup {
@@ -74,6 +76,13 @@ export class ReviewSignalEngine {
         components: input.components,
         mappings: input.mappings,
         rules: input.boundaryOwnership,
+      }),
+      ...new SourceSinkPolicySignal().run({
+        elements: input.elements,
+        entryPoints: input.entryPoints,
+        boundaries: input.boundaries,
+        lineage: input.lineage,
+        rules: input.sourceSinkPolicy,
       }),
       ...this.unresolvedLineage(input),
     ]

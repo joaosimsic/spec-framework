@@ -9,6 +9,11 @@ export interface BoundaryOwnershipRule {
   role: "source" | "sink"
 }
 
+export interface SourceSinkPolicyRule {
+  sourceChannel: string
+  sinkChannel: string
+}
+
 export interface DiagnosticsConfig {
   fanInThreshold: number
   fanOutThreshold: number
@@ -16,6 +21,7 @@ export interface DiagnosticsConfig {
   maxLines: number
   boundaries: BoundaryRule[]
   boundaryOwnership: BoundaryOwnershipRule[]
+  sourceSinkPolicy: SourceSinkPolicyRule[]
 }
 
 export class DiagnosticsConfigFactory {
@@ -38,6 +44,7 @@ export class DiagnosticsConfigFactory {
         ? (boundary as Record<string, unknown>)["boundaries"]
         : undefined
     const ownership = value("REV-006")["forbid"]
+    const sourceSink = value("REV-007")["forbid"]
 
     return {
       fanInThreshold: number("ARC-002", "threshold", DEFAULT_DIAGNOSTICS.fanInThreshold),
@@ -68,6 +75,17 @@ export class DiagnosticsConfigFactory {
             return [{ component: component.trim(), channel: channel.trim(), role }]
           })
         : [],
+      sourceSinkPolicy: Array.isArray(sourceSink)
+        ? sourceSink.flatMap((entry) => {
+            if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return []
+            const item = entry as Record<string, unknown>
+            const sourceChannel = item["source_channel"]
+            const sinkChannel = item["sink_channel"]
+            if (typeof sourceChannel !== "string" || sourceChannel.trim() === "") return []
+            if (typeof sinkChannel !== "string" || sinkChannel.trim() === "") return []
+            return [{ sourceChannel: sourceChannel.trim(), sinkChannel: sinkChannel.trim() }]
+          })
+        : [],
     }
   }
 }
@@ -79,4 +97,5 @@ export const DEFAULT_DIAGNOSTICS: DiagnosticsConfig = {
   maxLines: 800,
   boundaries: [],
   boundaryOwnership: [],
+  sourceSinkPolicy: [],
 }

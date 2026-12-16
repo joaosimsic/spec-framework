@@ -62,6 +62,7 @@ export class DiagnosticsEngine {
       components: input.components,
       mappings: input.mappings,
       boundaryOwnership: config.boundaryOwnership,
+      sourceSinkPolicy: config.sourceSinkPolicy,
     })
     for (const finding of review) this.findings.set(finding.id, finding)
 

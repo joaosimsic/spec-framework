@@ -4,7 +4,9 @@ Status: accepted. Amended by decision
 [0071](0071-scattered-behavior-detector.md), which splits cross-component
 behavior matches into `REV-005` scattered behavior, and decision
 [0072](0072-boundary-ownership-policy.md), which adds configured boundary
-ownership violations as `REV-006`. Implements the first
+ownership violations as `REV-006`, and decision
+[0073](0073-source-to-sink-policy-detector.md), which adds configured
+unexpected source-to-sink paths as `REV-007`. Implements the first
 deterministic review-oriented rule family over behavior contracts, directional
 boundary crossings, and lineage paths from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),

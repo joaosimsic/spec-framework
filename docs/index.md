@@ -189,3 +189,4 @@ lineage, review finding, and runtime capture contracts.
 - [0070 Capture trace overlay on Map and Pipeline](design-decisions/0070-capture-trace-overlay.md)
 - [0071 Scattered behavior detector](design-decisions/0071-scattered-behavior-detector.md)
 - [0072 Boundary ownership policy detector](design-decisions/0072-boundary-ownership-policy.md)
+- [0073 Source-to-sink policy detector](design-decisions/0073-source-to-sink-policy-detector.md)

@@ -47,6 +47,7 @@ Both appear in the findings panel. They never share an evidence class.
 | REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths            | Deterministic |
 | REV-005 | Scattered behavior              | Same normalized behavior across components    | Deterministic |
 | REV-006 | Boundary ownership violation    | Configured owner/channel/role boundary policy | Deterministic |
+| REV-007 | Unexpected source-to-sink path  | Configured forbidden source/sink channel pair | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -65,14 +66,16 @@ Decision [0066](../design-decisions/0066-review-signal-detectors.md) implements
 cross-component behavior matches into `REV-005` scattered behavior, and
 decision
 [0072](../design-decisions/0072-boundary-ownership-policy.md) implements
-configured boundary ownership violations as `REV-006`. Remaining candidate
+configured boundary ownership violations as `REV-006`, and decision
+[0073](../design-decisions/0073-source-to-sink-policy-detector.md) implements
+configured unexpected source-to-sink paths as `REV-007`. Remaining candidate
 families are target:
 
 | Family                            | Detection                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------- |
 | Boundary violation (unconfigured) | Source/sink crossing from an owner without an explicit ownership rule       |
 | Boundary bypass                   | Source-to-sink path skipping an expected interface or capability            |
-| Unexpected lineage                | Source→processing→sink path contradicting intended ownership or design      |
+| Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership or design      |
 | Logic inefficiency                | Repeated work, unnecessary indirection, complex control flow, bounded loops |
 | Consistency drift                 | Divergent error, state, type, configuration, or data handling for peers     |
 
@@ -165,13 +168,17 @@ Rules are configured in `spec-framework.json`:
     },
     "REV-006": {
       "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
+    },
+    "REV-007": {
+      "forbid": [{ "source_channel": "environment", "sink_channel": "http" }]
     }
   }
 }
 ```
 
 `REV-006.forbid` entries match a derived component ID or label, a boundary
-channel, and a `source` or `sink` role. Invalid entries are ignored.
+channel, and a `source` or `sink` role. `REV-007.forbid` entries match lineage
+paths by source and sink channel. Invalid entries are ignored.
 
 Invalid configuration fails closed with a diagnostic. No shell, no environment
 expansion, no remote rule execution.

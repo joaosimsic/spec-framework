@@ -142,7 +142,21 @@ describe("architectural diagnostics", () => {
     expect(config.boundaryOwnership).toEqual([
       { component: "Orders", channel: "database", role: "sink" },
     ])
+    const sourceSink = DiagnosticsConfigFactory.fromRecord({
+      "REV-007": {
+        forbid: [
+          { source_channel: " environment ", sink_channel: " filesystem " },
+          { source_channel: "", sink_channel: "filesystem" },
+          { source_channel: "environment", sink_channel: 2 },
+          "invalid",
+        ],
+      },
+    })
+    expect(sourceSink.sourceSinkPolicy).toEqual([
+      { sourceChannel: "environment", sinkChannel: "filesystem" },
+    ])
     expect(DiagnosticsConfigFactory.fromRecord({}).boundaryOwnership).toEqual([])
+    expect(DiagnosticsConfigFactory.fromRecord({}).sourceSinkPolicy).toEqual([])
   })
 
   test("detects a circular component dependency", () => {

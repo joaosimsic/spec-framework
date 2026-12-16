@@ -44,6 +44,9 @@ Path: `spec-framework.json`.
     },
     "REV-006": {
       "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
+    },
+    "REV-007": {
+      "forbid": [{ "source_channel": "environment", "sink_channel": "http" }]
     }
   },
   "checks": [],

@@ -107,8 +107,9 @@ lineage, and review finding contracts are defined by decisions
       boundary access, and unresolved lineage paths (`REV-001`–`REV-003`).
 - [x] Scattered behavior across derived components (`REV-005`).
 - [x] Configured boundary ownership violations (`REV-006`).
-- [ ] Remaining review diagnostics for boundary bypasses, unexpected lineage,
-      inefficient logic, consistency drift, and ownership.
+- [x] Configured unexpected source-to-sink paths (`REV-007`).
+- [ ] Remaining review diagnostics for boundary bypasses, unconfigured
+      unexpected lineage, inefficient logic, consistency drift, and ownership.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.
 - [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review

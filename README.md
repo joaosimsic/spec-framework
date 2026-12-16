@@ -123,8 +123,8 @@ reachable through the CLI and plugin.
   unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics, including duplicated
   or scattered behavior, unresolved boundary access, unresolved lineage paths,
-  and configured boundary ownership violations; other review categories remain
-  target direction.
+  configured boundary ownership violations, and configured unexpected
+  source-to-sink paths; other review categories remain target direction.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human
   acceptance.
@@ -249,6 +249,9 @@ The target root configuration file is `spec-framework.json`:
     "ARC-003": { "threshold": 12 },
     "REV-006": {
       "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
+    },
+    "REV-007": {
+      "forbid": [{ "source_channel": "environment", "sink_channel": "http" }]
     }
   },
   "runtime": {

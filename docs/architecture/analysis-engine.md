@@ -215,8 +215,10 @@ unresolved lineage paths from decision
 covers scattered behavior across derived components from decision
 [0071](../design-decisions/0071-scattered-behavior-detector.md), and `REV-006`
 covers configured boundary ownership violations from decision
-[0072](../design-decisions/0072-boundary-ownership-policy.md); remaining review
-signal categories remain target direction. See
+[0072](../design-decisions/0072-boundary-ownership-policy.md), and `REV-007`
+covers configured unexpected source-to-sink paths from decision
+[0073](../design-decisions/0073-source-to-sink-policy-detector.md); remaining
+review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

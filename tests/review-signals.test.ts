@@ -400,6 +400,140 @@ describe("deterministic review signals", () => {
     expect(reordered.explanation).toContain("Billing, Orders")
   })
 
+  test("reports configured unexpected source-to-sink paths with lineage evidence", () => {
+    const anchor = { file: "src/io.ts", line: 12 }
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        {
+          id: "BND-source",
+          kind: "configuration",
+          channel: "environment",
+          target: { status: "resolved", identity: "TARGET", reason: null },
+          roles: ["source"],
+          label: "environment TARGET",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          expressionFingerprint: "process.env.TARGET",
+        },
+        {
+          id: "BND-sink",
+          kind: "storage",
+          channel: "filesystem",
+          target: { status: "resolved", identity: "out.txt", reason: null },
+          roles: ["sink"],
+          label: "filesystem out.txt",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          expressionFingerprint: "writeFile",
+        },
+      ],
+      crossings: [
+        {
+          id: "CROSS-source",
+          endpointId: "BND-source",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/io.ts#ingest", symbolId: "SYM-src/io.ts#ingest" },
+          operation: "read",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "process.env.TARGET",
+          provenance: "analysis:src/io.ts:12",
+          line: 12,
+          expressionFingerprint: "process.env.TARGET",
+        },
+        {
+          id: "CROSS-sink",
+          endpointId: "BND-sink",
+          role: "sink",
+          direction: "out",
+          owner: { implementationId: "SYM-src/io.ts#ingest", symbolId: "SYM-src/io.ts#ingest" },
+          operation: "write",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "writeFile",
+          provenance: "analysis:src/io.ts:13",
+          line: 13,
+          expressionFingerprint: "writeFile",
+        },
+      ],
+    }
+    const lineage: IrLineage = {
+      nodes: [],
+      paths: [
+        {
+          id: "LIN-env-fs",
+          entry_point_id: "ENTRY-cli-run",
+          source_crossing_id: "CROSS-source",
+          sink_crossing_id: "CROSS-sink",
+          status: "complete",
+          steps: [],
+          unknowns: [],
+          evidence: ["CROSS-source", "CROSS-sink"],
+          confidence: "inferred",
+        },
+      ],
+    }
+    const entryPoints: IrEntryPoint[] = [
+      {
+        id: "ENTRY-cli-run",
+        nodeId: "SYM-src/io.ts#ingest",
+        kind: "cli",
+        label: "run",
+        provenance: "test",
+        confidence: "observed",
+        metadata: {},
+      },
+    ]
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [element("SYM-src/io.ts#ingest", "src/io.ts", "ingest", 10)],
+      entryPoints,
+      boundaries,
+      lineage,
+      sourceSinkPolicy: [{ sourceChannel: "environment", sinkChannel: "filesystem" }],
+    })
+    const unexpected = findings.filter((finding) => finding.rule_id === "REV-007")
+    expect(unexpected).toHaveLength(1)
+    const finding = unexpected[0]!
+    expect(finding.category).toBe("unexpected_lineage")
+    expect(finding.id).toStartWith("FIND-REV-007-")
+    expect(finding.scope.entry_point_id).toBe("ENTRY-cli-run")
+    expect(finding.affected_ids).toEqual(["LIN-env-fs"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "LIN-env-fs",
+        anchor,
+        note: "complete lineage path environment -> filesystem",
+      },
+    ])
+    expect(finding.explanation).toContain("run")
+    expect(finding.explanation).toContain("environment to filesystem")
+    expect(finding.recommendation).toContain("source-to-sink policy")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Configured source-to-sink policy is review intent, not proof of runtime behavior.",
+    ])
+    const noMatch = engine
+      .run({
+        elements: [element("SYM-src/io.ts#ingest", "src/io.ts", "ingest", 10)],
+        entryPoints,
+        boundaries,
+        lineage,
+        sourceSinkPolicy: [{ sourceChannel: "environment", sinkChannel: "http" }],
+      })
+      .filter((item) => item.rule_id === "REV-007")
+    expect(noMatch).toEqual([])
+  })
+
   test("groups unresolved boundary crossings by owner and channel", () => {
     const anchor = { file: "src/io.ts", line: 12 }
     const boundaries: IrBoundaries = {
@@ -690,6 +824,16 @@ describe("review signal fixture output", () => {
     expect(boundaryViolation?.explanation).toContain("environment")
     expect(boundaryViolation?.confidence).toBe("inferred")
 
+    const unexpected = review.find((finding) => finding.rule_id === "REV-007")
+    expect(unexpected).toBeDefined()
+    expect(unexpected?.category).toBe("unexpected_lineage")
+    expect(unexpected?.scope.entry_point_id).toBe("ENTRY-library_api-SYM-src/relay.ts#relay")
+    expect(unexpected?.affected_ids.every((id) => id.startsWith("LIN-"))).toBe(true)
+    expect(unexpected?.evidence[0]?.anchor?.file).toBe("src/relay.ts")
+    expect(unexpected?.explanation).toContain("environment")
+    expect(unexpected?.explanation).toContain("filesystem")
+    expect(unexpected?.confidence).toBe("inferred")
+
     const lineage = review.find((finding) => finding.rule_id === "REV-003")
     expect(lineage).toBeDefined()
     expect(lineage?.category).toBe("unknown_boundary")
@@ -752,6 +896,7 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-003-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-005-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-006-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-007-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

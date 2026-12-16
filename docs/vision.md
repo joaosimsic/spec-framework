@@ -31,9 +31,10 @@ The description is produced by deterministic analysis:
 - target direction: branch-aware source → system → sink data-lineage paths and
   directional boundary crossings with explicit unknowns;
 - partial: review diagnostics for duplicated or scattered behavior, unresolved
-  boundary access, unresolved lineage paths, and configured boundary ownership
-  violations; unconfigured boundary bypasses, inefficient logic, consistency
-  drift, and remaining categories are target direction;
+  boundary access, unresolved lineage paths, configured boundary ownership
+  violations, and configured unexpected source-to-sink paths; unconfigured
+  boundary bypasses, inefficient logic, consistency drift, and remaining
+  categories are target direction;
 - contracts generated from observed public surfaces;
 - verification records generated from configured checks and test evidence;
 - an audit bundle generated from the same snapshot.

@@ -1,8 +1,10 @@
 # Workbench
 
-Status: implemented with the Map, Pipeline, and Review surfaces from decision
-records [0022](../design-decisions/0022-map-review-workbench.md) and
-[0030](../design-decisions/0030-workbench-pipeline-surface.md). Fail-closed
+Status: implemented with the Map, Pipeline, Review, and Run surfaces from
+decision records
+[0022](../design-decisions/0022-map-review-workbench.md),
+[0030](../design-decisions/0030-workbench-pipeline-surface.md), and
+[0064](../design-decisions/0064-workbench-run-surface.md). Fail-closed
 Linux sandbox launch and human-only launch authorization from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
 and the CLI live input adapter with artifact-backed session listing/detail from
@@ -11,9 +13,11 @@ decision
 with network allowlists and TCP/HTTP readiness from decision
 [0060](../design-decisions/0060-network-allowlist-and-readiness.md) and the HTTP
 request composer from decision
-[0061](../design-decisions/0061-http-capture-adapter.md), are implemented
-through local sandbox and workbench launch routes; the queue input adapter and
-the Run surface are target direction from decisions
+[0061](../design-decisions/0061-http-capture-adapter.md), and the Run surface
+from decision
+[0064](../design-decisions/0064-workbench-run-surface.md), are implemented
+through the local workbench; the queue input adapter and static trace overlays
+remain target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -178,19 +182,18 @@ with network policy and TCP/HTTP readiness from decision
 [0060](../design-decisions/0060-network-allowlist-and-readiness.md) and the HTTP
 request composer from decision
 [0061](../design-decisions/0061-http-capture-adapter.md).
-The Run surface UI and queue console adapter remain target direction. The
-Run surface launches a human-confirmed declared start scenario in an OS-level
-sandbox (no container runtime required; fails closed when unavailable) and lets
-the reviewer drive the app through the console: HTTP request composer, CLI
-command runner, or queue/event injector. A session groups inputs that share fresh
-sandbox state; each captured observation overlays observed calls, branches,
-state changes, and sink crossings on Map and Pipeline, with unresolved and
-unobserved steps explicit. Captured sessions can be promoted by the reviewer to
-committed replayable scenarios under `scenarios/`. Launch is human workbench
-only; CLI, plugin, and agents are read-only over capture evidence. The Run
-surface writes only runtime capture artifacts under `.spec/runtime/` and
-promoted scenarios under `scenarios/`, never generated output, source files, or
-`design/`.
+The Run surface launches a human-confirmed declared start scenario in an
+OS-level sandbox (no container runtime required; fails closed when unavailable)
+and lets the reviewer drive the app through the console with CLI input and HTTP
+requests; the queue/event injector remains target direction. A session groups
+inputs that share fresh sandbox state; captured observations show explicit
+unknowns and redaction markers, while overlay of observed calls, branches, state
+changes, and sink crossings on Map and Pipeline remains target direction.
+Captured sessions can be promoted by the reviewer to committed replayable
+scenarios under `scenarios/`. Launch is human workbench only; CLI, plugin, and
+agents are read-only over capture evidence. The Run surface writes only runtime
+capture artifacts under `.spec/runtime/` and promoted scenarios under
+`scenarios/`, never generated output, source files, or `design/`.
 
 ## API
 
@@ -207,11 +210,11 @@ The workbench uses `/api/v1`.
 
 Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
-`/api/v1/projects/:id/entry-points`. Local-only runtime capture routes now
-provide launch tokens, sandbox session launch/stop, CLI/HTTP input submission,
-artifact-backed session list/detail, and promotion under decisions 0057, 0058,
-0059, 0061, and 0062; a dedicated observation-list route remains target
-direction. See
+`/api/v1/projects/:id/entry-points`. Local-only runtime capture routes provide
+declared scenario listing, launch tokens, sandbox session launch/stop, CLI/HTTP
+input submission, artifact-backed session list/detail, and promotion under
+decisions 0057, 0058, 0059, 0061, 0062, and 0064; a dedicated observation-list
+route remains target direction. See
 the [API contract](../api/architecture-intelligence-api.md).
 
 ## Failure states
@@ -222,10 +225,10 @@ the [API contract](../api/architecture-intelligence-api.md).
 - Analysis failure: show the job error and retry.
 - Invalid proposal: keep the proposal pending and show the validation error.
 - Source unavailable: show the source error with a retry.
-- Capture routes expose launch/sandbox/cleanup failures with process errors;
-  stale or tampered capture artifacts remain visible with integrity reasons and
-  without payloads. Target direction adds Run surface presentation for these
-  states.
+- Run surface exposes no-snapshot, launch/sandbox/cleanup failures, empty
+  scenario lists, and active/stopped/completed/failed sessions; stale or
+  tampered capture artifacts remain visible with integrity reasons and without
+  payloads.
 
 ## Acceptance
 

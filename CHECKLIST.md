@@ -81,7 +81,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Validate with seeded AI-generated-code fixtures: defect detection,
       evidence quality, precision, and overclaim failures.
 
-## 4. Interactive runtime capture and Run surface — target direction from 0052
+## 4. Interactive runtime capture and Run surface — partial from 0052; queue, overlays, and reconciliation target
 
 - [x] Implement the fail-closed OS-level sandboxed runner for declared start
       commands (no container runtime required; Linux bubblewrap backend):
@@ -118,8 +118,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Reconcile static and runtime evidence: overlay observed paths and report
       divergence (dead behavior, unexpected runtime path, newly resolved or
       contradicted static edge).
-- [ ] Add the workbench Run surface: human-confirmed sandboxed launch, console
-      actions, captured trace overlay in Map and Pipeline, observation evidence
+- [x] Add the workbench Run surface: human-confirmed sandboxed launch, CLI/HTTP
+      console actions, stop, session inspection, and promotion.
+- [ ] Add captured trace overlay in Map and Pipeline and observation evidence
       in Review.
 - [x] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
@@ -148,7 +149,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       source-system-sink lineage presentation.
 - [ ] Review: verify and extend proposals, gaps, actionable findings with
       evidence and confidence, and local annotations.
-- [ ] Add the Run surface from section 4.
+- [x] Add the Run surface from section 4.
 - [ ] Keep evidence classes, provenance, internal IDs, and analyzer bookkeeping
       out of the primary surface; keep them behind drill-down.
 - [ ] Cover empty, loading, error, stale, and partial states; validate

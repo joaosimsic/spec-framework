@@ -17,9 +17,11 @@ local read routes exist from decisions
 [0058](docs/design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0060](docs/design-decisions/0060-network-allowlist-and-readiness.md),
 [0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
-and
-[0061](docs/design-decisions/0061-http-capture-adapter.md);
-the Run surface and queue adapter remain target direction.
+[0061](docs/design-decisions/0061-http-capture-adapter.md), and
+[0064](docs/design-decisions/0064-workbench-run-surface.md);
+the workbench Run surface, declared scenario listing, CLI/HTTP console, and
+promotion controls are implemented; the queue adapter and static trace overlays
+remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -61,12 +63,11 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0055](docs/design-decisions/0055-lineage-path-contract.md),
 [0056](docs/design-decisions/0056-review-finding-contract.md), and
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md)
-define the product boundary. The workbench has three implemented human
-surfaces: Map for architecture, behavior/type dossiers, and optional source
-evidence; Pipeline for generated branch-aware entry-point flows, with target
-source→system→sink lineage presentation; and Review for proposals, gaps, and
-actionable findings. Target direction from decision 0052 adds a Run surface for explicit
-sandboxed runtime capture. Evidence classes, provenance strings, and analyzer
+define the product boundary. The workbench has four human surfaces: Map for
+architecture, behavior/type dossiers, and optional source evidence; Pipeline
+for generated branch-aware entry-point flows, with target source→system→sink
+lineage presentation; Review for proposals, gaps, and actionable findings; and
+Run for explicit sandboxed runtime capture from decision 0052. Evidence classes, provenance strings, and analyzer
 bookkeeping stay behind explicit drill-down. Machine-facing data stays
 reachable through the CLI and plugin.
 
@@ -95,10 +96,11 @@ reachable through the CLI and plugin.
   explicit.
 - Partial: explicit human-launched runtime capture from the local workbench
   routes with a fail-closed Linux sandbox, allowlisted TCP networking, TCP/HTTP
-  readiness, a CLI stdin adapter, and an HTTP request composer. Sessions and
-  observations are hash-bound to the snapshot and redacted at capture; the queue
-  adapter, the Run surface, and static-model overlays remain target direction,
-  and unobserved behavior stays inferred or unknown.
+  readiness, a CLI stdin adapter, and an HTTP request composer, driven from the
+  workbench Run surface. Sessions and observations are hash-bound to the
+  snapshot and redacted at capture; the queue adapter, static-model overlays,
+  and reconciliation remain target direction, and unobserved behavior stays
+  inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
@@ -195,8 +197,9 @@ Decisions 0052, 0057, 0058, and 0059 add runtime capture sessions and
 observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
 `design/`. CLI and HTTP live inputs, local artifact-backed session routes, the
-workbench promotion action, and read-only plugin capture tools are implemented;
-queue inputs and promotion UI controls remain target direction.
+workbench promotion action, Run surface, and read-only plugin capture tools are
+implemented; queue inputs, captured trace overlays, and Review observation
+evidence remain target direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -234,8 +237,10 @@ Runtime evidence is ingested from an existing LCOV file or captured explicitly
 through a declared runnable scenario. Static analysis never executes repository
 code. Operational completeness is claimed only for the declared scenario.
 Configuration version 2 supports declared runnable scenarios; the local
-workbench can launch/stop sandboxed scenarios and send CLI or composed HTTP
-inputs, while the queue adapter and the Run surface remain target direction.
+workbench Run surface can discover declared scenarios, launch and stop sandboxed
+sessions, send CLI or composed HTTP inputs, inspect observations, and promote
+stopped captures, while the queue adapter and static trace overlays remain
+target direction.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -484,7 +489,7 @@ bun run build:workbench
 - Runtime capture executes only human-launched declared scenarios in a
   fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
   and writes only runtime capture artifacts under `.spec/`; the queue capture
-  adapter and the Run surface remain target direction.
+  adapter and static trace overlays remain target direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

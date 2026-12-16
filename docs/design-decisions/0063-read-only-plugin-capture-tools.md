@@ -40,5 +40,7 @@ Positive:
 
 Negative:
 
-- The tools return stored capture evidence only; reconciliation, overlays, and
-  review findings over runtime evidence remain target direction.
+- The tools return stored capture evidence only; the Run surface from decision
+  [0064](0064-workbench-run-surface.md) owns human capture actions, while
+  reconciliation, static overlays, and review findings over runtime evidence
+  remain target direction.

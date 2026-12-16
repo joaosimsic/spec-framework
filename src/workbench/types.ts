@@ -2,11 +2,26 @@ import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../des
 import type { GapFinding, GapSummary } from "../gap"
 import type { GeneratedBehaviorContract, GeneratedFinding } from "../spec"
 import type { FindingStatus } from "../persistence"
+import type { RuntimeCaptureInput, RuntimeObservation } from "../runtime"
+import type {
+  CaptureLaunchGrant,
+  CaptureLaunchReceipt,
+  CaptureScenarioSummary,
+  CaptureSessionDetail,
+  CaptureSessionSummary,
+} from "./capture-launch-types"
 
 export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
 export type WorkbenchDesignProposalPreview = DesignProposalPreview
 export type WorkbenchBehavior = GeneratedBehaviorContract
+export type WorkbenchCaptureScenario = CaptureScenarioSummary
+export type WorkbenchCaptureLaunchGrant = CaptureLaunchGrant
+export type WorkbenchCaptureLaunchReceipt = CaptureLaunchReceipt
+export type WorkbenchCaptureSessionSummary = CaptureSessionSummary
+export type WorkbenchCaptureSessionDetail = CaptureSessionDetail
+export type WorkbenchCaptureInput = RuntimeCaptureInput
+export type WorkbenchCaptureObservation = RuntimeObservation
 
 export interface WorkbenchDesignGap {
   snapshot_id: string | null

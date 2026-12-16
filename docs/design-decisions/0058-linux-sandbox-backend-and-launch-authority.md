@@ -9,8 +9,10 @@ session routes are implemented by decision
 enforcement and TCP/HTTP readiness are implemented by decision
 [0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
 is implemented by decision
-[0061](0061-http-capture-adapter.md). The queue adapter, callable-level static
-linkage, the Run surface, and reconciliation remain target direction.
+[0061](0061-http-capture-adapter.md), and the Run surface is implemented by
+decision
+[0064](0064-workbench-run-surface.md). The queue adapter, callable-level static
+linkage, static trace overlays, and reconciliation remain target direction.
 
 ## Context
 

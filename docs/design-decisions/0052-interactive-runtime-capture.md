@@ -9,8 +9,9 @@ implemented from decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md), network
 allowlists with TCP/HTTP readiness from decision
 [0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
-from decision [0061](0061-http-capture-adapter.md), while the queue adapter, the
-Run surface, and reconciliation remain pending. Amends
+from decision [0061](0061-http-capture-adapter.md), and the Run surface from
+decision [0064](0064-workbench-run-surface.md), while the queue adapter,
+captured trace overlays, and reconciliation remain pending. Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality

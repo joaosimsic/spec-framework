@@ -14,8 +14,12 @@ import { MapSurface } from "./MapSurface"
 import { MapBoundaryModel } from "./map/scene/map-boundary-model"
 import { PipelineSurface } from "./pipeline/PipelineSurface"
 import { ReviewSurface } from "./ReviewSurface"
+import { RunNavigator } from "./RunNavigator"
+import { RunSurface } from "./RunSurface"
+import { RunModel, type RunSelection } from "./lib/run-model"
 import { WorkbenchNavigation } from "./state/navigation"
 import type { MapView, WorkbenchSurface } from "./state/navigation"
+import { useRunData } from "./state/run-data"
 import { useWorkbenchData } from "./state/workbench-data"
 import type { WorkbenchSession } from "../types"
 
@@ -25,10 +29,19 @@ export function App() {
   const [mapView, setMapView] = useState<MapView>(() => WorkbenchNavigation.initialMap())
   const [reviewSelection, setReviewSelection] = useState<ReviewSelection | null>(null)
   const [pipelineSelection, setPipelineSelection] = useState<string | null>(null)
+  const [runSelection, setRunSelection] = useState<RunSelection | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
   const workspace = useWorkbenchData(session?.snapshot_id ?? null)
+  const runData = useRunData(session?.project_id ?? null, surface === "run")
+  const resolvedRun = RunModel.resolve(runData.scenarios, runData.sessions, runSelection)
+  const activeRunSelection: RunSelection | null =
+    resolvedRun.session !== null
+      ? { kind: "session", id: resolvedRun.session.id }
+      : resolvedRun.scenario !== null
+        ? { kind: "scenario", id: resolvedRun.scenario.id }
+        : null
   const queue = useMemo(
     () =>
       workspace.data === null
@@ -187,13 +200,21 @@ export function App() {
             selectedId={resolvedPipelineId}
             onSelect={setPipelineSelection}
           />
-        ) : (
+        ) : surface === "review" ? (
           <ReviewNavigator
             queue={queue}
             selection={resolvedReview}
             nodes={workspace.data.graph.nodes}
             design={workspace.data.design}
             onSelect={setReviewSelection}
+          />
+        ) : (
+          <RunNavigator
+            projectName={workspace.data.project.name}
+            scenarios={runData.scenarios}
+            sessions={runData.sessions}
+            selection={activeRunSelection}
+            onSelect={setRunSelection}
           />
         )}
         <div className="workspace">
@@ -209,7 +230,7 @@ export function App() {
             </div>
           )}
           <WorkbenchErrorBoundary
-            key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}-${resolvedPipelineId ?? ""}`}
+            key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}-${resolvedPipelineId ?? ""}-${activeRunSelection?.kind ?? ""}-${activeRunSelection?.id ?? ""}`}
           >
             {workspace.data === null ? (
               <FallbackSurface
@@ -244,7 +265,7 @@ export function App() {
                 analyzing={analyzing}
                 onOpenSource={openPipelineSource}
               />
-            ) : (
+            ) : surface === "review" ? (
               <ReviewSurface
                 data={workspace.data}
                 session={session}
@@ -257,6 +278,17 @@ export function App() {
                 onStatus={setStatus}
                 onError={setError}
                 onReload={workspace.reload}
+              />
+            ) : (
+              <RunSurface
+                data={runData}
+                session={session}
+                selection={activeRunSelection}
+                onSelection={setRunSelection}
+                onAnalyze={() => void analyze()}
+                analyzing={analyzing}
+                onStatus={setStatus}
+                onError={setError}
               />
             )}
           </WorkbenchErrorBoundary>

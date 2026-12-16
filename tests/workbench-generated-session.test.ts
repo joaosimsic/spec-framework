@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { WorkbenchServer } from "../src/workbench"
 
 describe("generated workbench session", () => {
-  test("serves map and review surfaces only", async () => {
+  test("serves map, pipeline, review, and run surfaces", async () => {
     const target = await mkdtemp(join(tmpdir(), "workbench-generated-"))
     const server = new WorkbenchServer({
       target,
@@ -26,7 +26,7 @@ describe("generated workbench session", () => {
         stale: boolean
       }
       expect(session.mode).toBe("generated")
-      expect(session.views).toEqual(["map", "pipeline", "review"])
+      expect(session.views).toEqual(["map", "pipeline", "review", "run"])
       expect(session.snapshot_id).toBeNull()
       expect(session.stale).toBe(false)
       const legacy = await fetch(`${handle.url}/api/graph`)

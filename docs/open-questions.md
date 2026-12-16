@@ -43,8 +43,8 @@
 ## Workbench
 
 - How should generated documents be presented alongside graph views?
-- How should the Run surface present observed, inferred, and unknown steps
-  without implying complete runtime behavior?
+- How should observed traces overlay static Map and Pipeline surfaces without
+  implying complete runtime behavior?
 - How should static/runtime divergence findings be prioritized and annotated?
 - Should promoted runtime replay scenarios be committed, generated locally, or
   exported on demand?

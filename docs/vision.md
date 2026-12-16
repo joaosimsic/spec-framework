@@ -54,7 +54,7 @@ The human:
 - chooses which repositories to analyze and judge;
 - sets analysis roots, exclusions, thresholds, and optional external checks;
 - reads the Map, behavior/type dossiers, branch-aware Pipeline,
-  source-system-sink lineage, target Run capture, Review queue, query surfaces,
+  source-system-sink lineage, Run capture, Review queue, query surfaces,
   optional source evidence, and audit bundle;
 - uses findings to locate duplicated behavior, wrong boundaries, inefficient
   logic, and inconsistencies without reading the generated source;

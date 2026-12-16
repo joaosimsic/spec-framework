@@ -7,8 +7,10 @@ routes over the contracts from decisions
 [0057](0057-runtime-capture-contracts.md), and
 [0058](0058-linux-sandbox-backend-and-launch-authority.md). The HTTP request
 composer is implemented by decision
-[0061](0061-http-capture-adapter.md); the queue adapter, callable-level static
-linkage, the Run surface, and static/runtime reconciliation remain target
+[0061](0061-http-capture-adapter.md), and the Run surface is implemented by
+decision
+[0064](0064-workbench-run-surface.md); the queue adapter, callable-level static
+linkage, static trace overlays, and static/runtime reconciliation remain target
 direction.
 
 ## Context

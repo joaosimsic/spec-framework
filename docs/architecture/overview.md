@@ -33,7 +33,7 @@ flowchart TB
     SPEC --> JSON[spec.gen.json]
     SPEC --> BUNDLE[Audit bundle]
     SPEC --> UI[Workbench Map]
-    TARGET[Target app under declared scenario - target] -.-> CAPTURE[Run console capture - target]
+    TARGET[Target app under declared scenario] -.-> CAPTURE[Workbench Run console capture]
     CAPTURE -.-> OBS[Session and observation evidence]
     OBS -.-> UI
     OBS -.-> DB
@@ -41,19 +41,19 @@ flowchart TB
 
 ## Layers
 
-| Layer                               | Source                                          | Authority     | Output                                                                                                   |
-| ----------------------------------- | ----------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Repository evidence                 | Source files and manifests                      | Generated     | Files, symbols, imports, calls, entry points, data access                                                |
-| Conceptual architecture             | Entry points, interfaces, calls, data access    | Generated     | System, subsystems, components, interfaces, data stores, external systems                                |
-| Implementation mapping              | IR and behavior reachability                    | Generated     | Files and symbols mapped to conceptual elements                                                          |
-| Observed behavior                   | Callables, control flow, declarations, calls    | Generated     | Behavior contracts, outlines, and entry behavior records                                                 |
-| Observed contracts                  | Package exports, routes, CLI, types, values     | Generated     | Contract and type/value definition records                                                               |
-| Verification                        | Tests, compiler, configured checks              | Generated     | Verification targets and derived check runs                                                              |
-| Flows                               | Resolved call graph and data access             | Generated     | Branch-aware entry paths to sources/sinks with explicit limits                                           |
-| Source-system-sink lineage (target) | Behavior contracts, boundary roles, data access | Generated     | Directed source → processing → sink paths with explicit unknowns                                         |
-| Runtime capture (partial)           | Input: declared scenario and console actions    | Generated     | Sandbox launch, CLI capture, runtime sessions/observations, divergence findings (0052, 0057, 0058, 0059) |
-| Diagnostics                         | Graph metrics, cycles, mapping coverage         | Deterministic | Findings and evidence-bound review findings                                                              |
-| AI interpretation                   | Generated context                               | AI-inferred   | Hypotheses and explanations                                                                              |
+| Layer                               | Source                                          | Authority     | Output                                                                                                                 |
+| ----------------------------------- | ----------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Repository evidence                 | Source files and manifests                      | Generated     | Files, symbols, imports, calls, entry points, data access                                                              |
+| Conceptual architecture             | Entry points, interfaces, calls, data access    | Generated     | System, subsystems, components, interfaces, data stores, external systems                                              |
+| Implementation mapping              | IR and behavior reachability                    | Generated     | Files and symbols mapped to conceptual elements                                                                        |
+| Observed behavior                   | Callables, control flow, declarations, calls    | Generated     | Behavior contracts, outlines, and entry behavior records                                                               |
+| Observed contracts                  | Package exports, routes, CLI, types, values     | Generated     | Contract and type/value definition records                                                                             |
+| Verification                        | Tests, compiler, configured checks              | Generated     | Verification targets and derived check runs                                                                            |
+| Flows                               | Resolved call graph and data access             | Generated     | Branch-aware entry paths to sources/sinks with explicit limits                                                         |
+| Source-system-sink lineage (target) | Behavior contracts, boundary roles, data access | Generated     | Directed source → processing → sink paths with explicit unknowns                                                       |
+| Runtime capture (partial)           | Input: declared scenario and console actions    | Generated     | Sandbox launch, CLI/HTTP capture, sessions/observations, promotion (0052, 0057–0064); queue and static overlays target |
+| Diagnostics                         | Graph metrics, cycles, mapping coverage         | Deterministic | Findings and evidence-bound review findings                                                                            |
+| AI interpretation                   | Generated context                               | AI-inferred   | Hypotheses and explanations                                                                                            |
 
 No layer claims approval or completeness.
 
@@ -69,7 +69,7 @@ No layer claims approval or completeness.
 | Verification evidence                | Generated check and test collectors             |
 | Flows                                | Flow analyzer                                   |
 | Source-system-sink lineage (target)  | Behavior contracts, boundary roles, data access |
-| Runtime capture (partial)            | Run console, sandboxed scenario session         |
+| Runtime capture (partial)            | Run surface, sandboxed scenario session         |
 | Deterministic findings               | Diagnostics engine                              |
 | AI hypotheses                        | Validated AI output, clearly labeled            |
 | Snapshots                            | Local SQLite                                    |

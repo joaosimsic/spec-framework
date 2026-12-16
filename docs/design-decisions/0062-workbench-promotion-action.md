@@ -4,8 +4,10 @@ Status: accepted. Exposes the existing validated promotion and replay path from
 decision [0057](0057-runtime-capture-contracts.md) through the local workbench
 from decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md). The Run surface
-UI, queue adapter, callable-level static linkage, and static/runtime
-reconciliation remain target direction.
+UI is implemented by decision
+[0064](0064-workbench-run-surface.md); the queue adapter, callable-level static
+linkage, static trace overlays, and static/runtime reconciliation remain target
+direction.
 
 ## Context
 
@@ -45,6 +47,7 @@ Positive:
 
 Negative:
 
-- Promotion UI controls and a dedicated promoted-scenario list UI remain target
-  direction; callers use the API route until the Run surface exists.
+- Promotion controls live on the Run surface from decision
+  [0064](0064-workbench-run-surface.md); a dedicated promoted-scenario list UI
+  remains target direction.
 - Promotion does not refresh snapshot staleness or mutate generated output.

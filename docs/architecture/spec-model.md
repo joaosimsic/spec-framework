@@ -18,10 +18,12 @@ are separate artifacts from decisions
 network allowlists and TCP/HTTP readiness from decision
 [0060](../design-decisions/0060-network-allowlist-and-readiness.md), and the
 HTTP request composer from decision
-[0061](../design-decisions/0061-http-capture-adapter.md); the CLI and HTTP
-adapters, network broker/readiness, and artifact-backed session routes are
-implemented while the queue adapter and the Run surface remain target
-direction.
+[0061](../design-decisions/0061-http-capture-adapter.md), and the Run surface
+from decision
+[0064](../design-decisions/0064-workbench-run-surface.md); the CLI and HTTP
+adapters, network broker/readiness, artifact-backed session routes, and Run
+surface are implemented while the queue adapter and static trace overlays
+remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -383,9 +385,10 @@ artifact persistence and terminal statuses, redacted CLI observations, and
 artifact-backed workbench session list/detail routes. Decision 0060 adds the
 pasta/nftables network broker for allowlisted TCP endpoints and implements TCP
 and HTTP readiness probes with loopback port forwarding. Decision 0061 adds the
-HTTP request composer over the same session and observation contract; the queue
-adapter, callable-level static linkage, the Run surface, and reconciliation
-remain target direction.
+HTTP request composer over the same session and observation contract. Decision
+0064 adds the Run surface and declared scenario listing; the queue adapter,
+callable-level static linkage, static trace overlays, and reconciliation remain
+target direction.
 
 ## Contracts
 

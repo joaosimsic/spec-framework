@@ -195,7 +195,9 @@ Target direction from decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 interactive runtime capture: the reviewer drives a declared scenario from the
 workbench Run surface, and observed traces overlay the static flows, lineage,
-and review views. Observed paths are scenario-scoped evidence; unobserved steps
+and review views. The Run surface with scenario launch, CLI/HTTP console, and
+promotion is implemented; observed traces overlaid on the static views remain
+target direction. Observed paths are scenario-scoped evidence; unobserved steps
 stay inferred or unknown.
 
 The Pipeline surface shows:

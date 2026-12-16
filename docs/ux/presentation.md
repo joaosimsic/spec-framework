@@ -56,9 +56,9 @@ bundle.
   chains with explicit unresolved crossings.
 - Review: pending proposals, gaps, and actionable review findings for
   duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
-- Target direction: Run surface drives declared scenarios through the console
-  and shows observed trace evidence overlaid on Map and Pipeline; unobserved
-  steps stay inferred or unknown.
+- Run surface drives declared scenarios through the console and shows observed
+  session evidence with explicit unknowns; overlaying that evidence on Map and
+  Pipeline remains target direction.
 - Generated documents and query surfaces stay in the CLI and plugin.
 - Source and sink boundaries are visually separate from internal processing;
   direction is shown by labels and edge direction, never color alone.

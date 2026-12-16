@@ -14,14 +14,16 @@ export function LoadingState({ label }: { label: string }) {
 export function FailureState({
   failure,
   onRetry,
+  title = "Analysis unavailable",
 }: {
   failure: ApiFailure | null
   onRetry?: () => void
+  title?: string
 }) {
   return (
     <div className="state-card state-error" role="alert">
       <span className="state-label">Error</span>
-      <h2>Analysis unavailable</h2>
+      <h2>{title}</h2>
       <p>{describeFailure(failure)}</p>
       {onRetry === undefined ? null : (
         <button type="button" className="button button-secondary" onClick={onRetry}>

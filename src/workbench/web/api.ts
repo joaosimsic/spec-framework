@@ -1,6 +1,13 @@
 import { attemptAsync, type Result, ok, fail } from "../../core/result"
 import type {
   WorkbenchAnalysisJob,
+  WorkbenchCaptureInput,
+  WorkbenchCaptureLaunchGrant,
+  WorkbenchCaptureLaunchReceipt,
+  WorkbenchCaptureObservation,
+  WorkbenchCaptureScenario,
+  WorkbenchCaptureSessionDetail,
+  WorkbenchCaptureSessionSummary,
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchDesignProposalPreview,
@@ -124,6 +131,89 @@ export async function patchFinding(
     method: "PATCH",
     body: JSON.stringify({ status, annotation }),
   })
+}
+
+export async function getCaptureScenarios(
+  projectId: string,
+): Promise<ApiResult<WorkbenchCaptureScenario[]>> {
+  return requestV1<WorkbenchCaptureScenario[]>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/scenarios`,
+  )
+}
+
+export async function issueCaptureLaunchToken(
+  projectId: string,
+  scenarioId: string,
+): Promise<ApiResult<WorkbenchCaptureLaunchGrant>> {
+  return requestV1<WorkbenchCaptureLaunchGrant>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/launch-token`,
+    {
+      method: "POST",
+      body: JSON.stringify({ scenario_id: scenarioId, confirmed: true }),
+    },
+  )
+}
+
+export async function launchCaptureSession(
+  projectId: string,
+  scenarioId: string,
+  launchToken: string,
+): Promise<ApiResult<WorkbenchCaptureLaunchReceipt>> {
+  return requestV1<WorkbenchCaptureLaunchReceipt>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/sessions`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        scenario_id: scenarioId,
+        launch_token: launchToken,
+        confirmed: true,
+      }),
+    },
+  )
+}
+
+export async function getCaptureSessions(
+  projectId: string,
+): Promise<ApiResult<WorkbenchCaptureSessionSummary[]>> {
+  return requestV1<WorkbenchCaptureSessionSummary[]>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/sessions`,
+  )
+}
+
+export async function getCaptureSession(
+  sessionId: string,
+): Promise<ApiResult<WorkbenchCaptureSessionDetail>> {
+  return requestV1<WorkbenchCaptureSessionDetail>(
+    `/api/v1/capture/sessions/${encodeURIComponent(sessionId)}`,
+  )
+}
+
+export async function sendCaptureInput(
+  sessionId: string,
+  input: WorkbenchCaptureInput,
+): Promise<ApiResult<WorkbenchCaptureObservation>> {
+  return requestV1<WorkbenchCaptureObservation>(
+    `/api/v1/capture/sessions/${encodeURIComponent(sessionId)}/inputs`,
+    { method: "POST", body: JSON.stringify(input) },
+  )
+}
+
+export async function stopCaptureSession(
+  sessionId: string,
+): Promise<ApiResult<WorkbenchCaptureLaunchReceipt>> {
+  return requestV1<WorkbenchCaptureLaunchReceipt>(
+    `/api/v1/capture/sessions/${encodeURIComponent(sessionId)}/stop`,
+    { method: "POST", body: "{}" },
+  )
+}
+
+export async function promoteCaptureSession(
+  sessionId: string,
+): Promise<ApiResult<WorkbenchCaptureSessionDetail>> {
+  return requestV1<WorkbenchCaptureSessionDetail>(
+    `/api/v1/capture/sessions/${encodeURIComponent(sessionId)}/promote`,
+    { method: "POST", body: JSON.stringify({ confirmed: true }) },
+  )
 }
 
 export async function getDesignTarget(): Promise<ApiResult<WorkbenchTargetDesign>> {

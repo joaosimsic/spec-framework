@@ -203,8 +203,9 @@ Mitigations:
 - Runtime capture executes only human-launched declared scenarios in a
   fail-closed OS-level sandbox from decisions
   [0052](design-decisions/0052-interactive-runtime-capture.md),
-  [0057](design-decisions/0057-runtime-capture-contracts.md), and
+  [0057](design-decisions/0057-runtime-capture-contracts.md),
   [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+  and [0064](design-decisions/0064-workbench-run-surface.md),
   and records hashed, redacted observations.
 - Runtime evidence is ingested from an existing artifact or captured explicitly
   by the reviewer; analysis never produces it implicitly.

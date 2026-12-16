@@ -64,8 +64,11 @@ loopback-only human launch tokens; missing broker tools fail closed. The CLI
 input adapter, active-session artifact
 persistence, terminal statuses, and artifact-backed workbench session
 list/detail routes are implemented from decision 0059, and the HTTP request
-composer is implemented from decision 0061; the queue adapter, callable-level
-static linkage, and the workbench Run surface remain target direction. Initial capture launches sandboxed start commands only; host-process
+composer is implemented from decision 0061, and the workbench Run surface with
+declared scenario listing and promotion controls is implemented from decision
+0064; the queue adapter, callable-level static linkage, and static trace
+overlays remain target direction. Initial capture launches sandboxed start
+commands only; host-process
 attach and CLI/agent launch are not authorized.
 
 ## What is generated

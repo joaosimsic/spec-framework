@@ -37,6 +37,15 @@ export function AppRail({
           <ReviewIcon />
           <span>Review</span>
         </button>
+        <button
+          type="button"
+          className={surface === "run" ? "rail-item rail-item-active" : "rail-item"}
+          aria-current={surface === "run" ? "page" : undefined}
+          onClick={() => onChange("run")}
+        >
+          <RunIcon />
+          <span>Run</span>
+        </button>
       </div>
     </nav>
   )
@@ -71,6 +80,15 @@ function PipelineIcon() {
         stroke="currentColor"
         strokeWidth="1.6"
       />
+    </svg>
+  )
+}
+
+function RunIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8.2 6.7l5 3.3-5 3.3z" fill="none" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   )
 }

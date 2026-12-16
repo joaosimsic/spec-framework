@@ -1,14 +1,15 @@
 # Architecture intelligence API
 
-Status: implemented for the current endpoints. Runtime capture launch, stop,
-CLI and HTTP input, session listing, and session detail routes are implemented
-from decisions
+Status: implemented for the current endpoints. Runtime capture scenario
+listing, launch, stop, CLI and HTTP input, session listing, session detail, and
+promotion routes are implemented from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md),
 [0057](../design-decisions/0057-runtime-capture-contracts.md),
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
-and
-[0061](../design-decisions/0061-http-capture-adapter.md).
+[0061](../design-decisions/0061-http-capture-adapter.md),
+[0062](../design-decisions/0062-workbench-promotion-action.md), and
+[0064](../design-decisions/0064-workbench-run-surface.md).
 Source-system-sink lineage endpoints, dedicated review-finding endpoints, and
 queue capture inputs remain target direction.
 
@@ -17,9 +18,9 @@ Base path: `/api/v1`.
 The API is local-only by default. It follows the localhost, origin, and CSRF
 rules for mutation endpoints. Analysis and query endpoints are read-only over
 generated output. Runtime-capture routes are explicit mutating, local-only
-human actions under decisions 0052, 0057, 0058, 0059, 0061, and 0062; launch,
-stop, listing/detail, CLI/HTTP inputs, and promotion are implemented, while
-queue input remains target direction.
+human actions under decisions 0052, 0057, 0058, 0059, 0061, 0062, and 0064;
+scenario listing, launch, stop, session listing/detail, CLI/HTTP inputs, and
+promotion are implemented, while queue input remains target direction.
 
 ## Projects
 
@@ -148,7 +149,7 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
-## Runtime capture endpoints (0058, 0059, 0061, 0062 implemented; queue target)
+## Runtime capture endpoints (0058, 0059, 0061, 0062, 0064 implemented; queue target)
 
 These routes exist only on a loopback-bound workbench and require the normal
 same-origin, CSRF, and JSON checks. CLI, plugin, and agent callers have no
@@ -157,6 +158,7 @@ CLI input submission uses only the loopback workbench and CSRF protection.
 
 | Method | Endpoint                             | Purpose                                                                    |
 | ------ | ------------------------------------ | -------------------------------------------------------------------------- |
+| GET    | `/projects/:id/capture/scenarios`    | List declared runnable start scenarios; coverage scenarios are omitted     |
 | POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry          |
 | POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox        |
 | GET    | `/projects/:id/capture/sessions`     | List local captured sessions from artifacts with integrity and staleness   |

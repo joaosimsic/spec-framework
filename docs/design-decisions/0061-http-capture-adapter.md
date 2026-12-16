@@ -6,9 +6,11 @@ observation contract from decision
 decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md) and the loopback
 forwarding and network allowlist policy from decision
-[0060](0060-network-allowlist-and-readiness.md). The queue/event injector, the
-Run surface, callable-level static linkage, and static/runtime reconciliation
-remain target direction.
+[0060](0060-network-allowlist-and-readiness.md). The Run surface is
+implemented by decision
+[0064](0064-workbench-run-surface.md); the queue/event injector,
+callable-level static linkage, static trace overlays, and static/runtime
+reconciliation remain target direction.
 
 ## Context
 

@@ -13,9 +13,11 @@ import type {
   WorkbenchDesignProposal,
   WorkbenchDesignProposalPreview,
   WorkbenchBehavior,
+  WorkbenchBoundaries,
   WorkbenchEntryPoint,
   WorkbenchFinding,
   WorkbenchFlow,
+  WorkbenchLineage,
   WorkbenchProjectSummary,
   WorkbenchSession,
   WorkbenchSnapshotComparison,
@@ -136,6 +138,18 @@ export async function getSnapshotComparison(
   return requestV1<WorkbenchSnapshotComparison>(
     `/api/v1/projects/${encodeURIComponent(projectId)}/compare${query}`,
   )
+}
+
+export async function getProjectBoundaries(
+  projectId: string,
+): Promise<ApiResult<WorkbenchBoundaries>> {
+  return requestV1<WorkbenchBoundaries>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/boundaries`,
+  )
+}
+
+export async function getProjectLineage(projectId: string): Promise<ApiResult<WorkbenchLineage>> {
+  return requestV1<WorkbenchLineage>(`/api/v1/projects/${encodeURIComponent(projectId)}/lineage`)
 }
 
 export async function getProjectFindings(

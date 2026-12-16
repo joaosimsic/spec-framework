@@ -1,0 +1,105 @@
+import type { WorkbenchBoundaries, WorkbenchLineage } from "../../types"
+
+export interface PipelineLineageBoundary {
+  id: string
+  label: string
+  channel: string
+  target: string
+  role: string
+}
+
+export interface PipelineLineageStep {
+  id: string
+  label: string
+  kind: string
+  branch: string | null
+  state: string | null
+}
+
+export interface PipelineLineagePath {
+  id: string
+  status: string
+  confidence: string
+  source: PipelineLineageBoundary | null
+  sink: PipelineLineageBoundary | null
+  steps: PipelineLineageStep[]
+  unknowns: string[]
+}
+
+export class PipelineLineageModel {
+  static build(
+    lineage: WorkbenchLineage,
+    boundaries: WorkbenchBoundaries,
+    entryPointId: string,
+  ): PipelineLineagePath[] {
+    const nodes = new Map(lineage.nodes.map((node) => [node.id, node] as const))
+    const crossings = new Map(
+      boundaries.crossings.map((crossing) => [crossing.id, crossing] as const),
+    )
+    const endpoints = new Map(
+      boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint] as const),
+    )
+    return lineage.paths
+      .filter((path) => path.entry_point_id === entryPointId)
+      .map((path) => ({
+        id: path.id,
+        status: path.status,
+        confidence: path.confidence,
+        source: this.boundary(crossings.get(path.source_crossing_id), endpoints, "source"),
+        sink:
+          path.sink_crossing_id === null
+            ? null
+            : this.boundary(crossings.get(path.sink_crossing_id), endpoints, "sink"),
+        steps: path.steps.map((step, index) => {
+          const node = nodes.get(step.node_id)
+          return {
+            id: `${path.id}:${index}`,
+            label: node?.label ?? step.node_id,
+            kind: node?.kind ?? "unknown",
+            branch: this.branch(step.branch),
+            state: step.state === null ? null : `${step.state.operation} ${step.state.target}`,
+          }
+        }),
+        unknowns: path.unknowns.map((unknown) => `${unknown.kind}: ${unknown.detail}`),
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id))
+  }
+
+  static statusLabel(status: string): string {
+    if (status === "complete") return "Complete path"
+    if (status === "truncated") return "Truncated path"
+    if (status === "unresolved") return "Unresolved path"
+
+    return "Unknown path"
+  }
+
+  private static boundary(
+    crossing: WorkbenchBoundaries["crossings"][number] | undefined,
+    endpoints: Map<string, WorkbenchBoundaries["endpoints"][number]>,
+    fallbackRole: string,
+  ): PipelineLineageBoundary | null {
+    if (crossing === undefined) return null
+    const endpoint = endpoints.get(crossing.endpoint_id)
+    if (endpoint === undefined) return null
+    const target = endpoint.target.identity ?? endpoint.target.reason ?? "unknown"
+    return {
+      id: endpoint.id,
+      label: endpoint.label,
+      channel: endpoint.channel,
+      target,
+      role: crossing.role || fallbackRole,
+    }
+  }
+
+  private static branch(branch: {
+    condition: string | null
+    case: string | null
+    edge: string | null
+  }): string | null {
+    if (branch.condition !== null) return `if ${branch.condition}`
+    if (branch.case !== null) return `case ${branch.case}`
+    if (branch.edge !== null) return `edge ${branch.edge}`
+
+    return null
+  }
+}

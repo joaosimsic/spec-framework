@@ -6,10 +6,12 @@ import {
   getDesignProposals,
   getDesignTarget,
   getProjectBehaviors,
+  getProjectBoundaries,
   getProjectEntryPoints,
   getProjectFindings,
   getProjectFlows,
   getProjectImplementation,
+  getProjectLineage,
   getProjectTypes,
   getSystemGraph,
   type ApiFailure,
@@ -17,11 +19,13 @@ import {
 } from "../api"
 import type {
   WorkbenchBehavior,
+  WorkbenchBoundaries,
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchEntryPoint,
   WorkbenchFinding,
   WorkbenchFlow,
+  WorkbenchLineage,
   WorkbenchProjectSummary,
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
@@ -37,6 +41,8 @@ export interface WorkbenchData {
   proposals: WorkbenchDesignProposal[]
   gap: WorkbenchDesignGap
   findings: WorkbenchFinding[]
+  boundaries: WorkbenchBoundaries
+  lineage: WorkbenchLineage
   flows: WorkbenchFlow[]
   entryPoints: WorkbenchEntryPoint[]
   behaviors: WorkbenchBehavior[]
@@ -59,6 +65,8 @@ export class WorkbenchDataLoader {
       entryPoints,
       behaviors,
       types,
+      boundaries,
+      lineage,
     ] = await Promise.all([
       getSystemGraph(project.id, 8),
       getProjectImplementation(project.id),
@@ -70,6 +78,8 @@ export class WorkbenchDataLoader {
       getProjectEntryPoints(project.id),
       getProjectBehaviors(project.id),
       getProjectTypes(project.id),
+      getProjectBoundaries(project.id),
+      getProjectLineage(project.id),
     ])
     const failure =
       graph[1] ??
@@ -81,7 +91,9 @@ export class WorkbenchDataLoader {
       flows[1] ??
       entryPoints[1] ??
       behaviors[1] ??
-      types[1]
+      types[1] ??
+      boundaries[1] ??
+      lineage[1]
     if (failure !== null) return fail(failure)
     if (
       graph[0] === null ||
@@ -93,7 +105,9 @@ export class WorkbenchDataLoader {
       flows[0] === null ||
       entryPoints[0] === null ||
       behaviors[0] === null ||
-      types[0] === null
+      types[0] === null ||
+      boundaries[0] === null ||
+      lineage[0] === null
     ) {
       return fail(missing("workspace data"))
     }
@@ -106,6 +120,8 @@ export class WorkbenchDataLoader {
       proposals: proposals[0],
       gap: gap[0],
       findings: findings[0],
+      boundaries: boundaries[0],
+      lineage: lineage[0],
       flows: flows[0],
       entryPoints: entryPoints[0],
       behaviors: behaviors[0],

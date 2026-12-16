@@ -143,10 +143,12 @@ about data movement, not as internal component kinds.
 Read-only branch-aware generated flows grouped by CLI, HTTP, Library API, and
 Application entry points. The detail view shows grouped inputs, the capability
 sequence, grouped outputs, bounded path alternatives, explicit path/step/depth
-limits and unknowns, and the selected step's evidence metadata. Target direction
-from decision 0051 adds source → processing/state → sink lineage chains with
-directional boundary crossings. Source is optional evidence. Pipeline never
-mutates design, findings, or generated output.
+limits and unknowns, and the selected step's evidence metadata. Decision
+[0079](../design-decisions/0079-pipeline-lineage-panel.md) adds a
+source-to-sink paths panel with directional boundary endpoints, branch and
+state context, status, confidence, and explicit unknowns for the selected entry
+point. Source is optional evidence. Pipeline never mutates design, findings, or
+generated output.
 
 ### Review
 
@@ -269,8 +271,8 @@ the [API contract](../api/architecture-intelligence-api.md).
 - Workbench opens on Map.
 - Map to node to source drill-down works with one selection.
 - Pipeline shows generated flow inputs, capability sequence, outputs, bounded
-  paths, and unknowns without mutation; target direction adds source →
-  processing → sink lineage.
+  paths, unknowns, and source-to-sink lineage paths with directional boundary
+  crossings without mutation.
 - Review treats proposals, gaps, and findings as one queue and supports
   evidence-bound judgment without source reading.
 - Generated output cannot be edited through the API.

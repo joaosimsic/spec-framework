@@ -43,6 +43,7 @@ export class PipelineModel {
 
         return {
           id: flow.id,
+          entryPointId: flow.entryPointId,
           label: PipelineModel.label(flow, entryPoint),
           kind,
           kindLabel: PipelineModel.kindLabel(kind),

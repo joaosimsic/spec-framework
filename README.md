@@ -81,8 +81,8 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md)
 define the product boundary. The workbench has four human surfaces: Map for
 architecture, behavior/type dossiers, and optional source evidence; Pipeline
-for generated branch-aware entry-point flows, with target source→system→sink
-lineage presentation; Review for proposals, gaps, and actionable findings; and
+for generated branch-aware entry-point flows and source→system→sink lineage
+presentation; Review for proposals, gaps, and actionable findings; and
 Run for explicit sandboxed runtime capture from decision 0052. Evidence classes, provenance strings, and analyzer
 bookkeeping stay behind explicit drill-down. Machine-facing data stays
 reachable through the CLI and plugin.

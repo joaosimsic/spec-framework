@@ -27,6 +27,7 @@ export interface PipelineStep {
 
 export interface PipelineItem {
   id: string
+  entryPointId: string
   label: string
   kind: "cli" | "http_route" | "library_api" | "application_main" | "event_handler"
   kindLabel: string

@@ -87,7 +87,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Keep deterministic review findings separate from AI hypotheses;
       AI never decides a finding or verdict.
 - [x] Add comparative snapshot views for lineage and findings in Review.
-- [ ] Show lineage and review evidence in Map, Pipeline, and Review.
+- [x] Show source-to-sink lineage evidence in Pipeline and review evidence in
+      Review.
+- [ ] Show directional boundary and lineage evidence in Map.
 - [x] Expose lineage and review through query, API, and read-only plugin tools
       without source reads.
 - [x] Expose lineage and review through review packets without source reads.

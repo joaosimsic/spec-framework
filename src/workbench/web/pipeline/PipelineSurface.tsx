@@ -10,10 +10,12 @@ import { AnalyzeButton, TopBar } from "../components/TopBar"
 import { CaptureOverlayBanner } from "../components/CaptureOverlayBanner"
 import { CaptureOverlayControl } from "../components/CaptureOverlayControl"
 import { CaptureOverlayModel } from "../lib/capture-overlay-model"
+import { PipelineLineageModel } from "../lib/pipeline-lineage-model"
 import { PipelineModel } from "../lib/pipeline-model"
 import type { PipelineItem } from "../lib/pipeline-types"
 import type { WorkbenchData } from "../state/workbench-data"
 import { PipelineAccessPanel } from "./PipelineAccessPanel"
+import { PipelineLineagePanel } from "./PipelineLineagePanel"
 import { PipelineSequence } from "./PipelineSequence"
 
 export function PipelineSurface({
@@ -49,6 +51,13 @@ export function PipelineSurface({
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null)
   const step =
     item?.steps.find((candidate) => candidate.id === selectedStepId) ?? item?.steps[0] ?? null
+  const lineagePaths = useMemo(
+    () =>
+      item === null
+        ? []
+        : PipelineLineageModel.build(data.lineage, data.boundaries, item.entryPointId),
+    [data.lineage, data.boundaries, item],
+  )
 
   if (item === null) {
     return (
@@ -127,6 +136,7 @@ export function PipelineSurface({
         {captureEntryPoints.length === 0 ? null : (
           <CaptureEvidencePanel entryPoints={captureEntryPoints} />
         )}
+        <PipelineLineagePanel key={item.id} paths={lineagePaths} />
         {step === null ? null : (
           <section className="pipeline-step-detail" aria-label="Selected step">
             <span className="pipeline-step-index">{String(step.index + 1).padStart(2, "0")}</span>

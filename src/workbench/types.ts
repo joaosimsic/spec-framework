@@ -1,6 +1,11 @@
 import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
-import type { GeneratedBehaviorContract, GeneratedFinding } from "../spec"
+import type {
+  GeneratedBehaviorContract,
+  GeneratedBoundaries,
+  GeneratedFinding,
+  GeneratedLineage,
+} from "../spec"
 import type { FindingStatus } from "../persistence"
 import type {
   RuntimeCaptureInput,
@@ -20,6 +25,8 @@ export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
 export type WorkbenchDesignProposalPreview = DesignProposalPreview
 export type WorkbenchBehavior = GeneratedBehaviorContract
+export type WorkbenchBoundaries = GeneratedBoundaries
+export type WorkbenchLineage = GeneratedLineage
 export type WorkbenchCaptureScenario = CaptureScenarioSummary
 export type WorkbenchCaptureLaunchGrant = CaptureLaunchGrant
 export type WorkbenchCaptureLaunchReceipt = CaptureLaunchReceipt

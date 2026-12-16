@@ -1,0 +1,218 @@
+import { describe, expect, test } from "bun:test"
+import { PipelineLineageModel } from "../src/workbench/web/lib/pipeline-lineage-model"
+import type { WorkbenchBoundaries, WorkbenchLineage } from "../src/workbench/types"
+
+const boundaries: WorkbenchBoundaries = {
+  endpoints: [
+    {
+      id: "BND-env",
+      kind: "configuration",
+      channel: "environment",
+      target: { status: "resolved", identity: "TARGET", reason: null },
+      roles: ["source"],
+      label: "environment TARGET",
+      evidence: ["EVD-1"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "BND-fs",
+      kind: "storage",
+      channel: "filesystem",
+      target: { status: "resolved", identity: "out.txt", reason: null },
+      roles: ["sink"],
+      label: "filesystem out.txt",
+      evidence: ["EVD-2"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+  ],
+  crossings: [
+    {
+      id: "CROSS-env",
+      endpoint_id: "BND-env",
+      role: "source",
+      direction: "in",
+      owner: { component_id: "CMP-relay", symbol_id: "SYM-relay", interface_id: null },
+      operation: "read",
+      resolution: "resolved",
+      basis: "static-inferred",
+      evidence: ["EVD-1"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "CROSS-fs",
+      endpoint_id: "BND-fs",
+      role: "sink",
+      direction: "out",
+      owner: { component_id: "CMP-relay", symbol_id: "SYM-relay", interface_id: null },
+      operation: "write",
+      resolution: "resolved",
+      basis: "static-inferred",
+      evidence: ["EVD-2"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+  ],
+}
+
+const lineage: WorkbenchLineage = {
+  nodes: [
+    {
+      id: "LN-cross-env",
+      kind: "crossing",
+      ref: "CROSS-env",
+      label: "source read environment TARGET",
+      evidence: ["EVD-1"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "LN-call",
+      kind: "callable",
+      ref: "SYM-relay",
+      label: "relay",
+      evidence: ["EVD-3"],
+      confidence: "observed",
+      unknowns: [],
+    },
+    {
+      id: "LN-cond",
+      kind: "condition",
+      ref: "target.length === 0",
+      label: "target.length === 0",
+      evidence: ["EVD-3"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "LN-state",
+      kind: "state",
+      ref: "SYM-relay",
+      label: "declare preferred",
+      evidence: ["EVD-3"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "LN-cross-fs",
+      kind: "crossing",
+      ref: "CROSS-fs",
+      label: "sink write filesystem out.txt",
+      evidence: ["EVD-2"],
+      confidence: "inferred",
+      unknowns: [],
+    },
+    {
+      id: "LN-unknown",
+      kind: "unknown",
+      ref: "handlers",
+      label: "Unresolved call handlers",
+      evidence: ["EVD-4"],
+      confidence: "ambiguous",
+      unknowns: ["handlers[input]"],
+    },
+  ],
+  paths: [
+    {
+      id: "LIN-2",
+      entry_point_id: "ENTRY-run",
+      source_crossing_id: "CROSS-env",
+      sink_crossing_id: null,
+      status: "unresolved",
+      steps: [
+        {
+          node_id: "LN-unknown",
+          branch: { condition: null, case: null, edge: null },
+          state: null,
+        },
+      ],
+      unknowns: [{ kind: "unresolved-call", node_id: "LN-unknown", detail: "handlers[input]" }],
+      evidence: ["CROSS-env"],
+      confidence: "ambiguous",
+    },
+    {
+      id: "LIN-1",
+      entry_point_id: "ENTRY-run",
+      source_crossing_id: "CROSS-env",
+      sink_crossing_id: "CROSS-fs",
+      status: "complete",
+      steps: [
+        {
+          node_id: "LN-cross-env",
+          branch: { condition: null, case: null, edge: null },
+          state: null,
+        },
+        {
+          node_id: "LN-call",
+          branch: { condition: null, case: null, edge: null },
+          state: null,
+        },
+        {
+          node_id: "LN-cond",
+          branch: { condition: "target.length === 0", case: null, edge: null },
+          state: null,
+        },
+        {
+          node_id: "LN-state",
+          branch: { condition: null, case: null, edge: null },
+          state: { operation: "declare", target: "preferred", ref: "SYM-relay" },
+        },
+        {
+          node_id: "LN-cross-fs",
+          branch: { condition: null, case: null, edge: null },
+          state: null,
+        },
+      ],
+      unknowns: [],
+      evidence: ["CROSS-env", "CROSS-fs"],
+      confidence: "inferred",
+    },
+  ],
+}
+
+describe("pipeline lineage model", () => {
+  test("projects source-to-sink paths with branch, state, and unknowns", () => {
+    const paths = PipelineLineageModel.build(lineage, boundaries, "ENTRY-run")
+    expect(paths.map((path) => path.id)).toEqual(["LIN-1", "LIN-2"])
+    const complete = paths[0]!
+    expect(complete.status).toBe("complete")
+    expect(complete.source).toEqual({
+      id: "BND-env",
+      label: "environment TARGET",
+      channel: "environment",
+      target: "TARGET",
+      role: "source",
+    })
+    expect(complete.sink).toEqual({
+      id: "BND-fs",
+      label: "filesystem out.txt",
+      channel: "filesystem",
+      target: "out.txt",
+      role: "sink",
+    })
+    expect(complete.steps.map((step) => [step.label, step.kind, step.branch, step.state])).toEqual([
+      ["source read environment TARGET", "crossing", null, null],
+      ["relay", "callable", null, null],
+      ["target.length === 0", "condition", "if target.length === 0", null],
+      ["declare preferred", "state", null, "declare preferred"],
+      ["sink write filesystem out.txt", "crossing", null, null],
+    ])
+    expect(complete.unknowns).toEqual([])
+    const unresolved = paths[1]!
+    expect(unresolved.status).toBe("unresolved")
+    expect(unresolved.confidence).toBe("ambiguous")
+    expect(unresolved.sink).toBeNull()
+    expect(unresolved.steps[0]?.label).toBe("Unresolved call handlers")
+    expect(unresolved.unknowns).toEqual(["unresolved-call: handlers[input]"])
+  })
+
+  test("filters by entry point and labels path status", () => {
+    expect(PipelineLineageModel.build(lineage, boundaries, "ENTRY-other")).toEqual([])
+    expect(PipelineLineageModel.statusLabel("complete")).toBe("Complete path")
+    expect(PipelineLineageModel.statusLabel("unresolved")).toBe("Unresolved path")
+    expect(PipelineLineageModel.statusLabel("truncated")).toBe("Truncated path")
+    expect(PipelineLineageModel.statusLabel("other")).toBe("Unknown path")
+  })
+})

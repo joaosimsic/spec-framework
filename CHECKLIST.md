@@ -71,7 +71,17 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Generate branch-aware source → processing/state → sink lineage paths
       with explicit unresolved markers and no initial configured budgets; any
       future limit cutoff must be an explicit unknown.
-- [ ] Detect review defects with evidence and confidence: - [ ] duplicated or scattered behavior - [ ] wrong, mixed, bypassed, or leaked boundaries - [ ] boundary access from the wrong owner - [ ] unexpected source-to-sink paths - [ ] inefficient or accidental logic, unnecessary indirection, repeated work - [ ] inconsistent handling of errors, state, types, configuration, data - [ ] hidden dynamic behavior, unresolved access, truncation - [ ] poorly organized behavior or ownership
+- [x] Detect duplicated behavior with evidence and confidence (`REV-001`).
+- [ ] Detect scattered behavior across unrelated owners.
+- [ ] Detect wrong, mixed, bypassed, or leaked boundaries and boundary access
+      from the wrong owner.
+- [ ] Detect unexpected source-to-sink paths.
+- [ ] Detect inefficient or accidental logic, unnecessary indirection, repeated
+      work.
+- [ ] Detect inconsistent handling of errors, state, types, configuration, data.
+- [x] Detect unresolved boundary access and unresolved/truncated lineage paths
+      (`REV-002`, `REV-003`).
+- [ ] Detect poorly organized behavior or ownership.
 - [x] Keep deterministic review findings separate from AI hypotheses;
       AI never decides a finding or verdict.
 - [ ] Add comparative snapshot views for lineage and findings.

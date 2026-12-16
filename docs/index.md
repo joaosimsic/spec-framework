@@ -179,3 +179,4 @@ lineage, review finding, and runtime capture contracts.
 - [0063 Read-only plugin runtime capture tools](design-decisions/0063-read-only-plugin-capture-tools.md)
 - [0064 Workbench Run surface and scenario listing](design-decisions/0064-workbench-run-surface.md)
 - [0065 Queue/event capture adapter](design-decisions/0065-queue-event-capture-adapter.md)
+- [0066 Deterministic review signal detectors](design-decisions/0066-review-signal-detectors.md)

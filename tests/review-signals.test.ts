@@ -1,0 +1,574 @@
+import { describe, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { TypeScriptAdapter } from "../src/analysis/adapters/typescript"
+import { RepositoryScanner } from "../src/analysis/scanner"
+import type {
+  IrBehaviorContract,
+  IrBoundaries,
+  IrElement,
+  IrEntryPoint,
+  IrLineage,
+} from "../src/analysis"
+import { ConceptualArchitectureBuilder } from "../src/architecture"
+import { SpecFrameworkConfigLoader } from "../src/config"
+import { DiagnosticsEngine } from "../src/diagnostics/engine"
+import { ReviewSignalEngine } from "../src/diagnostics/review-engine"
+import { FlowAnalyzer } from "../src/flows/analyzer"
+import { GeneratedSpecBuilder } from "../src/generation"
+import type { ProjectRecord, SnapshotRecord } from "../src/persistence"
+import { GeneratedSpecValidator, type GeneratedSpec } from "../src/spec"
+import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
+
+const fixture = join(import.meta.dir, "fixtures", "repositories", "review-signals")
+
+function element(id: string, filePath: string, name: string, startLine = 1): IrElement {
+  return {
+    id,
+    type: "function",
+    language: "typescript",
+    name,
+    qualifiedName: name,
+    filePath,
+    startLine,
+    endLine: startLine + 4,
+    parentId: null,
+    signature: name,
+    visibility: "public",
+    exported: true,
+    references: [],
+    calls: [],
+    imports: [],
+    inheritance: [],
+    dataAccess: [],
+    confidence: "observed",
+    provenance: "test",
+  }
+}
+
+function behavior(
+  symbolId: string,
+  overrides: Partial<IrBehaviorContract> = {},
+): IrBehaviorContract {
+  const anchor = { filePath: "src/a.ts", startLine: 1, startColumn: 1, endLine: 1, endColumn: 5 }
+  return {
+    id: `BEH-${symbolId}`,
+    symbolId,
+    ownerId: null,
+    entryPointIds: [],
+    parameters: [
+      {
+        name: "input",
+        type: "string",
+        optional: false,
+        rest: false,
+        defaultValue: null,
+      },
+    ],
+    returns: [{ text: "input.trim()", anchor, fingerprint: "return", redacted: false }],
+    throws: [],
+    sideEffects: [],
+    dataAccess: [],
+    externalCalls: [],
+    nodes: [
+      { id: "n0", kind: "entry", text: null, anchor },
+      {
+        id: "n1",
+        kind: "call",
+        text: { text: "input.trim()", anchor, fingerprint: "call", redacted: false },
+        anchor,
+      },
+      { id: "n2", kind: "exit", text: null, anchor },
+    ],
+    edges: [
+      { sourceId: "n0", targetId: "n1", label: null },
+      { sourceId: "n1", targetId: "n2", label: null },
+    ],
+    tests: [],
+    unknowns: [],
+    confidence: "observed",
+    evidence: [anchor],
+    ...overrides,
+  }
+}
+
+function mapping(implementationId: string, conceptualId: string) {
+  return {
+    id: `MAP-${implementationId}`,
+    conceptual_id: conceptualId,
+    implementation_id: implementationId,
+    confidence: "observed" as const,
+    evidence: [],
+    provenance: "test",
+  }
+}
+
+describe("deterministic review signals", () => {
+  test("detects duplicated nontrivial behavior and ignores tests and trivial contracts", () => {
+    const alpha = behavior("SYM-src/a.ts#first", {
+      parameters: [
+        { name: "input", type: "string", optional: false, rest: false, defaultValue: null },
+      ],
+    })
+    const beta = behavior("SYM-src/b.ts#second", {
+      parameters: [
+        { name: "value", type: "string", optional: false, rest: false, defaultValue: null },
+      ],
+      returns: [
+        {
+          text: "value.trim()",
+          anchor: {
+            filePath: "src/b.ts",
+            startLine: 10,
+            startColumn: 1,
+            endLine: 10,
+            endColumn: 5,
+          },
+          fingerprint: "return",
+          redacted: false,
+        },
+      ],
+      nodes: [
+        {
+          id: "n0",
+          kind: "entry",
+          text: null,
+          anchor: {
+            filePath: "src/b.ts",
+            startLine: 10,
+            startColumn: 1,
+            endLine: 10,
+            endColumn: 5,
+          },
+        },
+        {
+          id: "n1",
+          kind: "call",
+          text: {
+            text: "value.trim()",
+            anchor: {
+              filePath: "src/b.ts",
+              startLine: 10,
+              startColumn: 1,
+              endLine: 10,
+              endColumn: 5,
+            },
+            fingerprint: "call",
+            redacted: false,
+          },
+          anchor: {
+            filePath: "src/b.ts",
+            startLine: 10,
+            startColumn: 1,
+            endLine: 10,
+            endColumn: 5,
+          },
+        },
+        {
+          id: "n2",
+          kind: "exit",
+          text: null,
+          anchor: {
+            filePath: "src/b.ts",
+            startLine: 10,
+            startColumn: 1,
+            endLine: 10,
+            endColumn: 5,
+          },
+        },
+      ],
+      evidence: [
+        { filePath: "src/b.ts", startLine: 10, startColumn: 1, endLine: 10, endColumn: 5 },
+      ],
+    })
+    const testCopy = behavior("SYM-src/a.test.ts#firstTest", { tests: ["src/a.test.ts"] })
+    const trivialA = behavior("SYM-src/a.ts#idA", {
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor: alpha.evidence[0]! },
+        { id: "n1", kind: "return", text: null, anchor: alpha.evidence[0]! },
+        { id: "n2", kind: "exit", text: null, anchor: alpha.evidence[0]! },
+      ],
+      returns: [],
+    })
+    const trivialB = behavior("SYM-src/b.ts#idB", {
+      nodes: trivialA.nodes,
+      edges: trivialA.edges,
+      returns: [],
+    })
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [
+        element("SYM-src/a.ts#first", "src/a.ts", "first"),
+        element("SYM-src/b.ts#second", "src/b.ts", "second"),
+      ],
+      behaviors: [beta, testCopy, alpha, trivialA, trivialB],
+      mappings: [mapping("SYM-src/a.ts#first", "CMP-A"), mapping("SYM-src/b.ts#second", "CMP-A")],
+    })
+    const duplicates = findings.filter((finding) => finding.rule_id === "REV-001")
+    expect(duplicates).toHaveLength(1)
+    const finding = duplicates[0]!
+    expect(finding.category).toBe("duplicate_behavior")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-001-")
+    expect(finding.affected_ids).toEqual(["SYM-src/a.ts#first", "SYM-src/b.ts#second"])
+    expect(finding.scope.component_id).toBe("CMP-A")
+    expect(finding.evidence.map((item) => item.ref)).toEqual([
+      "BEH-SYM-src/a.ts#first",
+      "BEH-SYM-src/b.ts#second",
+    ])
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Normalized structural similarity does not prove identical intent.",
+    ])
+    const reordered = engine.run({
+      elements: [],
+      behaviors: [alpha, beta],
+      mappings: [mapping("SYM-src/b.ts#second", "CMP-A"), mapping("SYM-src/a.ts#first", "CMP-A")],
+    })[0]!
+    expect(reordered.id).toBe(finding.id)
+    expect(reordered.scope.component_id).toBe("CMP-A")
+    const unscoped = engine.run({ behaviors: [alpha, beta] })[0]!
+    expect(unscoped.scope.component_id).toBeNull()
+    expect(unscoped.id).not.toBe(finding.id)
+  })
+
+  test("groups unresolved boundary crossings by owner and channel", () => {
+    const anchor = { file: "src/io.ts", line: 12 }
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        {
+          id: "BND-unknown",
+          kind: "network",
+          channel: "unknown",
+          target: { status: "unresolved", identity: null, reason: "dynamic" },
+          roles: ["source"],
+          label: "dynamic network source",
+          evidence: ["anchor"],
+          confidence: "ambiguous",
+          unknowns: ["unresolved network target (dynamic)"],
+          expressionFingerprint: "fetch(target)",
+        },
+        {
+          id: "BND-env",
+          kind: "configuration",
+          channel: "environment",
+          target: { status: "resolved", identity: "TARGET", reason: null },
+          roles: ["source"],
+          label: "environment TARGET",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          expressionFingerprint: null,
+        },
+      ],
+      crossings: [
+        {
+          id: "CROSS-unresolved",
+          endpointId: "BND-unknown",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/io.ts#ingest", symbolId: "SYM-src/io.ts#ingest" },
+          operation: "send",
+          resolution: "unresolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "ambiguous",
+          unknowns: ["unresolved network target (dynamic)"],
+          source: "fetch",
+          provenance: "analysis:src/io.ts:12",
+          line: 12,
+          expressionFingerprint: "fetch(target)",
+        },
+        {
+          id: "CROSS-resolved",
+          endpointId: "BND-env",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/io.ts#ingest", symbolId: "SYM-src/io.ts#ingest" },
+          operation: "read",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "process.env.TARGET",
+          provenance: "analysis:src/io.ts:11",
+          line: 11,
+          expressionFingerprint: "process.env.TARGET",
+        },
+      ],
+    }
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({
+        elements: [element("SYM-src/io.ts#ingest", "src/io.ts", "ingest", 10)],
+        boundaries,
+        mappings: [mapping("SYM-src/io.ts#ingest", "CMP-IO")],
+      })
+      .filter((finding) => finding.rule_id === "REV-002")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]!
+    expect(finding.category).toBe("unknown_boundary")
+    expect(finding.scope.component_id).toBe("CMP-IO")
+    expect(finding.affected_ids).toEqual(["CROSS-unresolved"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "CROSS-unresolved",
+        anchor,
+        note: "unresolved unknown source crossing",
+      },
+    ])
+    expect(finding.confidence).toBe("ambiguous")
+    expect(finding.unknowns).toContain("unresolved network target (dynamic)")
+    expect(finding.unknowns).toContain("target unresolved: dynamic")
+    expect(finding.explanation).toContain("ingest")
+  })
+
+  test("groups unresolved lineage paths per entry point", () => {
+    const lineage: IrLineage = {
+      nodes: [],
+      paths: [
+        {
+          id: "LIN-unresolved-1",
+          entry_point_id: "ENTRY-cli-run",
+          source_crossing_id: "CROSS-1",
+          sink_crossing_id: null,
+          status: "unresolved",
+          steps: [],
+          unknowns: [{ kind: "unresolved-call", node_id: null, detail: "handlers[input]" }],
+          evidence: ["CROSS-1"],
+          confidence: "ambiguous",
+        },
+        {
+          id: "LIN-unresolved-2",
+          entry_point_id: "ENTRY-cli-run",
+          source_crossing_id: "CROSS-2",
+          sink_crossing_id: null,
+          status: "truncated",
+          steps: [],
+          unknowns: [{ kind: "cutoff-limit", node_id: null, detail: "depth limit reached" }],
+          evidence: ["CROSS-2"],
+          confidence: "unknown",
+        },
+        {
+          id: "LIN-complete",
+          entry_point_id: "ENTRY-cli-other",
+          source_crossing_id: "CROSS-3",
+          sink_crossing_id: "CROSS-4",
+          status: "complete",
+          steps: [],
+          unknowns: [],
+          evidence: ["CROSS-3"],
+          confidence: "inferred",
+        },
+      ],
+    }
+    const entryPoints: IrEntryPoint[] = [
+      {
+        id: "ENTRY-cli-run",
+        nodeId: "SYM-run",
+        kind: "cli",
+        label: "run",
+        provenance: "test",
+        confidence: "observed",
+        metadata: {},
+      },
+    ]
+    const finding = new ReviewSignalEngine()
+      .run({ entryPoints, lineage })
+      .find((item) => item.rule_id === "REV-003")
+    expect(finding).toBeDefined()
+    expect(finding?.category).toBe("unknown_boundary")
+    expect(finding?.scope.entry_point_id).toBe("ENTRY-cli-run")
+    expect(finding?.affected_ids).toEqual(["LIN-unresolved-1", "LIN-unresolved-2"])
+    expect(finding?.evidence.map((item) => item.ref)).toEqual([
+      "LIN-unresolved-1",
+      "LIN-unresolved-2",
+    ])
+    expect(finding?.confidence).toBe("unknown")
+    expect(finding?.unknowns).toEqual([
+      "cutoff-limit: depth limit reached",
+      "unresolved-call: handlers[input]",
+    ])
+    expect(finding?.explanation).toContain("run")
+    expect(finding?.evidence.some((item) => item.ref === "LIN-complete")).toBe(false)
+  })
+})
+
+async function analyzeRepository(root: string) {
+  const [scan, scanError] = await new RepositoryScanner().scan(root)
+  expect(scanError).toBeNull()
+  if (scan === null) throw new Error("scan unavailable")
+  const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(root, scan.files)
+  expect(snapshotError).toBeNull()
+  if (snapshot === null) throw new Error("analysis unavailable")
+  return { scan, snapshot }
+}
+
+async function generateSpec(root: string): Promise<GeneratedSpec> {
+  const { scan, snapshot: ir } = await analyzeRepository(root)
+  const flows = new FlowAnalyzer().analyze(ir.elements, ir.relationships, ir.entryPoints)
+  const architecture = await new ConceptualArchitectureBuilder().build({
+    projectName: "review-signals",
+    root,
+    elements: ir.elements,
+    relationships: ir.relationships,
+    entryPoints: ir.entryPoints,
+    flows,
+  })
+  const [config, configError] = await new SpecFrameworkConfigLoader(root).load()
+  expect(configError).toBeNull()
+  if (config === null) throw new Error("config unavailable")
+  const coverage = architecture.architecture.coverage
+  const diagnostics = new DiagnosticsEngine().run({
+    elements: ir.elements,
+    relationships: ir.relationships,
+    entryPoints: ir.entryPoints,
+    coverage,
+    components: architecture.architecture.components,
+    architecture: architecture.architecture,
+    implementation: architecture.implementation,
+    mappings: architecture.mappings,
+    behaviors: ir.behaviors,
+    boundaries: ir.boundaries,
+    lineage: ir.lineage,
+  })
+  const project: ProjectRecord = {
+    id: "PROJ-1",
+    name: "review-signals",
+    repositoryPath: root,
+    analysisOptions: { staticAnalysis: true, semanticAnalysis: false, flowAnalysis: true },
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }
+  const snapshot: SnapshotRecord = {
+    id: "SNAP-1",
+    projectId: project.id,
+    runId: "RUN-1",
+    commit: "abc",
+    dirty: false,
+    analyzer: "typescript",
+    analyzerVersion: "2",
+    schemaVersion: 3,
+    ruleVersion: "1",
+    promptVersion: "1",
+    modelVersion: "none",
+    fingerprint: "fixture",
+    nodeCount: ir.elements.length,
+    edgeCount: ir.relationships.length,
+    flowCount: flows.length,
+    findingCount: ir.findings.length + diagnostics.length,
+    mapping: null,
+    coverage,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }
+  return new GeneratedSpecBuilder().build({
+    root,
+    config,
+    project,
+    snapshot,
+    elements: ir.elements,
+    relationships: ir.relationships,
+    entryPoints: ir.entryPoints,
+    files: scan.files.map((file) => ({ path: file.path })),
+    flows,
+    callables: ir.callables,
+    behaviors: ir.behaviors,
+    findings: [...ir.findings, ...diagnostics],
+    boundaries: ir.boundaries,
+    lineage: ir.lineage,
+    architecture,
+    hypotheses: [],
+  })
+}
+
+describe("review signal fixture output", () => {
+  test("emits deterministic referenced findings for duplicated behavior and unresolved lineage", async () => {
+    const spec = await generateSpec(fixture)
+    const validator = new GeneratedSpecValidator()
+    expect(validator.check(spec)[1]).toBeNull()
+    expect(validator.checkReferences(spec)[1]).toBeNull()
+
+    const review = spec.findings.filter((finding) => finding.rule_id.startsWith("REV-"))
+    const duplicate = review.find((finding) => finding.rule_id === "REV-001")
+    expect(duplicate).toBeDefined()
+    expect(duplicate?.category).toBe("duplicate_behavior")
+    expect(duplicate?.affected_ids).toContain("SYM-src/orders.ts#validateOrder")
+    expect(duplicate?.affected_ids).toContain("SYM-src/billing.ts#validateInvoice")
+    expect(duplicate?.affected_ids.some((id) => id.includes(".test.ts"))).toBe(false)
+    expect(duplicate?.affected_ids).not.toContain("SYM-src/billing.ts#identity")
+    expect(duplicate?.affected_ids).not.toContain("SYM-src/billing.ts#identityCopy")
+    expect(duplicate?.evidence.every((item) => item.ref !== null)).toBe(true)
+    expect(duplicate?.confidence).toBe("inferred")
+
+    const boundary = review.find((finding) => finding.rule_id === "REV-002")
+    expect(boundary).toBeDefined()
+    expect(boundary?.category).toBe("unknown_boundary")
+    expect(boundary?.affected_ids.every((id) => id.startsWith("CROSS-"))).toBe(true)
+    expect(boundary?.evidence.every((item) => item.anchor?.file === "src/io.ts")).toBe(true)
+
+    const lineage = review.find((finding) => finding.rule_id === "REV-003")
+    expect(lineage).toBeDefined()
+    expect(lineage?.category).toBe("unknown_boundary")
+    expect(lineage?.scope.entry_point_id).toBe("ENTRY-library_api-SYM-src/io.ts#ingest")
+    expect(lineage?.affected_ids.every((id) => id.startsWith("LIN-"))).toBe(true)
+    expect(lineage?.unknowns.length).toBeGreaterThan(0)
+
+    for (const finding of review) {
+      expect(finding.family).toBe("deterministic")
+      expect(finding.id).toStartWith(`FIND-${finding.rule_id}-`)
+      expect(["observed", "inferred", "ambiguous", "unknown"]).toContain(finding.confidence)
+      expect(finding.evidence.length).toBeGreaterThan(0)
+      expect(finding.comparative).toBeNull()
+    }
+
+    const source = await readFile(join(fixture, "src", "orders.ts"), "utf8")
+    const shiftedRoot = await mkdtemp(join(tmpdir(), "review-signals-stability-"))
+    const copy = join(shiftedRoot, "review-signals")
+    await cp(fixture, copy, { recursive: true })
+    await writeFile(join(copy, "src", "orders.ts"), `\n\n${source}`)
+    const shifted = await generateSpec(copy)
+    expect(
+      shifted.findings
+        .filter((finding) => finding.rule_id.startsWith("REV-"))
+        .map((finding) => finding.id),
+    ).toEqual(review.map((finding) => finding.id))
+  })
+
+  test("passes review signals through the analysis job pipeline", async () => {
+    const target = await mkdtemp(join(tmpdir(), "review-signals-job-"))
+    await cp(fixture, target, { recursive: true })
+    execFileSync("git", ["init"], { cwd: target, stdio: "ignore" })
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: target })
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: target })
+    execFileSync("git", ["add", "."], { cwd: target })
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: target, stdio: "ignore" })
+    const [runtime, runtimeError] = await AnalysisRuntime.create(target)
+    expect(runtimeError).toBeNull()
+    if (runtime === null) return
+    const project = runtime.currentProject()
+    expect(project).not.toBeNull()
+    if (project === null) return
+    const [job] = runtime.jobs.start(project)
+    if (job === null) throw new Error("job unavailable")
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const current = runtime.jobs.get(job.id)
+      if (current !== null && ["succeeded", "failed", "cancelled"].includes(current.state)) break
+      await Bun.sleep(50)
+    }
+    const snapshot = runtime.latest(project)
+    expect(snapshot).not.toBeNull()
+    if (snapshot === null) return
+    const spec = runtime.spec(project)
+    expect(spec).not.toBeNull()
+    const ids =
+      spec?.findings
+        .filter((finding) => finding.rule_id.startsWith("REV-"))
+        .map((finding) => finding.id) ?? []
+    expect(ids.some((id) => id.startsWith("FIND-REV-001-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-002-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-003-"))).toBe(true)
+    runtime.close()
+  }, 20000)
+})

@@ -31,8 +31,11 @@ adds:
 - implemented review finding records with categories, stable `FIND-`/`HYP-`
   identities, enum confidence, evidence references, local human annotations,
   and comparative snapshot fields;
-- target direction: review signal detectors for duplicated/scattered behavior,
-  boundary violations, inefficient logic, and inconsistent handling;
+- implemented first deterministic review signal detectors for duplicated
+  behavior, unresolved boundary access, and unresolved lineage paths
+  (`REV-001`–`REV-003`); remaining review signal categories for scattered
+  behavior, boundary violations, inefficient logic, and inconsistent handling
+  remain target direction;
 - target direction: source-free review validation on AI-generated code fixtures;
 - target direction: query, packet, workbench, and API surfaces for lineage and
   review findings (generated query sections and bundle records exist);

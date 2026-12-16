@@ -70,8 +70,11 @@ Detailed phase gates live in
 ## Next direction (target) — review and lineage
 
 Status: directional boundaries, branch-aware lineage paths, review finding
-records, and comparative snapshot fields are implemented; review signal
-detectors remain target direction from decision
+records, comparative snapshot fields, and the first deterministic review signal
+detectors (`REV-001`–`REV-003` from decision
+[0066](design-decisions/0066-review-signal-detectors.md)) are implemented;
+remaining review signal categories and runtime divergence remain target
+direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
 lineage, and review finding contracts are defined by decisions
 [0054](design-decisions/0054-directional-boundary-model.md),
@@ -86,8 +89,10 @@ lineage, and review finding contracts are defined by decisions
 - [x] Review finding records with categories, stable identities, enum
       confidence, family separation, local annotations, and comparative
       snapshot fields.
-- [ ] Review diagnostics for duplicated/scattered behavior, boundary violations,
-      inefficient logic, and inconsistent handling.
+- [x] First deterministic review detectors: duplicated behavior, unresolved
+      boundary access, and unresolved lineage paths (`REV-001`–`REV-003`).
+- [ ] Remaining review diagnostics for scattered behavior, boundary violations,
+      unexpected lineage, inefficient logic, consistency drift, and ownership.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.
 - [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review

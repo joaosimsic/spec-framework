@@ -82,14 +82,12 @@ confidence, and unknowns.
 
 The model supports deterministic review signals for:
 
-- duplicated or scattered transformations of the same input;
-- source or sink endpoints accessed by an unexpected owner;
-- paths that bypass an intended interface or capability;
-- direct boundary access from a component that should only process interior
-  state;
-- unexpected source-to-sink reachability;
-- missing, duplicated, unresolved, or ambiguous boundary crossings;
-- long, tangled, or repeated processing paths.
+- duplicated behavior and unresolved/ambiguous boundary crossings
+  (`REV-001`, `REV-002`);
+- unresolved or truncated lineage paths (`REV-003`);
+- target direction: scattered transformations, unexpected boundary owners,
+  boundary bypasses, unexpected source-to-sink reachability, and long or
+  repeated processing paths.
 
 AI-assisted hypotheses may suggest interpretation or missing findings, but never
 become boundary facts or verdicts.

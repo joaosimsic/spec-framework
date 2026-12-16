@@ -30,8 +30,9 @@ The description is produced by deterministic analysis:
 - branch-aware bounded flows and diagnostics generated from the analysis graph;
 - target direction: branch-aware source → system → sink data-lineage paths and
   directional boundary crossings with explicit unknowns;
-- target direction: review diagnostics for duplicated behavior, boundary
-  violations, inefficient logic, and inconsistent handling;
+- partial: review diagnostics for duplicated behavior, unresolved boundary
+  access, and unresolved lineage paths; boundary violations, inefficient logic,
+  consistency drift, and remaining categories are target direction;
 - contracts generated from observed public surfaces;
 - verification records generated from configured checks and test evidence;
 - an audit bundle generated from the same snapshot.

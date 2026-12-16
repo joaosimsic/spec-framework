@@ -1,4 +1,11 @@
-import { FindingScopeFactory, type IrFinding, type IrFindingEvidence } from "../analysis"
+import {
+  FindingScopeFactory,
+  type IrBehaviorContract,
+  type IrBoundaries,
+  type IrFinding,
+  type IrFindingEvidence,
+  type IrLineage,
+} from "../analysis"
 import { IrIdentity, type IrElement, type IrEntryPoint, type IrRelationship } from "../analysis/ir"
 import {
   type GeneratedArchitecture,
@@ -11,6 +18,7 @@ import {
 
 import type { DiagnosticsConfig } from "./config"
 import { DEFAULT_DIAGNOSTICS } from "./config"
+import { ReviewSignalEngine } from "./review-engine"
 
 const CYCLE_RELATIONSHIP_TYPES = new Set(["calls"])
 const CAPABILITY_RELATIONSHIP_TYPES = new Set(["calls", "reads", "writes", "uses_external"])
@@ -25,6 +33,9 @@ export interface DiagnosticsInput {
   architecture?: GeneratedArchitecture
   implementation?: GeneratedImplementation
   mappings?: GeneratedMapping[]
+  behaviors?: IrBehaviorContract[]
+  boundaries?: IrBoundaries
+  lineage?: IrLineage
   config?: DiagnosticsConfig
 }
 
@@ -42,6 +53,15 @@ export class DiagnosticsEngine {
     this.directions(input.elements, input.relationships, config)
     this.coverage(input.coverage)
     this.missingTests(input)
+    const review = new ReviewSignalEngine().run({
+      elements: input.elements,
+      entryPoints: input.entryPoints,
+      behaviors: input.behaviors,
+      boundaries: input.boundaries,
+      lineage: input.lineage,
+      mappings: input.mappings,
+    })
+    for (const finding of review) this.findings.set(finding.id, finding)
 
     return [...this.findings.values()].sort((left, right) => left.id.localeCompare(right.id))
   }

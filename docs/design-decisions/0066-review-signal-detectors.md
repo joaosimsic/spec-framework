@@ -1,0 +1,78 @@
+# 0066 — Deterministic review signal detectors
+
+Status: accepted. Implements the first deterministic review-oriented rule
+family over behavior contracts, directional boundary crossings, and lineage
+paths from decisions
+[0051](0051-ai-generated-code-review-and-lineage.md),
+[0054](0054-directional-boundary-model.md),
+[0055](0055-lineage-path-contract.md), and
+[0056](0056-review-finding-contract.md). Remaining review categories,
+runtime divergence, and comparative/query presentation remain target direction.
+
+## Context
+
+Generated spec v8 already carried the finding record contract, enum
+confidence, stable identities, local annotations, and comparative fields, but
+the only deterministic diagnostics were architectural `ARC-*` rules and
+unresolved-call findings. Duplicated behavior, unresolved boundary access, and
+unresolved lineage were visible as raw records but not emitted as concrete
+review findings.
+
+## Decision
+
+### Rule catalog
+
+- `REV-001` (`duplicate_behavior`): production callables with the same
+  normalized nontrivial behavior structure are grouped into one finding.
+  - Excludes test/fixture contracts (`tests` non-empty) and trivial contracts
+    with no call, branch, throw, data access, or external call.
+  - Normalized structure covers parameter types/optional/rest/defaults, node
+    kinds, parameter-normalized expressions, resolved callee identities, edge
+    topology/labels, returns/throws/side effects, data-access channel/target,
+    and external calls; anchors, symbol names, and IDs are excluded.
+  - Scope is the shared component when all affected symbols map to one
+    component, otherwise global. Affected IDs are sorted symbol IDs; evidence
+    references behavior contracts with source anchors.
+  - Confidence is `inferred`; unknowns state that structural similarity does
+    not prove identical intent.
+- `REV-002` (`unknown_boundary`): unresolved or ambiguous boundary crossings
+  are grouped by owner component (or owner implementation when unmapped),
+  channel, and role.
+  - Crossings whose endpoint target is unresolved or ambiguous are included.
+  - Affected IDs are crossing IDs; evidence references crossings with owner
+    file/line anchors; crossing and endpoint unknowns remain explicit.
+  - Confidence combines crossing enum confidence (highest severity: unknown,
+    ambiguous, inferred, observed).
+- `REV-003` (`unknown_boundary`): lineage paths that are not complete or carry
+  unresolved-call/target/branch unknowns are grouped per entry point.
+  - Scope is the entry-point ID; affected IDs are path IDs; evidence references
+    lineage path IDs; unknown details are prefixed by kind and deduplicated.
+  - Confidence combines path confidence; explicit cutoff limits remain
+    visible unknowns.
+
+### Engine and evidence
+
+- `ReviewSignalEngine` runs inside `DiagnosticsEngine` when behavior,
+  boundary, or lineage inputs are available; the analysis job runner passes
+  those analysis results into diagnostics.
+- Findings are deterministic, use `FIND-<rule-id>-<scope-hash>` identities
+  through existing identity builders, preserve enum confidence, and never emit
+  AI hypothesis metadata.
+- Findings flow through existing generated spec, workbench Review queue, CLI,
+  query, and plugin finding surfaces without new UI code.
+
+## Consequences
+
+Positive:
+
+- Reviewers see concrete, reproducible findings for behavior duplication and
+  hidden dynamic boundary/lineage gaps with evidence and explicit unknowns.
+- Rule identity remains stable across source line movement and input ordering.
+
+Negative:
+
+- Normalization is conservative: duplicates with different local variable
+  names or refactored calls may not match yet.
+- Scattered behavior, boundary bypass/violation, unexpected lineage, logic
+  inefficiency, consistency drift, runtime divergence, and comparative views
+  remain target direction.

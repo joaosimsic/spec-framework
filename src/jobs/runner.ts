@@ -268,6 +268,9 @@ export class AnalysisJobRunner {
       architecture: architecture.architecture,
       implementation: architecture.implementation,
       mappings: architecture.mappings,
+      behaviors: result.behaviors,
+      boundaries: result.boundaries,
+      lineage: result.lineage,
       config: DiagnosticsConfigFactory.fromRecord(config.diagnostics),
     })
     const findings = [...result.findings, ...diagnostics]

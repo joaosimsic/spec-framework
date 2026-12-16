@@ -1,0 +1,426 @@
+import {
+  FindingScopeFactory,
+  type IrBehaviorContract,
+  type IrBoundaries,
+  type IrBoundaryCrossing,
+  type IrConfidence,
+  type IrElement,
+  type IrEntryPoint,
+  type IrFinding,
+  type IrFindingEvidence,
+  type IrLineage,
+  type IrLineagePath,
+} from "../analysis"
+import { IrIdentity } from "../analysis/ir"
+import type { GeneratedMapping } from "../spec"
+
+const NON_TRIVIAL_NODE_KINDS = new Set([
+  "call",
+  "if",
+  "switch",
+  "loop",
+  "try",
+  "catch",
+  "throw",
+  "read",
+  "write",
+  "external",
+])
+
+const CONFIDENCE_RANK: Record<IrConfidence, number> = {
+  observed: 0,
+  inferred: 1,
+  ambiguous: 2,
+  unknown: 3,
+}
+
+export interface ReviewSignalInput {
+  elements?: IrElement[]
+  entryPoints?: IrEntryPoint[]
+  behaviors?: IrBehaviorContract[]
+  boundaries?: IrBoundaries
+  lineage?: IrLineage
+  mappings?: GeneratedMapping[]
+}
+
+interface UnresolvedBoundaryGroup {
+  componentId: string | null
+  symbolId: string | null
+  key: string
+  channel: string
+  role: string
+  crossings: IrBoundaryCrossing[]
+  unknowns: string[]
+}
+
+interface UnresolvedLineageGroup {
+  entryPointId: string
+  paths: IrLineagePath[]
+  unknowns: string[]
+}
+
+export class ReviewSignalEngine {
+  run(input: ReviewSignalInput): IrFinding[] {
+    const findings = [
+      ...this.duplicatedBehavior(input),
+      ...this.unresolvedBoundaries(input),
+      ...this.unresolvedLineage(input),
+    ]
+    return [...new Map(findings.map((finding) => [finding.id, finding])).values()].sort(
+      (left, right) => left.id.localeCompare(right.id),
+    )
+  }
+
+  private duplicatedBehavior(input: ReviewSignalInput): IrFinding[] {
+    const mappings = this.mappingMap(input.mappings)
+    const elements = this.elementMap(input.elements)
+    const groups = new Map<string, IrBehaviorContract[]>()
+    for (const behavior of input.behaviors ?? []) {
+      const signature = this.behaviorSignature(behavior)
+      if (signature === null) continue
+      const current = groups.get(signature) ?? []
+      current.push(behavior)
+      groups.set(signature, current)
+    }
+    const findings: IrFinding[] = []
+    for (const signature of [...groups.keys()].sort()) {
+      const members = (groups.get(signature) ?? [])
+        .filter((behavior) => behavior.tests.length === 0)
+        .sort((left, right) =>
+          `${left.symbolId}\u0000${left.id}`.localeCompare(`${right.symbolId}\u0000${right.id}`),
+        )
+      const symbols = [...new Set(members.map((behavior) => behavior.symbolId))].sort()
+      if (symbols.length < 2) continue
+      const component = this.sharedComponent(symbols, mappings)
+      const scope = FindingScopeFactory.empty(component === null ? {} : { component_id: component })
+      const evidence: IrFindingEvidence[] = members.flatMap((behavior) => {
+        const anchor = behavior.evidence[0] ?? behavior.nodes[0]?.anchor ?? null
+        return [
+          {
+            ref: behavior.id,
+            anchor: anchor === null ? null : { file: anchor.filePath, line: anchor.startLine },
+            note: "normalized behavior structure matches this group",
+          },
+        ]
+      })
+      const names = symbols.map((symbol) => this.label(symbol, elements))
+      findings.push(
+        this.finding(
+          "REV-001",
+          "duplicate_behavior",
+          "Duplicated behavior",
+          scope,
+          symbols,
+          evidence,
+          `${names.join(", ")} share the same normalized behavior structure.`,
+          "Confirm whether the duplication is intentional. Extract a shared implementation or differentiate the behaviors.",
+          "inferred",
+          ["Normalized structural similarity does not prove identical intent."],
+        ),
+      )
+    }
+    return findings
+  }
+
+  private behaviorSignature(behavior: IrBehaviorContract): string | null {
+    if (behavior.tests.length > 0) return null
+    if (!this.nontrivialBehavior(behavior)) return null
+    const parameterNames = behavior.parameters.map((parameter) => parameter.name)
+    const normalize = (text: string | null | undefined): string | null =>
+      text === undefined || text === null ? null : this.normalizeText(text, parameterNames)
+    const nodeIndex = new Map(behavior.nodes.map((node, index) => [node.id, String(index)]))
+    const pure = behavior.nodes.some((node) => NON_TRIVIAL_NODE_KINDS.has(node.kind))
+    const signature = {
+      pure,
+      parameters: behavior.parameters.map((parameter) => ({
+        type: parameter.type,
+        optional: parameter.optional,
+        rest: parameter.rest,
+        defaultValue: normalize(parameter.defaultValue),
+      })),
+      nodes: behavior.nodes.map((node) => ({
+        kind: node.kind,
+        text: normalize(node.text?.text),
+        calleeId: node.calleeId ?? null,
+      })),
+      edges: behavior.edges
+        .map((edge) => ({
+          source: nodeIndex.get(edge.sourceId) ?? edge.sourceId,
+          target: nodeIndex.get(edge.targetId) ?? edge.targetId,
+          label: edge.label,
+        }))
+        .sort((left, right) =>
+          `${left.source}\u0000${left.target}\u0000${left.label ?? ""}`.localeCompare(
+            `${right.source}\u0000${right.target}\u0000${right.label ?? ""}`,
+          ),
+        ),
+      returns: behavior.returns.map((expression) => normalize(expression.text)),
+      throws: behavior.throws.map((expression) => normalize(expression.text)),
+      sideEffects: behavior.sideEffects.map((expression) => normalize(expression.text)),
+      dataAccess: behavior.dataAccess
+        .map((access) => ({
+          kind: access.kind,
+          channel: access.channel,
+          source: normalize(access.source),
+          target: normalize(access.target),
+        }))
+        .sort((left, right) =>
+          `${left.kind}\u0000${left.channel}\u0000${left.source ?? ""}\u0000${left.target ?? ""}`.localeCompare(
+            `${right.kind}\u0000${right.channel}\u0000${right.source ?? ""}\u0000${right.target ?? ""}`,
+          ),
+        ),
+      externalCalls: [...behavior.externalCalls].sort(),
+    }
+    return JSON.stringify(signature)
+  }
+
+  private nontrivialBehavior(behavior: IrBehaviorContract): boolean {
+    if (behavior.dataAccess.length > 0 || behavior.externalCalls.length > 0) return true
+    if (behavior.nodes.some((node) => NON_TRIVIAL_NODE_KINDS.has(node.kind))) return true
+    return false
+  }
+
+  private normalizeText(text: string, parameterNames: string[]): string {
+    let normalized = text
+    const ordered = [...new Set(parameterNames)]
+      .filter((name) => name.trim() !== "")
+      .sort((left, right) => right.length - left.length)
+    for (const [index, name] of ordered.entries()) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      normalized = normalized.replace(new RegExp(`\\b${escaped}\\b`, "g"), `$p${index}`)
+    }
+    return normalized
+  }
+
+  private unresolvedBoundaries(input: ReviewSignalInput): IrFinding[] {
+    const boundaries = input.boundaries
+    if (boundaries === undefined) return []
+    const endpoints = new Map(
+      boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint] as const),
+    )
+    const mappings = this.mappingMap(input.mappings)
+    const elements = this.elementMap(input.elements)
+    const groups = new Map<string, UnresolvedBoundaryGroup>()
+    for (const crossing of boundaries.crossings) {
+      const endpoint = endpoints.get(crossing.endpointId)
+      if (crossing.resolution === "resolved" && endpoint?.target.status === "resolved") continue
+      const ownerComponent =
+        mappings.get(crossing.owner.symbolId ?? "") ??
+        mappings.get(crossing.owner.implementationId) ??
+        null
+      const ownerSymbol = crossing.owner.symbolId
+      const ownerKey = ownerComponent ?? ownerSymbol ?? crossing.owner.implementationId
+      const channel = endpoint?.channel ?? "unknown"
+      const key = `${ownerKey}\u0000${channel}\u0000${crossing.role}`
+      const existing = groups.get(key) ?? {
+        componentId: ownerComponent,
+        symbolId: ownerSymbol,
+        key,
+        channel,
+        role: crossing.role,
+        crossings: [],
+        unknowns: [],
+      }
+      existing.componentId = existing.componentId === ownerComponent ? ownerComponent : null
+      existing.symbolId = existing.symbolId === ownerSymbol ? ownerSymbol : null
+      existing.crossings.push(crossing)
+      const endpointUnknowns =
+        endpoint === undefined
+          ? []
+          : [
+              ...endpoint.unknowns,
+              ...(endpoint.target.reason === null
+                ? []
+                : [`target ${endpoint.target.status}: ${endpoint.target.reason}`]),
+            ]
+      existing.unknowns.push(...crossing.unknowns, ...endpointUnknowns)
+      groups.set(key, existing)
+    }
+    const findings: IrFinding[] = []
+    for (const key of [...groups.keys()].sort()) {
+      const group = groups.get(key)
+      if (group === undefined) continue
+      const crossings = [...group.crossings].sort((left, right) => left.id.localeCompare(right.id))
+      const affected = [...new Set(crossings.map((crossing) => crossing.id))].sort()
+      const scope = FindingScopeFactory.empty(
+        group.componentId !== null
+          ? { component_id: group.componentId }
+          : group.symbolId !== null
+            ? { symbol_id: group.symbolId }
+            : {},
+      )
+      const evidence: IrFindingEvidence[] = crossings.map((crossing) => {
+        const ownerId = crossing.owner.symbolId ?? crossing.owner.implementationId
+        const element = elements.get(ownerId) ?? elements.get(crossing.owner.implementationId)
+        return {
+          ref: crossing.id,
+          anchor: element === undefined ? null : { file: element.filePath, line: crossing.line },
+          note: `${crossing.resolution} ${group.channel} ${group.role} crossing`,
+        }
+      })
+      const unknowns = [...new Set(group.unknowns)].sort()
+      if (unknowns.length === 0) unknowns.push("Boundary target is not statically resolved.")
+      const ownerLabel =
+        group.symbolId !== null
+          ? this.label(group.symbolId, elements)
+          : group.componentId !== null
+            ? this.label(group.componentId, elements)
+            : "an unmapped owner"
+      const confidence = this.combineConfidence(crossings.map((crossing) => crossing.confidence))
+      findings.push(
+        this.finding(
+          "REV-002",
+          "unknown_boundary",
+          "Unresolved boundary access",
+          scope,
+          affected,
+          evidence,
+          `${ownerLabel} has ${crossings.length} unresolved ${group.channel} ${group.role} boundary crossing${crossings.length === 1 ? "" : "s"}.`,
+          "Make the boundary target explicit in code, or inspect the access with runtime capture.",
+          confidence,
+          unknowns,
+        ),
+      )
+    }
+    return findings
+  }
+
+  private unresolvedLineage(input: ReviewSignalInput): IrFinding[] {
+    const lineage = input.lineage
+    if (lineage === undefined) return []
+    const entryPoints = new Map(
+      (input.entryPoints ?? []).map((entryPoint) => [entryPoint.id, entryPoint] as const),
+    )
+    const groups = new Map<string, UnresolvedLineageGroup>()
+    for (const path of lineage.paths) {
+      const unresolved =
+        path.status !== "complete" ||
+        path.unknowns.some(
+          (unknown) =>
+            unknown.kind === "unresolved-call" ||
+            unknown.kind === "unresolved-target" ||
+            unknown.kind === "unresolved-branch",
+        )
+      if (!unresolved) continue
+      const existing = groups.get(path.entry_point_id) ?? {
+        entryPointId: path.entry_point_id,
+        paths: [],
+        unknowns: [],
+      }
+      existing.paths.push(path)
+      existing.unknowns.push(
+        ...path.unknowns.map((unknown) => `${unknown.kind}: ${unknown.detail}`),
+      )
+      groups.set(path.entry_point_id, existing)
+    }
+    const findings: IrFinding[] = []
+    for (const entryPointId of [...groups.keys()].sort()) {
+      const group = groups.get(entryPointId)
+      if (group === undefined) continue
+      const paths = [...group.paths].sort((left, right) => left.id.localeCompare(right.id))
+      const affected = [...new Set(paths.map((path) => path.id))].sort()
+      const evidence: IrFindingEvidence[] = paths.map((path) => ({
+        ref: path.id,
+        anchor: null,
+        note: `lineage path status ${path.status}`,
+      }))
+      const unknowns = [...new Set(group.unknowns)].sort()
+      if (unknowns.length === 0) unknowns.push("Lineage path did not resolve completely.")
+      const entryPoint = entryPoints.get(entryPointId)
+      const label = entryPoint === undefined ? "this entry flow" : entryPoint.label
+      const confidence = this.combineConfidence(paths.map((path) => path.confidence))
+      findings.push(
+        this.finding(
+          "REV-003",
+          "unknown_boundary",
+          "Unresolved lineage path",
+          FindingScopeFactory.empty({ entry_point_id: entryPointId }),
+          affected,
+          evidence,
+          `${label} has ${paths.length} lineage path${paths.length === 1 ? "" : "s"} with unresolved or truncated steps.`,
+          "Resolve the dynamic call or target, or capture a runtime scenario to inspect the path.",
+          confidence,
+          unknowns,
+        ),
+      )
+    }
+    return findings
+  }
+
+  private finding(
+    ruleId: string,
+    category: IrFinding["category"],
+    title: string,
+    scope: IrFinding["scope"],
+    affected: string[],
+    evidence: IrFindingEvidence[],
+    explanation: string,
+    recommendation: string,
+    confidence: IrFinding["confidence"],
+    unknowns: string[],
+  ): IrFinding {
+    const affectedIds = [...new Set(affected)].sort()
+    return {
+      id: IrIdentity.finding(ruleId, category, scope, affectedIds),
+      rule_id: ruleId,
+      category,
+      family: "deterministic",
+      title,
+      severity: "warning",
+      scope,
+      affected_ids: affectedIds,
+      evidence: this.evidence(evidence),
+      explanation,
+      recommendation,
+      confidence,
+      unknowns: [...new Set(unknowns)].sort(),
+      comparative: null,
+    }
+  }
+
+  private evidence(values: IrFindingEvidence[]): IrFindingEvidence[] {
+    const byKey = new Map<string, IrFindingEvidence>()
+    for (const item of values) {
+      byKey.set(
+        `${item.ref ?? ""}\u0000${item.anchor?.file ?? ""}\u0000${item.anchor?.line ?? 0}\u0000${item.note}`,
+        item,
+      )
+    }
+    return [...byKey.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([, item]) => item)
+  }
+
+  private combineConfidence(values: IrConfidence[]): IrConfidence {
+    if (values.length === 0) return "unknown"
+    return values.reduce((highest, current) =>
+      CONFIDENCE_RANK[current] > CONFIDENCE_RANK[highest] ? current : highest,
+    )
+  }
+
+  private mappingMap(mappings: GeneratedMapping[] | undefined): Map<string, string> {
+    return new Map(
+      (mappings ?? []).map((mapping) => [mapping.implementation_id, mapping.conceptual_id]),
+    )
+  }
+
+  private elementMap(elements: IrElement[] | undefined): Map<string, IrElement> {
+    return new Map((elements ?? []).map((element) => [element.id, element]))
+  }
+
+  private sharedComponent(symbols: string[], mappings: Map<string, string>): string | null {
+    let component: string | null = null
+    for (const symbol of symbols) {
+      const mapped = mappings.get(symbol) ?? null
+      if (mapped === null) return null
+      if (component === null) component = mapped
+      else if (component !== mapped) return null
+    }
+    return component
+  }
+
+  private label(id: string, elements: Map<string, IrElement>): string {
+    const element = elements.get(id)
+    return element?.name ?? element?.qualifiedName ?? id
+  }
+}

@@ -1,8 +1,10 @@
 # Architectural diagnostics
 
-Status: current rule catalog and the review finding record contract from
-decision [0056](../design-decisions/0056-review-finding-contract.md) are
-implemented. Review-oriented quality detectors and source-system-sink findings
+Status: current rule catalog, the review finding record contract from decision
+[0056](../design-decisions/0056-review-finding-contract.md), and the first
+deterministic review detectors from decision
+[0066](../design-decisions/0066-review-signal-detectors.md) are implemented.
+Remaining review-oriented quality detectors and source-system-sink findings
 remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
@@ -40,6 +42,9 @@ Both appear in the findings panel. They never share an evidence class.
 | ARC-010 | Leaky abstraction               | Implementation details crossing boundaries | AI-assisted   |
 | ARC-011 | Missing test coverage           | Test-to-code mapping                       | Deterministic |
 | ARC-012 | Unclear architectural ownership | Unmapped or ambiguous mapping              | Deterministic |
+| REV-001 | Duplicated behavior             | Normalized nontrivial behavior contracts   | Deterministic |
+| REV-002 | Unresolved boundary access      | Unresolved/ambiguous boundary crossings    | Deterministic |
+| REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths         | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -47,22 +52,22 @@ Architecture rules operate on conceptual components and emit one scoped finding
 per component/cycle/symbol instead of merging unrelated matches into a single
 file list. Implementation boundary rules remain file-scoped.
 
-### Review-oriented diagnostics (target)
+### Review-oriented diagnostics (first slice implemented)
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds review signals over behavior contracts and source-system-sink lineage.
-Candidate deterministic families:
+Decision [0066](../design-decisions/0066-review-signal-detectors.md) implements
+`REV-001` duplicated behavior, `REV-002` unresolved boundary access, and
+`REV-003` unresolved lineage path. Remaining candidate families are target:
 
 | Family               | Detection                                                                   |
 | -------------------- | --------------------------------------------------------------------------- |
-| Duplicated behavior  | Normalized contract/outline similarity across callables and components      |
 | Scattered processing | One responsibility or transformation repeated across unrelated owners       |
 | Boundary violation   | Source/sink crossing from an owner that should not access that boundary     |
 | Boundary bypass      | Source-to-sink path skipping an expected interface or capability            |
 | Unexpected lineage   | Source→processing→sink path contradicting intended ownership or design      |
 | Logic inefficiency   | Repeated work, unnecessary indirection, complex control flow, bounded loops |
 | Consistency drift    | Divergent error, state, type, configuration, or data handling for peers     |
-| Unknown boundary     | Unresolved crossing, hidden dynamic access, or truncated lineage path       |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic

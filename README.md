@@ -103,8 +103,9 @@ reachable through the CLI and plugin.
   observations are hash-bound to the snapshot and redacted at capture;
   broker-native transports, static-model overlays, and reconciliation remain
   target direction, and unobserved behavior stays inferred or unknown.
-- Runs deterministic architectural and review diagnostics for duplicated
-  behavior, bad boundaries, inefficient logic, and inconsistent behavior.
+- Runs deterministic architectural and review diagnostics, including duplicated
+  behavior, unresolved boundary access, and unresolved lineage paths; other
+  review categories remain target direction.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human
   acceptance.

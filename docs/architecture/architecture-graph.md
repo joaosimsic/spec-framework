@@ -8,8 +8,10 @@ section from decision
 lineage nodes and paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md), and review finding
 records from decision
-[0056](../design-decisions/0056-review-finding-contract.md). New review signal
-detectors remain target direction from decision
+[0056](../design-decisions/0056-review-finding-contract.md). Deterministic
+review signal detectors `REV-001`–`REV-003` are implemented from decision
+[0066](../design-decisions/0066-review-signal-detectors.md); remaining review
+signal categories remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 The architecture graph is generated from one analysis snapshot. It separates the

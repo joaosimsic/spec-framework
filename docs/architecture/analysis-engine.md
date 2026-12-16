@@ -203,8 +203,11 @@ leaves.
   reachability.
 
 Boundary endpoint, crossing, lineage node and path, and review finding record
-extraction are part of generated-spec v8 output. Review signal detection for
-the new quality categories remains target direction. See
+extraction are part of generated-spec v8 output. Deterministic `REV-001`–`REV-003`
+review detectors cover duplicated behavior, unresolved boundary access, and
+unresolved lineage paths from decision
+[0066](../design-decisions/0066-review-signal-detectors.md); remaining review
+signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

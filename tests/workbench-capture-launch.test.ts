@@ -28,7 +28,12 @@ class LaunchTestProcess implements RuntimeSandboxProcess {
   private finished = false
   private outputController: ReadableStreamDefaultController<Uint8Array> | null = null
 
-  constructor() {
+  constructor(
+    private readonly mapEndpoint: (host: string, port: number) => { host: string; port: number } = (
+      host,
+      port,
+    ) => ({ host, port }),
+  ) {
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
         this.outputController = controller
@@ -58,7 +63,7 @@ class LaunchTestProcess implements RuntimeSandboxProcess {
   }
 
   resolveEndpoint(host: string, port: number): { host: string; port: number } {
-    return { host, port }
+    return this.mapEndpoint(host, port)
   }
 
   async stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>> {
@@ -76,23 +81,28 @@ class LaunchTestProcess implements RuntimeSandboxProcess {
 class LaunchTestBackend implements RuntimeSandboxBackend {
   readonly requests: RuntimeSandboxLaunchRequest[] = []
   readonly processes: LaunchTestProcess[] = []
+  endpointMapper: (host: string, port: number) => { host: string; port: number } = (
+    host,
+    port,
+  ) => ({ host, port })
+  capabilities: RuntimeSandboxCapabilities = {
+    backend: "fake-sandbox",
+    platform: "test",
+    filesystems: ["read-only", "copy"],
+    network_allowlist: false,
+    readiness: ["log"],
+    limits: { cpu: true, memory: true, wall_clock: true },
+  }
 
   async probe(): Promise<Result<RuntimeSandboxCapabilities, RuntimeSandboxFailure>> {
-    return ok({
-      backend: "fake-sandbox",
-      platform: "test",
-      filesystems: ["read-only", "copy"],
-      network_allowlist: false,
-      readiness: ["log"],
-      limits: { cpu: true, memory: true, wall_clock: true },
-    })
+    return ok(this.capabilities)
   }
 
   async start(
     request: RuntimeSandboxLaunchRequest,
   ): Promise<Result<RuntimeSandboxProcess, RuntimeSandboxFailure>> {
     this.requests.push(request)
-    const process = new LaunchTestProcess()
+    const process = new LaunchTestProcess(this.endpointMapper)
     this.processes.push(process)
     return ok(process)
   }
@@ -532,6 +542,158 @@ describe("workbench capture launch API", () => {
       expect(tamperedBody.data.manifest).toBeNull()
     } finally {
       handle.close()
+    }
+  })
+
+  test("accepts composed HTTP inputs through the session artifact pipeline", async () => {
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        await request.text()
+        return new Response("http-response-secret", { status: 201 })
+      },
+    })
+    const serverPort = server.port
+    if (serverPort === undefined) {
+      server.stop(true)
+      return
+    }
+    const root = await mkdtemp(join(tmpdir(), "capture-http-"))
+    await writeFile(
+      join(root, "spec-framework.json"),
+      JSON.stringify({
+        version: 2,
+        runtime: {
+          scenarios: [
+            {
+              ...scenario("SCN-http"),
+              adapters: ["http"],
+              readiness: {
+                kind: "http",
+                target: "http://127.0.0.1:3000/health",
+                timeout_ms: 1000,
+              },
+            },
+          ],
+        },
+      }),
+    )
+    const backend = new LaunchTestBackend()
+    backend.capabilities = {
+      ...backend.capabilities,
+      network_allowlist: true,
+      readiness: ["log", "tcp", "http"],
+    }
+    backend.endpointMapper = (host, port) =>
+      port === 3000 ? { host, port: serverPort } : { host, port }
+    const snapshot = {
+      commit: "a1b2c3d",
+      snapshot_id: "SNAP-test",
+      analyzer_version: "2",
+    }
+    const workbench = new WorkbenchServer({
+      target: root,
+      port: 0,
+      token: "test-token",
+      assetDirectory: join(root, "missing"),
+      captureBackend: backend,
+      captureSnapshot: () => snapshot,
+    })
+    const [handle, startError] = await workbench.start()
+    expect(startError).toBeNull()
+    if (handle === null) {
+      server.stop(true)
+      return
+    }
+    const origin = handle.url
+    const store = new RuntimeCaptureStore(root)
+    try {
+      const projectResponse = await fetch(`${origin}/api/v1/projects/current`)
+      const project = (await projectResponse.json()) as { data: { id: string } }
+      const launchPath = `${origin}/api/v1/projects/${project.data.id}/capture`
+      const tokenResponse = await fetch(`${launchPath}/launch-token`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ scenario_id: "SCN-http", confirmed: true }),
+      })
+      const tokenBody = (await tokenResponse.json()) as { data: { token: string } }
+      const launched = await fetch(`${launchPath}/sessions`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          scenario_id: "SCN-http",
+          launch_token: tokenBody.data.token,
+          confirmed: true,
+        }),
+      })
+      const launchedBody = (await launched.json()) as { data: { id: string } }
+      expect(launched.status).toBe(201)
+      const sessionId = launchedBody.data.id
+
+      const inputResponse = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          adapter: "http",
+          request: {
+            method: "POST",
+            url: "http://127.0.0.1:3000/orders?token=query-secret",
+            headers: { Authorization: "Bearer header-secret" },
+            body: "body-secret",
+          },
+        }),
+      })
+      expect(inputResponse.status).toBe(201)
+      const observationBody = (await inputResponse.json()) as {
+        data: {
+          input: { adapter: string; summary: string }
+          result: { status: string; summary: string }
+          redactions: string[]
+        }
+      }
+      expect(observationBody.data.input.adapter).toBe("http")
+      expect(observationBody.data.input.summary).toBe("POST /orders")
+      expect(observationBody.data.result).toEqual({ status: "ok", summary: "HTTP 201" })
+      expect(observationBody.data.redactions).toContain("http-request-body")
+      expect(JSON.stringify(observationBody)).not.toContain("secret")
+      const observationsText = await readFile(
+        join(root, ".spec", "runtime", "SCN-http", sessionId, "observations.ndjson"),
+        "utf8",
+      )
+      for (const secret of [
+        "query-secret",
+        "header-secret",
+        "body-secret",
+        "http-response-secret",
+      ]) {
+        expect(observationsText).not.toContain(secret)
+      }
+      const persisted = await store.readLocal("SCN-http", sessionId, { current: snapshot })
+      expect(persisted[0]?.observations).toHaveLength(1)
+
+      const invalidShape = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "http", input: "GET /" }),
+      })
+      expect(invalidShape.status).toBe(400)
+      const invalidRequest = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "http", request: { method: "GET" } }),
+      })
+      expect(invalidRequest.status).toBe(400)
+
+      const stopped = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/stop`, {
+        method: "POST",
+        headers: headers(origin),
+        body: "{}",
+      })
+      expect(stopped.status).toBe(200)
+    } finally {
+      handle.close()
+      server.stop(true)
     }
   })
 

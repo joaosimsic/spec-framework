@@ -5,7 +5,7 @@ import {
   RuntimeCaptureIdentity,
   RuntimeCaptureStore,
   RuntimeSandboxRunner,
-  type RuntimeCaptureAdapterKind,
+  type RuntimeCaptureInput,
   type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
@@ -110,14 +110,13 @@ export class WorkbenchRuntimeCaptureLaunch {
 
   async sendInput(
     sessionId: string,
-    adapter: RuntimeCaptureAdapterKind,
-    input: string,
+    input: RuntimeCaptureInput,
   ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
     const session = this.active.get(sessionId)
     if (session === undefined) {
       return fail(CaptureLaunchFailureFactory.notFound("capture session is not active"))
     }
-    return session.recordInput(adapter, input)
+    return session.recordInput(input)
   }
 
   async stop(sessionId: string): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {

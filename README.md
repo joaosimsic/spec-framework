@@ -10,15 +10,16 @@ to find duplicated or scattered behavior, bad boundaries, inefficient or
 accidental logic, and inconsistent handling of state, errors, types, data, and
 configuration. Interactive runtime capture from the workbench is partially
 implemented: fail-closed Linux sandbox launch, network allowlists and TCP/HTTP
-readiness, the CLI live input adapter, active-session artifacts, and local read
-routes exist from decisions
+readiness, the CLI and HTTP live input adapters, active-session artifacts, and
+local read routes exist from decisions
 [0052](docs/design-decisions/0052-interactive-runtime-capture.md),
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md),
 [0058](docs/design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0060](docs/design-decisions/0060-network-allowlist-and-readiness.md),
+[0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
 and
-[0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
-the Run surface and HTTP/queue adapters remain target direction.
+[0061](docs/design-decisions/0061-http-capture-adapter.md);
+the Run surface and queue adapter remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -94,10 +95,10 @@ reachable through the CLI and plugin.
   explicit.
 - Partial: explicit human-launched runtime capture from the local workbench
   routes with a fail-closed Linux sandbox, allowlisted TCP networking, TCP/HTTP
-  readiness, and a CLI stdin adapter. Sessions and observations are hash-bound
-  to the snapshot and redacted at capture; HTTP and queue adapters, the Run
-  surface, and static-model overlays remain target direction, and unobserved
-  behavior stays inferred or unknown.
+  readiness, a CLI stdin adapter, and an HTTP request composer. Sessions and
+  observations are hash-bound to the snapshot and redacted at capture; the queue
+  adapter, the Run surface, and static-model overlays remain target direction,
+  and unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
@@ -193,8 +194,8 @@ design/proposals.json
 Decisions 0052, 0057, 0058, and 0059 add runtime capture sessions and
 observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
-`design/`. CLI live inputs and local artifact-backed session routes are
-implemented; HTTP/queue inputs and promotion UI remain target direction.
+`design/`. CLI and HTTP live inputs and local artifact-backed session routes are
+implemented; queue inputs and promotion UI remain target direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -232,8 +233,8 @@ Runtime evidence is ingested from an existing LCOV file or captured explicitly
 through a declared runnable scenario. Static analysis never executes repository
 code. Operational completeness is claimed only for the declared scenario.
 Configuration version 2 supports declared runnable scenarios; the local
-workbench can launch/stop sandboxed scenarios and send CLI inputs, while
-HTTP/queue adapters and the Run surface remain target direction.
+workbench can launch/stop sandboxed scenarios and send CLI or composed HTTP
+inputs, while the queue adapter and the Run surface remain target direction.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -480,9 +481,9 @@ bun run build:workbench
 - Static analysis is read-only; repository code is never executed during
   analysis or rendering.
 - Runtime capture executes only human-launched declared scenarios in a
-  fail-closed OS-level sandbox, redacts CLI inputs/outputs at capture, and
-  writes only runtime capture artifacts under `.spec/`; HTTP/queue capture
-  adapters and the Run surface remain target direction.
+  fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
+  and writes only runtime capture artifacts under `.spec/`; the queue capture
+  adapter and the Run surface remain target direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

@@ -1,8 +1,9 @@
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureCliAdapter,
+  RuntimeCaptureHttpAdapter,
   RuntimeCaptureStore,
-  type RuntimeCaptureAdapterKind,
+  type RuntimeCaptureInput,
   type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
@@ -29,6 +30,7 @@ export interface WorkbenchCaptureSessionOptions {
 export class WorkbenchCaptureSession {
   private readonly observations: RuntimeObservation[] = []
   private readonly cliAdapter = new RuntimeCaptureCliAdapter()
+  private readonly httpAdapter = new RuntimeCaptureHttpAdapter()
   private sequence = 1
   private stopRequested = false
   private terminal: CaptureLaunchReceipt | null = null
@@ -60,10 +62,9 @@ export class WorkbenchCaptureSession {
   }
 
   recordInput(
-    adapter: RuntimeCaptureAdapterKind,
-    input: string,
+    input: RuntimeCaptureInput,
   ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
-    return this.serialize(() => this.performInput(adapter, input))
+    return this.serialize(() => this.performInput(input))
   }
 
   stop(): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
@@ -82,18 +83,17 @@ export class WorkbenchCaptureSession {
   }
 
   private async performInput(
-    adapter: RuntimeCaptureAdapterKind,
-    input: string,
+    input: RuntimeCaptureInput,
   ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
     if (this.stopRequested || this.terminal !== null) {
       return fail(CaptureLaunchFailureFactory.conflict("capture session is not active"))
     }
-    if (!this.options.scenario.adapters.includes(adapter)) {
+    if (!this.options.scenario.adapters.includes(input.adapter)) {
       return fail(
-        CaptureLaunchFailureFactory.invalid(`scenario does not declare ${adapter} adapter`),
+        CaptureLaunchFailureFactory.invalid(`scenario does not declare ${input.adapter} adapter`),
       )
     }
-    const generated = await this.generateObservation(adapter, input)
+    const generated = await this.generateObservation(input)
     if (generated[1] !== null) return fail(generated[1])
     const observations = [...this.observations, generated[0]]
     const persisted = await this.persist("active", observations)
@@ -104,31 +104,41 @@ export class WorkbenchCaptureSession {
   }
 
   private async generateObservation(
-    adapter: RuntimeCaptureAdapterKind,
-    input: string,
+    input: RuntimeCaptureInput,
   ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
-    switch (adapter) {
+    switch (input.adapter) {
       case "cli": {
         const sent = await this.cliAdapter.send({
           scenarioId: this.options.scenario.id,
           sessionId: this.options.sessionId,
           sequence: this.sequence,
-          input,
+          input: input.input,
           execution: this.options.execution,
         })
         if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
         return ok(sent[0])
       }
-      case "http":
+      case "http": {
+        const sent = await this.httpAdapter.send({
+          scenarioId: this.options.scenario.id,
+          sessionId: this.options.sessionId,
+          sequence: this.sequence,
+          request: input.request,
+          scenario: this.options.scenario,
+          execution: this.options.execution,
+        })
+        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
+        return ok(sent[0])
+      }
       case "queue":
         return fail(
           CaptureLaunchFailureFactory.invalid(
-            `capture adapter ${adapter} is not supported for live input`,
+            "capture adapter queue is not supported for live input",
           ),
         )
       default: {
-        const exhaustive: never = adapter
-        return fail(CaptureLaunchFailureFactory.invalid(exhaustive))
+        const exhaustive: never = input
+        return fail(CaptureLaunchFailureFactory.invalid(String(exhaustive)))
       }
     }
   }

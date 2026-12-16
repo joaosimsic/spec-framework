@@ -9,9 +9,11 @@ and the CLI live input adapter with artifact-backed session listing/detail from
 decision
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
 with network allowlists and TCP/HTTP readiness from decision
-[0060](../design-decisions/0060-network-allowlist-and-readiness.md), are
-implemented through local sandbox and workbench launch routes; HTTP/queue input
-adapters and the Run surface are target direction from decisions
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md) and the HTTP
+request composer from decision
+[0061](../design-decisions/0061-http-capture-adapter.md), are implemented
+through local sandbox and workbench launch routes; the queue input adapter and
+the Run surface are target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -67,10 +69,10 @@ plugin.
 - Localhost binding by default.
 - Non-local access requires an explicit allowed origin.
 - The top bar starts analysis with **Analyze**.
-- The mutating routes are analysis jobs, design-proposal decisions, and local
-  finding annotations. Target direction from decision 0052 adds explicit
-  runtime-capture session routes for launch, console input, stop, and replay
-  promotion; capture never runs implicitly.
+- The mutating routes are analysis jobs, design-proposal decisions, local
+  finding annotations, and local workbench capture launch/input/stop routes.
+  Replay promotion remains target direction from decision 0052; capture never
+  runs implicitly.
 
 ## Write boundary
 
@@ -173,8 +175,10 @@ implemented by decisions
 and
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
 with network policy and TCP/HTTP readiness from decision
-[0060](../design-decisions/0060-network-allowlist-and-readiness.md).
-The Run surface UI and HTTP/queue console adapters remain target direction. The
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md) and the HTTP
+request composer from decision
+[0061](../design-decisions/0061-http-capture-adapter.md).
+The Run surface UI and queue console adapter remain target direction. The
 Run surface launches a human-confirmed declared start scenario in an OS-level
 sandbox (no container runtime required; fails closed when unavailable) and lets
 the reviewer drive the app through the console: HTTP request composer, CLI

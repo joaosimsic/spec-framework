@@ -12,10 +12,12 @@ artifacts are separate version 1 artifacts implemented from decision
 [0057](../design-decisions/0057-runtime-capture-contracts.md); fail-closed
 Linux sandbox launch is implemented from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
-and the CLI live capture adapter with session artifact persistence is
-implemented from decision
-[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
-HTTP/queue adapters remain target direction.
+the CLI live capture adapter with session artifact persistence is implemented
+from decision
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+and the HTTP request composer is implemented from decision
+[0061](../design-decisions/0061-http-capture-adapter.md); the queue adapter
+remains target direction.
 
 ## Input configuration
 
@@ -280,8 +282,12 @@ Rules:
   [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
   adds the CLI live input adapter, active-session artifact updates, terminal
   status finalization, redacted input/output observations, and artifact-backed
-  workbench session list/detail routes; HTTP/queue adapters, callable-level
-  static linkage, workbench Run, and reconciliation remain target direction.
+  workbench session list/detail routes. Decision
+  [0061](../design-decisions/0061-http-capture-adapter.md) adds the HTTP request
+  composer with allowlist/loopback target checks, resolved-endpoint transport,
+  status-only observations, and request/response redaction; the queue adapter,
+  callable-level static linkage, workbench Run, and reconciliation remain target
+  direction.
 
 ## Directional boundaries (implemented since v6)
 

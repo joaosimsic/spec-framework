@@ -7,8 +7,9 @@ routes from decisions
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
 and
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-are implemented; the Run surface UI and HTTP/queue adapters remain target
-direction from decision
+and the HTTP request composer from decision
+[0061](../design-decisions/0061-http-capture-adapter.md) are implemented; the
+Run surface UI and queue adapter remain target direction from decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose

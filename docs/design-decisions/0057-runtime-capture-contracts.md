@@ -12,9 +12,11 @@ adapter, active-session artifact persistence, and artifact-backed workbench
 session routes are implemented by decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md), and network
 allowlist enforcement and TCP/HTTP readiness are implemented by decision
-[0060](0060-network-allowlist-and-readiness.md). HTTP and queue adapters,
-callable-level static linkage, the Run surface, and static/runtime
-reconciliation remain target direction. Amends
+[0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
+is implemented by decision
+[0061](0061-http-capture-adapter.md). The queue adapter, callable-level static
+linkage, the Run surface, and static/runtime reconciliation remain target
+direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run
 configuration, authority, and input-adapter contract. Amended by

@@ -14,7 +14,7 @@ decisions
 and
 [0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md):
 capture launch, CLI inputs, active-session artifacts, and read routes exist;
-the Run surface and HTTP/queue adapters remain target direction. Output-quality
+the Run surface and queue adapter remain target direction. Output-quality
 evaluation of what reviewers can understand and judge from output is target
 direction from decision
 [0053](design-decisions/0053-output-quality-tests.md).
@@ -55,7 +55,7 @@ The product consists of:
 - SQLite snapshots and `spec/generated/spec.gen.json`;
 - runtime capture session/observation records, hash-bound artifacts, read-only
   replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch, and
-  CLI live input capture; target direction: HTTP/queue adapters, Run surface,
+  CLI/HTTP live input capture; target direction: queue adapter, Run surface,
   and divergence findings;
 - the human workbench: Map, Pipeline, Review, and target Run;
 - typed design records and the proposal flow in `design/`;
@@ -101,9 +101,11 @@ human-only launch authority from decision
 and the CLI live input adapter with active-session artifact persistence and
 read routes from decision
 [0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-and network allowlists with TCP/HTTP readiness from decision
-[0060](design-decisions/0060-network-allowlist-and-readiness.md)
-are implemented; HTTP/queue input capture, the Run surface, and reconciliation
+network allowlists with TCP/HTTP readiness from decision
+[0060](design-decisions/0060-network-allowlist-and-readiness.md), and the HTTP
+request composer from decision
+[0061](design-decisions/0061-http-capture-adapter.md)
+are implemented; queue input capture, the Run surface, and reconciliation
 remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
@@ -114,14 +116,17 @@ remain target direction.
       status updates, and artifact-backed workbench read routes.
 - [x] Add network allowlist enforcement and TCP/HTTP readiness through the
       fail-closed pasta/nftables network broker.
-- [ ] Add HTTP/queue input adapters.
+- [x] Add the HTTP request composer input adapter.
+- [ ] Add the queue/event injector input adapter.
 - [ ] Explicit human-driven capture inputs from the workbench Run surface.
-- [ ] HTTP request composer, CLI command runner, and queue/event injector on
-      one session/observation contract.
+- [x] HTTP request composer and CLI command runner on one session/observation
+      contract.
+- [ ] Queue/event injector on the same session/observation contract.
 - [x] Capture session/observation records, hash binding to commit/snapshot/
       scenario/session, artifact hash chains, redaction schema, and stale/tamper
       validation.
-- [ ] Capture-time redaction through sandbox adapters and Run enforcement.
+- [x] Capture-time redaction through the CLI and HTTP sandbox adapters.
+- [ ] Capture-time redaction for the queue adapter and Run enforcement.
 - [ ] Static/runtime reconciliation and divergence findings for dead behavior,
       unexpected paths, and resolved unknowns.
 - [ ] Observation overlay on Map and Pipeline with observed, inferred, and

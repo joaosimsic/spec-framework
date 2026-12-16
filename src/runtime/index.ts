@@ -3,6 +3,16 @@ export { RuntimeCaptureArtifacts, type RuntimeCaptureFiles } from "./capture-art
 export { RuntimeCaptureArtifactValidator } from "./capture-artifact-validator"
 export { RuntimeCaptureChain, type RuntimeCaptureChainResult } from "./capture-chain"
 export { RuntimeCaptureCliAdapter, type RuntimeCaptureCliRequest } from "./capture-cli-adapter"
+export {
+  RuntimeCaptureHttpAdapter,
+  type RuntimeCaptureHttpAdapterOptions,
+  type RuntimeCaptureHttpRequest,
+} from "./capture-http-adapter"
+export {
+  RUNTIME_HTTP_METHODS,
+  RuntimeHttpRequest,
+  type RuntimeHttpMethod,
+} from "./capture-http-request"
 export { RuntimeCaptureCodec, type RuntimeCaptureDecodedPromoted } from "./capture-codec"
 export { RuntimeCaptureFileSystem } from "./capture-file-system"
 export { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
@@ -42,6 +52,7 @@ export type {
   RuntimeCaptureHashChainEntry,
   RuntimeCaptureInspection,
   RuntimeCaptureIntegrity,
+  RuntimeCaptureInput,
   RuntimeCaptureLoaded,
   RuntimeCaptureManifest,
   RuntimeCapturePromotedScenario,

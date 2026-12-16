@@ -1,5 +1,9 @@
 import { attempt, attemptAsync, fail, ok, type Result } from "../../core/result"
-import { RUNTIME_CAPTURE_ADAPTERS, type RuntimeCaptureAdapterKind } from "../../runtime"
+import {
+  RUNTIME_CAPTURE_ADAPTERS,
+  type RuntimeCaptureAdapterKind,
+  type RuntimeCaptureInput,
+} from "../../runtime"
 import type { AnalysisRuntime } from "../analysis-runtime"
 import type { CaptureLaunchFailure } from "../capture-launch-types"
 import type { WorkbenchRuntimeCaptureLaunch } from "../runtime-capture-launch"
@@ -122,19 +126,40 @@ export class CaptureApiRouter {
     ) {
       return fail(WorkbenchFailureFactory.badRequest("adapter is invalid"))
     }
-    const input = parsed[0]["input"]
-    if (typeof input !== "string") {
-      return fail(WorkbenchFailureFactory.badRequest("input must be a string"))
-    }
+    const payload = this.inputPayload(adapter as RuntimeCaptureAdapterKind, parsed[0])
+    if (payload[1] !== null) return fail(payload[1])
     const capture = this.capture
     if (capture === null) return this.notLocal()
-    const observation = await capture.sendInput(
-      sessionId,
-      adapter as RuntimeCaptureAdapterKind,
-      input,
-    )
+    const observation = await capture.sendInput(sessionId, payload[0])
     if (observation[1] !== null) return fail(this.failure(observation[1]))
     return ok(this.envelope(observation[0], 201))
+  }
+
+  private inputPayload(
+    adapter: RuntimeCaptureAdapterKind,
+    body: Record<string, unknown>,
+  ): Result<RuntimeCaptureInput, WorkbenchFailure> {
+    switch (adapter) {
+      case "http": {
+        const request = body["request"]
+        if (!this.isRecord(request)) {
+          return fail(WorkbenchFailureFactory.badRequest("request must be an object"))
+        }
+        return ok({ adapter, request })
+      }
+      case "cli":
+      case "queue": {
+        const input = body["input"]
+        if (typeof input !== "string") {
+          return fail(WorkbenchFailureFactory.badRequest("input must be a string"))
+        }
+        return ok({ adapter, input })
+      }
+      default: {
+        const exhaustive: never = adapter
+        return fail(WorkbenchFailureFactory.badRequest(String(exhaustive)))
+      }
+    }
   }
 
   private async stop(

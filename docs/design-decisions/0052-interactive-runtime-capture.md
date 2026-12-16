@@ -6,9 +6,10 @@ human-only workbench authority is implemented from decision
 [0058](0058-linux-sandbox-backend-and-launch-authority.md), and the CLI live
 input adapter with active-session artifact persistence and read routes is
 implemented from decision
-[0059](0059-cli-capture-adapter-and-session-persistence.md), and network
-allowlists with TCP/HTTP readiness are implemented from decision
-[0060](0060-network-allowlist-and-readiness.md), while HTTP/queue adapters, the
+[0059](0059-cli-capture-adapter-and-session-persistence.md), network
+allowlists with TCP/HTTP readiness from decision
+[0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
+from decision [0061](0061-http-capture-adapter.md), while the queue adapter, the
 Run surface, and reconciliation remain pending. Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and

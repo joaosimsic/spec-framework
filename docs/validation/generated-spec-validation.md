@@ -74,9 +74,9 @@ and
 define runtime-capture checks. Capture record validation, artifact hash
 binding, redaction schema, read-only replay, stale/tamper rejection,
 fail-closed Linux sandbox launch with human-only workbench authority, network
-allowlist enforcement and TCP/HTTP readiness, and the CLI live input adapter
-with session artifact persistence are implemented; HTTP/queue adapters remain
-target direction:
+allowlist enforcement and TCP/HTTP readiness, the CLI live input adapter with
+session artifact persistence, and the HTTP request composer are implemented;
+the queue adapter remains target direction:
 
 - capture records include scenario/session bindings, observation schema,
   hash chain, exact artifact hashes, and leaf-only redacted fields;
@@ -91,8 +91,9 @@ target direction:
   cleans up, resets session state, isolates filesystem/network/environment and
   limits, and fails closed on unsupported policy or unavailable backend;
 - CLI input and observed output summaries are redacted at capture before
-  persistence; HTTP/queue input, header, body, environment, and sink-payload
-  redaction remains target direction.
+  persistence; HTTP query, header, body, and response-payload redaction are
+  implemented; queue input, environment, and sink-payload redaction remains
+  target direction.
 
 Date: 2026-11-13
 

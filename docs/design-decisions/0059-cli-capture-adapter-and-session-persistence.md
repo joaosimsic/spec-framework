@@ -5,9 +5,11 @@ persistence across the session lifecycle, and artifact-backed workbench read
 routes over the contracts from decisions
 [0052](0052-interactive-runtime-capture.md),
 [0057](0057-runtime-capture-contracts.md), and
-[0058](0058-linux-sandbox-backend-and-launch-authority.md). HTTP and queue
-adapters, callable-level static linkage, the Run surface, and static/runtime
-reconciliation remain target direction.
+[0058](0058-linux-sandbox-backend-and-launch-authority.md). The HTTP request
+composer is implemented by decision
+[0061](0061-http-capture-adapter.md); the queue adapter, callable-level static
+linkage, the Run surface, and static/runtime reconciliation remain target
+direction.
 
 ## Context
 
@@ -54,8 +56,9 @@ only controlled stdin/stdout wiring inside the existing sandbox boundary.
 - The observation result status is `unknown`: delivery is observed, but a
   callable-level outcome is not observable. Sandbox output from one input may
   be asynchronous and is not attributed to a specific callable.
-- HTTP and queue live inputs fail closed as unsupported until their broker and
-  adapter contracts are implemented.
+- HTTP live inputs are implemented by decision
+  [0061](0061-http-capture-adapter.md). Queue live inputs fail closed as
+  unsupported until their transport contract is implemented.
 
 ### Workbench read routes
 

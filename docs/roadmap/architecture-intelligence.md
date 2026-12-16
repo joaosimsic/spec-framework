@@ -44,23 +44,23 @@ adds:
 
 ## Locked decisions
 
-| Concern           | Decision                                                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Product boundary  | Generated spec product; no curated spec inputs in the workbench                                                         |
-| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                                                                      |
-| Persistence       | Local SQLite plus generated JSON artifacts                                                                              |
-| Inputs            | Source repository plus root `spec-framework.json`                                                                       |
-| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                 |
-| Approval          | Retired; generated output never claims approval                                                                         |
-| AI                | Evidence-bound; hypotheses only; never a verdict                                                                        |
-| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                       |
-| Graph UX          | Phased force-directed graph with labels                                                                                 |
-| Workbench landing | Generated Map overview                                                                                                  |
-| Drill-down        | System to subsystem or component to file to function or class                                                           |
-| Mapping           | Generated from structure and ownership                                                                                  |
-| Entry points      | Heuristics plus root configuration overrides                                                                            |
-| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                                                               |
-| Runtime capture   | Explicit human-launched sandbox and CLI capture implemented (0052, 0057, 0058, 0059); HTTP/queue and Run surface target |
+| Concern           | Decision                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Product boundary  | Generated spec product; no curated spec inputs in the workbench                                                                     |
+| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                                                                                  |
+| Persistence       | Local SQLite plus generated JSON artifacts                                                                                          |
+| Inputs            | Source repository plus root `spec-framework.json`                                                                                   |
+| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                             |
+| Approval          | Retired; generated output never claims approval                                                                                     |
+| AI                | Evidence-bound; hypotheses only; never a verdict                                                                                    |
+| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                                   |
+| Graph UX          | Phased force-directed graph with labels                                                                                             |
+| Workbench landing | Generated Map overview                                                                                                              |
+| Drill-down        | System to subsystem or component to file to function or class                                                                       |
+| Mapping           | Generated from structure and ownership                                                                                              |
+| Entry points      | Heuristics plus root configuration overrides                                                                                        |
+| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                                                                           |
+| Runtime capture   | Explicit human-launched sandbox and CLI/HTTP capture implemented (0052, 0057, 0058, 0059, 0060, 0061); queue and Run surface target |
 
 ## Phase 0 — Product contract
 
@@ -224,9 +224,11 @@ human-only launch authority from decision
 and the CLI live input adapter with active-session artifact persistence and
 artifact-backed session routes from decision
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-and the network allowlist broker with TCP/HTTP readiness from decision
-[0060](../design-decisions/0060-network-allowlist-and-readiness.md)
-are implemented; HTTP/queue adapters, callable-level static linkage, the Run
+the network allowlist broker with TCP/HTTP readiness from decision
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md), and the
+HTTP request composer from decision
+[0061](../design-decisions/0061-http-capture-adapter.md)
+are implemented; the queue adapter, callable-level static linkage, the Run
 surface, and reconciliation remain target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
@@ -238,14 +240,17 @@ surface, and reconciliation remain target direction.
       sandboxes through the fail-closed pasta/nftables network broker.
 - [x] Implement the CLI command runner adapter with bounded stdin/stdout
       observation, explicit unlinked/unknown steps, and capture-time redaction.
-- [ ] Implement HTTP request composer and queue/event injector adapters on the
-      same session/observation contract.
+- [x] Implement the HTTP request composer on the same session/observation
+      contract with target validation, bounded transport, and redaction.
+- [ ] Implement the queue/event injector adapter on the same session/observation
+      contract.
 - [x] Capture sessions and observations bound to commit, snapshot, and hashes.
 - [x] Capture artifact storage under `.spec/runtime/` and `scenarios/`, exact
       artifact hashes, observation hash chain, redaction schema, and
       stale/tamper validation.
 - [x] Capture-time redaction for CLI inputs and observed output summaries.
-- [ ] Capture-time redaction for HTTP/queue adapters and Run enforcement.
+- [x] Capture-time redaction for CLI and HTTP adapters.
+- [ ] Capture-time redaction for the queue adapter and Run enforcement.
 - [ ] Static/runtime reconciliation and divergence diagnostics.
 - [ ] Workbench Run surface and observed overlay in Map and Pipeline.
 - [x] Promoted scenario validation and deterministic replay without a live

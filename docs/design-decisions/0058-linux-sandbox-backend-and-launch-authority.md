@@ -7,9 +7,10 @@ CLI input adapter, session artifact persistence, and artifact-backed workbench
 session routes are implemented by decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md). Network allowlist
 enforcement and TCP/HTTP readiness are implemented by decision
-[0060](0060-network-allowlist-and-readiness.md). HTTP and queue adapters,
-callable-level static linkage, the Run surface, and reconciliation remain target
-direction.
+[0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
+is implemented by decision
+[0061](0061-http-capture-adapter.md). The queue adapter, callable-level static
+linkage, the Run surface, and reconciliation remain target direction.
 
 ## Context
 

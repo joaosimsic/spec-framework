@@ -16,11 +16,12 @@ record
 runtime capture from the workbench console; decisions
 [0057](design-decisions/0057-runtime-capture-contracts.md),
 [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
-[0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md), and
-[0060](design-decisions/0060-network-allowlist-and-readiness.md)
-implement capture contracts, launch authority, CLI live input, session
+[0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+[0060](design-decisions/0060-network-allowlist-and-readiness.md), and
+[0061](design-decisions/0061-http-capture-adapter.md)
+implement capture contracts, launch authority, CLI and HTTP live input, session
 artifacts, network allowlists, and TCP/HTTP readiness, while the Run surface and
-HTTP/queue adapters remain target direction. Decision record
+queue adapter remain target direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
@@ -164,3 +165,7 @@ lineage, review finding, and runtime capture contracts.
 - [0055 Lineage path contract](design-decisions/0055-lineage-path-contract.md)
 - [0056 Review finding contract](design-decisions/0056-review-finding-contract.md)
 - [0057 Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)
+- [0058 Linux sandbox backend and launch authority](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+- [0059 CLI capture adapter and session persistence](design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+- [0060 Network allowlist and readiness](design-decisions/0060-network-allowlist-and-readiness.md)
+- [0061 HTTP capture adapter](design-decisions/0061-http-capture-adapter.md)

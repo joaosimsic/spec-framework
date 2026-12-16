@@ -20,6 +20,11 @@ export type RuntimeObservationStepKind = (typeof RUNTIME_OBSERVATION_STEP_KINDS)
 export const RUNTIME_OBSERVATION_RESULTS = ["ok", "error", "unknown"] as const
 export type RuntimeObservationResultStatus = (typeof RUNTIME_OBSERVATION_RESULTS)[number]
 
+export type RuntimeCaptureInput =
+  | { adapter: "cli"; input: string }
+  | { adapter: "http"; request: Record<string, unknown> }
+  | { adapter: "queue"; input: string }
+
 export interface RuntimeCaptureSnapshotRef {
   commit: string
   snapshot_id: string

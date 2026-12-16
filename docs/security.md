@@ -156,8 +156,13 @@ Mitigations:
 - the CLI adapter pipes declared stdin inputs into the sandbox, keeps raw input
   in sandbox memory, persists only a redacted summary, raw-input hash, and
   explicit unknown steps, and records observed output only as unattributed
-  character counts; raw output is never persisted; HTTP and queue inputs fail
-  closed until implemented;
+  character counts; raw output is never persisted;
+- HTTP capture inputs use bounded method/URL/header/body validation, reach only
+  loopback targets matching tcp/http readiness ports or allowlisted TCP targets,
+  send through the resolved sandbox endpoint, discard response headers and
+  bodies, and persist only the method/path summary, canonical request hash,
+  numeric status, and redaction markers; queue inputs fail closed until
+  implemented;
 - secrets, headers, bodies, environment values, and sink payloads are redacted
   at capture before persistence or AI delivery;
 - local capture artifacts live under `.spec/runtime/`; promoted redacted

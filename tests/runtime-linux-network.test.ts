@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   LinuxBubblewrapSandboxBackend,
+  RuntimeCaptureHttpAdapter,
   RuntimeSandboxRunner,
   type RuntimeCaptureScenario,
 } from "../src/runtime"
@@ -96,6 +97,71 @@ describe("linux bubblewrap network support", () => {
     })
     expect(http[1]).toBeNull()
     if (http[0] !== null) expect((await http[0].stop())[1]).toBeNull()
+  })
+
+  test("sends a captured HTTP request to a sandbox loopback service", async () => {
+    const backend = new LinuxBubblewrapSandboxBackend()
+    const probe = await backend.probe()
+    if (probe[1] !== null || !probe[0].network_allowlist) return
+    if (!(await pythonAvailable())) return
+    const root = await mkdtemp(join(tmpdir(), "runtime-linux-http-capture-"))
+    const server = serverScript([
+      "import http.server, socketserver",
+      "class Handler(http.server.BaseHTTPRequestHandler):",
+      "    def do_GET(self):",
+      "        self.send_response(200 if self.path == '/health' else 404)",
+      "        self.end_headers()",
+      "    def do_POST(self):",
+      "        length = int(self.headers.get('Content-Length', '0'))",
+      "        body = self.rfile.read(length).decode()",
+      "        accepted = (",
+      "            self.path == '/orders?token=query-secret'",
+      "            and self.headers.get('Host') == '127.0.0.1:43123'",
+      "            and self.headers.get('Authorization') == 'Bearer header-secret'",
+      "            and body == 'body-secret'",
+      "        )",
+      "        self.send_response(201 if accepted else 400)",
+      "        self.end_headers()",
+      "        self.wfile.write(b'response-secret')",
+      "    def log_message(self, *args):",
+      "        pass",
+      "socketserver.TCPServer.allow_reuse_address = True",
+      "socketserver.TCPServer(('127.0.0.1', 43123), Handler).serve_forever()",
+    ])
+    const runner = new RuntimeSandboxRunner(backend)
+    const started = await runner.start({
+      scenario: scenario({
+        args: ["-c", server],
+        readiness: { kind: "http", target: "http://127.0.0.1:43123/health", timeout_ms: 5000 },
+        adapters: ["http"],
+      }),
+      repositoryRoot: root,
+      environment: {},
+    })
+    expect(started[1]).toBeNull()
+    if (started[0] !== null) {
+      const sent = await new RuntimeCaptureHttpAdapter({ timeoutMs: 1000 }).send({
+        scenarioId: "SCN-linux-network",
+        sessionId: "CAP-0123456789abcdef",
+        sequence: 1,
+        request: {
+          method: "POST",
+          url: "http://127.0.0.1:43123/orders?token=query-secret",
+          headers: { Authorization: "Bearer header-secret" },
+          body: "body-secret",
+        },
+        scenario: scenario({
+          args: ["-c", server],
+          readiness: { kind: "http", target: "http://127.0.0.1:43123/health", timeout_ms: 5000 },
+          adapters: ["http"],
+        }),
+        execution: started[0],
+      })
+      expect(sent[1]).toBeNull()
+      expect(sent[0]?.result).toEqual({ status: "ok", summary: "HTTP 201" })
+      expect(JSON.stringify(sent[0])).not.toContain("secret")
+      expect((await started[0].stop())[1]).toBeNull()
+    }
   })
 
   test("allows declared network endpoints and drops undeclared ones", async () => {

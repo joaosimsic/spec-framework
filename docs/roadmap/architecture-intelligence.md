@@ -1,10 +1,11 @@
 # Architecture intelligence roadmap
 
-Status: generated spec v7 implemented with behavior-derived conceptual
+Status: generated spec v8 implemented with behavior-derived conceptual
 architecture, relationship code evidence, complete behavior contracts,
 type/value definitions, branch-aware flows, directional boundary endpoints and
-crossings, and branch-aware source-system-sink lineage paths. Review
-diagnostics and review finding records remain target direction from decision
+crossings, branch-aware source-system-sink lineage paths, and review finding
+records with comparative snapshot fields. Review signal detectors remain
+target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Product question
@@ -27,8 +28,11 @@ adds:
 - implemented directional source, system, and sink boundary roles;
 - implemented branch-aware source → processing/state → sink lineage paths with
   explicit unresolved markers and no initial configured budgets;
-- target direction: evidence-bound review findings for duplicated/scattered
-  behavior, boundary violations, inefficient logic, and inconsistent handling;
+- implemented review finding records with categories, stable `FIND-`/`HYP-`
+  identities, enum confidence, evidence references, local human annotations,
+  and comparative snapshot fields;
+- target direction: review signal detectors for duplicated/scattered behavior,
+  boundary violations, inefficient logic, and inconsistent handling;
 - target direction: source-free review validation on AI-generated code fixtures;
 - target direction: query, packet, workbench, and API surfaces for lineage and
   review findings (generated query sections and bundle records exist);

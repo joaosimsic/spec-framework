@@ -15,6 +15,7 @@ import type { SpecFrameworkConfig } from "../config"
 import type { ProjectRecord, SnapshotRecord } from "../persistence"
 import { GENERATED_SPEC_VERSION, type GeneratedHypothesis, type GeneratedSpec } from "../spec"
 import { GeneratedBoundaryFactory } from "./boundaries"
+import { GeneratedFindingFactory } from "./findings"
 import { GeneratedLineageFactory } from "./lineage"
 import { GeneratedSpecOrder } from "./canonical"
 import { GeneratedRecordFactory } from "./records"
@@ -55,21 +56,6 @@ export class GeneratedSpecBuilder {
     )
     const implementation = this.implementation(input.architecture.implementation, input.callables)
     const verification = factory.verification(input.elements)
-    const implementationIds = new Set([
-      ...implementation.files.map((file) => file.id),
-      ...implementation.symbols.map((symbol) => symbol.id),
-    ])
-    const conceptualIds = new Set([
-      architecture.system.id,
-      ...architecture.subsystems.map((element) => element.id),
-      ...architecture.components.map((element) => element.id),
-      ...architecture.interfaces.map((element) => element.id),
-      ...architecture.data_stores.map((element) => element.id),
-      ...architecture.external_systems.map((element) => element.id),
-    ])
-    const findings = input.findings.filter((finding) =>
-      finding.affectedElements.every((id) => implementationIds.has(id) || conceptualIds.has(id)),
-    )
     const boundaries = GeneratedBoundaryFactory.build(input.boundaries, input.architecture)
     const lineage = GeneratedLineageFactory.build(
       input.lineage,
@@ -85,6 +71,41 @@ export class GeneratedSpecBuilder {
       ...boundaries.evidence,
       ...lineage.evidence,
     ])
+    const hypotheses = input.hypotheses ?? []
+    const knownIds = new Set([
+      architecture.system.id,
+      ...architecture.subsystems.map((element) => element.id),
+      ...architecture.components.map((element) => element.id),
+      ...architecture.interfaces.map((element) => element.id),
+      ...architecture.data_stores.map((element) => element.id),
+      ...architecture.external_systems.map((element) => element.id),
+      ...architecture.relationships.map((relationship) => relationship.id),
+      ...implementation.files.map((file) => file.id),
+      ...implementation.symbols.map((symbol) => symbol.id),
+      ...input.architecture.mappings.map((mapping) => mapping.id),
+      ...hypotheses.map((hypothesis) => hypothesis.id),
+      ...behavior.records.map((record) => record.id),
+      ...behavior.records.flatMap((record) =>
+        record.entry_point === null ? [] : [record.entry_point],
+      ),
+      ...behaviors.records.map((record) => record.id),
+      ...contracts.records.map((record) => record.id),
+      ...verification.records.map((record) => record.id),
+      ...input.entryPoints.map((entry) => entry.id),
+      ...input.flows.map((flow) => flow.id),
+      ...boundaries.boundaries.endpoints.map((endpoint) => endpoint.id),
+      ...boundaries.boundaries.crossings.map((crossing) => crossing.id),
+      ...lineage.lineage.nodes.map((node) => node.id),
+      ...lineage.lineage.paths.map((path) => path.id),
+      ...evidence.map((item) => item.id),
+    ])
+    const findings = GeneratedFindingFactory.build(input.findings, {
+      architecture: input.architecture,
+      boundaries: input.boundaries,
+      lineage: lineage.identities,
+      behaviors: input.behaviors,
+      knownIds,
+    })
 
     return GeneratedSpecOrder.apply({
       version: GENERATED_SPEC_VERSION,
@@ -108,7 +129,7 @@ export class GeneratedSpecBuilder {
       lineage: lineage.lineage,
       implementation,
       mappings: input.architecture.mappings,
-      hypotheses: input.hypotheses ?? [],
+      hypotheses,
       requirements: behavior.records,
       behaviors: behaviors.records,
       contracts: contracts.records,

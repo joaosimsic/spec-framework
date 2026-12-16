@@ -40,7 +40,7 @@ export class ReviewPresentation {
       ...queue.findings.map((finding) => ({
         selection: { kind: "finding" as const, id: finding.id },
         title: finding.title,
-        subtitle: `${finding.family === "deterministic" ? "Deterministic" : "AI-assisted"} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`,
+        subtitle: `${finding.family === "deterministic" ? "Deterministic" : "AI hypothesis"} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`,
       })),
     ]
   }
@@ -160,7 +160,9 @@ export class ReviewPresentation {
   private static locationSuffix(finding: WorkbenchFinding): string {
     const evidence = finding.evidence[0]
     if (evidence === undefined) return ""
+    if (evidence.anchor !== null) return ` · ${evidence.anchor.file}`
+    if (evidence.ref !== null) return ` · ${evidence.ref}`
 
-    return ` · ${evidence.file}`
+    return ""
   }
 }

@@ -180,6 +180,8 @@ export class AnalysisRuntime {
   }
 
   private snapshotData(snapshot: SnapshotRecord): SnapshotData {
+    const spec = this.generatedSpecs.find(snapshot.id)
+
     return {
       id: snapshot.id,
       commit: snapshot.commit,
@@ -189,20 +191,59 @@ export class AnalysisRuntime {
       findings: this.findings.list(snapshot.id),
       entryPoints: this.entryPoints.list(snapshot.id),
       coverage: snapshot.coverage,
+      boundaries: spec?.boundaries ?? { endpoints: [], crossings: [] },
+      lineage: spec?.lineage ?? { nodes: [], paths: [] },
     }
+  }
+
+  findingsView(snapshot: SnapshotRecord): import("./types").WorkbenchFinding[] {
+    const annotations = new Map<string, { status: string; rationale: string }>()
+    for (const annotation of this.annotations.list(snapshot.projectId)) {
+      if (annotation.targetKind !== "finding") continue
+      if (annotations.has(annotation.targetId)) continue
+      annotations.set(annotation.targetId, {
+        status: annotation.status,
+        rationale: annotation.rationale,
+      })
+    }
+
+    return this.findings.list(snapshot.id).map((finding) => {
+      const annotation = annotations.get(finding.id)
+      const status = this.findingStatus(annotation?.status)
+      return {
+        ...finding,
+        status,
+        annotation: annotation?.rationale ?? null,
+      }
+    })
   }
 
   findFinding(
     findingId: string,
-  ): { finding: import("../analysis/ir").IrFinding; snapshot: SnapshotRecord } | null {
+  ): { finding: import("./types").WorkbenchFinding; snapshot: SnapshotRecord } | null {
     for (const project of this.projectRecords.list()) {
       for (const snapshot of this.snapshots.list(project.id)) {
-        const finding = this.findings.list(snapshot.id).find((item) => item.id === findingId)
+        const finding = this.findingsView(snapshot).find((item) => item.id === findingId)
         if (finding !== undefined) return { finding, snapshot }
       }
     }
 
     return null
+  }
+
+  private findingStatus(
+    value: string | undefined,
+  ): "open" | "confirmed" | "rejected" | "needs_investigation" | "dismissed" {
+    if (
+      value === "confirmed" ||
+      value === "rejected" ||
+      value === "needs_investigation" ||
+      value === "dismissed"
+    ) {
+      return value
+    }
+
+    return "open"
   }
 
   findFlow(

@@ -1,6 +1,6 @@
-import type { IrElement, IrEntryPoint, IrFinding, IrRelationship } from "../analysis/ir"
+import { FindingScopeFactory, type IrFinding, type IrFindingEvidence } from "../analysis"
+import { IrIdentity, type IrElement, type IrEntryPoint, type IrRelationship } from "../analysis/ir"
 import {
-  GeneratedSpecIdentity,
   type GeneratedArchitecture,
   type GeneratedConceptualElement,
   type GeneratedCoverage,
@@ -111,22 +111,23 @@ export class DiagnosticsEngine {
     const evidence = path.slice(0, -1).map((id, index) => {
       const target = path[index + 1] ?? path[0] ?? id
       const relationship = this.findRelationship(architecture.relationships, id, target)
+      const anchor = relationship?.evidence[0]
       return {
-        kind: "edge",
-        reference: `${id} -> ${target}`,
-        file: relationship?.evidence[0]?.file ?? "spec/generated/spec.gen.json",
-        line: relationship?.evidence[0]?.line ?? 1,
+        ref: relationship?.id ?? null,
+        anchor: anchor === undefined ? null : { file: anchor.file, line: anchor.line },
+        note: `edge ${id} -> ${target}`,
       }
     })
     const labels = unique.map((id) => components.get(id)?.label ?? id)
     this.add(
       "ARC-001",
+      "logic_inefficiency",
       "Circular component dependency",
       unique,
       evidence,
       `A dependency cycle connects ${labels.join(", ")}.`,
       "Introduce a shared boundary or invert one dependency.",
-      key,
+      "inferred",
     )
   }
 
@@ -189,19 +190,19 @@ export class DiagnosticsEngine {
     const evidence = sourceEvidence?.evidence[0]
     this.add(
       ruleId,
+      "logic_inefficiency",
       title,
       [component.id],
       [
         {
-          kind: "metric",
-          reference: `${relationships.length} ${direction} architectural relationships`,
-          file: evidence?.file ?? "spec/generated/spec.gen.json",
-          line: evidence?.line ?? 1,
+          ref: sourceEvidence?.id ?? component.id,
+          anchor: evidence === undefined ? null : { file: evidence.file, line: evidence.line },
+          note: `${relationships.length} ${direction} architectural relationships`,
         },
       ],
       `${component.label} has ${relationships.length} ${direction} architectural relationships.`,
       recommendation,
-      component.id,
+      "inferred",
     )
   }
 
@@ -221,19 +222,19 @@ export class DiagnosticsEngine {
       if (count === undefined || count.runtime <= config.maxSymbols) continue
       this.add(
         "ARC-004",
+        "logic_inefficiency",
         "Large component",
         [component.id],
         [
           {
-            kind: "metric",
-            reference: `${count.runtime} runtime symbols, ${count.types} type declarations`,
-            file: count.file,
-            line: count.line,
+            ref: component.id,
+            anchor: { file: count.file, line: count.line },
+            note: `${count.runtime} runtime symbols, ${count.types} type declarations`,
           },
         ],
         `${component.label} maps ${count.runtime} runtime symbols and ${count.types} type declarations, above the ${config.maxSymbols}-symbol budget.`,
         "Split the component or narrow its responsibilities.",
-        component.id,
+        "inferred",
       )
     }
   }
@@ -296,19 +297,19 @@ export class DiagnosticsEngine {
       if (referenced.has(element.id) || element.id.startsWith("FILE-")) continue
       this.add(
         "ARC-007",
+        "logic_inefficiency",
         "Unused code",
         [element.id],
         [
           {
-            kind: "reference",
-            reference: element.qualifiedName,
-            file: element.filePath,
-            line: element.startLine,
+            ref: element.id,
+            anchor: { file: element.filePath, line: element.startLine },
+            note: `reference ${element.qualifiedName}`,
           },
         ],
         `${element.name} has no incoming references in the analyzed snapshot.`,
         "Remove the symbol or mark it as an intentional entry point.",
-        element.id,
+        "inferred",
       )
     }
   }
@@ -327,19 +328,19 @@ export class DiagnosticsEngine {
         if (!boundary.forbid.some((pattern) => this.glob(pattern, target.filePath))) continue
         this.add(
           "ARC-008",
+          "boundary_violation",
           "Dependency direction violation",
           [source.id, target.id],
           [
             {
-              kind: "edge",
-              reference: relationship.id,
-              file: source.filePath,
-              line: source.startLine,
+              ref: source.id,
+              anchor: { file: source.filePath, line: source.startLine },
+              note: `dependency on ${target.id} via ${relationship.id}`,
             },
           ],
           `${source.filePath} depends on forbidden boundary ${target.filePath}.`,
           "Move the shared contract to an allowed layer or remove the dependency.",
-          `${source.id}|${target.id}`,
+          "observed",
         )
       }
     }
@@ -349,19 +350,19 @@ export class DiagnosticsEngine {
     for (const element of coverage.unmapped) {
       this.add(
         "ARC-012",
+        "unknown_boundary",
         "Unclear architectural ownership",
         [element],
         [
           {
-            kind: "coverage",
-            reference: element,
-            file: "spec/generated/spec.gen.json",
-            line: 1,
+            ref: element,
+            anchor: null,
+            note: "no resolved implementation mapping",
           },
         ],
         `${element} has no resolved implementation mapping.`,
         "Review behavior anchors and implementation reachability, then add or correct evidence for this conceptual element.",
-        element,
+        "unknown",
       )
     }
   }
@@ -374,48 +375,53 @@ export class DiagnosticsEngine {
       if (component.tests.length > 0) continue
       this.add(
         "ARC-011",
+        "consistency_drift",
         "Missing test coverage",
         [component.id],
         [
           {
-            kind: "coverage",
-            reference: component.id,
-            file: "spec/generated/spec.gen.json",
-            line: 1,
+            ref: component.id,
+            anchor: null,
+            note: "no test evidence in this snapshot",
           },
         ],
         `${component.label} has observed behavior but no test evidence in this snapshot.`,
         "Add a test that reaches this component or record the coverage gap as unknown.",
-        component.id,
+        "inferred",
       )
     }
   }
 
   private add(
     ruleId: string,
+    category: IrFinding["category"],
     title: string,
     affected: string[],
-    evidence: IrFinding["evidence"],
+    evidence: IrFindingEvidence[],
     explanation: string,
     recommendation: string,
-    scope: string,
+    confidence: IrFinding["confidence"],
   ): void {
     if (evidence.length === 0) return
-    const key = `${ruleId}\u0000${title}\u0000${scope}`
-    const digest = GeneratedSpecIdentity.digest(`${title}\u0000${scope}`).slice(0, 16)
-    const id = `FIND-${ruleId}-${digest}`
+    const affectedIds = this.unique(affected).sort()
+    const scope = FindingScopeFactory.forAffected(affectedIds)
+    const key = `${ruleId}\u0000${title}\u0000${affectedIds.join("|")}`
+    const id = IrIdentity.finding(ruleId, category, scope, affectedIds)
     this.findings.set(key, {
       id,
-      ruleId,
+      rule_id: ruleId,
+      category,
       family: "deterministic",
       title,
       severity: "warning",
-      status: "open",
-      affectedElements: this.unique(affected).sort(),
+      scope,
+      affected_ids: affectedIds,
       evidence: this.evidence(evidence),
       explanation,
       recommendation,
-      confidence: 1,
+      confidence,
+      unknowns: [],
+      comparative: null,
     })
   }
 
@@ -423,10 +429,13 @@ export class DiagnosticsEngine {
     return [...new Set(values)]
   }
 
-  private evidence(values: IrFinding["evidence"]): IrFinding["evidence"] {
-    const byKey = new Map<string, IrFinding["evidence"][number]>()
+  private evidence(values: IrFindingEvidence[]): IrFindingEvidence[] {
+    const byKey = new Map<string, IrFindingEvidence>()
     for (const item of values) {
-      byKey.set(`${item.kind}\u0000${item.reference}\u0000${item.file}\u0000${item.line}`, item)
+      byKey.set(
+        `${item.ref ?? ""}\u0000${item.anchor?.file ?? ""}\u0000${item.anchor?.line ?? 0}\u0000${item.note}`,
+        item,
+      )
     }
 
     return [...byKey.entries()]

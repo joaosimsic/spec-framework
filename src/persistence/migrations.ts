@@ -4,12 +4,14 @@ import { INITIAL_SCHEMA, type Migration } from "./migrations/001-initial"
 import { GENERATED_SPEC_SCHEMA } from "./migrations/002-generated-spec"
 import { VERIFICATION_RUNS_SCHEMA } from "./migrations/003-verification-runs"
 import { INTERPRETATIONS_SCHEMA } from "./migrations/004-interpretations"
+import { REVIEW_FINDINGS_SCHEMA } from "./migrations/005-review-findings"
 
 const MIGRATIONS: Migration[] = [
   INITIAL_SCHEMA,
   GENERATED_SPEC_SCHEMA,
   VERIFICATION_RUNS_SCHEMA,
   INTERPRETATIONS_SCHEMA,
+  REVIEW_FINDINGS_SCHEMA,
 ]
 
 interface AppliedMigration {

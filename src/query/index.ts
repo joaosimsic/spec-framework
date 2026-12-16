@@ -118,6 +118,7 @@ export class GeneratedQuery {
       interpretations,
       flows: spec.flows,
       findings: spec.findings,
+      "review-findings": spec.findings,
       evidence: spec.evidence,
       unknowns: spec.unknowns,
     }

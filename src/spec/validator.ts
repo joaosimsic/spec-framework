@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import { GeneratedBoundaryValidator } from "./boundary-validator"
+import { GeneratedFindingValidator } from "./finding-validator"
 import { GeneratedLineageValidator } from "./lineage-validator"
 import { GeneratedSpecReferences } from "./references"
 import {
@@ -21,6 +22,7 @@ export class GeneratedSpecValidator {
   private readonly references = new GeneratedSpecReferences()
   private readonly boundaries = new GeneratedBoundaryValidator()
   private readonly lineage = new GeneratedLineageValidator()
+  private readonly findings = new GeneratedFindingValidator()
 
   check(value: unknown): Result<GeneratedSpec, string> {
     if (!this.isRecord(value)) return fail("generated spec must be an object")
@@ -94,6 +96,8 @@ export class GeneratedSpecValidator {
     if (boundaries[1] !== null) return fail(boundaries[1])
     const lineage = this.lineage.structure(spec.lineage)
     if (lineage[1] !== null) return fail(lineage[1])
+    const findings = this.findings.structure(spec.findings)
+    if (findings[1] !== null) return fail(findings[1])
 
     return ok(true)
   }
@@ -130,6 +134,8 @@ export class GeneratedSpecValidator {
       ...spec.boundaries.crossings.map((crossing) => crossing.id),
       ...spec.lineage.nodes.map((node) => node.id),
       ...spec.lineage.paths.map((path) => path.id),
+      ...spec.hypotheses.map((hypothesis) => hypothesis.id),
+      ...spec.findings.map((finding) => finding.id),
       ...spec.evidence.map((item) => item.id),
       ...spec.unknowns.map((unknown) => unknown.id),
     ]

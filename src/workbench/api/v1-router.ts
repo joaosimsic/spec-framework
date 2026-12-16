@@ -132,7 +132,7 @@ export class AnalysisApiRouter {
       const snapshot = this.runtime.snapshots.latest(project.id)
       if (snapshot === null) return fail(this.missing("ANALYSIS-NOT-FOUND", "analysis unavailable"))
 
-      return ok(this.envelope(this.runtime.findings.list(snapshot.id)))
+      return ok(this.envelope(this.runtime.findingsView(snapshot)))
     }
     if (path.length === 3 && path[2] === "flows" && method === "GET") {
       const snapshot = this.runtime.snapshots.latest(project.id)
@@ -181,7 +181,6 @@ export class AnalysisApiRouter {
     if (body["annotation"] !== undefined && typeof body["annotation"] !== "string") {
       return fail(WorkbenchFailureFactory.badRequest("annotation must be a string"))
     }
-    this.runtime.findings.updateStatus(found.snapshot.id, findingId, status)
     const now = new Date().toISOString()
     this.runtime.annotations.save({
       id: AnalysisIds.prefix("ANN-", `${findingId}\u0000${now}`),
@@ -196,7 +195,15 @@ export class AnalysisApiRouter {
     })
     const updated = this.runtime.findFinding(findingId)
 
-    return ok(this.envelope(updated?.finding ?? { ...found.finding, status }))
+    return ok(
+      this.envelope(
+        updated?.finding ?? {
+          ...found.finding,
+          status,
+          annotation: typeof body["annotation"] === "string" ? body["annotation"] : null,
+        },
+      ),
+    )
   }
 
   private findingStatus(value: unknown): value is string {

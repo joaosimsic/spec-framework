@@ -35,14 +35,30 @@ async function createPacket(): Promise<BlindPacket> {
     unknowns: [],
   }))
   const findings = Array.from({ length: 120 }, (_, index) => ({
-    id: `FIND-${index}`,
-    ruleId: "ARC-001",
+    id: `FIND-ARC-001-${index}`,
+    rule_id: "ARC-001",
+    category: "logic_inefficiency",
+    family: "deterministic",
     title: "Repeated boundary",
     severity: "warning",
     status: "open",
-    affectedElements: [`CMP-${index % 80}`],
-    evidence: [{ kind: "file", reference: "fetch", file: "src/main.ts", line: 1 }],
+    confidence: "inferred",
+    scope: {
+      entry_point_id: null,
+      component_id: `CMP-${index % 80}`,
+      symbol_id: null,
+      lineage_path_id: null,
+      scenario_id: null,
+      session_id: null,
+    },
+    affected_ids: [`CMP-${index % 80}`],
+    evidence: [
+      { ref: `CMP-${index % 80}`, anchor: { file: "src/main.ts", line: 1 }, note: "fetch" },
+    ],
     explanation: "The same boundary is reached repeatedly.",
+    recommendation: "Consolidate the boundary.",
+    unknowns: [],
+    comparative: null,
   }))
   const unknowns = Array.from({ length: 30 }, (_, index) => ({
     reason: `unresolved call ${index}`,

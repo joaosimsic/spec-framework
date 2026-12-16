@@ -79,11 +79,23 @@ export class GeneratedSpecQualityCheck {
         issues.push(`hypothesis references missing conceptual element ${hypothesis.conceptual_id}`)
       }
     }
-    const findings = spec.findings as Array<{ affectedElements?: string[] }>
-    for (const finding of findings) {
-      for (const id of finding.affectedElements ?? []) {
+    for (const finding of spec.findings) {
+      for (const id of finding.affected_ids) {
         if (!conceptualIds.has(id) && !implementationIds.has(id)) {
-          issues.push(`finding references missing element ${id}`)
+          const known = new Set([
+            ...spec.requirements.map((record) => record.id),
+            ...spec.behaviors.map((behavior) => behavior.id),
+            ...spec.behaviors.flatMap((behavior) => behavior.nodes.map((node) => node.id)),
+            ...spec.contracts.map((record) => record.id),
+            ...spec.verification.map((record) => record.id),
+            ...spec.boundaries.endpoints.map((endpoint) => endpoint.id),
+            ...spec.boundaries.crossings.map((crossing) => crossing.id),
+            ...spec.lineage.nodes.map((node) => node.id),
+            ...spec.lineage.paths.map((path) => path.id),
+            ...spec.flows.map((flow) => flow.id),
+            ...spec.hypotheses.map((hypothesis) => hypothesis.id),
+          ])
+          if (!known.has(id)) issues.push(`finding references missing element ${id}`)
         }
       }
     }
@@ -118,7 +130,7 @@ export class GeneratedSpecQualityCheck {
         mappedFilesPerComponent,
         summariesWithoutEvidence: summariesWithoutEvidence.length,
         hypotheses: spec.hypotheses.length,
-        aiFindings: spec.findings.filter((finding) => finding.family === "ai_assisted").length,
+        aiFindings: spec.findings.filter((finding) => finding.family === "ai_hypothesis").length,
       },
       issues: [...new Set(issues)],
       warnings: [...new Set(warnings)],

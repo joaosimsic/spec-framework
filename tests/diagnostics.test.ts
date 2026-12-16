@@ -142,14 +142,16 @@ describe("architectural diagnostics", () => {
         generatedRelationship("CMP-BILLING", "CMP-ORDERS", "calls", "src/billing.ts", 7),
       ]),
     })
-    const cycle = findings.find((finding) => finding.ruleId === "ARC-001")
+    const cycle = findings.find((finding) => finding.rule_id === "ARC-001")
     expect(cycle).toBeDefined()
-    expect(cycle?.affectedElements).toEqual(["CMP-BILLING", "CMP-ORDERS"])
-    expect(cycle?.evidence.map((item) => item.reference)).toEqual([
-      "CMP-BILLING -> CMP-ORDERS",
-      "CMP-ORDERS -> CMP-BILLING",
+    expect(cycle?.affected_ids).toEqual(["CMP-BILLING", "CMP-ORDERS"])
+    expect(cycle?.evidence.map((item) => item.note)).toEqual([
+      "edge CMP-BILLING -> CMP-ORDERS",
+      "edge CMP-ORDERS -> CMP-BILLING",
     ])
-    expect(cycle?.evidence[0]?.file).toBe("src/billing.ts")
+    expect(cycle?.evidence[0]?.anchor?.file).toBe("src/billing.ts")
+    expect(cycle?.confidence).toBe("inferred")
+    expect(cycle?.category).toBe("logic_inefficiency")
   })
 
   test("emits separate component-scoped fan findings", () => {
@@ -176,15 +178,15 @@ describe("architectural diagnostics", () => {
       architecture: generatedArchitecture(components, relationships),
       config: { ...DEFAULT_DIAGNOSTICS, fanInThreshold: 2 },
     })
-    const fanIn = findings.filter((finding) => finding.ruleId === "ARC-002")
+    const fanIn = findings.filter((finding) => finding.rule_id === "ARC-002")
     expect(fanIn).toHaveLength(2)
     expect(
       fanIn
-        .map((finding) => finding.affectedElements)
+        .map((finding) => finding.affected_ids)
         .flat()
         .sort(),
     ).toEqual(["CMP-HUB", "CMP-SECOND"])
-    expect(fanIn.every((finding) => finding.affectedElements.length === 1)).toBe(true)
+    expect(fanIn.every((finding) => finding.affected_ids.length === 1)).toBe(true)
   })
 
   test("counts runtime symbols separately for large component findings", () => {
@@ -261,12 +263,12 @@ describe("architectural diagnostics", () => {
       mappings,
       config: { ...DEFAULT_DIAGNOSTICS, maxSymbols: 2 },
     })
-    const largeFinding = findings.find((finding) => finding.ruleId === "ARC-004")
+    const largeFinding = findings.find((finding) => finding.rule_id === "ARC-004")
     expect(largeFinding).toBeDefined()
-    expect(largeFinding?.affectedElements).toEqual([large.id])
+    expect(largeFinding?.affected_ids).toEqual([large.id])
     expect(largeFinding?.explanation).toContain("3 runtime symbols")
     expect(largeFinding?.explanation).toContain("1 type declaration")
-    expect(largeFinding?.evidence[0]?.file).toBe("src/large.ts")
+    expect(largeFinding?.evidence[0]?.anchor?.file).toBe("src/large.ts")
   })
 
   test("respects thresholds and boundary configuration", () => {
@@ -294,10 +296,11 @@ describe("architectural diagnostics", () => {
         boundaries: [{ from: "src/adapters/**", forbid: ["src/workbench/**"] }],
       },
     })
-    expect(findings.some((finding) => finding.ruleId === "ARC-008")).toBe(true)
-    const ownership = findings.find((finding) => finding.ruleId === "ARC-012")
+    expect(findings.some((finding) => finding.rule_id === "ARC-008")).toBe(true)
+    const ownership = findings.find((finding) => finding.rule_id === "ARC-012")
     expect(ownership).not.toBeUndefined()
-    expect(ownership?.evidence[0]?.file).toBe("spec/generated/spec.gen.json")
+    expect(ownership?.evidence[0]?.ref).toBe("CMP-UNMAPPED")
+    expect(ownership?.confidence).toBe("unknown")
     expect(ownership?.recommendation).not.toContain("mapping selector")
   })
 
@@ -323,10 +326,10 @@ describe("architectural diagnostics", () => {
         component("CMP-NO-BEHAVIOR", { entry_points: [], public_surface: [] }),
       ],
     })
-    const missing = findings.filter((finding) => finding.ruleId === "ARC-011")
+    const missing = findings.filter((finding) => finding.rule_id === "ARC-011")
     expect(missing).toHaveLength(1)
-    expect(missing[0]?.affectedElements).toEqual(["CMP-UNTESTED"])
-    expect(missing[0]?.evidence[0]?.file).toBe("spec/generated/spec.gen.json")
+    expect(missing[0]?.affected_ids).toEqual(["CMP-UNTESTED"])
+    expect(missing[0]?.evidence[0]?.ref).toBe("CMP-UNTESTED")
   })
 
   test("does not flag member declarations as unused code", () => {
@@ -347,7 +350,7 @@ describe("architectural diagnostics", () => {
         external_systems: [],
       },
     })
-    expect(findings.some((finding) => finding.ruleId === "ARC-007")).toBe(false)
+    expect(findings.some((finding) => finding.rule_id === "ARC-007")).toBe(false)
   })
 
   test("does not flag exported or locally referenced constants as unused", () => {
@@ -370,7 +373,7 @@ describe("architectural diagnostics", () => {
         external_systems: [],
       },
     })
-    expect(findings.some((finding) => finding.ruleId === "ARC-007")).toBe(false)
+    expect(findings.some((finding) => finding.rule_id === "ARC-007")).toBe(false)
   })
 
   test("does not emit AI-assisted rules deterministically", () => {

@@ -197,7 +197,7 @@ describe("TypeScript analysis", () => {
     expect(snapshotError).toBeNull()
     if (snapshot === null) return
     const unresolved = snapshot.findings.filter(
-      (finding) => finding.ruleId === "IR-UNRESOLVED-CALL",
+      (finding) => finding.rule_id === "IR-UNRESOLVED-CALL",
     )
     expect(unresolved.some((finding) => finding.title.includes("server.get"))).toBe(false)
     const register = snapshot.elements.find((element) => element.name === "register")

@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { ok, type Result } from "../src/core/result"
 import type { AiProvider, AiRequest } from "../src/ai/types"
 import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
+import { GeneratedSpecValidator } from "../src/spec"
 
 const fixture = join(import.meta.dir, "fixtures", "repositories", "typescript-basic")
 
@@ -31,7 +32,7 @@ class FakeProvider implements AiProvider {
               recommendation: "Review whether the behavior should be split.",
               affectedElements: [componentId],
               evidence: [{ elementId, filePath, line: 1 }],
-              confidence: 0.6,
+              confidence: "inferred",
             },
           ],
         }),
@@ -103,29 +104,35 @@ describe("AI diagnostics", () => {
     expect(job.state).toBe("succeeded")
     const spec = runtime.spec(project)
     const snapshot = runtime.latest(project)
+    const views = snapshot === null ? [] : runtime.findingsView(snapshot)
     runtime.close()
     expect(spec).not.toBeNull()
     expect(snapshot).not.toBeNull()
     if (spec === null || snapshot === null) return
 
-    const assisted = spec.findings.filter((finding) => finding.family === "ai_assisted")
+    const validator = new GeneratedSpecValidator()
+    expect(validator.check(spec)[1]).toBeNull()
+    expect(validator.checkReferences(spec)[1]).toBeNull()
+    const assisted = spec.findings.filter((finding) => finding.family === "ai_hypothesis")
     expect(assisted.length).toBeGreaterThan(0)
     expect(snapshot.findingCount).toBe(spec.findings.length)
     for (const finding of assisted) {
-      expect(["ARC-005", "ARC-006", "ARC-009", "ARC-010"]).toContain(finding.ruleId)
-      expect(finding.status).toBe("open")
+      expect(["ARC-005", "ARC-006", "ARC-009", "ARC-010"]).toContain(finding.rule_id)
+      expect(finding.id).toStartWith("HYP-")
       expect(finding.severity).toBe("warning")
+      expect(finding.confidence).toBe("inferred")
       expect(finding.provider).toBe("fake")
       expect(finding.model).toBe("fake-model")
-      expect(finding.promptVersion).toBe("1")
-      expect(finding.inputHashes?.length).toBeGreaterThan(0)
+      expect(finding.prompt_version).toBe("1")
+      expect(finding.input_hashes?.length).toBeGreaterThan(0)
       expect(finding.evidence.length).toBeGreaterThan(0)
       expect(
         spec.architecture.components.some((component) =>
-          finding.affectedElements.includes(component.id),
+          finding.affected_ids.includes(component.id),
         ),
       ).toBe(true)
     }
+    expect(views.every((finding) => finding.status === "open")).toBe(true)
     for (const component of spec.architecture.components) {
       expect(component.label.length).toBeGreaterThan(0)
     }

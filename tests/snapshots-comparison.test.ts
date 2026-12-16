@@ -48,6 +48,8 @@ function snapshot(id: string): SnapshotData {
     flows: [],
     findings: [],
     entryPoints: [],
+    boundaries: { endpoints: [], crossings: [] },
+    lineage: { nodes: [], paths: [] },
     coverage: {
       mapped: ["CMP-A"],
       partial: [],

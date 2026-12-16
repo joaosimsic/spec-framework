@@ -1,14 +1,16 @@
 # Generated spec model
 
-Status: version 7 implemented with behavior-derived conceptual architecture,
+Status: version 8 implemented with behavior-derived conceptual architecture,
 relationship code evidence, complete B2 behavior contracts, type/value
 definitions, source-free comprehension surfaces, directional boundary
 endpoints and crossings from decisions
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
-[0054](../design-decisions/0054-directional-boundary-model.md), and
-branch-aware lineage paths from decision
-[0055](../design-decisions/0055-lineage-path-contract.md). Review findings and
-runtime capture records remain target direction.
+[0054](../design-decisions/0054-directional-boundary-model.md), branch-aware
+lineage paths from decision
+[0055](../design-decisions/0055-lineage-path-contract.md), and review finding
+records with comparative snapshots from decision
+[0056](../design-decisions/0056-review-finding-contract.md). Runtime capture
+records remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -19,11 +21,11 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
-## Version 7 shape
+## Version 8 shape
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "snapshot": {},
   "project": {},
   "architecture": {
@@ -129,25 +131,25 @@ but the primary owner should be explicit and ambiguous mappings must be marked.
 
 ## Identity
 
-| Prefix   | Kind                  | Stable key                             |
-| -------- | --------------------- | -------------------------------------- |
-| `SYS-`   | system                | project                                |
-| `SUB-`   | subsystem             | behavior family                        |
-| `CMP-`   | component             | sorted anchor keys                     |
-| `IFACE-` | interface             | entry kind and stable key              |
-| `DATA-`  | data store            | channel and stable target              |
-| `EXT-`   | external system       | package or service                     |
-| `FILE-`  | implementation file   | repository-relative path               |
-| `SYM-`   | implementation symbol | file and qualified name                |
-| `MAP-`   | mapping               | conceptual and implementation identity |
-| `REQ-`   | observed behavior     | evidence key                           |
-| `BEH-`   | behavior contract     | file and qualified callable            |
-| `CON-`   | observed contract     | surface key                            |
-| `VER-`   | verification record   | check or test key                      |
-| `FLOW-`  | flow                  | entry point                            |
-| `FIND-`  | finding               | rule, affected identity, and AI model  |
-| `EVD-`   | evidence              | input hashes and tool identity         |
-| `HYP-`   | AI hypothesis         | conceptual element and model identity  |
+| Prefix   | Kind                  | Stable key                                                  |
+| -------- | --------------------- | ----------------------------------------------------------- |
+| `SYS-`   | system                | project                                                     |
+| `SUB-`   | subsystem             | behavior family                                             |
+| `CMP-`   | component             | sorted anchor keys                                          |
+| `IFACE-` | interface             | entry kind and stable key                                   |
+| `DATA-`  | data store            | channel and stable target                                   |
+| `EXT-`   | external system       | package or service                                          |
+| `FILE-`  | implementation file   | repository-relative path                                    |
+| `SYM-`   | implementation symbol | file and qualified name                                     |
+| `MAP-`   | mapping               | conceptual and implementation identity                      |
+| `REQ-`   | observed behavior     | evidence key                                                |
+| `BEH-`   | behavior contract     | file and qualified callable                                 |
+| `CON-`   | observed contract     | surface key                                                 |
+| `VER-`   | verification record   | check or test key                                           |
+| `FLOW-`  | flow                  | entry point                                                 |
+| `FIND-`  | deterministic finding | rule, category, scope, and affected IDs                     |
+| `EVD-`   | evidence              | input hashes and tool identity                              |
+| `HYP-`   | AI hypothesis         | scope/affected IDs or conceptual element and model identity |
 
 Conceptual IDs do not depend on directory paths.
 
@@ -203,27 +205,47 @@ summaries, status, or conceptual relationships.
 
 ## Findings
 
-Findings are either deterministic or AI-assisted hypotheses. AI-assisted
-findings must include provider, model, prompt version, and input hashes. They
-never share a rule result with deterministic findings.
+Findings are deterministic rules or AI hypotheses from decision
+[0056](../design-decisions/0056-review-finding-contract.md). Confidence uses
+the enum `observed | inferred | ambiguous | unknown`; numeric confidence is
+invalid. AI hypotheses use `HYP-` identities, carry provider, model, prompt
+version, and input hashes, and never share the deterministic `FIND-` identity
+space. Human confirm/reject/dismiss/needs-investigation annotations are local
+review metadata, not generated finding fields.
 
 ```json
 {
-  "id": "FIND-ARC-005-...",
-  "ruleId": "ARC-005",
-  "family": "ai_assisted",
+  "id": "HYP-<scope-hash>",
+  "rule_id": "ARC-005",
+  "category": "scattered_behavior",
+  "family": "ai_hypothesis",
   "title": "Mixed request responsibilities",
   "severity": "warning",
-  "status": "open",
-  "affectedElements": ["CMP-..."],
-  "evidence": [{ "kind": "source", "reference": "SYM-...", "file": "src/config.ts", "line": 4 }],
+  "scope": {
+    "entry_point_id": null,
+    "component_id": "CMP-...",
+    "symbol_id": null,
+    "lineage_path_id": null,
+    "scenario_id": null,
+    "session_id": null
+  },
+  "affected_ids": ["CMP-..."],
+  "evidence": [
+    {
+      "ref": "SYM-...",
+      "anchor": { "file": "src/config.ts", "line": 4 },
+      "note": "AI diagnosis source evidence"
+    }
+  ],
   "explanation": "The component serves unrelated request paths.",
   "recommendation": "Review whether the behavior should be split.",
-  "confidence": 0.6,
+  "confidence": "inferred",
+  "unknowns": [],
+  "comparative": null,
   "provider": "local",
   "model": "model-id",
-  "promptVersion": "1",
-  "inputHashes": ["..."]
+  "prompt_version": "1",
+  "input_hashes": ["..."]
 }
 ```
 
@@ -309,7 +331,7 @@ and timestamps. Record shapes are defined by decision
 
 ## Source-system-sink lineage
 
-Generated spec v7 contains a separate `lineage` section with `LN-` nodes and
+Generated spec contains a separate `lineage` section with `LN-` nodes and
 `LIN-` paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md). Paths start at source
 crossings and end at sink crossings or explicit unresolved unknowns, carry
@@ -370,8 +392,10 @@ interfaces, contracts, and conceptual components.
   crossings from decisions 0051 and 0054.
 - Version 7 adds branch-aware lineage nodes and paths from decisions
   [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and 0055.
-- Next version (target) adds review findings from decision 0056 and runtime
-  capture fields from decisions 0052 and 0057.
+- Version 8 migrates findings to decision 0056: review categories, stable
+  `FIND-`/`HYP-` identities, structured scope and evidence, enum confidence,
+  and comparative snapshot fields.
+- Next version (target) adds runtime capture fields from decisions 0052 and 0057.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

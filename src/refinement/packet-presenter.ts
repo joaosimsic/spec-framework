@@ -33,15 +33,22 @@ export interface PresentedQuestion {
 
 interface Finding {
   id: string
-  ruleId: string
-  family?: string
+  rule_id: string
+  category: string
+  family: string
   title: string
   severity: string
-  status: string
-  affectedElements: string[]
-  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
+  status?: string
+  confidence: string
+  affected_ids: string[]
+  evidence: Array<{
+    ref: string | null
+    anchor: { file: string; line: number } | null
+    note: string
+  }>
   explanation: string
-  recommendation?: string
+  recommendation: string
+  unknowns: string[]
 }
 
 interface BehaviorCensusCounts {
@@ -1153,42 +1160,48 @@ export class PacketPresenter {
   }
 
   private static findingLine(finding: Finding, detailed: boolean): string {
-    const affected =
-      finding.affectedElements.length === 0 ? "none" : finding.affectedElements.join(", ")
-    const evidence =
-      finding.evidence.length === 0
-        ? "none"
-        : finding.evidence
-            .map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`)
-            .join(", ")
-    if (!detailed) {
-      return `- ${finding.id} [${finding.ruleId}] [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+    const affected = finding.affected_ids.length === 0 ? "none" : finding.affected_ids.join(", ")
+    const status = finding.status ?? "local"
+    const evidenceText = (item: Finding["evidence"][number]): string => {
+      const location =
+        item.anchor === null ? (item.ref ?? "generated") : `${item.anchor.file}:${item.anchor.line}`
+      return `${location} (${item.ref ?? "anchor"}: ${item.note})`
     }
-    const visibleAffected = finding.affectedElements.slice(0, 20)
+    const evidence =
+      finding.evidence.length === 0 ? "none" : finding.evidence.map(evidenceText).join(", ")
+    if (!detailed) {
+      return `- ${finding.id} [${finding.rule_id}] [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+    }
+    const visibleAffected = finding.affected_ids.slice(0, 20)
     const affectedMore =
-      finding.affectedElements.length > visibleAffected.length
-        ? ` and ${finding.affectedElements.length - visibleAffected.length} more`
+      finding.affected_ids.length > visibleAffected.length
+        ? ` and ${finding.affected_ids.length - visibleAffected.length} more`
         : ""
     const visibleEvidence = finding.evidence.slice(0, 5)
     const evidenceMore =
       finding.evidence.length > visibleEvidence.length
         ? ` and ${finding.evidence.length - visibleEvidence.length} more`
         : ""
-    const evidenceText =
+    const visibleEvidenceText =
       visibleEvidence.length === 0
         ? "none"
-        : `${visibleEvidence.map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`).join(", ")}${evidenceMore}`
-    return `- ${finding.id} [${finding.ruleId}] family=${finding.family ?? "unknown"} [${finding.severity}/${finding.status}] ${finding.title}: ${finding.explanation} affected=${visibleAffected.join(", ") || "none"}${affectedMore} evidence=${evidenceText} recommendation=${finding.recommendation ?? "none"}`
+        : `${visibleEvidence.map(evidenceText).join(", ")}${evidenceMore}`
+    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} affected=${visibleAffected.join(", ") || "none"}${affectedMore} evidence=${visibleEvidenceText} recommendation=${finding.recommendation}`
   }
 
   private static compactFindingLine(finding: Finding): string {
-    const affected = this.compactList(finding.affectedElements, 5)
+    const affected = this.compactList(finding.affected_ids, 5)
+    const status = finding.status ?? "local"
     const evidence = this.compactList(
-      finding.evidence.map((item) => `${item.file}:${item.line} (${item.kind}:${item.reference})`),
+      finding.evidence.map((item) =>
+        item.anchor === null
+          ? `${item.ref ?? "generated"} (${item.note})`
+          : `${item.anchor.file}:${item.anchor.line} (${item.ref ?? "anchor"}: ${item.note})`,
+      ),
       3,
     )
 
-    return `- ${finding.id} [${finding.ruleId}] family=${finding.family ?? "unknown"} title=${finding.title} [${finding.severity}/${finding.status}] affected=${affected} evidence=${evidence} recommendation=${finding.recommendation ?? "none"} explanation=${this.singleLine(finding.explanation)}`
+    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} title=${finding.title} [${finding.severity}/${status}] affected=${affected} evidence=${evidence} recommendation=${finding.recommendation} explanation=${this.singleLine(finding.explanation)}`
   }
 
   private static keyComponentRelationLines(graph: GraphData): string[] {
@@ -1377,13 +1390,33 @@ export class PacketPresenter {
     return (
       this.isRecord(value) &&
       typeof value["id"] === "string" &&
-      typeof value["ruleId"] === "string" &&
+      typeof value["rule_id"] === "string" &&
+      typeof value["category"] === "string" &&
+      typeof value["family"] === "string" &&
       typeof value["title"] === "string" &&
       typeof value["severity"] === "string" &&
-      typeof value["status"] === "string" &&
+      typeof value["confidence"] === "string" &&
       typeof value["explanation"] === "string" &&
-      Array.isArray(value["affectedElements"]) &&
-      Array.isArray(value["evidence"])
+      typeof value["recommendation"] === "string" &&
+      Array.isArray(value["affected_ids"]) &&
+      value["affected_ids"].every((id) => typeof id === "string") &&
+      Array.isArray(value["evidence"]) &&
+      value["evidence"].every((item) => this.isFindingEvidence(item)) &&
+      Array.isArray(value["unknowns"]) &&
+      value["unknowns"].every((item) => typeof item === "string") &&
+      (value["status"] === undefined || typeof value["status"] === "string")
+    )
+  }
+
+  private static isFindingEvidence(value: unknown): boolean {
+    if (!this.isRecord(value)) return false
+    if (value["ref"] !== null && typeof value["ref"] !== "string") return false
+    if (typeof value["note"] !== "string") return false
+    if (value["anchor"] === null) return true
+    if (!this.isRecord(value["anchor"])) return false
+
+    return (
+      typeof value["anchor"]["file"] === "string" && typeof value["anchor"]["line"] === "number"
     )
   }
 

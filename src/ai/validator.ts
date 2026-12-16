@@ -1,5 +1,6 @@
 import { attempt, fail, ok, type Result } from "../core/result"
 import {
+  AI_DIAGNOSIS_CONFIDENCE,
   AI_DIAGNOSIS_RULES,
   type AiAnswer,
   type AiDiagnosisFinding,
@@ -174,7 +175,10 @@ export class AiOutputValidator {
         evidence.push({ elementId, filePath, line })
       }
       const confidence = value["confidence"]
-      if (typeof confidence !== "number" || confidence < 0 || confidence > 1) {
+      if (
+        typeof confidence !== "string" ||
+        !(AI_DIAGNOSIS_CONFIDENCE as readonly string[]).includes(confidence)
+      ) {
         return fail(`AI diagnosis finding ${index} confidence is invalid`)
       }
       findings.push({
@@ -184,7 +188,7 @@ export class AiOutputValidator {
         recommendation,
         affectedElements: affected,
         evidence,
-        confidence,
+        confidence: confidence as AiDiagnosisFinding["confidence"],
       })
     }
 

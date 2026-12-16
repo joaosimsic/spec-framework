@@ -20,7 +20,6 @@ export const INTERVIEW_CLAIM_KEYS = [
   "contracts.total",
   "behaviors.total",
   "findings.total",
-  "findings.open",
   "findings.warning",
   "unknowns.total",
   "coverage.mapped",
@@ -121,7 +120,6 @@ export class InterviewConsistency {
       ["contracts.total", String(spec.contracts.length)],
       ["behaviors.total", String(spec.behaviors.length)],
       ["findings.total", String(spec.findings.length)],
-      ["findings.open", String(spec.findings.filter((item) => item.status === "open").length)],
       [
         "findings.warning",
         String(spec.findings.filter((item) => item.severity === "warning").length),

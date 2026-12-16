@@ -88,18 +88,83 @@ export class GeneratedSpecReferences {
     if (hypothesisError !== undefined) {
       return fail(`hypothesis ${hypothesisError.id} references a missing identity`)
     }
-    const findingError = spec.findings.find((finding) =>
-      finding.affectedElements.some((id) => !conceptual.has(id) && !implementation.has(id)),
-    )
-    if (findingError !== undefined) {
-      return fail(`finding ${findingError.id} references a missing identity`)
-    }
     const boundaryError = this.boundaryError(spec, conceptual, implementation, evidence)
     if (boundaryError !== null) return fail(boundaryError)
     const lineageError = this.lineageError(spec, implementation, evidence)
     if (lineageError !== null) return fail(lineageError)
+    const findingError = this.findingError(spec, conceptual, implementation, evidence)
+    if (findingError !== null) return fail(findingError)
 
     return ok(spec)
+  }
+
+  private findingError(
+    spec: GeneratedSpec,
+    conceptual: Set<string>,
+    implementation: Set<string>,
+    evidence: Set<string>,
+  ): string | null {
+    const entryPoints = new Set([
+      ...spec.requirements.flatMap((record) =>
+        record.entry_point === null ? [] : [record.entry_point],
+      ),
+      ...spec.flows.map((flow) => flow.entryPointId),
+    ])
+    const lineagePaths = new Set(spec.lineage.paths.map((path) => path.id))
+    const deterministicFindings = new Set(
+      spec.findings
+        .filter((finding) => finding.family === "deterministic")
+        .map((finding) => finding.id),
+    )
+    const known = new Set([
+      ...conceptual,
+      ...implementation,
+      ...entryPoints,
+      ...evidence,
+      ...lineagePaths,
+      ...deterministicFindings,
+      ...spec.architecture.relationships.map((relationship) => relationship.id),
+      ...spec.mappings.map((mapping) => mapping.id),
+      ...spec.hypotheses.map((hypothesis) => hypothesis.id),
+      ...spec.requirements.map((record) => record.id),
+      ...spec.behaviors.map((behavior) => behavior.id),
+      ...spec.behaviors.flatMap((behavior) => behavior.nodes.map((node) => node.id)),
+      ...spec.contracts.map((record) => record.id),
+      ...spec.verification.map((record) => record.id),
+      ...spec.flows.map((flow) => flow.id),
+      ...spec.boundaries.endpoints.map((endpoint) => endpoint.id),
+      ...spec.boundaries.crossings.map((crossing) => crossing.id),
+      ...spec.lineage.nodes.map((node) => node.id),
+      ...spec.unknowns.map((unknown) => unknown.id),
+    ])
+    for (const finding of spec.findings) {
+      const scope = finding.scope
+      if (scope.entry_point_id !== null && !entryPoints.has(scope.entry_point_id)) {
+        return `finding ${finding.id} references missing entry point ${scope.entry_point_id}`
+      }
+      if (scope.component_id !== null && !conceptual.has(scope.component_id)) {
+        return `finding ${finding.id} references missing component ${scope.component_id}`
+      }
+      if (scope.symbol_id !== null && !implementation.has(scope.symbol_id)) {
+        return `finding ${finding.id} references missing symbol ${scope.symbol_id}`
+      }
+      if (scope.lineage_path_id !== null && !lineagePaths.has(scope.lineage_path_id)) {
+        return `finding ${finding.id} references missing lineage path ${scope.lineage_path_id}`
+      }
+      for (const id of finding.affected_ids) {
+        if (!known.has(id)) return `finding ${finding.id} references missing identity ${id}`
+      }
+      for (const item of finding.evidence) {
+        if (item.ref !== null && !known.has(item.ref)) {
+          return `finding ${finding.id} references missing evidence identity ${item.ref}`
+        }
+        if (item.anchor !== null && item.anchor.file.trim() === "") {
+          return `finding ${finding.id} has an empty evidence anchor`
+        }
+      }
+    }
+
+    return null
   }
 
   private lineageError(

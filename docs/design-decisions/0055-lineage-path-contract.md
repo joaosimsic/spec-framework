@@ -1,8 +1,9 @@
 # 0055 — Lineage path contract
 
 Status: accepted contract. Lineage nodes and paths are implemented in generated
-spec v7 and analysis IR v7; review queries, workbench presentation, runtime
-overlays, and comparative lineage views remain target direction. Defines the
+spec v7+ and analysis IR v7+; comparative lineage changes are implemented in
+snapshot comparison. Review queries, workbench presentation, and runtime
+overlays remain target direction. Defines the
 lineage model required by
 [0051](0051-ai-generated-code-review-and-lineage.md) and builds on
 [0054](0054-directional-boundary-model.md). Amends

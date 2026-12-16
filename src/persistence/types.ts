@@ -4,7 +4,7 @@ export type SnapshotConfidence = "observed" | "inferred" | "ambiguous" | "unknow
 
 export type JobState = "queued" | "running" | "succeeded" | "failed" | "cancelled"
 
-export type FindingFamily = "deterministic" | "ai_assisted"
+export type FindingFamily = "deterministic" | "ai_hypothesis"
 
 export type FindingStatus = "open" | "confirmed" | "rejected" | "needs_investigation" | "dismissed"
 

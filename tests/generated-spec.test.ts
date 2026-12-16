@@ -79,7 +79,7 @@ describe("generated spec", () => {
     const validator = new GeneratedSpecValidator()
     const [validated, validationError] = validator.check(spec())
     expect(validationError).toBeNull()
-    expect(validated?.version).toBe(7)
+    expect(validated?.version).toBe(8)
 
     const invalid = spec()
     invalid.requirements.push({

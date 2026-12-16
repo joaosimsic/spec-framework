@@ -53,6 +53,9 @@ export interface AiInterpretationResult {
 export const AI_DIAGNOSIS_RULES = ["ARC-005", "ARC-006", "ARC-009", "ARC-010"] as const
 export type AiDiagnosisRule = (typeof AI_DIAGNOSIS_RULES)[number]
 
+export const AI_DIAGNOSIS_CONFIDENCE = ["observed", "inferred", "ambiguous", "unknown"] as const
+export type AiDiagnosisConfidence = (typeof AI_DIAGNOSIS_CONFIDENCE)[number]
+
 export interface AiDiagnosisFinding {
   ruleId: AiDiagnosisRule
   title: string
@@ -60,7 +63,7 @@ export interface AiDiagnosisFinding {
   recommendation: string
   affectedElements: string[]
   evidence: AiEvidence[]
-  confidence: number
+  confidence: AiDiagnosisConfidence
 }
 
 export interface AiDiagnosisSubject {

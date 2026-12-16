@@ -6,8 +6,21 @@ import type {
   IrBoundaryTarget,
 } from "./boundary-types"
 import type { IrLineage } from "./lineage-types"
+import type { IrFinding, IrFindingScope } from "./finding-types"
+export type {
+  IrFinding,
+  IrFindingCategory,
+  IrFindingChange,
+  IrFindingComparative,
+  IrFindingEvidence,
+  IrFindingEvidenceAnchor,
+  IrFindingEvidenceDelta,
+  IrFindingFamily,
+  IrFindingScope,
+  IrFindingSeverity,
+} from "./finding-types"
 
-export const IR_VERSION = 7
+export const IR_VERSION = 8
 
 export type IrElementType =
   | "module"
@@ -117,28 +130,6 @@ export interface IrEntryPoint {
   provenance: string
   confidence: IrConfidence
   metadata: Record<string, string>
-}
-
-export type IrFindingFamily = "deterministic" | "ai_assisted"
-export type IrFindingStatus =
-  "open" | "confirmed" | "rejected" | "needs_investigation" | "dismissed"
-
-export interface IrFinding {
-  id: string
-  ruleId: string
-  family: IrFindingFamily
-  title: string
-  severity: "error" | "warning"
-  status: IrFindingStatus
-  affectedElements: string[]
-  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
-  explanation: string
-  recommendation: string
-  confidence: number
-  provider?: string
-  model?: string
-  promptVersion?: string
-  inputHashes?: string[]
 }
 
 export type FlowEvidence = "static" | "runtime" | "test" | "ai_inferred" | "human_verified"
@@ -310,8 +301,51 @@ export class IrIdentity {
     return `REL-${source}->${type}->${target}`
   }
 
-  static finding(ruleId: string, source: string, target: string): string {
-    return `FIND-${ruleId}-${source}-${target}`
+  static finding(
+    ruleId: string,
+    category: string,
+    scope: IrFindingScope,
+    affectedIds: string[],
+  ): string {
+    const material = [
+      ruleId,
+      category,
+      scope.entry_point_id ?? "",
+      scope.component_id ?? "",
+      scope.symbol_id ?? "",
+      scope.lineage_path_id ?? "",
+      scope.scenario_id ?? "",
+      scope.session_id ?? "",
+      ...[...new Set(affectedIds)].sort(),
+    ].join("\u0000")
+    return `FIND-${ruleId}-${this.shortHash(material)}`
+  }
+
+  static reviewHypothesis(
+    ruleId: string,
+    category: string,
+    scope: IrFindingScope,
+    affectedIds: string[],
+    provider: string,
+    model: string,
+    promptVersion: string,
+  ): string {
+    const material = [
+      "review",
+      ruleId,
+      category,
+      scope.entry_point_id ?? "",
+      scope.component_id ?? "",
+      scope.symbol_id ?? "",
+      scope.lineage_path_id ?? "",
+      scope.scenario_id ?? "",
+      scope.session_id ?? "",
+      ...[...new Set(affectedIds)].sort(),
+      provider,
+      model,
+      promptVersion,
+    ].join("\u0000")
+    return `HYP-${this.shortHash(material)}`
   }
 
   static boundaryEndpoint(

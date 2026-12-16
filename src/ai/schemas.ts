@@ -1,4 +1,4 @@
-import { AI_DIAGNOSIS_RULES } from "./types"
+import { AI_DIAGNOSIS_CONFIDENCE, AI_DIAGNOSIS_RULES } from "./types"
 
 export const AI_SCHEMA_VERSION = 1
 
@@ -69,7 +69,7 @@ export const ARCHITECTURE_DIAGNOSIS_SCHEMA = {
               additionalProperties: false,
             },
           },
-          confidence: { type: "number", minimum: 0, maximum: 1 },
+          confidence: { enum: AI_DIAGNOSIS_CONFIDENCE },
         },
         additionalProperties: false,
       },

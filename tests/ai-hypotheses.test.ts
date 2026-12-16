@@ -76,7 +76,7 @@ describe("AI hypotheses", () => {
     if (spec === null) return
 
     expect(spec.hypotheses.length).toBeGreaterThan(0)
-    expect(spec.findings.some((finding) => finding.family === "ai_assisted")).toBe(false)
+    expect(spec.findings.some((finding) => finding.family === "ai_hypothesis")).toBe(false)
     expect(spec.unknowns.some((unknown) => unknown.source === "ai:diagnosis")).toBe(true)
     for (const hypothesis of spec.hypotheses) {
       const component = spec.architecture.components.find(

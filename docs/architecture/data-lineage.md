@@ -4,10 +4,12 @@ Status: directional boundary endpoints and crossings from decision
 [0054](../design-decisions/0054-directional-boundary-model.md) and
 branch-aware lineage nodes and paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md) are implemented in
-generated spec v7 and analysis IR v7. Review queries, workbench lineage
-presentation, runtime overlays, and comparative lineage views remain target
-direction; current v7 output also exposes data access and entry-point
-source/sink reachability through [functional flows](functional-flows.md).
+generated spec v7+ and analysis IR v7+. Snapshot comparison covers lineage
+endpoint, crossing, and path changes from decision
+[0056](../design-decisions/0056-review-finding-contract.md). Review queries,
+workbench lineage presentation, and runtime overlays remain target direction;
+current v8 output also exposes data access and entry-point source/sink
+reachability through [functional flows](functional-flows.md).
 
 ## Purpose
 

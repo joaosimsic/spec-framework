@@ -273,9 +273,9 @@ export class GeneratedRecordFactory {
   unknowns(findings: IrFinding[], flows: IrFlow[]): GeneratedUnknown[] {
     const values = new Map<string, GeneratedUnknown>()
     for (const finding of findings) {
-      if (finding.ruleId !== "IR-UNRESOLVED-CALL") continue
+      if (finding.rule_id !== "IR-UNRESOLVED-CALL") continue
       const reason = finding.title
-      const source = finding.evidence[0]?.reference ?? finding.affectedElements[0] ?? ""
+      const source = finding.evidence[0]?.ref ?? finding.affected_ids[0] ?? ""
       const id = GeneratedSpecIdentity.unknown(`${source}:${reason}`)
       values.set(id, { id, reason, source, confidence: "unknown" })
     }

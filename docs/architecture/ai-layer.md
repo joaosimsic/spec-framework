@@ -119,8 +119,9 @@ change boundary facts, deterministic findings, or verdicts.
   bounded component catalog.
 - Output is validated against known conceptual components, files, symbols, and
   line ranges.
-- Findings are stored as `family: "ai_assisted"` with `status: "open"` and
-  `severity: "warning"`. AI never sets status, severity, or a verdict.
+- Findings are stored as `family: "ai_hypothesis"` with `HYP-` identities,
+  enum confidence, and `severity: "warning"`. Human status lives in local
+  annotations; AI never sets status, severity, or a verdict.
 - Provider, model, prompt version, and input hashes are persisted with each
   finding.
 - Invalid output is rejected as a whole and becomes an unknown, not a job

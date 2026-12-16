@@ -56,6 +56,24 @@ export type {
   GeneratedBoundaryTargetStatus,
 } from "./boundaries"
 export {
+  GENERATED_FINDING_CATEGORIES,
+  GENERATED_FINDING_CHANGES,
+  GENERATED_FINDING_FAMILIES,
+  GENERATED_FINDING_SEVERITIES,
+} from "./findings"
+export type {
+  GeneratedFinding,
+  GeneratedFindingCategory,
+  GeneratedFindingChange,
+  GeneratedFindingComparative,
+  GeneratedFindingEvidence,
+  GeneratedFindingEvidenceAnchor,
+  GeneratedFindingEvidenceDelta,
+  GeneratedFindingFamily,
+  GeneratedFindingScope,
+  GeneratedFindingSeverity,
+} from "./findings"
+export {
   GENERATED_LINEAGE_NODE_KINDS,
   GENERATED_LINEAGE_PATH_STATUSES,
   GENERATED_LINEAGE_STATE_OPERATIONS,

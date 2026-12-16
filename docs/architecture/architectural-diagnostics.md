@@ -1,7 +1,9 @@
 # Architectural diagnostics
 
-Status: implemented for the current rule catalog. Review-oriented quality
-diagnostics and source-system-sink findings are target direction from decision
+Status: current rule catalog and the review finding record contract from
+decision [0056](../design-decisions/0056-review-finding-contract.md) are
+implemented. Review-oriented quality detectors and source-system-sink findings
+remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Purpose
@@ -85,34 +87,44 @@ runtime behavior; unobserved behavior remains inferred or unknown.
 
 ## Finding model
 
-Current v7 shape; the target review finding contract is defined by decision
-[0056](../design-decisions/0056-review-finding-contract.md) and uses enum
-confidence, stable `FIND-` identities, separate AI hypotheses, and comparative
-snapshot fields.
+Generated spec v8 uses the review finding contract from decision
+[0056](../design-decisions/0056-review-finding-contract.md): enum confidence,
+stable `FIND-` identities, separate `HYP-` AI hypotheses, structured scope and
+evidence, and comparative snapshot fields.
 
 ```json
 {
+  "id": "FIND-ARC-001-<scope-hash>",
   "rule_id": "ARC-001",
-  "title": "Circular dependency detected",
+  "category": "logic_inefficiency",
   "family": "deterministic",
+  "title": "Circular dependency detected",
   "severity": "warning",
-  "affected_elements": ["module.orders", "module.inventory"],
+  "scope": {
+    "entry_point_id": null,
+    "component_id": null,
+    "symbol_id": null,
+    "lineage_path_id": null,
+    "scenario_id": null,
+    "session_id": null
+  },
+  "affected_ids": ["CMP-orders", "CMP-inventory"],
   "evidence": [
     {
-      "kind": "edge",
-      "reference": "orders -> inventory",
-      "file": "src/orders/index.ts",
-      "line": 12
+      "ref": "REL-...",
+      "anchor": { "file": "src/orders/index.ts", "line": 12 },
+      "note": "edge CMP-orders -> CMP-inventory"
     }
   ],
   "explanation": "The two modules depend on each other.",
   "recommendation": "Investigate whether a shared interface or domain abstraction would clarify ownership.",
-  "confidence": 1.0,
-  "status": "open"
+  "confidence": "inferred",
+  "unknowns": [],
+  "comparative": null
 }
 ```
 
-Statuses:
+Local human annotation statuses:
 
 - `open`;
 - `confirmed`;
@@ -160,9 +172,9 @@ AI-assisted findings additionally record:
 - validated references;
 - confidence.
 
-AI-assisted findings are limited to `ARC-005`, `ARC-006`, `ARC-009`, and
-`ARC-010`. They are stored with `family: "ai_assisted"` and never change a
-deterministic finding. See [AI layer](ai-layer.md#architecture-diagnosis).
+AI hypotheses are limited to `ARC-005`, `ARC-006`, `ARC-009`, and `ARC-010`.
+They are stored with `family: "ai_hypothesis"` and `HYP-` identities, and never
+change a deterministic finding. See [AI layer](ai-layer.md#architecture-diagnosis).
 
 ## Human feedback
 

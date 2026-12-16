@@ -14,10 +14,11 @@ spec query --section types [--name <name>] [--json]
 # directional boundary and lineage queries (0051/0054/0055):
 spec query --section boundaries [--json]
 spec query --section lineage [--json]
-# target review queries (0051/0056):
+# review findings (0056):
+spec query --section review-findings [--json]
+# target source/sink queries (0051):
 # spec query --section sources [--json]
 # spec query --section sinks [--json]
-# spec query --section review-findings [--json]
 spec snapshots list [--json]
 spec snapshots show <id> [--json]
 spec snapshots compare <from> <to> [--json]
@@ -62,13 +63,15 @@ them the substrate for source-free review of AI-generated code.
   `boundaries` query section. Branch-aware lineage nodes and paths from
   decision [0055](../design-decisions/0055-lineage-path-contract.md) are
   exposed through the `lineage` query section.
-- Target review queries from decision 0051 add dedicated source, sink, and
-  evidence-bound review finding sections; these are not yet implemented in v7.
+- Review finding records from decision 0056 are exposed through the `findings`
+  and `review-findings` query sections.
+- Target review queries from decision 0051 add dedicated source and sink
+  sections; these are not yet implemented in v8.
 - Target runtime-capture queries from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md) expose captured
   sessions, scenario-scoped observations, and static/runtime divergence with
   observed, inferred, and unknown labels distinct; these are not yet
-  implemented in v7.
+  implemented in v8.
 
 ## Agent access
 

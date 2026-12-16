@@ -270,9 +270,9 @@ describe("architecture revision packet", () => {
         external_systems: [],
       },
     })
-    const unusedFindings = findings.filter((finding) => finding.ruleId === "ARC-007")
+    const unusedFindings = findings.filter((finding) => finding.rule_id === "ARC-007")
     expect(unusedFindings).toHaveLength(3)
-    expect(unusedFindings.every((finding) => finding.affectedElements.length === 1)).toBe(true)
+    expect(unusedFindings.every((finding) => finding.affected_ids.length === 1)).toBe(true)
     expect(new Set(unusedFindings.map((finding) => finding.id)).size).toBe(3)
   })
 })

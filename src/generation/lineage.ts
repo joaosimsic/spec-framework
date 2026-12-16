@@ -17,9 +17,15 @@ import {
 import { GeneratedBoundaryFactory } from "./boundaries"
 import { GeneratedEvidenceFactory } from "./evidence"
 
+export interface GeneratedLineageIdentities {
+  nodeIds: Map<string, string>
+  pathIds: Map<string, string>
+}
+
 export interface GeneratedLineageResult {
   lineage: GeneratedLineage
   evidence: GeneratedEvidence[]
+  identities: GeneratedLineageIdentities
 }
 
 export class GeneratedLineageFactory {
@@ -45,6 +51,7 @@ export class GeneratedLineageFactory {
     }
     const evidenceById = new Map<string, GeneratedEvidence>()
     const nodeIds = new Map<string, string>()
+    const pathIds = new Map<string, string>()
     const nodes: GeneratedLineageNode[] = []
     for (const node of lineage.nodes) {
       const mapped = this.node(node, mapRef, nodeIds, evidenceById)
@@ -52,7 +59,7 @@ export class GeneratedLineageFactory {
     }
     const byId = new Map(nodes.map((node) => [node.id, node]))
     const paths = lineage.paths
-      .map((path) => this.path(path, nodeIds, byId, mapRef))
+      .map((path) => this.path(path, nodeIds, pathIds, byId, mapRef))
       .sort((left, right) => left.id.localeCompare(right.id))
 
     return {
@@ -61,6 +68,7 @@ export class GeneratedLineageFactory {
         paths,
       },
       evidence: [...evidenceById.values()].sort((left, right) => left.id.localeCompare(right.id)),
+      identities: { nodeIds, pathIds },
     }
   }
 
@@ -89,6 +97,7 @@ export class GeneratedLineageFactory {
   private static path(
     path: IrLineagePath,
     nodeIds: Map<string, string>,
+    pathIds: Map<string, string>,
     nodes: Map<string, GeneratedLineageNode>,
     mapRef: (ref: string | null) => string | null,
   ): GeneratedLineagePath {
@@ -107,6 +116,7 @@ export class GeneratedLineageFactory {
       sinkCrossingId,
       refs,
     )
+    pathIds.set(path.id, id)
     const unknowns = path.unknowns
       .map((unknown) => ({
         kind: unknown.kind,

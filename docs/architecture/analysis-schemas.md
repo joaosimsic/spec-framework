@@ -2,14 +2,13 @@
 
 All generated artifacts carry a `version`. Incompatible versions fail closed.
 
-Status: version 7 is implemented for behavior-derived architecture with
+Status: version 8 is implemented for behavior-derived architecture with
 relationship code evidence, complete behavior contracts, behavior outlines,
 type/value definitions, branch-aware flow paths, directional boundary
-endpoints and crossings, and branch-aware source → processing/state → sink
-lineage paths. Older versions fail closed; the workbench requires version 7.
-Review finding and runtime capture record contracts remain target direction
-from decisions
-[0056](../design-decisions/0056-review-finding-contract.md) and
+endpoints and crossings, branch-aware source → processing/state → sink lineage
+paths, and review finding records with comparative snapshot fields. Older
+versions fail closed; the workbench requires version 8. Runtime capture record
+contracts remain target direction from decision
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
 ## Input configuration
@@ -47,7 +46,7 @@ Path: `spec/generated/spec.gen.json`.
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "snapshot": {
     "id": "SNAP-...",
     "project_id": "PROJ-...",
@@ -244,12 +243,12 @@ Rules:
   and moving file paths;
 - static analysis marks crossings `basis: static-inferred`; runtime capture may
   overlay `basis: observed` on the same records;
-- legacy conceptual `data_store` and `external_system` elements remain in v7
+- legacy conceptual `data_store` and `external_system` elements remain in v8
   for existing architecture surfaces pending migration to the boundary model.
 
 ## Source-system-sink lineage (implemented in v7)
 
-Generated spec v7 carries `lineage.nodes` and `lineage.paths` over the boundary
+Generated spec carries `lineage.nodes` and `lineage.paths` over the boundary
 crossings from decision
 [0055](../design-decisions/0055-lineage-path-contract.md):
 
@@ -315,34 +314,60 @@ Rules:
 - static analysis emits `inferred` confidence; runtime observation overlays on
   the same graph remain target direction from decision 0057.
 
-## Finding
+## Finding (implemented in v8)
+
+Generated spec v8 carries review findings from decision
+[0056](../design-decisions/0056-review-finding-contract.md):
 
 ```json
 {
-  "id": "FIND-ARC-001-...",
+  "id": "FIND-ARC-001-<scope-hash>",
   "rule_id": "ARC-001",
+  "category": "logic_inefficiency",
   "family": "deterministic",
   "title": "Circular dependency detected",
   "severity": "warning",
-  "status": "open",
-  "affected_elements": [],
-  "evidence": [],
-  "explanation": "",
-  "recommendation": "",
-  "confidence": 1.0
+  "scope": {
+    "entry_point_id": null,
+    "component_id": null,
+    "symbol_id": null,
+    "lineage_path_id": null,
+    "scenario_id": null,
+    "session_id": null
+  },
+  "affected_ids": ["CMP-..."],
+  "evidence": [
+    {
+      "ref": "REL-...",
+      "anchor": { "file": "src/orders/index.ts", "line": 12 },
+      "note": "edge CMP-A -> CMP-B"
+    }
+  ],
+  "explanation": "The two modules depend on each other.",
+  "recommendation": "Investigate whether a shared interface or domain abstraction would clarify ownership.",
+  "confidence": "inferred",
+  "unknowns": [],
+  "comparative": null
 }
 ```
 
 Rules:
 
-- current v7 findings still use the v5 shape; decision
-  [0056](../design-decisions/0056-review-finding-contract.md) defines the target
-  review finding contract with `deterministic | ai_hypothesis`, enum confidence
-  (`observed | inferred | ambiguous | unknown`), stable `FIND-` identities, and
-  comparative snapshot fields;
-- AI findings include provider, model, prompt version, and input hashes;
-- finding status is local review metadata;
-- every affected element and evidence reference must exist;
+- families are `deterministic` or `ai_hypothesis`;
+- deterministic findings use `FIND-<rule-id>-<scope-hash>` hashing rule,
+  category, scope identities, and affected identities without snapshot IDs,
+  line numbers, or timestamps;
+- AI hypotheses use `HYP-` identities, include provider, model, prompt version,
+  and input hashes, and never share deterministic identity space;
+- confidence uses `observed | inferred | ambiguous | unknown`; numeric scores
+  are invalid;
+- every finding cites existing generated IDs or stable relative source anchors;
+- runtime findings must carry both scenario and session scope;
+- human status and annotations are local review metadata, not generated finding
+  fields, and survive re-analysis;
+- comparative finding fields record `new`, `persisted`, `changed`, or
+  `resolved` plus evidence deltas; resolved findings appear only in the
+  comparative view;
 - findings are never approval records.
 
 ## Snapshot summary
@@ -377,9 +402,11 @@ Rules:
   [0054](../design-decisions/0054-directional-boundary-model.md).
 - Version 7: branch-aware lineage nodes and paths from decisions 0051 and
   [0055](../design-decisions/0055-lineage-path-contract.md).
-- Next version (target): review finding fields from decision
-  [0056](../design-decisions/0056-review-finding-contract.md); runtime capture
-  session/observation artifact fields from decisions
+- Version 8: review finding records, enum confidence, family separation, and
+  comparative snapshot fields from decision
+  [0056](../design-decisions/0056-review-finding-contract.md).
+- Next version (target): runtime capture session/observation artifact fields
+  from decisions
   [0052](../design-decisions/0052-interactive-runtime-capture.md) and
   [0057](../design-decisions/0057-runtime-capture-contracts.md).
 - Readers reject unknown major versions.

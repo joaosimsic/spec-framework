@@ -1,6 +1,7 @@
 import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
-import type { GeneratedBehaviorContract } from "../spec"
+import type { GeneratedBehaviorContract, GeneratedFinding } from "../spec"
+import type { FindingStatus } from "../persistence"
 
 export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
@@ -232,20 +233,7 @@ export interface WorkbenchFlow {
   limitsReached: string[]
 }
 
-export interface WorkbenchFinding {
-  id: string
-  ruleId: string
-  family: "deterministic" | "ai_assisted"
-  title: string
-  severity: "error" | "warning"
-  status: string
-  affectedElements: string[]
-  evidence: Array<{ kind: string; reference: string; file: string; line: number }>
-  explanation: string
-  recommendation: string
-  confidence: number
-  provider?: string
-  model?: string
-  promptVersion?: string
-  inputHashes?: string[]
+export interface WorkbenchFinding extends GeneratedFinding {
+  status: FindingStatus
+  annotation: string | null
 }

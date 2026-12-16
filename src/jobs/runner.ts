@@ -270,21 +270,7 @@ export class AnalysisJobRunner {
       mappings: architecture.mappings,
       config: DiagnosticsConfigFactory.fromRecord(config.diagnostics),
     })
-    const implementationIds = new Set([
-      ...architecture.implementation.files.map((file) => file.id),
-      ...architecture.implementation.symbols.map((symbol) => symbol.id),
-    ])
-    const conceptualIds = new Set([
-      architecture.architecture.system.id,
-      ...architecture.architecture.subsystems.map((element) => element.id),
-      ...architecture.architecture.components.map((element) => element.id),
-      ...architecture.architecture.interfaces.map((element) => element.id),
-      ...architecture.architecture.data_stores.map((element) => element.id),
-      ...architecture.architecture.external_systems.map((element) => element.id),
-    ])
-    const findings = [...result.findings, ...diagnostics].filter((finding) =>
-      finding.affectedElements.every((id) => implementationIds.has(id) || conceptualIds.has(id)),
-    )
+    const findings = [...result.findings, ...diagnostics]
     const provisional: SnapshotRecord = {
       id: identity.id,
       projectId: project.id,
@@ -350,9 +336,7 @@ export class AnalysisJobRunner {
               unknownCount: component.unknowns.length,
             })),
           })
-    const allFindings = [...findings, ...(diagnosisOutput?.findings ?? [])].filter((finding) =>
-      finding.affectedElements.every((id) => implementationIds.has(id) || conceptualIds.has(id)),
-    )
+    const allFindings = [...findings, ...(diagnosisOutput?.findings ?? [])]
 
     const generatedSpec = await new GeneratedSpecBuilder().build({
       root: project.repositoryPath,
@@ -410,9 +394,12 @@ export class AnalysisJobRunner {
     if (relationshipsError !== null) return fail(relationshipsError)
     const [, entryPointsError] = this.entryPoints.replace(created.id, result.entryPoints)
     if (entryPointsError !== null) return fail(entryPointsError)
-    const [, findingsError] = this.findings.replace(created.id, allFindings)
+    const [, findingsError] = this.findings.replace(created.id, generatedSpec.findings)
     if (findingsError !== null) return fail(findingsError)
-    const [, findingCountError] = this.snapshots.updateFindingCount(created.id, allFindings.length)
+    const [, findingCountError] = this.snapshots.updateFindingCount(
+      created.id,
+      generatedSpec.findings.length,
+    )
     if (findingCountError !== null) return fail(findingCountError)
     const [, flowsError] = this.flows.replace(created.id, result.flows)
     if (flowsError !== null) return fail(flowsError)

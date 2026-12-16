@@ -58,9 +58,9 @@ Detailed phase gates live in
 
 ## Next direction (target) — review and lineage
 
-Status: directional boundaries and branch-aware lineage paths are implemented;
-review finding records and review diagnostics remain target direction from
-decision
+Status: directional boundaries, branch-aware lineage paths, review finding
+records, and comparative snapshot fields are implemented; review signal
+detectors remain target direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
 lineage, and review finding contracts are defined by decisions
 [0054](design-decisions/0054-directional-boundary-model.md),
@@ -72,6 +72,9 @@ lineage, and review finding contracts are defined by decisions
 - [x] Branch-aware source → processing/state → sink lineage paths with explicit
       unresolved markers and no initial configured budgets in analysis IR and
       generated spec v7.
+- [x] Review finding records with categories, stable identities, enum
+      confidence, family separation, local annotations, and comparative
+      snapshot fields.
 - [ ] Review diagnostics for duplicated/scattered behavior, boundary violations,
       inefficient logic, and inconsistent handling.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.

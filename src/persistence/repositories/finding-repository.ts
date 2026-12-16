@@ -1,18 +1,22 @@
 import { attempt, type Result, ok, fail } from "../../core/result"
-import type { IrFinding } from "../../analysis/ir"
+import type { GeneratedFinding } from "../../spec"
 import type { AnalysisDatabase } from "../db"
 
 interface FindingRow {
   id: string
   rule_id: string
+  category: string
   family: string
   title: string
   severity: string
-  status: string
-  confidence: number
+  confidence: string
   explanation: string
   recommendation: string
-  affected_elements_json: string
+  scope_json: string
+  affected_ids_json: string
+  evidence_json: string
+  unknowns_json: string
+  comparative_json: string | null
   provider: string | null
   model: string | null
   prompt_version: string | null
@@ -22,54 +26,39 @@ interface FindingRow {
 export class FindingRepository {
   constructor(private readonly database: AnalysisDatabase) {}
 
-  replace(snapshotId: string, findings: IrFinding[]): Result<number, string> {
+  replace(snapshotId: string, findings: GeneratedFinding[]): Result<number, string> {
     const [count, replaceError] = attempt(() => {
       const transaction = this.database.connection.transaction(() => {
-        this.database.connection
-          .query("DELETE FROM finding_evidence WHERE snapshot_id = ?")
-          .run(snapshotId)
         this.database.connection.query("DELETE FROM findings WHERE snapshot_id = ?").run(snapshotId)
         const insert = this.database.connection.query(
           `INSERT INTO findings
-            (id, snapshot_id, rule_id, family, title, severity, status, confidence, explanation,
-             recommendation, affected_elements_json, provider, model, prompt_version,
-             input_hashes_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        const evidence = this.database.connection.query(
-          `INSERT INTO finding_evidence (id, snapshot_id, finding_id, kind, reference, file_path, line, hash)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            (id, snapshot_id, rule_id, category, family, title, severity, confidence, explanation,
+             recommendation, scope_json, affected_ids_json, evidence_json, unknowns_json,
+             comparative_json, provider, model, prompt_version, input_hashes_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         for (const finding of findings) {
           insert.run(
             finding.id,
             snapshotId,
-            finding.ruleId,
+            finding.rule_id,
+            finding.category,
             finding.family,
             finding.title,
             finding.severity,
-            finding.status,
             finding.confidence,
             finding.explanation,
             finding.recommendation,
-            JSON.stringify(finding.affectedElements),
+            JSON.stringify(finding.scope),
+            JSON.stringify(finding.affected_ids),
+            JSON.stringify(finding.evidence),
+            JSON.stringify(finding.unknowns),
+            finding.comparative === null ? null : JSON.stringify(finding.comparative),
             finding.provider ?? null,
             finding.model ?? null,
-            finding.promptVersion ?? null,
-            JSON.stringify(finding.inputHashes ?? []),
+            finding.prompt_version ?? null,
+            JSON.stringify(finding.input_hashes ?? []),
           )
-          for (const [index, item] of finding.evidence.entries()) {
-            evidence.run(
-              `${finding.id}:${index}`,
-              snapshotId,
-              finding.id,
-              item.kind,
-              item.reference,
-              item.file,
-              item.line,
-              null,
-            )
-          }
         }
 
         return findings.length
@@ -82,78 +71,46 @@ export class FindingRepository {
     return ok(count)
   }
 
-  updateStatus(snapshotId: string, id: string, status: string): boolean {
-    const [changed, changeError] = attempt(
-      () =>
-        this.database.connection
-          .query("UPDATE findings SET status = ? WHERE snapshot_id = ? AND id = ?")
-          .run(status, snapshotId, id).changes,
-    )
-
-    return changeError === null && changed === 1
-  }
-
-  list(snapshotId: string): IrFinding[] {
+  list(snapshotId: string): GeneratedFinding[] {
     const rows = this.database.connection
       .query<FindingRow, [string]>("SELECT * FROM findings WHERE snapshot_id = ? ORDER BY id")
       .all(snapshotId)
 
     return rows.flatMap((row) => {
-      const [affected, parseError] = attempt(
-        () => JSON.parse(row.affected_elements_json) as string[],
-      )
-      if (parseError !== null || affected === null) return []
-      const [inputHashes] = attempt(() => JSON.parse(row.input_hashes_json) as string[])
-      return [
-        {
-          id: row.id,
-          ruleId: row.rule_id,
-          family: row.family === "ai_assisted" ? "ai_assisted" : "deterministic",
-          title: row.title,
-          severity: row.severity === "error" ? "error" : "warning",
-          status: this.status(row.status),
-          affectedElements: affected,
-          evidence: this.evidence(snapshotId, row.id),
-          explanation: row.explanation,
-          recommendation: row.recommendation,
-          confidence: row.confidence,
-          ...(row.provider === null ? {} : { provider: row.provider }),
-          ...(row.model === null ? {} : { model: row.model }),
-          ...(row.prompt_version === null ? {} : { promptVersion: row.prompt_version }),
-          ...(Array.isArray(inputHashes) && inputHashes.length > 0 ? { inputHashes } : {}),
-        },
-      ]
+      const [value, parseError] = attempt(() => ({
+        scope: JSON.parse(row.scope_json) as GeneratedFinding["scope"],
+        affectedIds: JSON.parse(row.affected_ids_json) as string[],
+        evidence: JSON.parse(row.evidence_json) as GeneratedFinding["evidence"],
+        unknowns: JSON.parse(row.unknowns_json) as string[],
+        comparative:
+          row.comparative_json === null
+            ? null
+            : (JSON.parse(row.comparative_json) as GeneratedFinding["comparative"]),
+        inputHashes: JSON.parse(row.input_hashes_json) as string[],
+      }))
+      if (parseError !== null || value === null) return []
+      const finding: GeneratedFinding = {
+        id: row.id,
+        rule_id: row.rule_id,
+        category: row.category as GeneratedFinding["category"],
+        family: row.family === "ai_hypothesis" ? "ai_hypothesis" : "deterministic",
+        title: row.title,
+        severity: row.severity === "error" ? "error" : "warning",
+        scope: value.scope,
+        affected_ids: value.affectedIds,
+        evidence: value.evidence,
+        explanation: row.explanation,
+        recommendation: row.recommendation,
+        confidence: row.confidence as GeneratedFinding["confidence"],
+        unknowns: value.unknowns,
+        comparative: value.comparative,
+        ...(row.provider === null ? {} : { provider: row.provider }),
+        ...(row.model === null ? {} : { model: row.model }),
+        ...(row.prompt_version === null ? {} : { prompt_version: row.prompt_version }),
+        ...(row.family === "ai_hypothesis" ? { input_hashes: value.inputHashes } : {}),
+      }
+
+      return [finding]
     })
-  }
-
-  private evidence(snapshotId: string, findingId: string): IrFinding["evidence"] {
-    const rows = this.database.connection
-      .query<
-        { kind: string; reference: string; file_path: string; line: number | null },
-        [string, string]
-      >(
-        "SELECT kind, reference, file_path, line FROM finding_evidence WHERE snapshot_id = ? AND finding_id = ? ORDER BY id",
-      )
-      .all(snapshotId, findingId)
-
-    return rows.map((row) => ({
-      kind: row.kind,
-      reference: row.reference,
-      file: row.file_path,
-      line: row.line ?? 1,
-    }))
-  }
-
-  private status(value: string): IrFinding["status"] {
-    if (
-      value === "confirmed" ||
-      value === "rejected" ||
-      value === "needs_investigation" ||
-      value === "dismissed"
-    ) {
-      return value
-    }
-
-    return "open"
   }
 }

@@ -1,13 +1,15 @@
 # Analysis engine
 
-Status: implemented for the current IR v7, B2 line-level behavior extraction,
+Status: implemented for the current IR v8, B2 line-level behavior extraction,
 type/value definitions, directional boundary endpoints and crossings from
-decision [0054](../design-decisions/0054-directional-boundary-model.md), and
+decision [0054](../design-decisions/0054-directional-boundary-model.md),
 branch-aware source-system-sink lineage paths from decisions
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
-[0055](../design-decisions/0055-lineage-path-contract.md). Review finding
-extraction remains target direction; interactive runtime capture and
-static/runtime reconciliation are target direction from
+[0055](../design-decisions/0055-lineage-path-contract.md), and review finding
+records from decision
+[0056](../design-decisions/0056-review-finding-contract.md). Review signal
+detection over new categories remains target direction; interactive runtime
+capture and static/runtime reconciliation are target direction from
 [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
@@ -200,9 +202,10 @@ leaves.
   direct boundary access from the wrong owner, and unexpected source-to-sink
   reachability.
 
-Boundary endpoint, crossing, and lineage node and path extraction are part of
-generated-spec v7 output. Review signal extraction is not yet part of v7
-output. See [data lineage](data-lineage.md).
+Boundary endpoint, crossing, lineage node and path, and review finding record
+extraction are part of generated-spec v8 output. Review signal detection for
+the new quality categories remains target direction. See
+[data lineage](data-lineage.md).
 
 ## Uncertainty
 

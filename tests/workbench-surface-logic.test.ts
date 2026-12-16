@@ -67,16 +67,28 @@ function proposal(overrides: Partial<WorkbenchDesignProposal>): WorkbenchDesignP
 function finding(overrides: Partial<WorkbenchFinding>): WorkbenchFinding {
   return {
     id: "FIND-1",
-    ruleId: "ARC-001",
+    rule_id: "ARC-001",
+    category: "logic_inefficiency",
     family: "deterministic",
     title: "Finding",
     severity: "error",
     status: "open",
-    affectedElements: [],
+    annotation: null,
+    scope: {
+      entry_point_id: null,
+      component_id: null,
+      symbol_id: null,
+      lineage_path_id: null,
+      scenario_id: null,
+      session_id: null,
+    },
+    affected_ids: [],
     evidence: [],
     explanation: "Explanation.",
     recommendation: "Suggestion.",
-    confidence: 1,
+    confidence: "inferred",
+    unknowns: [],
+    comparative: null,
     ...overrides,
   }
 }

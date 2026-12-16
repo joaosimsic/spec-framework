@@ -65,16 +65,67 @@ export class GeneratedSpecIdentity {
     return `HYP-${this.hash(`${conceptualId}\u0000${provider}\u0000${model}\u0000${promptVersion}`)}`
   }
 
-  static diagnosis(
+  static finding(
     ruleId: string,
-    affected: string[],
+    category: string,
+    scope: {
+      entry_point_id: string | null
+      component_id: string | null
+      symbol_id: string | null
+      lineage_path_id: string | null
+      scenario_id: string | null
+      session_id: string | null
+    },
+    affectedIds: string[],
+  ): string {
+    const material = [
+      ruleId,
+      category,
+      scope.entry_point_id ?? "",
+      scope.component_id ?? "",
+      scope.symbol_id ?? "",
+      scope.lineage_path_id ?? "",
+      scope.scenario_id ?? "",
+      scope.session_id ?? "",
+      ...[...new Set(affectedIds)].sort(),
+    ].join("\u0000")
+
+    return `FIND-${ruleId}-${this.hash(material)}`
+  }
+
+  static reviewHypothesis(
+    ruleId: string,
+    category: string,
+    scope: {
+      entry_point_id: string | null
+      component_id: string | null
+      symbol_id: string | null
+      lineage_path_id: string | null
+      scenario_id: string | null
+      session_id: string | null
+    },
+    affectedIds: string[],
     provider: string,
     model: string,
     promptVersion: string,
   ): string {
-    const material = [affected.join("|"), provider, model, promptVersion].join("\u0000")
+    const material = [
+      "review",
+      ruleId,
+      category,
+      scope.entry_point_id ?? "",
+      scope.component_id ?? "",
+      scope.symbol_id ?? "",
+      scope.lineage_path_id ?? "",
+      scope.scenario_id ?? "",
+      scope.session_id ?? "",
+      ...[...new Set(affectedIds)].sort(),
+      provider,
+      model,
+      promptVersion,
+    ].join("\u0000")
 
-    return `FIND-${this.token(ruleId)}-${this.hash(material)}`
+    return `HYP-${this.hash(material)}`
   }
 
   static unknown(key: string): string {

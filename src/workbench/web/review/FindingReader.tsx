@@ -11,6 +11,12 @@ export function FindingReader({
   onDecide(status: "confirmed" | "rejected" | "needs_investigation"): void
 }) {
   const evidence = finding.evidence[0] ?? null
+  const location =
+    evidence === null
+      ? null
+      : evidence.anchor !== null
+        ? `${evidence.anchor.file}:${evidence.anchor.line}`
+        : evidence.ref
 
   return (
     <div className="review-reader finding-reader">
@@ -22,12 +28,10 @@ export function FindingReader({
         <p>{finding.explanation}</p>
       </header>
       <section className="reader-card">
-        {evidence === null ? null : (
+        {location === null ? null : (
           <>
             <h2 className="card-label">Where</h2>
-            <code className="evidence-path">
-              {evidence.file}:{evidence.line}
-            </code>
+            <code className="evidence-path">{location}</code>
           </>
         )}
         <h2 className="card-label">Suggestion</h2>

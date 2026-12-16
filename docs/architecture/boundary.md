@@ -4,7 +4,7 @@ Status: accepted. The Paper workbench design and the concentric Map are
 implemented. See [0034](../design-decisions/0034-concentric-boundary-map.md).
 Directional boundary endpoints and crossings from decision
 [0054](../design-decisions/0054-directional-boundary-model.md) are implemented
-in generated spec v7 as a separate `boundaries` section, with branch-aware
+in generated spec v7+ as a separate `boundaries` section, with branch-aware
 lineage paths in the `lineage` section from decision
 [0055](../design-decisions/0055-lineage-path-contract.md). Workbench lineage
 overlay and runtime observation remain target direction from decision

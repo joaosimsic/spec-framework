@@ -1,7 +1,14 @@
-import type { IrElement, IrFinding, IrRelationship } from "../analysis/ir"
+import { FindingScopeFactory, type IrFindingCategory } from "../analysis/finding-types"
+import { IrIdentity, type IrElement, type IrFinding, type IrRelationship } from "../analysis/ir"
 import type { SnapshotRecord } from "../persistence"
-import { GeneratedSpecIdentity } from "../spec"
 import type { AiInterpreter } from "./interpreter"
+
+const CATEGORY_BY_RULE: Record<string, IrFindingCategory> = {
+  "ARC-005": "scattered_behavior",
+  "ARC-006": "duplicate_behavior",
+  "ARC-009": "logic_inefficiency",
+  "ARC-010": "boundary_violation",
+}
 
 const MAX_TARGETS = 8
 const MAX_CONTEXT_ELEMENTS = 16
@@ -72,33 +79,39 @@ export class AiDiagnosisGenerator {
       }
       for (const finding of result.findings) {
         const affected = [...new Set(finding.affectedElements)].sort()
+        const category = CATEGORY_BY_RULE[finding.ruleId] ?? "consistency_drift"
+        const scope = FindingScopeFactory.forAffected(affected)
         findings.push({
-          id: GeneratedSpecIdentity.diagnosis(
+          id: IrIdentity.reviewHypothesis(
             finding.ruleId,
+            category,
+            scope,
             affected,
             result.provider,
             result.model,
             result.promptVersion,
           ),
-          ruleId: finding.ruleId,
-          family: "ai_assisted",
+          rule_id: finding.ruleId,
+          category,
+          family: "ai_hypothesis",
           title: finding.title,
           severity: "warning",
-          status: "open",
-          affectedElements: affected,
+          scope,
+          affected_ids: affected,
           evidence: finding.evidence.map((item) => ({
-            kind: "source",
-            reference: item.elementId,
-            file: item.filePath,
-            line: item.line,
+            ref: item.elementId,
+            anchor: { file: item.filePath, line: item.line },
+            note: "AI diagnosis source evidence",
           })),
           explanation: finding.explanation,
           recommendation: finding.recommendation,
           confidence: finding.confidence,
+          unknowns: [],
+          comparative: null,
           provider: result.provider,
           model: result.model,
-          promptVersion: result.promptVersion,
-          inputHashes: result.inputHashes,
+          prompt_version: result.promptVersion,
+          input_hashes: result.inputHashes,
         })
       }
     }

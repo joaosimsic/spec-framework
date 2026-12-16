@@ -1,7 +1,11 @@
 # 0056 — Review finding contract
 
-Status: accepted target direction contract; implementation pending. Defines the
-review finding model required by
+Status: accepted contract. Review finding records, identities, enum
+confidence, deterministic/AI hypothesis separation, local annotation
+separation, and comparative snapshot fields are implemented in analysis IR v8
+and generated spec v8; review-signal extraction over new behavior/lineage
+categories remains target direction. Defines the review finding model required
+by
 [0051](0051-ai-generated-code-review-and-lineage.md) and builds on
 [0054](0054-directional-boundary-model.md) and
 [0055](0055-lineage-path-contract.md).

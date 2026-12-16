@@ -1,4 +1,5 @@
 import { fail, ok, type Result } from "../core/result"
+import { IR_FINDING_CATEGORIES, IR_FINDING_FAMILIES } from "./finding-types"
 import { IR_BEHAVIOR_NODE_KINDS, IR_VERSION, type IrSnapshot } from "./ir"
 
 const ELEMENT_TYPES = new Set([
@@ -161,6 +162,29 @@ export class IrValidator {
       }
       if (path.sink_crossing_id === null && path.unknowns.length === 0) {
         return fail(`IR lineage path without sink has no explicit unknown: ${path.id}`)
+      }
+    }
+
+    const findingIds = new Set<string>()
+    const categories = new Set<string>(IR_FINDING_CATEGORIES)
+    const families = new Set<string>(IR_FINDING_FAMILIES)
+    const confidence = new Set(["observed", "inferred", "ambiguous", "unknown"])
+    for (const finding of snapshot.findings) {
+      if (finding.id === "") return fail("IR finding id is empty")
+      if (findingIds.has(finding.id)) return fail(`duplicate IR finding '${finding.id}'`)
+      findingIds.add(finding.id)
+      if (!categories.has(finding.category)) {
+        return fail(`IR finding has invalid category: ${finding.id}`)
+      }
+      if (!families.has(finding.family)) return fail(`IR finding has invalid family: ${finding.id}`)
+      if (!confidence.has(finding.confidence)) {
+        return fail(`IR finding has invalid confidence: ${finding.id}`)
+      }
+      if (finding.evidence.length === 0) return fail(`IR finding has no evidence: ${finding.id}`)
+      for (const item of finding.evidence) {
+        if (item.ref === null && item.anchor === null) {
+          return fail(`IR finding evidence has no reference: ${finding.id}`)
+        }
       }
     }
 

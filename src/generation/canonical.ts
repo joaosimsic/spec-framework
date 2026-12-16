@@ -246,18 +246,47 @@ export class GeneratedSpecOrder {
   }
 
   private static finding(finding: IrFinding): IrFinding {
+    const evidence = (values: IrFinding["evidence"]) =>
+      [...values]
+        .sort((left, right) =>
+          this.compare(
+            `${left.ref ?? ""}\u0000${left.anchor?.file ?? ""}\u0000${String(left.anchor?.line ?? 0).padStart(8, "0")}\u0000${left.note}`,
+            `${right.ref ?? ""}\u0000${right.anchor?.file ?? ""}\u0000${String(right.anchor?.line ?? 0).padStart(8, "0")}\u0000${right.note}`,
+          ),
+        )
+        .map((item) => ({
+          ...item,
+          anchor: item.anchor === null ? null : { ...item.anchor },
+        }))
     return {
       ...finding,
-      affectedElements: this.strings(finding.affectedElements),
-      evidence: [...finding.evidence].sort((left, right) =>
-        this.compare(
-          `${left.kind}\u0000${left.reference}\u0000${left.file}\u0000${left.line}`,
-          `${right.kind}\u0000${right.reference}\u0000${right.file}\u0000${right.line}`,
-        ),
-      ),
-      ...(finding.inputHashes === undefined
+      scope: { ...finding.scope },
+      affected_ids: this.strings(finding.affected_ids),
+      evidence: evidence(finding.evidence),
+      unknowns: this.strings(finding.unknowns),
+      comparative:
+        finding.comparative === null
+          ? null
+          : {
+              ...finding.comparative,
+              evidence_delta: finding.comparative.evidence_delta
+                .map((delta) => ({
+                  ...delta,
+                  evidence: {
+                    ...delta.evidence,
+                    anchor: delta.evidence.anchor === null ? null : { ...delta.evidence.anchor },
+                  },
+                }))
+                .sort((left, right) =>
+                  this.compare(
+                    `${left.change}\u0000${left.evidence.ref ?? ""}\u0000${left.evidence.anchor?.file ?? ""}\u0000${left.evidence.note}`,
+                    `${right.change}\u0000${right.evidence.ref ?? ""}\u0000${right.evidence.anchor?.file ?? ""}\u0000${right.evidence.note}`,
+                  ),
+                ),
+            },
+      ...(finding.input_hashes === undefined
         ? {}
-        : { inputHashes: this.strings(finding.inputHashes) }),
+        : { input_hashes: this.strings(finding.input_hashes) }),
     }
   }
 

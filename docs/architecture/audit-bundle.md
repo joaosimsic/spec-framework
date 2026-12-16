@@ -19,11 +19,10 @@ interpretations.json
 evidence.json
 ```
 
-Generated-spec v7 includes the directional boundary catalog in
-`boundaries.json`, branch-aware lineage nodes and paths in `lineage.json`, and
-both in `spec.gen.json`. Target direction from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-review findings to the bundle when the spec model carries them. Target direction from
+Generated-spec v8 includes the directional boundary catalog in
+`boundaries.json`, branch-aware lineage nodes and paths in `lineage.json`,
+review findings with enum confidence and comparative fields in
+`findings.json`, and all of them in `spec.gen.json`. Target direction from
 decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 runtime capture session/observation summaries, artifact hashes, and
 static/runtime divergence findings when present, clearly labeled

@@ -22,7 +22,6 @@ export type {
   IrElementType,
   IrEntryPoint,
   IrEntryPointKind,
-  IrFinding,
   IrFlow,
   IrFlowAccess,
   IrFlowStep,
@@ -36,6 +35,27 @@ export type {
   IrSourceAnchor,
   IrVisibility,
 } from "./ir"
+export {
+  IR_FINDING_CATEGORIES,
+  IR_FINDING_CHANGES,
+  IR_FINDING_FAMILIES,
+  IR_FINDING_SCOPE_KEYS,
+  IR_FINDING_SEVERITIES,
+  FindingScopeFactory,
+} from "./finding-types"
+export type {
+  IrFinding,
+  IrFindingCategory,
+  IrFindingChange,
+  IrFindingComparative,
+  IrFindingEvidence,
+  IrFindingEvidenceAnchor,
+  IrFindingEvidenceDelta,
+  IrFindingFamily,
+  IrFindingScope,
+  IrFindingScopeKey,
+  IrFindingSeverity,
+} from "./finding-types"
 export {
   IR_LINEAGE_NODE_KINDS,
   IR_LINEAGE_PATH_STATUSES,

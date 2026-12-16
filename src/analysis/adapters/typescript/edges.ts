@@ -7,6 +7,7 @@ import {
   type IrFinding,
   type IrRelationship,
 } from "../../ir"
+import { FindingScopeFactory } from "../../finding-types"
 import type { ScannedFile } from "../../types"
 import { DataAccessClassifier } from "./data-access"
 import type { ElementIndex } from "./element-index"
@@ -318,43 +319,57 @@ export class TypeScriptEdgeExtractor {
     this.unresolvedOccurrences.set(key, occurrences)
     const existing = this.findings.get(key)
     if (existing !== undefined) {
-      if (!existing.affectedElements.includes(ownerId)) {
-        existing.affectedElements = [...existing.affectedElements, ownerId].sort()
+      if (!existing.affected_ids.includes(ownerId)) {
+        existing.affected_ids = [...existing.affected_ids, ownerId].sort()
+        existing.id = IrIdentity.finding(
+          existing.rule_id,
+          existing.category,
+          existing.scope,
+          existing.affected_ids,
+        )
       }
+      const note = `unresolved call ${name}`
       if (
         !existing.evidence.some(
           (item) =>
-            item.kind === "source" &&
-            item.reference === name &&
-            item.file === path &&
-            item.line === line,
+            item.ref === ownerId &&
+            item.anchor?.file === path &&
+            item.anchor?.line === line &&
+            item.note === note,
         )
       ) {
         existing.evidence = [
           ...existing.evidence,
-          { kind: "source", reference: name, file: path, line },
+          { ref: ownerId, anchor: { file: path, line }, note },
         ].sort((left, right) =>
-          `${left.file}\u0000${left.line}\u0000${left.reference}`.localeCompare(
-            `${right.file}\u0000${right.line}\u0000${right.reference}`,
+          `${left.anchor?.file ?? ""}\u0000${left.anchor?.line ?? 0}\u0000${left.ref ?? ""}\u0000${left.note}`.localeCompare(
+            `${right.anchor?.file ?? ""}\u0000${right.anchor?.line ?? 0}\u0000${right.ref ?? ""}\u0000${right.note}`,
           ),
         )
       }
-      existing.explanation = `The call target cannot be resolved statically. ${occurrences} unresolved call occurrences were aggregated across ${existing.affectedElements.length} affected elements.`
+      existing.explanation = `The call target cannot be resolved statically. ${occurrences} unresolved call occurrences were aggregated across ${existing.affected_ids.length} affected elements.`
       return
     }
+    const affectedIds = [ownerId]
+    const scope = FindingScopeFactory.forAffected(affectedIds)
+    const category = "unknown_boundary" as const
+    const ruleId = "IR-UNRESOLVED-CALL"
     this.findings.set(key, {
-      id: IrIdentity.finding("IR-UNRESOLVED-CALL", "aggregate", "unresolved"),
-      ruleId: "IR-UNRESOLVED-CALL",
+      id: IrIdentity.finding(ruleId, category, scope, affectedIds),
+      rule_id: ruleId,
+      category,
       family: "deterministic",
       title: "Unresolved call target",
       severity: "warning",
-      status: "open",
-      affectedElements: [ownerId],
-      evidence: [{ kind: "source", reference: name, file: path, line }],
+      scope,
+      affected_ids: affectedIds,
+      evidence: [{ ref: ownerId, anchor: { file: path, line }, note: `unresolved call ${name}` }],
       explanation:
         "The call target cannot be resolved statically. 1 unresolved call occurrence was aggregated across 1 affected element.",
       recommendation: "Inspect dynamic dispatch or add an explicit type annotation.",
-      confidence: 0.5,
+      confidence: "ambiguous",
+      unknowns: [],
+      comparative: null,
     })
   }
 

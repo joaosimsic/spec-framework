@@ -6,6 +6,11 @@
 > [0020](../design-decisions/0020-target-design-human-surface.md) and
 > [0022](../design-decisions/0022-map-review-workbench.md).
 
+Runtime capture is not a plugin tool; target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) keeps capture
+human-launched from the workbench, with future plugin tools reading captured
+evidence only.
+
 ## Purpose
 
 The opencode plugin makes generated repository evidence available inside a chat

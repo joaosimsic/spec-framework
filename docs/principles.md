@@ -59,15 +59,20 @@ Incomplete analysis never claims completeness.
 Dynamic dispatch, unresolved calls, missing tests, unreadable files, and
 unavailable tools become explicit unknowns or findings. They are not hidden.
 
-## 7. The workbench is generated-only
+## 7. The workbench reads generated evidence and explicit captures
 
 The workbench does not read curated LikeC4, StrictDoc, Quint, contract sidecars,
-proposals, or `spec.lock`. It reads generated snapshots and artifacts.
+proposals, or `spec.lock`. It reads generated snapshots and artifacts. The
+explicit runtime-capture path from decision
+[0052](design-decisions/0052-interactive-runtime-capture.md) writes only
+runtime observation artifacts under `.spec/`.
 
-## 8. Read-only analysis
+## 8. Static analysis is read-only
 
-Analysis never executes repository code. It respects registered roots,
+Static analysis never executes repository code. It respects registered roots,
 `.gitignore`, exclusions, symlink containment, and secret-file exclusion.
+Runtime capture is a separate explicit human-launched step in a sandbox; it
+never runs implicitly during analysis or rendering.
 
 ## 9. Deterministic tools decide mechanical facts
 
@@ -93,8 +98,9 @@ diagnostics, and workbench projection.
 
 ## 13. Reproducibility
 
-The same commit, analyzer version, rules, prompt version, and model version
-produce the same generated output. Timestamps are metadata only.
+The same commit, analyzer version, rules, prompt version, model version, and
+captured session set produce the same generated output. Timestamps are metadata
+only.
 
 ## 14. Local-first
 
@@ -104,7 +110,8 @@ and optional exports. No hosted service is required.
 ## 15. Security boundaries are explicit
 
 Localhost binding, registered roots, path containment, secret redaction, and
-read-only analysis are product requirements.
+read-only static analysis are product requirements. Runtime capture adds an
+explicit sandbox and authorization boundary; it is never silent execution.
 
 ## 16. Delete superseded surfaces
 

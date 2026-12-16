@@ -46,6 +46,17 @@ Commit `spec-framework.json` at the repository root:
 Do not hand-write architecture or requirement files. Analysis reconstructs them
 from the repository.
 
+## Runnable scenarios (target direction)
+
+Decision
+[0052](design-decisions/0052-interactive-runtime-capture.md) adds an explicit
+human-launched runtime capture path from the workbench Run surface. The
+configuration fields for declared start or attach commands, readiness checks,
+state reset, environment allowlist, and adapter kind are not yet defined; the
+current `runtime.scenarios` configuration supports LCOV ingestion only. Do not
+assume capture configuration is available until a later schema version defines
+it.
+
 ## What is generated
 
 - architecture hierarchy;
@@ -58,6 +69,8 @@ from the repository.
   boundary crossings;
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
+- target direction: runtime capture sessions, observed observations, and
+  static/runtime divergence findings from decision 0052;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.
@@ -81,6 +94,8 @@ Expand analysis roots or add external checks when useful.
 | TypeScript/JavaScript analysis         | yes           | none                        |
 | Generated architecture                 | yes           | package/directory grouping  |
 | Static flows                           | yes           | bounded unresolved findings |
+| Source-system-sink lineage/review      | target        | static data access + flows  |
+| Interactive runtime capture            | target        | LCOV ingestion only         |
 | Deterministic diagnostics              | yes           | unknown classification      |
 | AI hypotheses                          | optional      | none                        |
 | Rust discovery                         | legacy only   | not part of generated spec  |

@@ -66,6 +66,23 @@ These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic
 findings.
 
+### Runtime divergence (target)
+
+Decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) adds observed
+evidence from sandboxed runtime capture. Observed traces may confirm a static
+path, resolve a previously unresolved crossing, or contradict the static model.
+Deterministic divergence candidates are:
+
+| Family           | Detection                                                       |
+| ---------------- | --------------------------------------------------------------- |
+| Dead behavior    | Statically reachable behavior never observed in the scenario    |
+| Unexpected path  | Observed call, branch, or sink crossing absent from static path |
+| Resolved unknown | Static unresolved call or crossing confirmed by observation     |
+
+Observed divergence is scenario-scoped evidence, never proof of complete
+runtime behavior; unobserved behavior remains inferred or unknown.
+
 ## Finding model
 
 ```json

@@ -54,8 +54,8 @@ The human:
 - chooses which repositories to analyze and judge;
 - sets analysis roots, exclusions, thresholds, and optional external checks;
 - reads the Map, behavior/type dossiers, branch-aware Pipeline,
-  source-system-sink lineage, Review queue, query surfaces, optional source
-  evidence, and audit bundle;
+  source-system-sink lineage, target Run capture, Review queue, query surfaces,
+  optional source evidence, and audit bundle;
 - uses findings to locate duplicated behavior, wrong boundaries, inefficient
   logic, and inconsistencies without reading the generated source;
 - adds local annotations to findings;
@@ -99,6 +99,12 @@ are reproducible.
 - Removing the LLM does not make the output unauditable.
 - Runtime evidence can classify observed and unobserved behavior for a declared
   scenario without claiming completeness outside it.
+- A reviewer can launch a declared scenario from the workbench, drive it through
+  the console, and overlay observed paths on the static model with explicit
+  unknowns; capture is target direction from decision
+  [0052](design-decisions/0052-interactive-runtime-capture.md).
+- The reviewer launches only declared scenarios, not arbitrary commands, in a
+  sandbox; unobserved behavior stays labeled inferred or unknown.
 
 ## What success does not look like
 
@@ -107,6 +113,8 @@ are reproducible.
 - An AI answer without references.
 - A workbench that mixes curated intent with observed code without labels.
 - A product that claims complete runtime behavior from static analysis.
+- A product that executes repository code implicitly or treats one captured
+  scenario as complete runtime behavior.
 
 ## Non-goals
 

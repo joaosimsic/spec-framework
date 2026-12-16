@@ -6,6 +6,9 @@ Status: derive, design, and compare are implemented and validated on real
 repositories. The review direction and source-system-sink lineage are target
 direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
+Interactive runtime capture from the workbench is target direction from
+decision
+[0052](design-decisions/0052-interactive-runtime-capture.md).
 
 Decision records
 [0016](design-decisions/0016-generated-spec-product.md),
@@ -22,7 +25,10 @@ tool with three capabilities and one audience, the human engineer:
   distance between the derived architecture and the target design;
 - **review**: judge an AI-generated codebase through source-free behavior, type,
   flow, and source-system-sink evidence for duplicated behavior, bad boundaries,
-  inefficient or accidental logic, and inconsistencies.
+  inefficient or accidental logic, and inconsistencies;
+- **capture (target)**: launch a declared scenario from the workbench console,
+  record observed calls, branches, state, and sink crossings, and overlay them
+  on the static model with explicit unknowns.
 
 Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
 hash-locked approval stay retired.
@@ -35,7 +41,9 @@ The product consists of:
 - static flows and deterministic diagnostics;
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
-- the human workbench: Map and Review;
+- target direction: runtime capture sessions, observations, and divergence
+  findings under `.spec/`;
+- the human workbench: Map, Pipeline, Review, and target Run;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
 
@@ -56,6 +64,27 @@ Status: target direction from decision
 - [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review
       findings.
 
+## Next direction (target) — interactive runtime capture
+
+Status: target direction from decision
+[0052](design-decisions/0052-interactive-runtime-capture.md); implementation
+pending.
+
+- [ ] Define sandbox, capture artifact, observation schema, run configuration,
+      authority, and input-adapter contracts.
+- [ ] Explicit human-launched sandboxed capture from the workbench Run surface.
+- [ ] HTTP request composer, CLI command runner, and queue/event injector on
+      one session/observation contract.
+- [ ] Redaction at capture, hash binding to snapshot/session, stale and tamper
+      rejection.
+- [ ] Static/runtime reconciliation and divergence findings for dead behavior,
+      unexpected paths, and resolved unknowns.
+- [ ] Observation overlay on Map and Pipeline with observed, inferred, and
+      unknown labels kept distinct.
+- [ ] Session promotion to deterministic replayable scenario.
+- [ ] Deferred proxied-UI input adapter on the same contract.
+- [ ] Seeded review fixtures and security tests for capture.
+
 ## Implemented baseline
 
 Status: complete for analysis, design, and the human workbench.
@@ -68,7 +97,7 @@ Status: complete for analysis, design, and the human workbench.
 - Evidence-bound AI validation.
 - Target design model, schema validation, and the proposal flow.
 - Gap engine with plain-language findings.
-- Map and Review workbench surfaces.
+- Map, Pipeline, and Review workbench surfaces.
 
 ## Migration required
 
@@ -87,7 +116,7 @@ Status: complete.
 ## Acceptance
 
 - A repository with no hand-authored spec produces complete generated output.
-- The workbench starts on System with no curated model present.
+- The workbench starts on Map with no curated model present.
 - No workbench route reads `spec/architecture`, `spec/requirements`,
   `spec/formal`, `spec/contracts`, or `spec/spec.lock`.
 - Generated requirement records are labeled observed or inferred, never

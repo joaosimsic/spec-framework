@@ -33,6 +33,10 @@ flowchart TB
     SPEC --> JSON[spec.gen.json]
     SPEC --> BUNDLE[Audit bundle]
     SPEC --> UI[Workbench Map]
+    TARGET[Target app under declared scenario - target] -.-> CAPTURE[Run console capture - target]
+    CAPTURE -.-> OBS[Session and observation evidence]
+    OBS -.-> UI
+    OBS -.-> DB
 ```
 
 ## Layers
@@ -47,6 +51,7 @@ flowchart TB
 | Verification                        | Tests, compiler, configured checks              | Generated     | Verification targets and derived check runs                               |
 | Flows                               | Resolved call graph and data access             | Generated     | Branch-aware entry paths to sources/sinks with explicit limits            |
 | Source-system-sink lineage (target) | Behavior contracts, boundary roles, data access | Generated     | Directed source → processing → sink paths with explicit unknowns          |
+| Runtime capture (target)            | Input: declared scenario and console actions    | Generated     | Runtime sessions, observations, and divergence findings (0052)            |
 | Diagnostics                         | Graph metrics, cycles, mapping coverage         | Deterministic | Findings and evidence-bound review findings                               |
 | AI interpretation                   | Generated context                               | AI-inferred   | Hypotheses and explanations                                               |
 
@@ -64,6 +69,7 @@ No layer claims approval or completeness.
 | Verification evidence                | Generated check and test collectors             |
 | Flows                                | Flow analyzer                                   |
 | Source-system-sink lineage (target)  | Behavior contracts, boundary roles, data access |
+| Runtime capture (target)             | Run console, sandboxed scenario session         |
 | Deterministic findings               | Diagnostics engine                              |
 | AI hypotheses                        | Validated AI output, clearly labeled            |
 | Snapshots                            | Local SQLite                                    |
@@ -80,7 +86,9 @@ Inputs:
 - Git state;
 - optional analysis roots and exclusions;
 - optional configured external checks;
-- optional AI provider configuration outside the repository.
+- optional AI provider configuration outside the repository;
+- target direction: declared runnable scenario configuration and captured
+  runtime sessions from the workbench console (decision 0052).
 
 Outputs:
 
@@ -91,7 +99,11 @@ spec/generated/analysis.gen.json
 spec/generated/architecture.gen.c4
 spec/generated/requirements.gen.sdoc
 spec/audit/
+.spec/runtime/                   # target direction: runtime capture sessions/observations
 ```
+
+Runtime capture writes only runtime observation artifacts under `.spec/`; it
+never writes `spec/generated/`, source files, or `design/`.
 
 `spec/` contains generated output only. `spec-framework.json` is the committed
 input. Do not hand-edit generated files.
@@ -106,3 +118,5 @@ input. Do not hand-edit generated files.
 - AI failures never block deterministic analysis.
 - AI output with invalid references is rejected.
 - Workbench failure never changes generated output.
+- Target direction: failed runtime capture reports the process or sandbox error,
+  cleans up the session, and keeps the last captured evidence.

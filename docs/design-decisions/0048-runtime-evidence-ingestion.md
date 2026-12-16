@@ -1,13 +1,15 @@
 # 0048 — Runtime evidence ingestion
 
-Status: accepted. Complements
-[0047](0047-bounded-operational-completeness.md).
+Status: accepted target direction for runtime capture; ingestion is
+implemented. Amended by
+[0052](0052-interactive-runtime-capture.md): sandboxed execution is governed by
+that record; LCOV ingestion remains the first runtime evidence path.
 
 ## Context
 
 Bounded operational completeness needs runtime evidence without weakening the
-static analysis boundary. Analysis must remain read-only and must never execute
-repository code.
+static analysis boundary. Static analysis must remain read-only and must never
+execute repository code.
 
 ## Decision
 
@@ -16,8 +18,9 @@ repository code.
 - The first runtime evidence path ingests an existing LCOV file.
 - The runtime collector never executes repository code.
 - The user or configured check produces coverage separately.
-- Sandboxed scenario execution is deferred until a separate security decision
-  approves the execution boundary.
+- Sandboxed scenario execution is governed by
+  [0052](0052-interactive-runtime-capture.md); it is a separate explicit step
+  and does not change the static analysis boundary.
 
 ### Artifact
 
@@ -36,11 +39,11 @@ repository code.
 - Files outside the repository are ignored.
 - Coverage data is treated as untrusted input and validated.
 - No network, environment values, or secrets are captured or persisted.
-- The static analysis invariant remains: analysis never executes repository
-  code.
+- Static analysis never executes repository code.
 
 ## Consequences
 
 - Operational evidence can be added without changing the analysis boundary.
 - A coverage-producing command is an explicit user action.
-- Sandboxed collection remains follow-up work.
+- Sandboxed runtime capture is defined by
+  [0052](0052-interactive-runtime-capture.md); implementation is pending.

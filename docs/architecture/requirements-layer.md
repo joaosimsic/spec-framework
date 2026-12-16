@@ -49,6 +49,11 @@ logic without reading source. See
 - Mark static reachability as `inferred`, not executed behavior.
 - Record unresolved dynamic behavior as an unknown.
 - Keep generated records deterministic for the same snapshot.
+- Target direction from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md): captured
+  runtime behavior is labeled `observed` and scenario-scoped; it never
+  replaces inferred records or claims completeness outside the captured
+  scenario.
 
 ## Relationship to verification
 

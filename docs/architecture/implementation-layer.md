@@ -22,7 +22,9 @@ In scope:
 
 Out of scope:
 
-- executing repository code during analysis;
+- executing repository code during static analysis; runtime capture is a
+  separate explicit sandboxed step from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md);
 - formal correctness claims;
 - compatibility approval;
 - architecture reconstruction;
@@ -80,8 +82,8 @@ The configuration is trusted build input. It is reviewed like a package script.
 ## Canonical target versus run result
 
 `spec/generated/spec.gen.json` contains deterministic verification targets. A
-configured check target has `result: "unknown"` because analysis does not execute
-code.
+configured check target has `result: "unknown"` because static analysis does
+not execute code.
 
 `spec check` executes the checks and records a verification run in SQLite and at
 `spec/generated/verification.gen.json`. The run links to the snapshot and spec

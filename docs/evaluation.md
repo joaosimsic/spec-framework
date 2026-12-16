@@ -132,9 +132,28 @@ Suggested target thresholds:
 - repeated analysis produces identical lineage paths, findings, and packet
   hashes.
 
+### Runtime capture metrics (target direction)
+
+Decision
+[0052](design-decisions/0052-interactive-runtime-capture.md) adds scenario-scoped
+runtime capture. Measure it separately from static comprehension:
+
+| Metric                   | Meaning                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Static/runtime agreement | Share of observed calls, branches, and crossings confirmed or contradicted by the static model |
+| Divergence quality       | Precision and recall on seeded dead behavior, unexpected paths, and resolved unknowns          |
+| Capture reproducibility  | Identical overlay, findings, and replay output for the same captured session set               |
+| Unobserved honesty       | Share of unobserved behavior labeled inferred or unknown rather than observed                  |
+| Redaction safety         | Secrets, raw bodies, or payload values persisted in capture artifacts (must be 0)              |
+| Sandbox cleanup          | Captured sessions that stop, clean up, and reset state without leaked process or side effect   |
+| Console usability        | Fair review tasks completed from the workbench without source or CLI use                       |
+
+These metrics are measured only for the declared scenario and must never be
+reported as complete runtime behavior.
+
 ## Leading indicators
 
-- The workbench opens on System with no curated model present.
+- The workbench opens on Map with no curated model present.
 - Every generated node cites provenance.
 - Unknowns are visible rather than hidden.
 - Source → processing → sink questions are answerable from generated output
@@ -229,6 +248,20 @@ and review questions:
 The experiment fails when a fair review question needs source, when a seeded
 defect is invisible or an unresolved path is hidden, when findings are
 unsupported, or when source/sink direction is ambiguous.
+
+### Experiment 8: interactive runtime capture
+
+Run a seeded repository with duplicate behavior, a hidden dynamic path, and a
+wrong boundary in a declared scenario. Have a reviewer launch capture from the
+workbench, drive the console through a short stateful session, and judge the
+overlay without reading source.
+
+Measure whether the reviewer finds observed versus unobserved behavior,
+static/runtime divergence, and unresolved capture steps. The experiment fails
+when capture cannot run only in the sandbox, when the scenario leaks secrets or
+side effects, when unobserved behavior is shown as observed, when replay differs
+from the captured session, or when the reviewer needs the source to explain a
+fair trace question.
 
 ## External validation
 

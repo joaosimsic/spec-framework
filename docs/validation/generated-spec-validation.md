@@ -42,6 +42,23 @@ direction, not yet satisfied by generated-spec v5:
 - repeated analyses produce identical lineage paths, findings, and packet
   hashes.
 
+Decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) adds target
+runtime-capture checks, not yet satisfied:
+
+- static analysis and workbench rendering never execute repository code;
+- human-launched capture runs only a declared scenario in a sandbox, stops and
+  cleans up, and resets session state;
+- captured observations keep observed, inferred, and unknown labels distinct
+  and remain scenario-scoped, never claiming complete runtime behavior;
+- capture artifacts are redacted at capture and hash-bound to commit, snapshot,
+  analyzer version, scenario, and session; stale or tampered artifacts are
+  rejected;
+- replay from a promoted captured session reproduces identical evidence without
+  a live process;
+- capture writes only runtime artifacts under `.spec/`, never generated output,
+  source files, or `design/`.
+
 Date: 2026-11-13
 
 Scope: generated-spec v2 historical validation, behavior-derived conceptual

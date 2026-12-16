@@ -1,15 +1,18 @@
 # Architecture intelligence API
 
-Status: implemented for the current endpoints. Source-system-sink lineage and
-review-finding endpoints are target direction from decision
+Status: implemented for the current endpoints. Source-system-sink lineage,
+review-finding endpoints, and runtime capture endpoints are target direction
+from decisions
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
-are not yet implemented.
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and are not yet
+implemented.
 
 Base path: `/api/v1`.
 
 The API is local-only by default. It follows the localhost, origin, and CSRF
 rules for mutation endpoints. Analysis and query endpoints are read-only over
-generated output.
+generated output. Target runtime-capture routes are explicit mutating,
+local-only human actions under decision 0052.
 
 ## Projects
 
@@ -138,6 +141,25 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
+## Runtime capture endpoints (0052, not yet implemented)
+
+| Method | Endpoint                             | Purpose                                         |
+| ------ | ------------------------------------ | ----------------------------------------------- |
+| POST   | `/projects/:id/capture/sessions`     | Launch a declared scenario session in a sandbox |
+| GET    | `/projects/:id/capture/sessions`     | List capture sessions                           |
+| GET    | `/capture/sessions/:id`              | Session detail and observations                 |
+| POST   | `/capture/sessions/:id/inputs`       | Send a console input and record an observation  |
+| POST   | `/capture/sessions/:id/stop`         | Stop and clean up the session                   |
+| POST   | `/capture/sessions/:id/promote`      | Promote the session to a replayable scenario    |
+| GET    | `/projects/:id/capture/observations` | List captured observations                      |
+
+Exact request and response shapes will be fixed with implementation. These
+routes must require explicit human launch, run only declared scenarios in a
+sandbox, redact payloads at capture, hash-bind artifacts to commit, snapshot,
+analyzer version, scenario, and session, reject stale or tampered artifacts,
+and write only runtime capture artifacts under `.spec/`. They never write
+`spec/generated/`, source files, or `design/`.
+
 ## Snapshots
 
 | Method | Endpoint                          | Purpose               |
@@ -183,6 +205,7 @@ No stack traces, secrets, or absolute paths.
 - explicit allowed origins for non-local access;
 - CSRF for mutation endpoints;
 - repository root allowlist;
-- read-only analysis;
-- no code execution;
+- static analysis and workbench rendering are read-only and execute no code;
+- target direction: runtime capture is an explicit human-launched sandboxed
+  step from decision 0052;
 - SSE scoped to the requesting session.

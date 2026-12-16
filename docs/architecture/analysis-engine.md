@@ -3,7 +3,9 @@
 Status: implemented for the current IR, B2 line-level behavior extraction, and
 v5 type/value definitions. Directional source-system-sink lineage extraction is
 target direction from
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md);
+interactive runtime capture and static/runtime reconciliation are target
+direction from [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 
@@ -53,7 +55,7 @@ Rules:
 - hash file content for incremental analysis;
 - record language, size, line count, and modification time.
 
-The scanner never executes repository code.
+The scanner and static analysis never execute repository code.
 
 ## Language adapter contract
 
@@ -167,10 +169,11 @@ the extraction complete enough for source-free comprehension.
   callbacks, and export it with the raw behavior contracts for equivalence
   review.
 
-Behavior and type extraction are deterministic. Analysis never executes
+Behavior and type extraction are deterministic. Static analysis never executes
 repository code and never claims complete runtime behavior. Runtime evidence is
-a separate artifact ingested from a declared scenario, not part of static
-extraction.
+a separate artifact: ingested from a declared scenario (decision 0048) or
+captured interactively in a sandbox (decision 0052, target direction), and is
+not part of static extraction.
 
 ## Source-system-sink lineage extraction (target)
 
@@ -245,6 +248,7 @@ Deleting the database is safe. Re-analysis rebuilds it.
 
 - analyzing every language in the first release;
 - complete runtime reconstruction;
-- executing repository code;
+- executing repository code during static analysis or workbench rendering;
+  runtime capture is a separate explicit step (decision 0052, target direction);
 - inferring intent or approval;
 - replacing compilers or build systems.

@@ -54,6 +54,9 @@ A snapshot records:
 - prompt and model versions for AI outputs;
 - input hashes;
 - node, edge, flow, and finding counts;
+- target direction: captured runtime session and observation references bound
+  to the snapshot from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md);
 - generation time as metadata.
 
 Snapshot identity is deterministic for the same commit and versions. Creation
@@ -78,6 +81,8 @@ Compare two snapshots:
 - added, removed, and changed source/sink boundary crossings and lineage paths
   (target direction from decision 0051);
 - new, removed, and changed findings, including review findings;
+- target direction: observed runtime divergence and newly confirmed or
+  contradicted static paths from captured sessions;
 - coverage changes;
 - entry-point changes.
 
@@ -88,6 +93,9 @@ Comparison never modifies the older snapshot.
 - pin analyzer, rules, prompts, and models;
 - record versions in the snapshot;
 - store input hashes;
+- target direction: hash-bind captured runtime sessions to the commit,
+  snapshot, analyzer version, scenario, and session; stale or tampered captures
+  are not used;
 - keep generated artifacts deterministic;
 - show a warning when the current commit differs from the snapshot.
 
@@ -101,8 +109,10 @@ Comparison never modifies the older snapshot.
 
 ## Security
 
-- analysis is read-only;
-- no repository code execution;
+- static analysis is read-only;
+- no repository code execution during static analysis or rendering;
+- target direction: runtime capture is a separate explicit human-launched
+  sandboxed step (decision 0052), not part of analysis;
 - registered roots only;
 - no absolute paths in generated artifacts;
 - secrets excluded from scanning and AI context;

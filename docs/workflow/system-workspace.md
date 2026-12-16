@@ -1,6 +1,8 @@
 # System workspace
 
-Status: implemented as the Map surface of the workbench.
+Status: implemented as the Map, Pipeline, and Review surfaces of the workbench.
+The Run surface for interactive runtime capture is target direction from
+decision [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 
@@ -19,12 +21,14 @@ directional source-system-sink lineage across these surfaces.
 
 ## Navigation
 
-The rail has two destinations:
+The rail has three implemented destinations and one target destination:
 
-| Surface | Purpose                                                               |
-| ------- | --------------------------------------------------------------------- |
-| Map     | Derived architecture tree, map, node dossier, repository, and source. |
-| Review  | Pending proposals, gap findings, and actionable findings.             |
+| Surface      | Purpose                                                                |
+| ------------ | ---------------------------------------------------------------------- |
+| Map          | Derived architecture tree, map, node dossier, repository, and source.  |
+| Pipeline     | Branch-aware entry flows and target source-system-sink lineage.        |
+| Review       | Pending proposals, gap findings, and actionable findings.              |
+| Run (target) | Explicit sandboxed runtime capture console and observed trace overlay. |
 
 The legacy System, Flows, Findings, Target, Gap, Architecture, Code Map,
 Overview, Compose, Rework, Verification, Interpretations, Evolution, and
@@ -32,10 +36,12 @@ Generated documents workbench views are retired.
 
 ## Layout
 
-- **Rail**: Map and Review.
+- **Rail**: Map, Pipeline, Review; target direction adds Run.
 - **Navigator**: project search, architecture tree, repository files, or the
-  Review queue.
-- **Workspace**: top bar plus map, node split, source reader, or review reader.
+  Review queue; target direction adds capture session controls.
+- **Workspace**: top bar plus map, node split, source reader, pipeline, or
+  review reader; target direction adds the Run console and observed trace
+  overlay.
 
 The map is the primary surface. The node dossier and source reader preserve the
 same selection as the tree and the graph.
@@ -90,19 +96,22 @@ pinned map keeps the selected element and its neighborhood in view.
 - error with retry;
 - workspace-changed warning when the snapshot is stale;
 - source unavailable without hiding the map;
-- no pending review items.
+- no pending review items;
+- target direction: capture not launched, launch or sandbox failure, session
+  running or stopped, and stale or tampered capture artifacts.
 
 ## Write boundary
 
-| Context               | Allowed                        |
-| --------------------- | ------------------------------ |
-| Generated graph       | Read-only                      |
-| Generated spec        | Read-only                      |
-| Findings status       | Local annotation in `.spec/`   |
-| `spec/generated/`     | Never written by the workbench |
-| `spec-framework.json` | Read-only                      |
-| Snapshot database     | Analysis jobs only             |
-| `design/`             | Proposal decisions only        |
+| Context                  | Allowed                                             |
+| ------------------------ | --------------------------------------------------- |
+| Generated graph          | Read-only                                           |
+| Generated spec           | Read-only                                           |
+| Findings status          | Local annotation in `.spec/`                        |
+| `spec/generated/`        | Never written by the workbench                      |
+| `spec-framework.json`    | Read-only                                           |
+| Snapshot database        | Analysis jobs only                                  |
+| `design/`                | Proposal decisions only                             |
+| Runtime capture (target) | Written only by explicit Run capture under `.spec/` |
 
 ## Accessibility
 
@@ -118,5 +127,7 @@ pinned map keeps the selected element and its neighborhood in view.
 - Map to component to implementation to source works.
 - Node dossier shows relations and mapped files.
 - Review handles proposals, gaps, and findings from one snapshot and one design.
+- Target direction: Run drives a declared scenario through the console, shows
+  observed evidence with explicit unknowns, and writes only capture artifacts.
 - No directory-derived conceptual node exists in the primary graph.
 - No curated model or approval path exists in the workbench.

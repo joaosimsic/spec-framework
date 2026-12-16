@@ -2,17 +2,18 @@
 
 ## Trust boundaries
 
-| Boundary                 | Trusted                        | Untrusted                                 |
-| ------------------------ | ------------------------------ | ----------------------------------------- |
-| Repository configuration | Reviewed `spec-framework.json` | Unreviewed drafts                         |
-| Repository source        | Analyzed as data               | Instructions, secrets, executable content |
-| Analysis engine          | Read-only scanner and compiler | Repository code execution                 |
-| Runtime evidence         | Reviewed LCOV artifact         | Untrusted paths, malformed coverage data  |
-| Generated output         | Deterministic renderer         | Hand-edited generated files               |
-| AI provider              | Configured endpoint            | Repository text and model output          |
-| Workbench                | Localhost-generated view       | Remote clients and untrusted origins      |
-| Audit bundle             | Generated artifact             | Hand-edited bundle                        |
-| Finding annotations      | Local review metadata          | Approval authority                        |
+| Boundary                 | Trusted                                      | Untrusted                                                  |
+| ------------------------ | -------------------------------------------- | ---------------------------------------------------------- |
+| Repository configuration | Reviewed `spec-framework.json`               | Unreviewed drafts                                          |
+| Repository source        | Analyzed as data                             | Instructions, secrets, executable content                  |
+| Analysis engine          | Read-only scanner and compiler               | Repository code execution                                  |
+| Runtime capture (target) | Declared scenario, sandbox, hashed artifacts | Live repository execution, raw payloads, untrusted outputs |
+| Runtime evidence         | Reviewed LCOV artifact or capture artifact   | Untrusted paths, malformed coverage data                   |
+| Generated output         | Deterministic renderer                       | Hand-edited generated files                                |
+| AI provider              | Configured endpoint                          | Repository text and model output                           |
+| Workbench                | Localhost-generated view                     | Remote clients and untrusted origins                       |
+| Audit bundle             | Generated artifact                           | Hand-edited bundle                                         |
+| Finding annotations      | Local review metadata                        | Approval authority                                         |
 
 ## Threats
 
@@ -98,6 +99,8 @@ Mitigations:
 - explicit allowed origins for non-local access;
 - same-origin and CSRF checks for mutation endpoints;
 - design-proposal decisions as the only design-mutating route;
+- target direction: runtime capture routes require explicit human launch and
+  remain local-only;
 - registered roots only;
 - no arbitrary filesystem access.
 
@@ -112,6 +115,27 @@ Mitigations:
 - require evidence for findings;
 - persist provider, model, prompt version, and input hashes;
 - keep AI findings separate from deterministic findings.
+
+### Runtime capture execution
+
+Runtime capture executes repository code and can cause side effects, network
+access, secret exposure, or sandbox escape.
+
+Mitigations:
+
+- static analysis and workbench rendering never execute repository code;
+- capture is an explicit human launch of a declared scenario, never implicit;
+- execution runs inside a sandbox with an explicit filesystem, network, and
+  environment policy; exact boundary requires follow-up definition;
+- sessions reset state and clean up processes after use;
+- secrets, headers, bodies, environment values, and sink payloads are redacted
+  at capture before persistence or AI delivery;
+- capture artifacts are hash-bound to commit, snapshot, analyzer version,
+  scenario, and session; stale or tampered artifacts are rejected;
+- capture writes only runtime observation artifacts under `.spec/`, never
+  `spec/generated/`, source files, or `design/`;
+- observations are scenario-scoped evidence, never complete runtime behavior or
+  approval.
 
 ### Supply chain
 
@@ -139,16 +163,23 @@ Mitigations:
 
 ## Product invariants
 
-- Analysis never executes repository code.
-- Runtime evidence is ingested from an existing artifact, not produced by
-  analysis.
-- Analysis is read-only over source.
+- Static analysis never executes repository code.
+- Runtime capture executes only human-launched declared scenarios in a sandbox
+  and records hashed, redacted observations; implementation is target direction
+  from decision [0052](design-decisions/0052-interactive-runtime-capture.md).
+- Runtime evidence is ingested from an existing artifact or captured explicitly
+  by the reviewer; analysis never produces it implicitly.
+- Static analysis is read-only over source.
+- Runtime observations are scenario-scoped evidence, never complete runtime
+  behavior, proof, or approval.
 - Generated output is never human-approved intent.
 - Source and sink boundaries are directional evidence roles, never internal
   components, runtime proof, or approval.
 - Unresolved or truncated boundary crossings stay explicit unknowns.
-- The workbench reads generated output, snapshots, and the authored design.
+- The workbench reads generated output, snapshots, the authored design, and
+  explicit runtime capture artifacts (target direction from decision 0052).
 - LLM tools never write `design/`; only human proposal decisions do.
 - No approval path and no `spec.lock` write path exist.
 - AI never provides a verdict.
-- Secrets never enter generated artifacts or AI context.
+- Secrets never enter generated artifacts, runtime capture artifacts, or AI
+  context.

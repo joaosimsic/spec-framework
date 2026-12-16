@@ -28,26 +28,32 @@ adds:
 - evidence-bound review findings for duplicated/scattered behavior, boundary
   violations, inefficient logic, and inconsistent handling;
 - source-free review validation on AI-generated code fixtures;
-- query, packet, workbench, and API surfaces for lineage and review findings.
+- query, packet, workbench, and API surfaces for lineage and review findings;
+- target direction from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
+  human-launched sandboxed runtime capture from the workbench console, sessions
+  and observations bound to snapshots, static/runtime reconciliation, and
+  replayable scenarios (UI proxy deferred).
 
 ## Locked decisions
 
-| Concern           | Decision                                                          |
-| ----------------- | ----------------------------------------------------------------- |
-| Product boundary  | Generated spec product; no curated spec inputs in the workbench   |
-| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                |
-| Persistence       | Local SQLite plus generated JSON artifacts                        |
-| Inputs            | Source repository plus root `spec-framework.json`                 |
-| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle           |
-| Approval          | Retired; generated output never claims approval                   |
-| AI                | Evidence-bound; hypotheses only; never a verdict                  |
-| Languages         | TypeScript/JavaScript first; adapter contract for later languages |
-| Graph UX          | Phased force-directed graph with labels                           |
-| Workbench landing | Generated System overview                                         |
-| Drill-down        | System to subsystem or component to file to function or class     |
-| Mapping           | Generated from structure and ownership                            |
-| Entry points      | Heuristics plus root configuration overrides                      |
-| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion         |
+| Concern           | Decision                                                                     |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Product boundary  | Generated spec product; no curated spec inputs in the workbench              |
+| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                           |
+| Persistence       | Local SQLite plus generated JSON artifacts                                   |
+| Inputs            | Source repository plus root `spec-framework.json`                            |
+| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                      |
+| Approval          | Retired; generated output never claims approval                              |
+| AI                | Evidence-bound; hypotheses only; never a verdict                             |
+| Languages         | TypeScript/JavaScript first; adapter contract for later languages            |
+| Graph UX          | Phased force-directed graph with labels                                      |
+| Workbench landing | Generated Map overview                                                       |
+| Drill-down        | System to subsystem or component to file to function or class                |
+| Mapping           | Generated from structure and ownership                                       |
+| Entry points      | Heuristics plus root configuration overrides                                 |
+| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                    |
+| Runtime capture   | Explicit human-launched sandboxed console capture is target direction (0052) |
 
 ## Phase 0 — Product contract
 
@@ -199,6 +205,27 @@ Status: complete for validation and generated-product verification.
 - [x] Harden symlink, path traversal, redaction, and provider configuration.
 - [x] Document generated-only operation.
 - [x] Run full verification.
+
+## Phase 11 — Runtime capture and Run surface (target)
+
+Status: target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md); not started.
+
+- [ ] Define sandbox boundary, capture artifacts, observation schema, run
+      configuration, authority, and input-adapter contracts.
+- [ ] Implement sandboxed runner and console adapters: HTTP request composer,
+      CLI command runner, queue/event injector.
+- [ ] Capture sessions and observations bound to commit, snapshot, and hashes.
+- [ ] Redaction at capture and stale/tamper rejection.
+- [ ] Static/runtime reconciliation and divergence diagnostics.
+- [ ] Workbench Run surface and observed overlay in Map and Pipeline.
+- [ ] Replay promotion and deterministic replay.
+- [ ] Seeded validation fixtures and security tests.
+- [ ] Deferred proxied-UI adapter on the same contract.
+
+Exit criteria: the reviewer launches a declared scenario in the workbench,
+captures observations with explicit unknowns and redaction, overlays them on the
+static model, and repeats the same rendering from the captured session set.
 
 ## Acceptance criteria
 

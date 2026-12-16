@@ -1,6 +1,6 @@
 # 0016 — Generated spec product
 
-Status: accepted. Extended by [0017](0017-behavior-derived-architecture.md): architecture is behavior-derived, not directory-derived.
+Status: accepted. Extended by [0017](0017-behavior-derived-architecture.md): architecture is behavior-derived, not directory-derived. Amended by [0052](0052-interactive-runtime-capture.md): the workbench gains an explicit runtime-capture path while generated outputs stay read-only.
 
 ## Context
 
@@ -36,8 +36,10 @@ The spec-framework spec product is generated from repository evidence.
   records carry evidence, confidence, and provenance.
 - Generated records never claim `approved`, `normative`, or complete behavior.
 - Unknowns remain explicit.
-- The workbench is read-only over generated outputs. Finding annotations remain
-  local review metadata and never edit generated artifacts.
+- The workbench is read-only over generated outputs, except the explicit
+  runtime-capture path from [0052](0052-interactive-runtime-capture.md), which
+  writes only runtime capture artifacts under `.spec/`. Finding annotations
+  remain local review metadata and never edit generated artifacts.
 - AI remains evidence-bound and never provides a verdict.
 
 The canonical output is `spec/generated/spec.gen.json`. Detailed analysis IR,

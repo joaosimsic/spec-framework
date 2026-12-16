@@ -31,9 +31,17 @@ a file write, stream output, returned value, or external protocol call can be a
 sink boundary. Directional roles apply to every observed boundary kind, not only
 HTTP. See [data lineage](architecture/data-lineage.md).
 
+Target runtime capture from decision
+[0052](design-decisions/0052-interactive-runtime-capture.md) uses the same
+session and observation contract for every adapter: HTTP request composer, CLI
+command runner, and queue or event injector. Non-web inputs are first-class
+capture actions, not an HTTP-shaped afterthought.
+
 ## Limits
 
 - Static analysis cannot prove runtime behavior.
+- Target runtime capture records scenario-scoped observations of CLI, queue,
+  file, and network boundaries; unobserved behavior stays explicit.
 - Protocol semantics may require configured external checks.
 - Hardware behavior may require manual inspection or simulation evidence.
 - Unknown APIs remain unknown.

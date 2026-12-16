@@ -3,12 +3,14 @@
 [![ci](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml)
 
 **Status: architecture engineering tool for humans.** The tool has three
-capabilities and one audience, the human engineer. Its primary use case is
-reviewing and judging AI-generated codebases: rather than relying on unreadable
-generated source, you inspect a deterministic, evidence-bound model to find
-duplicated or scattered behavior, bad boundaries, inefficient or accidental
-logic, and inconsistent handling of state, errors, types, data, and
-configuration.
+implemented capabilities and one audience, the human engineer. Its primary use
+case is reviewing and judging AI-generated codebases: rather than relying on
+unreadable generated source, you inspect a deterministic, evidence-bound model
+to find duplicated or scattered behavior, bad boundaries, inefficient or
+accidental logic, and inconsistent handling of state, errors, types, data, and
+configuration. Interactive runtime capture from the workbench is target
+direction from decision
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md).
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -29,6 +31,10 @@ configuration.
   differences in plain language: target components with no implementation,
   derived components with no place in the design, and code connections the
   design does not have.
+- **Capture (target)**: launch a declared scenario from the workbench Run
+  console, drive HTTP, CLI, or queue/event inputs, and observe calls, branches,
+  state changes, and sink crossings overlaid on the static model with explicit
+  unknowns and sandboxed execution.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
@@ -38,14 +44,17 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0030](docs/design-decisions/0030-workbench-pipeline-surface.md),
 [0038](docs/design-decisions/0038-behavioral-equivalence.md),
 [0039](docs/design-decisions/0039-source-derived-equivalence.md),
-[0050](docs/design-decisions/0050-source-free-comprehension.md), and
-[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md)
-define the product boundary. The workbench has three human surfaces: Map for
-architecture, behavior/type dossiers, and optional source evidence; Pipeline for
-generated branch-aware entry-point flows and target source→system→sink lineage;
-and Review for proposals, gaps, and actionable findings. Evidence classes,
-provenance strings, and analyzer bookkeeping stay behind explicit drill-down.
-Machine-facing data stays reachable through the CLI and plugin.
+[0050](docs/design-decisions/0050-source-free-comprehension.md),
+[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md), and
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md)
+define the product boundary. The workbench has three implemented human
+surfaces: Map for architecture, behavior/type dossiers, and optional source
+evidence; Pipeline for generated branch-aware entry-point flows and target
+source→system→sink lineage; and Review for proposals, gaps, and actionable
+findings. Target direction from decision 0052 adds a Run surface for explicit
+sandboxed runtime capture. Evidence classes, provenance strings, and analyzer
+bookkeeping stay behind explicit drill-down. Machine-facing data stays
+reachable through the CLI and plugin.
 
 ## What it does
 
@@ -69,6 +78,10 @@ Machine-facing data stays reachable through the CLI and plugin.
 - Target direction: explicit source → system → sink data lineage that shows
   where information enters, how it is processed, and where it leaves, with
   unresolved or truncated paths explicit.
+- Target direction: explicit human-launched runtime capture from the workbench
+  console. Sessions and observations are hash-bound to the snapshot, redacted
+  at capture, and overlaid on the static model; unobserved behavior stays
+  inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
@@ -157,6 +170,10 @@ design/architecture.json
 design/proposals.json
 ```
 
+Target direction from decision 0052 adds runtime capture sessions and
+observations under `.spec/`; capture never writes `spec/generated/`, source
+files, or `design/`.
+
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
 proposal flow change it. LLM tools never write `design/` directly.
@@ -189,9 +206,11 @@ The target root configuration file is `spec-framework.json`:
 }
 ```
 
-Runtime evidence is ingested from an existing LCOV file. Analysis never executes
-repository code. Operational completeness is claimed only for the declared
-scenario.
+Runtime evidence is ingested from an existing LCOV file. Static analysis never
+executes repository code. Operational completeness is claimed only for the
+declared scenario. Target direction from decision 0052 adds declared runnable
+scenarios and sandboxed capture from the workbench console; the configuration
+fields are not yet defined.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -221,6 +240,11 @@ Discussion
 Derived architecture + design/architecture.json
   -> gap engine
   -> plain-language gap findings
+
+Declared scenario (target)
+  -> human launch from workbench Run console
+  -> sandboxed capture session and observations
+  -> static/runtime reconciliation over Map and Pipeline
 ```
 
 See:
@@ -234,6 +258,7 @@ See:
 - [System workspace](docs/workflow/system-workspace.md)
 - [Architecture intelligence API](docs/api/architecture-intelligence-api.md)
 - [Opencode plugin](docs/workflow/opencode-plugin.md)
+- [Repository acquisition checklist](CHECKLIST.md)
 
 ## Refinement loop
 
@@ -413,7 +438,11 @@ bun run build:workbench
 
 - Localhost-only workbench by default.
 - Explicit analysis roots and canonical path containment.
-- Read-only analysis; repository code is never executed.
+- Static analysis is read-only; repository code is never executed during
+  analysis or rendering.
+- Target direction: runtime capture executes only human-launched declared
+  scenarios in a sandbox, redacts at capture, and writes only runtime capture
+  artifacts under `.spec/`.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

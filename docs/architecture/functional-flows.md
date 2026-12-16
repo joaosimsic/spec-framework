@@ -125,8 +125,9 @@ contract per first-party callable.
 
 The first release produces static flows. Test, runtime, AI, and human classes
 exist in the model so later evidence can be added without changing the shape.
-Runtime evidence is ingested from a declared LCOV artifact and never produced
-by analysis itself.
+Runtime evidence is ingested from a declared LCOV artifact or, target direction
+from decision 0052, captured explicitly in a sandboxed workbench session; static
+analysis never produces it implicitly.
 
 ## Algorithm
 
@@ -186,7 +187,14 @@ Both directions read the same flow graph and preserve evidence labels.
 
 ## Workbench
 
-The Flow view shows:
+Target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) adds
+interactive runtime capture: the reviewer drives a declared scenario from the
+workbench Run surface, and observed traces overlay the static flows, lineage,
+and review views. Observed paths are scenario-scoped evidence; unobserved steps
+stay inferred or unknown.
+
+The Pipeline surface shows:
 
 - entry point list;
 - ordered steps and bounded path alternatives;
@@ -210,4 +218,5 @@ optional verification, never a required review path.
 - Unresolved or truncated boundary crossings stay explicit unknowns.
 - AI flow hypotheses are separate from static flows.
 - Flows never grant approval.
-- Repository code is parsed, never executed.
+- Static analysis parses repository code and never executes it; runtime capture
+  is a separate explicit sandboxed step (decision 0052, target direction).

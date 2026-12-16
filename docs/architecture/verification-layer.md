@@ -30,7 +30,14 @@ AI may explain failed or missing checks through `spec interpret --kind
 verification`. AI interpretations are stored separately in
 `spec/generated/interpretations.gen.json` and never change a result.
 
-## Record shape
+## Runtime evidence (target)
+
+Decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
+explicit runtime capture as separate verification evidence. Observed
+observations are linked to a captured session and snapshot, labeled
+scenario-scoped, and never mutate canonical verification targets or grant
+approval. Captured evidence follows the same redaction and stale-artifact rules
+as ingested coverage.
 
 ```json
 {

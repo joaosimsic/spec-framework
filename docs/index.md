@@ -10,18 +10,22 @@ Source-free comprehension is defined by decision record
 type, flow, and dossier output is sufficient to understand the codebase without
 opening source files. Decision record
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md) defines
-the review purpose and explicit source → system → sink data lineage.
+the review purpose and explicit source → system → sink data lineage. Decision
+record
+[0052](design-decisions/0052-interactive-runtime-capture.md) defines interactive
+runtime capture from the workbench console as target direction.
 
 ## Orientation
 
-| Document                    | Question it answers                             |
-| --------------------------- | ----------------------------------------------- |
-| [Vision](vision.md)         | What does success look like?                    |
-| [Problem](problem.md)       | Why do AI-generated repositories resist review? |
-| [Principles](principles.md) | What rules constrain the design?                |
-| [Adoption](adoption.md)     | How do I generate a spec for a repository?      |
-| [Landscape](landscape.md)   | What already exists, and why not use one tool?  |
-| [Glossary](glossary.md)     | What do the terms mean?                         |
+| Document                                 | Question it answers                             |
+| ---------------------------------------- | ----------------------------------------------- |
+| [Vision](vision.md)                      | What does success look like?                    |
+| [Problem](problem.md)                    | Why do AI-generated repositories resist review? |
+| [Principles](principles.md)              | What rules constrain the design?                |
+| [Adoption](adoption.md)                  | How do I generate a spec for a repository?      |
+| [Landscape](landscape.md)                | What already exists, and why not use one tool?  |
+| [Glossary](glossary.md)                  | What do the terms mean?                         |
+| [Acquisition checklist](../CHECKLIST.md) | What remains to define or implement?            |
 
 ## Generated spec product
 
@@ -59,28 +63,29 @@ the review purpose and explicit source → system → sink data lineage.
 
 ## Depth
 
-| Document                                                                                              | Question it answers                                             |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| [Non-web projects](non-web.md)                                                                        | How does this work without HTTP APIs?                           |
-| [Tooling](tooling.md)                                                                                 | Which tools are required and optional?                          |
-| [Security](security.md)                                                                               | What are the trust boundaries and threats?                      |
-| [Presentation and identity](ux/presentation.md)                                                       | What do humans see, and what stays internal?                    |
-| [Evaluation](evaluation.md)                                                                           | How will the framework be judged?                               |
-| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)                       | What must output make understandable without source?            |
-| [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md) | Why does the tool review code, and how is data lineage modeled? |
-| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                             | How can output and code be compared?                            |
-| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                     | How is source truth bound to the matrix and review?             |
-| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                               | When does a stale interview report become valid again?          |
-| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)                 | Which packet sections must the validator read?                  |
-| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                           | Which packet totals and rankings answer the report?             |
-| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)                     | Which behavior totals answer the summary?                       |
-| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)         | When can output claim operational completeness?                 |
-| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                     | How does runtime evidence enter without executing code?         |
-| [Generated spec validation](validation/generated-spec-validation.md)                                  | What happened on real repositories?                             |
-| [Interview pipeline](workflow/opencode-plugin.md)                                                     | How are comprehension reports gated?                            |
-| [Roadmap](roadmap.md)                                                                                 | What is built, in what order?                                   |
-| [Open questions](open-questions.md)                                                                   | What is still undecided?                                        |
-| [References](references.md)                                                                           | Where do the underlying ideas come from?                        |
+| Document                                                                                              | Question it answers                                                  |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [Non-web projects](non-web.md)                                                                        | How does this work without HTTP APIs?                                |
+| [Tooling](tooling.md)                                                                                 | Which tools are required and optional?                               |
+| [Security](security.md)                                                                               | What are the trust boundaries and threats?                           |
+| [Presentation and identity](ux/presentation.md)                                                       | What do humans see, and what stays internal?                         |
+| [Evaluation](evaluation.md)                                                                           | How will the framework be judged?                                    |
+| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)                       | What must output make understandable without source?                 |
+| [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md) | Why does the tool review code, and how is data lineage modeled?      |
+| [Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)                   | How does explicit sandboxed runtime capture work from the workbench? |
+| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                             | How can output and code be compared?                                 |
+| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                     | How is source truth bound to the matrix and review?                  |
+| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                               | When does a stale interview report become valid again?               |
+| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)                 | Which packet sections must the validator read?                       |
+| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                           | Which packet totals and rankings answer the report?                  |
+| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)                     | Which behavior totals answer the summary?                            |
+| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)         | When can output claim operational completeness?                      |
+| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                     | How does runtime evidence enter without executing code?              |
+| [Generated spec validation](validation/generated-spec-validation.md)                                  | What happened on real repositories?                                  |
+| [Interview pipeline](workflow/opencode-plugin.md)                                                     | How are comprehension reports gated?                                 |
+| [Roadmap](roadmap.md)                                                                                 | What is built, in what order?                                        |
+| [Open questions](open-questions.md)                                                                   | What is still undecided?                                             |
+| [References](references.md)                                                                           | Where do the underlying ideas come from?                             |
 
 ## Decision records
 
@@ -132,3 +137,4 @@ the review purpose and explicit source → system → sink data lineage.
 - [0049 Generated output fidelity](design-decisions/0049-generated-output-fidelity.md)
 - [0050 Source-free comprehension](design-decisions/0050-source-free-comprehension.md)
 - [0051 AI-generated code review and source-system-sink lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md)
+- [0052 Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)

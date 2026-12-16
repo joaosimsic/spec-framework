@@ -2,7 +2,9 @@
 
 Status: implemented with the Map, Pipeline, and Review surfaces from decision
 records [0022](../design-decisions/0022-map-review-workbench.md) and
-[0030](../design-decisions/0030-workbench-pipeline-surface.md).
+[0030](../design-decisions/0030-workbench-pipeline-surface.md). Interactive
+runtime capture and a Run surface are target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 
@@ -23,6 +25,8 @@ It reads:
 - `spec/generated/spec.gen.json`;
 - `spec/generated/analysis.gen.json`;
 - `design/architecture.json` and `design/proposals.json`;
+- target direction: runtime capture sessions and observations under `.spec/`
+  from decision [0052](../design-decisions/0052-interactive-runtime-capture.md);
 - Git metadata for staleness.
 
 It does not read:
@@ -52,19 +56,22 @@ plugin.
 - Non-local access requires an explicit allowed origin.
 - The top bar starts analysis with **Analyze**.
 - The mutating routes are analysis jobs, design-proposal decisions, and local
-  finding annotations.
+  finding annotations. Target direction from decision 0052 adds explicit
+  runtime-capture session routes for launch, console input, stop, and replay
+  promotion; capture never runs implicitly.
 
 ## Write boundary
 
-| Context               | Allowed                                 |
-| --------------------- | --------------------------------------- |
-| Generated spec        | Read-only                               |
-| Generated analysis    | Read-only                               |
-| Snapshot database     | Analysis jobs only                      |
-| Finding annotation    | Local `.spec/` review metadata          |
-| `spec-framework.json` | Read-only                               |
-| `spec/generated/`     | Never written by the workbench          |
-| `design/`             | Written only through proposal decisions |
+| Context                  | Allowed                                                      |
+| ------------------------ | ------------------------------------------------------------ |
+| Generated spec           | Read-only                                                    |
+| Generated analysis       | Read-only                                                    |
+| Snapshot database        | Analysis jobs only                                           |
+| Finding annotation       | Local `.spec/` review metadata                               |
+| `spec-framework.json`    | Read-only                                                    |
+| `spec/generated/`        | Never written by the workbench                               |
+| `design/`                | Written only through proposal decisions                      |
+| Runtime capture (target) | Written only by the explicit Run capture path under `.spec/` |
 
 ## Surfaces
 
@@ -142,6 +149,19 @@ investigation.
 Gap detail compares the derived and target sides, explains the gap, and links
 back to Map or to proposal review.
 
+### Run (target)
+
+Target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md). The Run surface
+launches a declared target scenario in a sandbox and lets the reviewer drive
+the app through the console: HTTP request composer, CLI command runner, or
+queue/event injector. A session groups inputs that share state; each captured
+observation overlays observed calls, branches, state changes, and sink
+crossings on Map and Pipeline, with unresolved and unobserved steps explicit.
+Captured sessions can be promoted to replayable scenarios. The Run surface
+writes only runtime capture artifacts under `.spec/`, never generated output,
+source files, or `design/`.
+
 ## API
 
 The workbench uses `/api/v1`.
@@ -157,7 +177,9 @@ The workbench uses `/api/v1`.
 
 Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
-`/api/v1/projects/:id/entry-points`.
+`/api/v1/projects/:id/entry-points`. Target direction from decision 0052 adds
+capture routes for sessions, console inputs, observations, cleanup, and replay
+promotion; see the [API contract](../api/architecture-intelligence-api.md).
 
 ## Failure states
 
@@ -167,6 +189,9 @@ Pipeline surface. Entry-point metadata comes from
 - Analysis failure: show the job error and retry.
 - Invalid proposal: keep the proposal pending and show the validation error.
 - Source unavailable: show the source error with a retry.
+- Target direction: capture launch, sandbox, or cleanup failure shows the
+  process error and keeps the last captured evidence; stale or tampered capture
+  artifacts are rejected and shown as stale.
 
 ## Acceptance
 
@@ -180,3 +205,6 @@ Pipeline surface. Entry-point metadata comes from
 - Generated output cannot be edited through the API.
 - Design changes only through human proposal decisions.
 - Source is served only from the latest snapshot artifacts.
+- Target direction: Run launches only a declared scenario in a sandbox with
+  explicit human action, overlays observed evidence with unknowns visible, and
+  writes only runtime capture artifacts.

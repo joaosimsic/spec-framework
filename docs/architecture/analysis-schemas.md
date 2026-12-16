@@ -163,6 +163,21 @@ Contains the IR details:
 }
 ```
 
+## Runtime capture artifacts (target)
+
+Decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
+separate runtime capture artifacts. A session groups sequential inputs that
+share state, and observations record inputs, calls, branches, state changes,
+data access, sink crossings, results, errors, and unresolved steps linked to
+static symbols and flows. Artifacts are hash-bound to the repository commit,
+snapshot, analyzer version, scenario, and session. Secrets and raw payloads are
+redacted at capture. Exact record shapes, storage layout, and version fields
+will be defined with the next schema version.
+
+Current `runtime.scenarios` configuration supports LCOV ingestion only.
+Runnable scenario configuration for console capture is target direction and
+will require a later configuration version.
+
 ## Source-system-sink lineage (target)
 
 The target lineage model from decision
@@ -263,6 +278,8 @@ Rules:
   definitions, and branch-aware flow paths.
 - Next version (target): directional source-system-sink boundary endpoints and
   bounded lineage paths from decision
-  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md);
+  runtime capture session/observation artifact fields from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md).
 - Readers reject unknown major versions.
 - Workbench refuses to render incompatible snapshots.

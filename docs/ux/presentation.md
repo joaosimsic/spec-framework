@@ -23,6 +23,7 @@ Generated identity includes:
 
 - element IDs such as `SYS-*`, `SUB-*`, `CMP-*`, `FILE-*`, `SYM-*`, `REQ-*`,
   `CON-*`, `VER-*`, `FIND-*`, and `EVD-*`;
+- target direction: runtime capture session and observation IDs;
 - confidence values: observed, inferred, ambiguous, unknown;
 - diagnostic codes such as `ARC-001`;
 - snapshot, input, and output hashes.
@@ -39,7 +40,9 @@ bundle.
 4. Technical details reveal IDs, provenance, hashes, and diagnostics.
 5. Generated output is never labeled approved.
 6. Source paths and line numbers are always available.
-7. Unknowns and limits are visible.
+7. Unknowns and limits are visible; target runtime observations are labeled
+   “Observed in captured run” and scenario-scoped, never complete runtime
+   behavior.
 8. Accessibility uses human labels and stable focus order.
 
 ## Workbench
@@ -53,6 +56,9 @@ bundle.
   with explicit unresolved/truncated crossings.
 - Review: pending proposals, gaps, and actionable review findings for
   duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
+- Target direction: Run surface drives declared scenarios through the console
+  and shows observed trace evidence overlaid on Map and Pipeline; unobserved
+  steps stay inferred or unknown.
 - Generated documents and query surfaces stay in the CLI and plugin.
 - Source and sink boundaries are visually separate from internal processing;
   direction is shown by labels and edge direction, never color alone.

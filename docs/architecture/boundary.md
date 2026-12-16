@@ -54,7 +54,10 @@ external point or store can be a source role for reads and a sink role for
 writes. Crossing edges are directed and evidence-bound, with resolved target or
 explicit unresolved marker, confidence, and unknowns. The concentric geometry
 stays: internal components inside, interfaces/crossings on the boundary,
-external points outside.
+external points outside. Target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) overlays
+observed runtime crossings on the same roles; observation never turns a source
+or sink into an internal component or claims completeness.
 
 ## External point taxonomy
 

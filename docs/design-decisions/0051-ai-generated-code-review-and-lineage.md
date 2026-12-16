@@ -2,7 +2,9 @@
 
 Status: accepted. Amends
 [0049](0049-generated-output-fidelity.md) and
-[0050](0050-source-free-comprehension.md).
+[0050](0050-source-free-comprehension.md). Amended by
+[0052](0052-interactive-runtime-capture.md): runtime capture supplies observed
+evidence for lineage and review while static analysis remains execution-free.
 
 ## Context
 
@@ -74,7 +76,10 @@ records where information enters, which behavior and state steps process it,
 which conditions or case values affect the path, and where it leaves. Each
 endpoint and crossing carries channel, resolved target or explicit unresolved
 marker, confidence, evidence, and unknowns. Actual depth, step, and path
-budgets are limits, and every cutoff is an explicit unknown.
+budgets are limits, and every cutoff is an explicit unknown. Sandboxed runtime
+capture defined by
+[0052](0052-interactive-runtime-capture.md) may add observed evidence to these
+paths without replacing the static model or claiming completeness.
 
 ### Relationship to source-free comprehension
 

@@ -104,11 +104,24 @@ codebase.
 evidence-bound review findings and comparative snapshot views over the generated
 model.
 
+### 11. Unobservable behavior
+
+Static output cannot resolve dynamic wiring, route registration, live versus
+dead behavior, or the path a real input takes through the system. A reviewer
+cannot judge whether the running code matches the generated model.
+
+**Required mechanism:** explicit, sandboxed interactive runtime capture from the
+workbench. The reviewer drives declared scenarios and observes calls, branches,
+state changes, and sink crossings as evidence overlaid on the static model,
+with unresolved steps and unobserved behavior explicit. See decision
+[0052](design-decisions/0052-interactive-runtime-capture.md).
+
 ## Design requirements
 
 The solution must:
 
-1. Analyze a repository without executing its code.
+1. Analyze a repository without executing its code during static analysis;
+   execute only explicitly launched, sandboxed capture scenarios.
 2. Build a language-neutral implementation IR.
 3. Reconstruct architecture hierarchy deterministically.
 4. Trace bounded static flows from entry points.
@@ -118,10 +131,14 @@ The solution must:
 8. Separate AI hypotheses from deterministic findings.
 9. Persist snapshots and support comparison.
 10. Make uncertainty visible.
-11. Keep the workbench read-only over generated output.
-12. Reproduce output from the same commit and analyzer versions.
+11. Keep the workbench read-only over generated output, with explicit runtime
+    capture writing only its observation artifacts.
+12. Reproduce output from the same commit, analyzer versions, and captured
+    session set.
 13. Separate directional source boundaries, owned system processing, and sink
     boundaries, and trace bounded source-system-sink lineage paths.
 14. Produce evidence-bound review findings for duplicated behavior, bad
     boundaries, inefficient logic, and inconsistent handling so an AI-generated
     codebase can be judged without reading its source.
+15. Allow explicit, human-launched, sandboxed runtime capture from the workbench
+    and bind observed evidence to snapshots with explicit unknowns.

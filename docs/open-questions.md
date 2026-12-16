@@ -19,7 +19,21 @@
 - Which unresolved call patterns should become unknowns versus omitted edges?
 - How should branches be represented without a full control-flow graph?
 - What limits keep large-repository flows useful?
-- When should runtime evidence move from LCOV ingestion to sandboxed execution?
+- Sandbox boundary for runtime capture: child process or container, filesystem,
+  network, and environment policy, cleanup, and per-session state reset?
+- Capture artifact model: storage layout, snapshot/session hash binding,
+  retention, and session versus promoted replay scenario?
+- Observation schema and static/runtime reconciliation: which fields link
+  observed steps to static symbols and flows, and when does divergence become a
+  finding?
+- Run configuration fields for declared start/attach commands, readiness, stop,
+  environment allowlist, and adapter kind?
+- Capture authority: human workbench only, or CLI and agent launch later, and
+  how are tampered or stale artifacts handled?
+- Replay determinism: what must be reproduced from a promoted scenario without
+  a live process?
+- Which base rates and budgets keep runtime capture and divergence findings
+  calibrated?
 
 ## AI
 
@@ -31,9 +45,11 @@
 ## Workbench
 
 - How should generated documents be presented alongside graph views?
-- Should generated output be rendered as HTML, Markdown, or both?
-- How should large symbol graphs remain interactive?
-- Which local finding annotations should be exportable?
+- How should the Run surface present observed, inferred, and unknown steps
+  without implying complete runtime behavior?
+- How should static/runtime divergence findings be prioritized and annotated?
+- Should promoted runtime replay scenarios be committed, generated locally, or
+  exported on demand?
 
 ## Migration
 

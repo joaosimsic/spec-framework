@@ -94,5 +94,9 @@ become boundary facts or verdicts.
 - Channel names are never substituted for resolved targets.
 - Secrets are redacted before persistence or delivery; raw source bodies are
   never emitted.
-- Analysis never executes repository code and never claims complete runtime
-  behavior.
+- Static analysis never executes repository code and never claims complete
+  runtime behavior.
+- Target direction from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md): runtime
+  capture adds scenario-scoped observed evidence to lineage paths; unresolved,
+  truncated, and unobserved steps stay explicit unknowns, never completeness.

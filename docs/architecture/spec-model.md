@@ -304,6 +304,18 @@ shapes and stable identity prefixes; see
 [analysis schemas](analysis-schemas.md) and
 [data lineage](data-lineage.md).
 
+## Runtime capture (target)
+
+Decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) adds runtime
+capture records separate from the static spec: sessions group sequential inputs
+that share state, and observations record inputs, calls, branches, state
+changes, data access, sink crossings, results, errors, and unresolved steps
+linked to static symbols and flows. Captures are hash-bound to commit,
+snapshot, analyzer version, scenario, and session, and are labeled
+scenario-scoped observed evidence. Exact record shapes, storage layout, and
+schema version are target direction.
+
 ## Contracts
 
 Contract records link to interfaces and components. They describe observed

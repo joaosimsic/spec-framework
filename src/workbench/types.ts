@@ -5,6 +5,7 @@ import type { FindingStatus } from "../persistence"
 import type {
   RuntimeCaptureInput,
   RuntimeCaptureObservationLink,
+  RuntimeCaptureSource,
   RuntimeObservation,
 } from "../runtime"
 import type {
@@ -253,7 +254,15 @@ export interface WorkbenchFlow {
   limitsReached: string[]
 }
 
+export interface WorkbenchFindingCapture {
+  source: RuntimeCaptureSource
+  scenario_id: string
+  scenario_name: string
+  session_id: string
+}
+
 export interface WorkbenchFinding extends GeneratedFinding {
   status: FindingStatus
   annotation: string | null
+  capture?: WorkbenchFindingCapture
 }

@@ -60,8 +60,9 @@ The product consists of:
 - runtime capture session/observation records, hash-bound artifacts, read-only
   replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch,
   CLI/HTTP/queue live input capture, entry-surface static linkage,
-  scenario-scoped unexpected-path findings, and the Run surface; target
-  direction: broker-native queue transports, static trace overlays,
+  scenario-scoped unexpected-path findings in Run and Review, local finding
+  annotations, read-only query/plugin finding access, and the Run surface;
+  target direction: broker-native queue transports, static trace overlays,
   dead-behavior/resolved-unknown reconciliation, and deeper divergence
   findings;
 - the human workbench: Map, Pipeline, Review, and Run;
@@ -78,7 +79,9 @@ records, comparative snapshot fields, and the first deterministic review signal
 detectors (`REV-001`–`REV-003` from decision
 [0066](design-decisions/0066-review-signal-detectors.md)) and the first
 runtime divergence rule (`REV-004` from decision
-[0068](design-decisions/0068-runtime-reconciliation.md)) are implemented;
+[0068](design-decisions/0068-runtime-reconciliation.md)) and its Review,
+local-annotation, query, and plugin exposure from decision
+[0069](design-decisions/0069-runtime-findings-review-query.md) are implemented;
 remaining review signal categories and runtime divergence kinds remain target
 direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,

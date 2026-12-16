@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { decideDesignProposal, patchFinding } from "./api"
+import { decideDesignProposal, patchFinding, type ApiFailure } from "./api"
 import { ActionButton } from "./components/ActionButton"
 import { EmptyState, StaleBanner } from "./components/States"
 import { AnalyzeButton, TopBar } from "./components/TopBar"
@@ -24,6 +24,8 @@ export function ReviewSurface({
   onStatus,
   onError,
   onReload,
+  runtimeLoading,
+  runtimeFailure,
 }: {
   data: WorkbenchData
   session: WorkbenchSession
@@ -36,6 +38,8 @@ export function ReviewSurface({
   onStatus(message: string): void
   onError(message: string): void
   onReload(): Promise<void>
+  runtimeLoading: boolean
+  runtimeFailure: ApiFailure | null
 }) {
   const resolved = ReviewQueueModel.resolveSelection(queue, selection)
   const nodes = data.graph.nodes
@@ -70,9 +74,10 @@ export function ReviewSurface({
   const decideFinding = async (
     findingId: string,
     status: "confirmed" | "rejected" | "needs_investigation",
+    annotation: string,
   ): Promise<void> => {
     setDeciding(true)
-    const [updated, updateError] = await patchFinding(findingId, status, "")
+    const [updated, updateError] = await patchFinding(findingId, status, annotation)
     setDeciding(false)
     if (updateError !== null || updated === null) {
       onError(updateError?.message ?? "Finding was not updated.")
@@ -108,13 +113,24 @@ export function ReviewSurface({
       />
       <StaleBanner stale={session.stale} />
       <main id="main" className="surface-main review-main">
+        {runtimeFailure === null ? null : (
+          <div className="review-runtime-warning" role="alert">
+            <strong>Runtime capture findings are unavailable.</strong>
+            <p>{runtimeFailure.message}</p>
+          </div>
+        )}
+        {runtimeLoading ? (
+          <p className="review-runtime-note" role="status">
+            Refreshing runtime capture findings.
+          </p>
+        ) : null}
         {proposal !== null ? (
           <ProposalReader proposal={proposal} design={design} />
         ) : finding !== null ? (
           <FindingReader
             finding={finding}
             deciding={deciding}
-            onDecide={(status) => void decideFinding(finding.id, status)}
+            onDecide={(status, annotation) => void decideFinding(finding.id, status, annotation)}
           />
         ) : gap !== null ? (
           <GapReader

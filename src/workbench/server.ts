@@ -14,8 +14,8 @@ import {
   type RuntimeCaptureSnapshotRef,
   type RuntimeSandboxBackend,
 } from "../runtime"
-import { GENERATED_SPEC_VERSION } from "../spec"
 import { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
+import { RuntimeCaptureStaticIndexFactory } from "./runtime-capture-static-index"
 import { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
 
 export interface WorkbenchLogger {
@@ -143,25 +143,10 @@ export class WorkbenchServer {
           analyzer_version: latest.analyzerVersion,
         }
       })
+    const factory = new RuntimeCaptureStaticIndexFactory(analysis)
     const staticIndex =
       this.options.captureStaticIndex ??
-      ((captureSnapshot: RuntimeCaptureSnapshotRef) => {
-        const project = analysis.currentProject()
-        if (project === null) return null
-        const spec = analysis.generatedSpecs.find(captureSnapshot.snapshot_id)
-        if (
-          spec === null ||
-          spec.snapshot.id !== captureSnapshot.snapshot_id ||
-          spec.version !== GENERATED_SPEC_VERSION
-        ) {
-          return null
-        }
-        return RuntimeCaptureStaticIndex.build({
-          snapshot_id: captureSnapshot.snapshot_id,
-          entry_points: analysis.entryPoints.list(captureSnapshot.snapshot_id),
-          spec,
-        })
-      })
+      ((captureSnapshot: RuntimeCaptureSnapshotRef) => factory.build(captureSnapshot))
     return new WorkbenchRuntimeCaptureLaunch(
       this.options.target,
       new RuntimeSandboxRunner(backend),

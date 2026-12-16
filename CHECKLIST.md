@@ -140,8 +140,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       and deeper divergence.
 - [x] Add the workbench Run surface: human-confirmed sandboxed launch, CLI/HTTP
       console actions, stop, session inspection, and promotion.
-- [ ] Add captured trace overlay in Map and Pipeline and observation evidence
-      in Review.
+- [x] Show recomputed runtime divergence findings in Review with local
+      annotations and read-only query/plugin access.
+- [ ] Add captured trace overlay in Map and Pipeline.
 - [x] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
 - [ ] Keep the input-adapter seam ready for the deferred proxied-UI adapter
@@ -231,7 +232,10 @@ goal and is legacy pending refactor.
 
 ## 8. CLI, API, plugin, query, and bundle
 
-- [ ] Extend `spec query` for lineage, review, runtime observation, and
+- [x] Expose recomputed runtime capture findings through
+      `spec query --section runtime-findings` and read-only
+      `spec_runtime_findings`.
+- [ ] Extend `spec query` for deeper lineage, review, runtime observation, and
       divergence questions.
 - [ ] Extend `spec check` for new generated records and runtime bindings.
 - [ ] Align `spec runtime ...` read, validate, collect, and export commands for
@@ -240,8 +244,8 @@ goal and is legacy pending refactor.
       `spec bundle`, and the audit bundle.
 - [ ] Add API and SSE endpoints for capture sessions, observations, replay,
       lineage, and review findings.
-- [ ] Extend opencode plugin tools to expose lineage, review, and runtime evidence
-      read-only; enforce the agent authority boundary.
+- [ ] Extend opencode plugin tools to expose remaining lineage and review
+      evidence read-only; recomputed runtime findings are exposed read-only.
 
 ## 9. Security, privacy, and reproducibility
 

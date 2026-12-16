@@ -25,9 +25,13 @@ and promotion controls are implemented, and captured inputs link to uniquely
 matched static entry surfaces and components from decision
 [0067](docs/design-decisions/0067-capture-static-linkage.md), and the first
 scenario-scoped unexpected-path divergence rule from decision
-[0068](docs/design-decisions/0068-runtime-reconciliation.md); broker-native
-queue transports, internal callable linkage, dead-behavior/resolved-unknown
-reconciliation, and static trace overlays remain target direction.
+[0068](docs/design-decisions/0068-runtime-reconciliation.md), and recomputed
+runtime findings appear in Review with local annotations and read-only
+query/plugin access from decision
+[0069](docs/design-decisions/0069-runtime-findings-review-query.md);
+broker-native queue transports, internal callable linkage,
+dead-behavior/resolved-unknown reconciliation, and static trace overlays remain
+target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -51,8 +55,9 @@ reconciliation, and static trace overlays remain target direction.
 - **Capture (partial)**: launch a declared scenario from the workbench Run
   console, drive HTTP, CLI, or queue/event inputs, inspect redacted
   observations linked to matched static entry surfaces, review
-  scenario-scoped divergence findings for unmatched inputs, and promote
-  replays. Internal callable linkage, dead-behavior/resolved-unknown findings,
+  scenario-scoped divergence findings for unmatched inputs in Run and Review,
+  annotate findings locally, and promote replays; runtime findings are also
+  available through read-only query and plugin tools. Internal callable linkage, dead-behavior/resolved-unknown findings,
   observed trace overlays on Map and Pipeline, and broker-native queue
   transports remain target direction.
 
@@ -289,6 +294,7 @@ Declared scenario (partial)
   -> human launch from workbench Run console
   -> sandboxed capture session and observations
   -> entry-surface static linkage and REV-004 mismatch findings
+  -> Review annotations plus read-only query/plugin findings
   -> target: deeper reconciliation over Map and Pipeline
 ```
 

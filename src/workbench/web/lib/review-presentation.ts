@@ -37,11 +37,18 @@ export class ReviewPresentation {
           subtitle: detail.subtitle,
         }
       }),
-      ...queue.findings.map((finding) => ({
-        selection: { kind: "finding" as const, id: finding.id },
-        title: finding.title,
-        subtitle: `${finding.family === "deterministic" ? "Deterministic" : "AI hypothesis"} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`,
-      })),
+      ...queue.findings.map((finding) => {
+        const capture = finding.capture
+        const subtitle =
+          capture === undefined
+            ? `${finding.family === "deterministic" ? "Deterministic" : "AI hypothesis"} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`
+            : `Runtime capture · ${capture.scenario_name} · ${finding.severity}`
+        return {
+          selection: { kind: "finding" as const, id: finding.id },
+          title: finding.title,
+          subtitle,
+        }
+      }),
     ]
   }
 

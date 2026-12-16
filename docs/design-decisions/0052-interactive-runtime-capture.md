@@ -15,7 +15,9 @@ from decision
 [0065](0065-queue-event-capture-adapter.md), while broker-native queue
 transports, captured trace overlays, and reconciliation remain pending except
 the first scenario-scoped unexpected-path rule implemented by decision
-[0068](0068-runtime-reconciliation.md). Amends
+[0068](0068-runtime-reconciliation.md) and its Review/query/plugin exposure
+implemented by decision
+[0069](0069-runtime-findings-review-query.md). Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality

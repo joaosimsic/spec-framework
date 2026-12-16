@@ -8,8 +8,10 @@ reconciliation rule over the runtime capture contracts from decisions
 [0064](0064-workbench-run-surface.md), and
 [0067](0067-capture-static-linkage.md). Dead-behavior and resolved-unknown
 reconciliation, internal callable/sink observation evidence, Map/Pipeline
-overlays, Review integration, annotations, and comparative runtime findings
-remain target direction.
+overlays, comparative runtime findings, and deeper reconciliation remain
+target direction; Review, query, and plugin access to recomputed findings is
+implemented by decision
+[0069](0069-runtime-findings-review-query.md).
 
 ## Context
 
@@ -62,8 +64,10 @@ not run.
 - The Run session panel shows a divergence-findings section with title,
   explanation, recommendation, enum confidence, and explicit unknowns. Internal
   identifiers and evidence bookkeeping stay out of the primary surface.
-- Review queue integration, local human annotations, and comparative snapshot
-  views for runtime findings remain target direction.
+- Review queue integration, local human annotations, query/plugin read access,
+  and shared catalog recomputation are implemented by decision
+  [0069](0069-runtime-findings-review-query.md). Comparative snapshot views
+  and static trace overlays remain target direction.
 
 ### Redaction correction
 
@@ -90,5 +94,7 @@ Negative:
 
 - `runtime_dead_behavior` and `runtime_resolved_unknown` remain unavailable
   until internal callable, branch, and sink observations exist.
-- Runtime findings are not yet part of the Review queue, annotations, query,
-  plugin, or comparative snapshot views.
+- Runtime findings are available in Review with local annotations and read-only
+  query/plugin surfaces from decision
+  [0069](0069-runtime-findings-review-query.md); comparative snapshot views and
+  deeper reconciliation remain unavailable.

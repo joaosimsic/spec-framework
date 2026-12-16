@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
+import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
 import { BehaviorOutline } from "../comprehension"
 import {
   RuntimeCaptureStore,
@@ -32,9 +33,10 @@ export class GeneratedQuery {
     const spec = project === null ? null : runtime.spec(project)
     const verification = project === null ? null : runtime.latestVerification(project)
     const interpretations = project === null ? null : runtime.latestInterpretation(project)
-    runtime.close()
-    if (spec === null)
+    if (spec === null) {
+      runtime.close()
       return ok({ output: JSON.stringify({ error: "no generated spec" }, null, 2), code: 1 })
+    }
     if (options.section !== undefined) {
       const section = await this.section(
         spec,
@@ -42,7 +44,9 @@ export class GeneratedQuery {
         verification,
         interpretations,
         options.name,
+        runtime,
       )
+      runtime.close()
       if (section[1] !== null) return fail(section[1])
       if (section[0] === null) return fail(`unknown generated section: ${options.section}`)
 
@@ -54,6 +58,7 @@ export class GeneratedQuery {
       })
     }
     const elements = this.elements(spec, options)
+    runtime.close()
     if (options.json) return ok({ output: JSON.stringify(elements, null, 2), code: 0 })
 
     return ok({ output: elements.map((element) => this.line(element)).join("\n"), code: 0 })
@@ -80,8 +85,12 @@ export class GeneratedQuery {
     section: string,
     verification: VerificationRunDetails | null,
     interpretations: InterpretationRunDetails | null,
-    name?: string,
+    name: string | undefined,
+    runtime: AnalysisRuntime,
   ): Promise<Result<unknown | null, string>> {
+    if (section === "runtime-findings" || section === "runtime-reconciliation") {
+      return this.runtimeFindingsSection(spec, runtime, name)
+    }
     if (
       section === "runtime-captures" ||
       section === "runtime-sessions" ||
@@ -144,6 +153,36 @@ export class GeneratedQuery {
       unknowns: spec.unknowns,
     }
     return ok(values[section] ?? null)
+  }
+
+  private async runtimeFindingsSection(
+    spec: GeneratedSpec,
+    runtime: AnalysisRuntime,
+    name?: string,
+  ): Promise<Result<unknown, string>> {
+    const catalog = RuntimeCaptureFindingCatalog.forAnalysis(this.target, runtime)
+    const listed = await catalog.list({
+      commit: spec.snapshot.commit,
+      snapshot_id: spec.snapshot.id,
+      analyzer_version: spec.snapshot.analyzer_version,
+    })
+    if (listed[1] !== null) return fail(listed[1])
+    const query = name?.trim().toLowerCase() ?? ""
+    return ok(
+      listed[0].filter((entry) => {
+        if (query === "") return true
+        return [
+          entry.source,
+          entry.scenario_id,
+          entry.scenario_name,
+          entry.session_id,
+          entry.finding.id,
+          entry.finding.rule_id,
+          entry.finding.category,
+          entry.finding.title,
+        ].some((value) => value.toLowerCase().includes(query))
+      }),
+    )
   }
 
   private async runtimeSection(

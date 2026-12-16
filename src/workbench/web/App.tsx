@@ -20,6 +20,7 @@ import { RunModel, type RunSelection } from "./lib/run-model"
 import { WorkbenchNavigation } from "./state/navigation"
 import type { MapView, WorkbenchSurface } from "./state/navigation"
 import { useRunData } from "./state/run-data"
+import { useRuntimeReviewFindings } from "./state/review-data"
 import { useWorkbenchData } from "./state/workbench-data"
 import type { WorkbenchSession } from "../types"
 
@@ -35,6 +36,7 @@ export function App() {
   const [analyzing, setAnalyzing] = useState(false)
   const workspace = useWorkbenchData(session?.snapshot_id ?? null)
   const runData = useRunData(session?.project_id ?? null, surface === "run")
+  const reviewData = useRuntimeReviewFindings(session?.project_id ?? null, surface === "review")
   const resolvedRun = RunModel.resolve(runData.scenarios, runData.sessions, runSelection)
   const activeRunSelection: RunSelection | null =
     resolvedRun.session !== null
@@ -46,12 +48,11 @@ export function App() {
     () =>
       workspace.data === null
         ? { proposals: [], gaps: [], findings: [] }
-        : ReviewQueueModel.build(
-            workspace.data.proposals,
-            workspace.data.gap.findings,
-            workspace.data.findings,
-          ),
-    [workspace.data],
+        : ReviewQueueModel.build(workspace.data.proposals, workspace.data.gap.findings, [
+            ...workspace.data.findings,
+            ...reviewData.findings,
+          ]),
+    [workspace.data, reviewData.findings],
   )
   const resolvedReview = ReviewQueueModel.resolveSelection(queue, reviewSelection)
   const pipelineItems = useMemo(
@@ -277,7 +278,11 @@ export function App() {
                 analyzing={analyzing}
                 onStatus={setStatus}
                 onError={setError}
-                onReload={workspace.reload}
+                onReload={async () => {
+                  await Promise.all([workspace.reload(), reviewData.reload()])
+                }}
+                runtimeLoading={reviewData.loading}
+                runtimeFailure={reviewData.failure}
               />
             ) : (
               <RunSurface

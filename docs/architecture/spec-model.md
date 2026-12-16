@@ -399,7 +399,10 @@ queue/event adapter over sandbox stdin. Decision 0067 links uniquely matched
 HTTP, CLI, and queue inputs to static entry-point symbols and derives entry
 point, component, flow, lineage, and boundary context. Decision 0068 recomputes
 scenario/session-scoped `REV-004` unexpected-entry-surface findings read-only
-on capture session detail; broker-native queue transports, internal
+on capture session detail, and decision
+[0069](../design-decisions/0069-runtime-findings-review-query.md) exposes the
+same catalog in Review, query, and plugin read surfaces with local annotations
+stored outside capture artifacts; broker-native queue transports, internal
 callable-level linkage, static trace overlays, and remaining reconciliation
 remain target direction.
 

@@ -4,6 +4,8 @@ import type { WorkbenchFailure } from "../failure"
 import { WorkbenchFailureFactory } from "../failure"
 import type { AnalysisRuntime } from "../analysis-runtime"
 import { WorkbenchSourceReader } from "../source-reader"
+import { RuntimeCaptureReviewFindings } from "../runtime-capture-review"
+import { FindingStatusValue } from "../finding-status"
 import { DesignApiRouter } from "./design-router"
 import type { JobEvent } from "../../jobs"
 import type { SystemNode, SystemProjection } from "../../implementation"
@@ -162,7 +164,13 @@ export class AnalysisApiRouter {
     path: string[],
   ): Promise<Result<Response, WorkbenchFailure>> {
     const findingId = path[1] ?? ""
-    const found = this.runtime.findFinding(findingId)
+    const review = new RuntimeCaptureReviewFindings(this.runtime.currentPath, this.runtime)
+    const generated = this.runtime.findFinding(findingId)
+    const runtime = generated === null ? await review.find(findingId) : ok(null)
+    if (runtime[1] !== null) {
+      return fail(WorkbenchFailureFactory.unavailable(runtime[1]))
+    }
+    const found = generated ?? runtime[0]
     if (found === null) return fail(this.missing("FINDING-NOT-FOUND", "finding not found"))
     if (path.length === 2 && method === "GET") return ok(this.envelope(found.finding))
     if (path.length !== 2 || method !== "PATCH") {
@@ -175,45 +183,39 @@ export class AnalysisApiRouter {
       return fail(WorkbenchFailureFactory.badRequest("body must be an object"))
     }
     const status = body["status"]
-    if (!this.findingStatus(status)) {
+    if (!FindingStatusValue.valid(status)) {
       return fail(WorkbenchFailureFactory.badRequest("status is not valid"))
     }
     if (body["annotation"] !== undefined && typeof body["annotation"] !== "string") {
       return fail(WorkbenchFailureFactory.badRequest("annotation must be a string"))
     }
+    const annotation =
+      typeof body["annotation"] === "string" ? body["annotation"] : (found.finding.annotation ?? "")
     const now = new Date().toISOString()
+    const targetKind = generated === null ? "runtime_finding" : "finding"
     this.runtime.annotations.save({
       id: AnalysisIds.prefix("ANN-", `${findingId}\u0000${now}`),
       projectId: found.snapshot.projectId,
       snapshotId: found.snapshot.id,
-      targetKind: "finding",
+      targetKind,
       targetId: findingId,
       status,
-      rationale: typeof body["annotation"] === "string" ? body["annotation"] : "",
+      rationale: annotation,
       author: typeof body["author"] === "string" ? body["author"] : "workbench",
       createdAt: now,
     })
-    const updated = this.runtime.findFinding(findingId)
+    const updated =
+      generated === null ? await review.find(findingId) : ok(this.runtime.findFinding(findingId))
+    if (updated[1] !== null) {
+      return fail(WorkbenchFailureFactory.unavailable(updated[1]))
+    }
+    const updatedFinding = updated[0]?.finding ?? {
+      ...found.finding,
+      status,
+      annotation,
+    }
 
-    return ok(
-      this.envelope(
-        updated?.finding ?? {
-          ...found.finding,
-          status,
-          annotation: typeof body["annotation"] === "string" ? body["annotation"] : null,
-        },
-      ),
-    )
-  }
-
-  private findingStatus(value: unknown): value is string {
-    return (
-      value === "open" ||
-      value === "confirmed" ||
-      value === "rejected" ||
-      value === "needs_investigation" ||
-      value === "dismissed"
-    )
+    return ok(this.envelope(updatedFinding))
   }
 
   private flows(method: string, path: string[]): Result<Response, WorkbenchFailure> {

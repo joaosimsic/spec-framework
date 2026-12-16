@@ -1,3 +1,4 @@
+import type { IrFinding } from "../analysis"
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
 import type { DesignOperation, DesignProposal, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
@@ -55,6 +56,19 @@ export interface PluginRuntimeCaptureDetailView {
   snapshot_id: string | null
   source: RuntimeCaptureSource
   capture: RuntimeCaptureLoaded
+}
+
+export interface PluginRuntimeFindingEntry {
+  source: RuntimeCaptureSource
+  scenario_id: string
+  scenario_name: string
+  session_id: string
+  finding: IrFinding
+}
+
+export interface PluginRuntimeFindingsView {
+  snapshot_id: string | null
+  findings: PluginRuntimeFindingEntry[]
 }
 
 export interface PluginContextView {

@@ -7,8 +7,10 @@ and generated spec v8; the first deterministic review detectors are implemented
 by decision
 [0066](0066-review-signal-detectors.md), and the first runtime divergence
 rule is implemented by decision
-[0068](0068-runtime-reconciliation.md), while remaining review categories and
-runtime divergence kinds remain target direction. Defines the review finding model required by
+[0068](0068-runtime-reconciliation.md), with local annotations for
+recomputed runtime findings added by decision
+[0069](0069-runtime-findings-review-query.md), while remaining review
+categories and runtime divergence kinds remain target direction. Defines the review finding model required by
 [0051](0051-ai-generated-code-review-and-lineage.md) and builds on
 [0054](0054-directional-boundary-model.md) and
 [0055](0055-lineage-path-contract.md).

@@ -9,6 +9,7 @@ import { DesignService } from "../design"
 import { GapEngine } from "../gap"
 import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
 import { RuntimeStore } from "../runtime"
+import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
 import {
   GeneratedSpecValidator,
   type GeneratedConceptualElement,
@@ -27,6 +28,7 @@ import type {
   PluginQueryView,
   PluginRuntimeCaptureDetailView,
   PluginRuntimeCaptureListView,
+  PluginRuntimeFindingsView,
   PluginStatusView,
 } from "./types"
 import { PluginRuntimeCaptureReader } from "./runtime-capture"
@@ -201,6 +203,27 @@ export class SpecPluginService {
       sessionId,
       source,
     )
+  }
+
+  async runtimeFindings(): Promise<Result<PluginRuntimeFindingsView, PluginFailure>> {
+    const [runtime, runtimeError] = await this.runtime()
+    if (runtimeError !== null || runtime === null) {
+      return fail({ code: "SPEC-PLUGIN-RUNTIME", message: runtimeError ?? "runtime unavailable" })
+    }
+    const project = runtime.currentProject()
+    if (project === null) return ok({ snapshot_id: null, findings: [] })
+    const snapshot = runtime.latest(project)
+    if (snapshot === null) return ok({ snapshot_id: null, findings: [] })
+    const catalog = RuntimeCaptureFindingCatalog.forAnalysis(this.target, runtime)
+    const listed = await catalog.list({
+      commit: snapshot.commit,
+      snapshot_id: snapshot.id,
+      analyzer_version: snapshot.analyzerVersion,
+    })
+    if (listed[1] !== null) {
+      return fail({ code: "SPEC-PLUGIN-RUNTIME-CAPTURE", message: listed[1] })
+    }
+    return ok({ snapshot_id: snapshot.id, findings: listed[0] })
   }
 
   async equivalenceSourceList(query = ""): Promise<Result<SourceListView, PluginFailure>> {

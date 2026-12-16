@@ -28,8 +28,11 @@ runtime capture session/observation summaries, artifact hashes, and
 static/runtime divergence findings when present, clearly labeled
 scenario-scoped evidence. Decision
 [0068](../design-decisions/0068-runtime-reconciliation.md) recomputes
-`REV-004` unexpected-entry-surface findings read-only on capture session detail;
-bundle inclusion and dead-behavior/resolved-unknown findings remain target.
+`REV-004` unexpected-entry-surface findings read-only on capture session detail,
+and decision
+[0069](../design-decisions/0069-runtime-findings-review-query.md) exposes them
+in Review, query, and plugin surfaces; bundle inclusion and
+dead-behavior/resolved-unknown findings remain target.
 
 ## Rules
 

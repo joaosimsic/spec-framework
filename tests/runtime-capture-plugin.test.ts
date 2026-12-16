@@ -3,6 +3,10 @@ import { mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { SpecPluginService } from "../src/plugin"
+import { GENERATED_SPEC_VERSION } from "../src/spec"
+import { pluginAgents } from "../plugin/opencode/src/agents"
+import { specTools } from "../plugin/opencode/src/tools"
+import { allows, contentOf } from "./plugin-test-helpers"
 import {
   RuntimeCaptureHash,
   RuntimeCaptureIdentity,
@@ -141,5 +145,86 @@ describe("plugin runtime capture read tools", () => {
     )
     expect(missing).toBeNull()
     expect(missingError?.code).toBe("SPEC-PLUGIN-RUNTIME-CAPTURE")
+  })
+
+  test("exposes read-only runtime findings through the plugin service and tool", async () => {
+    const root = await mkdtemp(join(tmpdir(), "runtime-capture-plugin-findings-"))
+    await writeFile(
+      join(root, "spec-framework.json"),
+      JSON.stringify({ version: 2, runtime: { scenarios: [scenario()] } }),
+    )
+    const snapshot = { commit: "abc123", snapshot_id: "SNAP-1", analyzer_version: "2" }
+    const sessionId = "CAP-0123456789abcdef"
+    const unmatchedInput = RuntimeCaptureHash.sha256("unknown-command")
+    const unmatched: RuntimeObservation = {
+      ...observation(),
+      id: RuntimeCaptureIdentity.observation("SCN-plugin-capture", sessionId, 2, unmatchedInput),
+      sequence: 2,
+      input: { adapter: "cli", summary: "CLI input", hash: unmatchedInput },
+      steps: [
+        {
+          kind: "call",
+          ref: null,
+          linked: false,
+          summary: "CLI input delivered to sandbox stdin",
+          unknown_reason: "declared scenario command does not match a static CLI entry point",
+          timing_ms: 1,
+        },
+      ],
+    }
+    const store = new RuntimeCaptureStore(root)
+    const [written, writtenError] = await store.writeLocal({
+      scenario: scenario(),
+      session_id: sessionId,
+      status: "stopped",
+      snapshot,
+      observations: [observation(), unmatched],
+    })
+    expect(writtenError).toBeNull()
+    expect(written).not.toBeNull()
+    const runtime = {
+      currentProject: () => ({ id: "PROJ-1" }),
+      latest: () => ({ id: "SNAP-1", commit: "abc123", analyzerVersion: "2" }),
+      generatedSpecs: {
+        find: () => ({ version: GENERATED_SPEC_VERSION, snapshot: { id: "SNAP-1" } }),
+      },
+      entryPoints: { list: () => [] },
+    }
+    const service = new SpecPluginService(root, { runtime: runtime as never })
+    const [view, viewError] = await service.runtimeFindings()
+    expect(viewError).toBeNull()
+    expect(view?.snapshot_id).toBe("SNAP-1")
+    expect(view?.findings).toHaveLength(1)
+    expect(view?.findings[0]).toMatchObject({
+      source: "local",
+      scenario_id: "SCN-plugin-capture",
+      scenario_name: "plugin capture",
+      session_id: sessionId,
+      finding: {
+        rule_id: "REV-004",
+        category: "runtime_unexpected_path",
+        scope: { scenario_id: "SCN-plugin-capture", session_id: sessionId },
+      },
+    })
+    expect(JSON.stringify(view)).not.toContain("hunter2")
+
+    const tools = specTools({
+      service: () => service,
+      refinement: (() => null) as never,
+      interview: (() => null) as never,
+      interviewGate: (() => null) as never,
+      workbench: {} as never,
+    })
+    expect(tools["spec_runtime_findings"]).toBeDefined()
+    const result = await tools["spec_runtime_findings"]?.execute(
+      {},
+      { sessionID: "session", directory: root },
+    )
+    expect(contentOf(result)).toContain("REV-004")
+    expect(contentOf(result)).not.toContain("hunter2")
+
+    const agents = pluginAgents()
+    expect(allows(agents["spec-reviewer"], "spec_runtime_findings")).toBe(true)
+    expect(allows(agents["spec-equivalence"], "spec_runtime_findings")).toBe(false)
   })
 })

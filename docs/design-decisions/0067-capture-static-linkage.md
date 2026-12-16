@@ -10,7 +10,9 @@ observations over the runtime capture contracts from decisions
 branch, state, data-access, and sink-crossing linkage, static trace overlays,
 and remaining static/runtime reconciliation remain target direction; the first
 runtime divergence rule is implemented by decision
-[0068](0068-runtime-reconciliation.md).
+[0068](0068-runtime-reconciliation.md), and Review/query/plugin exposure of
+recomputed findings is implemented by decision
+[0069](0069-runtime-findings-review-query.md).
 
 ## Context
 

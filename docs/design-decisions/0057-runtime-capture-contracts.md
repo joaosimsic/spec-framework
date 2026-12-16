@@ -26,7 +26,9 @@ implemented by decision
 static linkage is implemented by decision
 [0067](0067-capture-static-linkage.md), and the first runtime reconciliation
 rule (`REV-004` unexpected entry-surface path) is implemented by decision
-[0068](0068-runtime-reconciliation.md). Broker-native queue transports,
+[0068](0068-runtime-reconciliation.md), with Review/query/plugin exposure and
+local annotations implemented by decision
+[0069](0069-runtime-findings-review-query.md). Broker-native queue transports,
 internal callable-level linkage, static trace overlays, and remaining
 static/runtime reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,

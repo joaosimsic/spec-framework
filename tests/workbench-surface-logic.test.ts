@@ -328,6 +328,36 @@ describe("review models", () => {
     ])
   })
 
+  test("labels runtime capture findings without observation identifiers", () => {
+    const runtimeFinding = finding({
+      id: "FIND-REV-004-runtime",
+      rule_id: "REV-004",
+      category: "runtime_unexpected_path",
+      title: "Unexpected runtime path",
+      severity: "warning",
+      evidence: [{ ref: "OBS-0123456789abcdef", anchor: null, note: "no static route" }],
+      capture: {
+        source: "local",
+        scenario_id: "SCN-review",
+        scenario_name: "Review capture",
+        session_id: "CAP-0123456789abcdef",
+      },
+    })
+    const rows = ReviewPresentation.rows(
+      { proposals: [], gaps: [], findings: [runtimeFinding] },
+      nodes,
+      design,
+    )
+    expect(rows).toEqual([
+      {
+        selection: { kind: "finding", id: "FIND-REV-004-runtime" },
+        title: "Unexpected runtime path",
+        subtitle: "Runtime capture · Review capture · warning",
+      },
+    ])
+    expect(rows[0]?.subtitle).not.toContain("OBS-")
+  })
+
   test("uses proposal title and deterministic gap wording", () => {
     expect(ReviewPresentation.proposalTitle(proposal({ title: "One review surface" }))).toBe(
       "One review surface",

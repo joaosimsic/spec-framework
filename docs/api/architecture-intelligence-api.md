@@ -117,7 +117,7 @@ writes `design/architecture.json` only after schema validation.
 | GET    | `/flows/:id`                 | Flow details      |
 | GET    | `/flows/:id/trace-to-origin` | Reverse trace     |
 
-## Target review endpoints (0051, not yet implemented)
+## Target lineage and static-review endpoints (0051, not yet implemented)
 
 | Method | Endpoint                        | Purpose                                          |
 | ------ | ------------------------------- | ------------------------------------------------ |
@@ -132,11 +132,12 @@ unknowns, and must never expose secrets or raw source bodies.
 
 ## Findings
 
-| Method | Endpoint                 | Purpose                     |
-| ------ | ------------------------ | --------------------------- |
-| GET    | `/projects/:id/findings` | List findings               |
-| GET    | `/findings/:id`          | Finding detail and evidence |
-| PATCH  | `/findings/:id`          | Local status and annotation |
+| Method | Endpoint                         | Purpose                                                                |
+| ------ | -------------------------------- | ---------------------------------------------------------------------- |
+| GET    | `/projects/:id/findings`         | List findings                                                          |
+| GET    | `/findings/:id`                  | Finding detail and evidence                                            |
+| PATCH  | `/findings/:id`                  | Local status and annotation                                            |
+| GET    | `/projects/:id/capture/findings` | Recomputed runtime findings with capture context and local annotations |
 
 Patch request:
 
@@ -148,6 +149,12 @@ Patch request:
 ```
 
 Patch writes local review metadata only. It never edits generated artifacts.
+For generated findings it stores target kind `finding`; for current-snapshot
+runtime findings it stores target kind `runtime_finding`. Status-only patches
+preserve the existing rationale, and annotations remain stored when a runtime
+finding disappears. Runtime findings come only from valid, current, stopped
+local or promoted captures, dedupe by finding ID with local evidence preferred,
+and are never persisted into generated spec or capture artifacts.
 
 ## Runtime capture endpoints (0058, 0059, 0061, 0062, 0064, 0065 implemented)
 
@@ -166,6 +173,7 @@ CLI input submission uses only the loopback workbench and CSRF protection.
 | POST   | `/capture/sessions/:id/inputs`       | Send one CLI, HTTP, or queue event input to the active sandbox and record an observation |
 | POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                                   |
 | POST   | `/capture/sessions/:id/promote`      | Promote a stopped session to a replayable scenario under `scenarios/`                    |
+| GET    | `/projects/:id/capture/findings`     | Read-only recomputed runtime findings for Review                                         |
 | GET    | `/projects/:id/capture/observations` | Target: list captured observations                                                       |
 
 Launch token request:
@@ -253,7 +261,10 @@ They also include `findings` recomputed read-only from the bound snapshot and
 stored observations under decision
 [0068](../design-decisions/0068-runtime-reconciliation.md): deterministic
 scenario/session-scoped `REV-004` (`runtime_unexpected_path`) entries for
-observed inputs that match no static entry point. Findings are empty for
+observed inputs that match no static entry point. Decision
+[0069](../design-decisions/0069-runtime-findings-review-query.md) exposes
+current-snapshot runtime findings through
+`GET /projects/:id/capture/findings` and read-only query/plugin tools. Findings are empty for
 invalid/tampered sessions or unavailable snapshot indexes and are not persisted
 in generated spec or capture artifacts. Runtime-derived paths and topics in
 unlinked reasons are redacted before persistence.

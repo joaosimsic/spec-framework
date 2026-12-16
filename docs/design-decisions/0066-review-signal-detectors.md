@@ -9,7 +9,9 @@ paths from decisions
 [0056](0056-review-finding-contract.md); the first runtime divergence rule is
 implemented by decision
 [0068](0068-runtime-reconciliation.md). Remaining review categories, runtime
-divergence kinds, and comparative/query presentation remain target direction.
+divergence kinds, and comparative/query presentation remain target direction;
+decision [0069](0069-runtime-findings-review-query.md) adds Review, query, and
+plugin exposure for the runtime divergence rule.
 
 ## Context
 

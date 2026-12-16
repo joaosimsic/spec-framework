@@ -28,6 +28,9 @@ promotion tools to agents.
 - The plugin exposes no launch, input, stop, or promotion tool. Read-only
   review agents may call the two new read tools; mutation remains local
   human workbench authority.
+- Decision [0069](0069-runtime-findings-review-query.md) adds the read-only
+  `spec_runtime_findings` tool over recomputed runtime reconciliation
+  findings; it exposes no annotation mutation either.
 
 ## Consequences
 

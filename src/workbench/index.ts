@@ -2,6 +2,7 @@ export { WorkbenchServer, type WorkbenchServerHandle, type WorkbenchServerOption
 export { AnalysisRuntime, type AnalysisRuntimeOptions } from "./analysis-runtime"
 export type {
   WorkbenchFinding,
+  WorkbenchFindingCapture,
   WorkbenchFlow,
   WorkbenchFlowStep,
   WorkbenchProjectSummary,

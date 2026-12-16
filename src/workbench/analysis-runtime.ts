@@ -38,6 +38,7 @@ import { AiDiagnosisGenerator } from "../ai/diagnosis"
 import { AiInterpreter } from "../ai/interpreter"
 import { OpenAiCompatibleProvider } from "../ai/provider"
 import type { AiConfig, AiProvider } from "../ai/types"
+import { FindingStatusValue } from "./finding-status"
 
 export interface AnalysisRuntimeOptions {
   analysisRoots?: string[]
@@ -209,7 +210,7 @@ export class AnalysisRuntime {
 
     return this.findings.list(snapshot.id).map((finding) => {
       const annotation = annotations.get(finding.id)
-      const status = this.findingStatus(annotation?.status)
+      const status = FindingStatusValue.from(annotation?.status)
       return {
         ...finding,
         status,
@@ -229,21 +230,6 @@ export class AnalysisRuntime {
     }
 
     return null
-  }
-
-  private findingStatus(
-    value: string | undefined,
-  ): "open" | "confirmed" | "rejected" | "needs_investigation" | "dismissed" {
-    if (
-      value === "confirmed" ||
-      value === "rejected" ||
-      value === "needs_investigation" ||
-      value === "dismissed"
-    ) {
-      return value
-    }
-
-    return "open"
   }
 
   findFlow(

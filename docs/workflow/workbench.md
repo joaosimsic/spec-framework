@@ -164,9 +164,15 @@ Proposal detail shows the title, rationale, and a line diff against
 `design/architecture.json`. Accept applies the typed operation after schema
 validation; reject closes the proposal.
 
-Finding detail shows severity, deterministic or AI-assisted origin, location,
-and suggestion. Humans can confirm, reject, or mark a finding as needing
-investigation.
+Finding detail shows severity, deterministic or AI-assisted origin, location
+(when anchored in generated evidence), confidence, explanation, suggestion,
+explicit unknowns, and a local note field. Humans can confirm, reject, or mark
+a finding as needing investigation; saved notes stay in local metadata and are
+never written to generated spec or capture artifacts. Recomputed runtime
+findings from stopped, current captures appear in the same queue and reader
+with scenario context instead of observation identifiers. Decision
+[0069](../design-decisions/0069-runtime-findings-review-query.md) defines this
+surface.
 
 Gap detail compares the derived and target sides, explains the gap, and links
 back to Map or to proposal review.
@@ -194,10 +200,12 @@ broker-native queue transports remain target direction. A session groups
 inputs that share fresh sandbox state; captured observations show linked static
 entry labels and context when uniquely matched, explicit unlinked/unknown
 markers, and redaction markers. Session detail also reports scenario-scoped
-divergence findings (`REV-004` unexpected entry surface), while internal
-callable evidence, dead-behavior/resolved-unknown findings, and overlay of
-observed calls, branches, state changes, and sink crossings on Map and Pipeline
-remain target direction.
+divergence findings (`REV-004` unexpected entry surface); the same recomputed
+findings appear in Review with local annotations and are available read-only
+through query and plugin tools. Internal callable evidence,
+dead-behavior/resolved-unknown findings, and overlay of observed calls,
+branches, state changes, and sink crossings on Map and Pipeline remain target
+direction.
 Captured sessions can be promoted by the reviewer to committed replayable
 scenarios under `scenarios/`. Launch is human workbench only; CLI, plugin, and
 agents are read-only over capture evidence. The Run surface writes only runtime

@@ -38,6 +38,8 @@ export type {
   PluginRuntimeCaptureDetailView,
   PluginRuntimeCaptureListView,
   PluginRuntimeCaptureSummary,
+  PluginRuntimeFindingEntry,
+  PluginRuntimeFindingsView,
   PluginStatusView,
   PluginWorkbenchView,
 } from "./types"

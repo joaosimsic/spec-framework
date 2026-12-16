@@ -300,7 +300,10 @@ Rules:
   callable execution was not observed. Decision
   [0068](../design-decisions/0068-runtime-reconciliation.md) implements
   `REV-004` unexpected-entry-surface findings recomputed read-only on session
-  detail; they are not written into generated spec or capture artifacts.
+  detail; decision
+  [0069](../design-decisions/0069-runtime-findings-review-query.md) reuses the
+  same read-only catalog for Review, query, and plugin surfaces with local
+  annotations. They are not written into generated spec or capture artifacts.
 
 ## Directional boundaries (implemented since v6)
 

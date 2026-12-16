@@ -133,6 +133,14 @@ export async function patchFinding(
   })
 }
 
+export async function getRuntimeCaptureFindings(
+  projectId: string,
+): Promise<ApiResult<WorkbenchFinding[]>> {
+  return requestV1<WorkbenchFinding[]>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/findings`,
+  )
+}
+
 export async function getCaptureScenarios(
   projectId: string,
 ): Promise<ApiResult<WorkbenchCaptureScenario[]>> {

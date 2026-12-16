@@ -143,7 +143,9 @@ pinned map keeps the selected element and its neighborhood in view.
 - Workbench opens on Map.
 - Map to component to implementation to source works.
 - Node dossier shows relations and mapped files.
-- Review handles proposals, gaps, and findings from one snapshot and one design.
+- Review handles proposals, gaps, generated findings, and recomputed current
+  runtime capture findings from one snapshot and one design, with local
+  status/rationale annotations.
 - Target direction: Run drives a declared scenario through the console, shows
   observed evidence with explicit unknowns, and writes only capture artifacts.
 - No directory-derived conceptual node exists in the primary graph.

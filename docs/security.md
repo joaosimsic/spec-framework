@@ -180,7 +180,9 @@ Mitigations:
 - capture never writes `spec/generated/`, source files, or `design/`;
 - observations are scenario-scoped evidence, never complete runtime behavior or
   approval; reconciliation findings are recomputed read-only and carry explicit
-  scenario/session scope.
+  scenario/session scope; human annotations for runtime findings live only in
+  local SQLite metadata with target kind `runtime_finding` and are never written
+  into capture or generated artifacts.
 
 ### Supply chain
 

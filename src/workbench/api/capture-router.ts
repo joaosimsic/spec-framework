@@ -7,6 +7,7 @@ import {
 import type { AnalysisRuntime } from "../analysis-runtime"
 import type { CaptureLaunchFailure } from "../capture-launch-types"
 import type { WorkbenchRuntimeCaptureLaunch } from "../runtime-capture-launch"
+import { RuntimeCaptureReviewFindings } from "../runtime-capture-review"
 import type { WorkbenchFailure } from "../failure"
 import { WorkbenchFailureFactory } from "../failure"
 
@@ -48,6 +49,7 @@ export class CaptureApiRouter {
     }
     if (path[3] === "sessions" && request.method === "GET") return this.sessions()
     if (path[3] === "scenarios" && request.method === "GET") return this.scenarios()
+    if (path[3] === "findings" && request.method === "GET") return this.findings()
     if (request.method !== "POST") {
       return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
@@ -93,6 +95,15 @@ export class CaptureApiRouter {
     const sessions = await capture.listSessions()
     if (sessions[1] !== null) return fail(this.failure(sessions[1]))
     return ok(this.envelope(sessions[0]))
+  }
+
+  private async findings(): Promise<Result<Response | null, WorkbenchFailure>> {
+    const review = new RuntimeCaptureReviewFindings(this.runtime.currentPath, this.runtime)
+    const findings = await review.list()
+    if (findings[1] !== null) {
+      return fail(WorkbenchFailureFactory.unavailable(findings[1]))
+    }
+    return ok(this.envelope(findings[0]))
   }
 
   private async session(

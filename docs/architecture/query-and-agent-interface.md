@@ -20,6 +20,7 @@ spec query --section review-findings [--json]
 spec query --section runtime-captures [--name <text>] [--json]
 spec query --section runtime-sessions [--json]
 spec query --section runtime-observations [--json]
+spec query --section runtime-findings [--name <text>] [--json]
 # target source/sink queries (0051):
 # spec query --section sources [--json]
 # spec query --section sinks [--json]
@@ -82,10 +83,18 @@ them the substrate for source-free review of AI-generated code.
   captures remain visible with reasons and without session/observation payloads.
   Read-only `spec runtime list`, `show`, `validate`, and `replay` inspect local
   and promoted artifacts without launching processes.
-- Target runtime-capture queries from decision
-  [0052](../design-decisions/0052-interactive-runtime-capture.md) add
-  static/runtime divergence views with observed, inferred, and unknown labels
-  distinct; these are not yet implemented in v8.
+- Recomputed runtime capture findings from decisions
+  [0068](../design-decisions/0068-runtime-reconciliation.md) and
+  [0069](../design-decisions/0069-runtime-findings-review-query.md) are exposed
+  through `runtime-findings` (alias `runtime-reconciliation`). Entries include
+  source, scenario/session context, and the deterministic finding with scope,
+  evidence, enum confidence, and explicit unknowns; name filters match source,
+  scenario, session, rule, category, and title. Tampered, stale, active, and
+  snapshot-mismatched captures contribute no findings.
+- Broader static/runtime divergence views from decision
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) with dead
+  behavior, resolved unknowns, and static trace overlays remain target
+  direction.
 
 ## Agent access
 
@@ -96,7 +105,8 @@ Agents may:
   behavior contracts, behavior outlines, and type/value definitions;
 - answer comprehension and review questions without source reads;
 - inspect source-system-sink lineage, captured runtime observations, and
-  review findings when available, citing their evidence and unknowns;
+  review findings when available, including read-only
+  `spec_runtime_findings`, citing their evidence and unknowns;
 - page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
   review rows when acting as the independent source-review role;
 - ask evidence-bound questions;

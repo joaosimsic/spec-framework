@@ -11,11 +11,12 @@ implemented by decision
 [0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
 is implemented by decision
 [0067](0067-capture-static-linkage.md); broker-native queue transports,
-captured trace overlays in Map and Pipeline, observation evidence in Review,
-internal callable-level linkage, and remaining static/runtime reconciliation
-remain target direction; decision
+captured trace overlays in Map and Pipeline, internal callable-level linkage,
+and remaining static/runtime reconciliation remain target direction; decision
 [0068](0068-runtime-reconciliation.md) adds scenario-scoped divergence findings
-to session detail and the Run panel.
+to session detail and the Run panel, and decision
+[0069](0069-runtime-findings-review-query.md) surfaces those recomputed
+findings in Review with local annotations and read-only query/plugin access.
 
 ## Context
 

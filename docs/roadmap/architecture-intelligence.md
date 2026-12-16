@@ -243,7 +243,9 @@ adapter over sandbox stdin from decision
 entry-surface static linkage from decision
 [0067](../design-decisions/0067-capture-static-linkage.md), and the first
 runtime reconciliation rule from decision
-[0068](../design-decisions/0068-runtime-reconciliation.md)
+[0068](../design-decisions/0068-runtime-reconciliation.md), with Review/query/
+plugin exposure and local annotations from decision
+[0069](../design-decisions/0069-runtime-findings-review-query.md)
 are implemented; broker-native queue transports, internal callable-level
 linkage, static trace overlays, and remaining reconciliation remain target
 direction.
@@ -274,11 +276,15 @@ direction.
       crossings with explicit unlinked reasons.
 - [x] Scenario-scoped `REV-004` unexpected-entry-surface reconciliation
       findings from linked capture observations.
+- [x] Recomputed runtime findings in Review with local annotations and
+      read-only query/plugin exposure.
 - [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
       diagnostics.
 - [x] Workbench Run surface with scenario launch, CLI/HTTP console, session
       inspection, stop, and promotion.
-- [ ] Observed overlay in Map and Pipeline and observation evidence in Review.
+- [x] Observation evidence and recomputed runtime findings in Review with local
+      annotations.
+- [ ] Observed trace overlay in Map and Pipeline.
 - [x] Promoted scenario validation and deterministic replay without a live
       process (read-only CLI/store path).
 - [x] Workbench promotion action for stopped validated sessions.

@@ -148,6 +148,17 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_runtime_findings: defineTool({
+      description:
+        "List read-only deterministic runtime reconciliation findings from valid, current local and promoted capture artifacts. Does not launch capture or change annotations.",
+      input: {},
+      async execute(_args, context) {
+        const [view, error] = await service(context.directory).runtimeFindings()
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_equivalence: defineTool({
       description: "Build the deterministic A/B2/C equivalence matrix for the generated spec.",
       input: {

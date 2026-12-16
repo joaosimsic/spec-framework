@@ -10,18 +10,19 @@ to find duplicated or scattered behavior, bad boundaries, inefficient or
 accidental logic, and inconsistent handling of state, errors, types, data, and
 configuration. Interactive runtime capture from the workbench is partially
 implemented: fail-closed Linux sandbox launch, network allowlists and TCP/HTTP
-readiness, the CLI and HTTP live input adapters, active-session artifacts, and
-local read routes exist from decisions
+readiness, the CLI, HTTP, and queue/event live input adapters, active-session
+artifacts, and local read routes exist from decisions
 [0052](docs/design-decisions/0052-interactive-runtime-capture.md),
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md),
 [0058](docs/design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0060](docs/design-decisions/0060-network-allowlist-and-readiness.md),
 [0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
-[0061](docs/design-decisions/0061-http-capture-adapter.md), and
-[0064](docs/design-decisions/0064-workbench-run-surface.md);
-the workbench Run surface, declared scenario listing, CLI/HTTP console, and
-promotion controls are implemented; the queue adapter and static trace overlays
-remain target direction.
+[0061](docs/design-decisions/0061-http-capture-adapter.md),
+[0064](docs/design-decisions/0064-workbench-run-surface.md), and
+[0065](docs/design-decisions/0065-queue-event-capture-adapter.md);
+the workbench Run surface, declared scenario listing, CLI/HTTP/queue console,
+and promotion controls are implemented; broker-native queue transports and
+static trace overlays remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -42,10 +43,11 @@ remain target direction.
   differences in plain language: target components with no implementation,
   derived components with no place in the design, and code connections the
   design does not have.
-- **Capture (target)**: launch a declared scenario from the workbench Run
-  console, drive HTTP, CLI, or queue/event inputs, and observe calls, branches,
-  state changes, and sink crossings overlaid on the static model with explicit
-  unknowns and sandboxed execution.
+- **Capture (partial)**: launch a declared scenario from the workbench Run
+  console, drive HTTP, CLI, or queue/event inputs, inspect redacted
+  observations, and promote replays. Callable-level linkage, observed trace
+  overlays on Map and Pipeline, divergence findings, and broker-native queue
+  transports remain target direction.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
@@ -96,11 +98,11 @@ reachable through the CLI and plugin.
   explicit.
 - Partial: explicit human-launched runtime capture from the local workbench
   routes with a fail-closed Linux sandbox, allowlisted TCP networking, TCP/HTTP
-  readiness, a CLI stdin adapter, and an HTTP request composer, driven from the
-  workbench Run surface. Sessions and observations are hash-bound to the
-  snapshot and redacted at capture; the queue adapter, static-model overlays,
-  and reconciliation remain target direction, and unobserved behavior stays
-  inferred or unknown.
+  readiness, a CLI stdin adapter, an HTTP request composer, and a queue/event
+  stdin envelope adapter, driven from the workbench Run surface. Sessions and
+  observations are hash-bound to the snapshot and redacted at capture;
+  broker-native transports, static-model overlays, and reconciliation remain
+  target direction, and unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
@@ -198,8 +200,8 @@ observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
 `design/`. CLI and HTTP live inputs, local artifact-backed session routes, the
 workbench promotion action, Run surface, and read-only plugin capture tools are
-implemented; queue inputs, captured trace overlays, and Review observation
-evidence remain target direction.
+implemented; broker-native queue transports, captured trace overlays, and
+Review observation evidence remain target direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -238,9 +240,9 @@ through a declared runnable scenario. Static analysis never executes repository
 code. Operational completeness is claimed only for the declared scenario.
 Configuration version 2 supports declared runnable scenarios; the local
 workbench Run surface can discover declared scenarios, launch and stop sandboxed
-sessions, send CLI or composed HTTP inputs, inspect observations, and promote
-stopped captures, while the queue adapter and static trace overlays remain
-target direction.
+sessions, send CLI, HTTP, or queue event inputs, inspect observations, and
+promote stopped captures, while broker-native queue transports and static
+trace overlays remain target direction.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -271,7 +273,7 @@ Derived architecture + design/architecture.json
   -> gap engine
   -> plain-language gap findings
 
-Declared scenario (target)
+Declared scenario (partial)
   -> human launch from workbench Run console
   -> sandboxed capture session and observations
   -> static/runtime reconciliation over Map and Pipeline
@@ -488,8 +490,8 @@ bun run build:workbench
   analysis or rendering.
 - Runtime capture executes only human-launched declared scenarios in a
   fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
-  and writes only runtime capture artifacts under `.spec/`; the queue capture
-  adapter and static trace overlays remain target direction.
+  and writes only runtime capture artifacts under `.spec/`; broker-native queue
+  transports and static trace overlays remain target direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

@@ -2,6 +2,7 @@ import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureCliAdapter,
   RuntimeCaptureHttpAdapter,
+  RuntimeCaptureQueueAdapter,
   RuntimeCaptureStore,
   type RuntimeCaptureInput,
   type RuntimeCaptureScenario,
@@ -31,6 +32,7 @@ export class WorkbenchCaptureSession {
   private readonly observations: RuntimeObservation[] = []
   private readonly cliAdapter = new RuntimeCaptureCliAdapter()
   private readonly httpAdapter = new RuntimeCaptureHttpAdapter()
+  private readonly queueAdapter = new RuntimeCaptureQueueAdapter()
   private sequence = 1
   private stopRequested = false
   private terminal: CaptureLaunchReceipt | null = null
@@ -130,12 +132,17 @@ export class WorkbenchCaptureSession {
         if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
         return ok(sent[0])
       }
-      case "queue":
-        return fail(
-          CaptureLaunchFailureFactory.invalid(
-            "capture adapter queue is not supported for live input",
-          ),
-        )
+      case "queue": {
+        const sent = await this.queueAdapter.send({
+          scenarioId: this.options.scenario.id,
+          sessionId: this.options.sessionId,
+          sequence: this.sequence,
+          event: input.event,
+          execution: this.options.execution,
+        })
+        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
+        return ok(sent[0])
+      }
       default: {
         const exhaustive: never = input
         return fail(CaptureLaunchFailureFactory.invalid(String(exhaustive)))

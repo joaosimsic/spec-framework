@@ -20,9 +20,11 @@ implemented by decision
 are implemented by decision
 [0063](0063-read-only-plugin-capture-tools.md), and the Run surface is
 implemented by decision
-[0064](0064-workbench-run-surface.md). The queue adapter, callable-level static
-linkage, static trace overlays, and static/runtime reconciliation remain target
-direction. Amends
+[0064](0064-workbench-run-surface.md), and the queue/event adapter is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md). Broker-native queue transports,
+callable-level static linkage, static trace overlays, and static/runtime
+reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run
 configuration, authority, and input-adapter contract. Amended by

@@ -21,6 +21,9 @@ export function RunComposer({
   const [url, setUrl] = useState("")
   const [headers, setHeaders] = useState("")
   const [body, setBody] = useState("")
+  const [queueTopic, setQueueTopic] = useState("")
+  const [queueHeaders, setQueueHeaders] = useState("")
+  const [queueBody, setQueueBody] = useState("")
 
   if (scenario === null) {
     return (
@@ -33,6 +36,7 @@ export function RunComposer({
 
   const cli = RunModel.inputState(scenario, status, integrity, "cli")
   const http = RunModel.inputState(scenario, status, integrity, "http")
+  const queue = RunModel.inputState(scenario, status, integrity, "queue")
   const supportsCli = scenario.adapters.includes("cli")
   const supportsHttp = scenario.adapters.includes("http")
   const supportsQueue = scenario.adapters.includes("queue")
@@ -47,6 +51,26 @@ export function RunComposer({
     setFormError(null)
     const sent = await onSend(payload[0])
     if (sent) setCliValue("")
+  }
+
+  async function submitQueue(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    const payload = RunModel.queueInput({
+      topic: queueTopic,
+      headers: queueHeaders,
+      body: queueBody,
+    })
+    if (payload[1] !== null) {
+      setFormError(payload[1])
+      return
+    }
+    setFormError(null)
+    const sent = await onSend(payload[0])
+    if (sent) {
+      setQueueTopic("")
+      setQueueHeaders("")
+      setQueueBody("")
+    }
   }
 
   async function submitHttp(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -162,9 +186,52 @@ export function RunComposer({
         </form>
       ) : null}
       {supportsQueue ? (
-        <p className="run-warning">
-          Queue inputs are not supported yet. Queue scenarios fail closed and accept no live input.
-        </p>
+        <form className="run-form" onSubmit={(event) => void submitQueue(event)}>
+          <h3 className="run-form-title">Queue / event input</h3>
+          <label className="run-field">
+            <span>Event topic</span>
+            <input
+              type="text"
+              value={queueTopic}
+              disabled={!queue.enabled || busy}
+              placeholder="orders.created"
+              onChange={(event) => setQueueTopic(event.target.value)}
+            />
+          </label>
+          <label className="run-field">
+            <span>Event headers (JSON object, optional)</span>
+            <textarea
+              rows={2}
+              value={queueHeaders}
+              disabled={!queue.enabled || busy}
+              placeholder='{"x-trace-id": "trace-1"}'
+              onChange={(event) => setQueueHeaders(event.target.value)}
+            />
+          </label>
+          <label className="run-field">
+            <span>Event body (optional)</span>
+            <textarea
+              rows={3}
+              value={queueBody}
+              disabled={!queue.enabled || busy}
+              onChange={(event) => setQueueBody(event.target.value)}
+            />
+          </label>
+          {queue.enabled ? null : <p className="run-note">{queue.reason}</p>}
+          <p className="run-note">
+            The event is delivered as one JSON line to the sandbox worker&#39;s stdin. Raw headers
+            and body are redacted before saving.
+          </p>
+          <div className="run-confirm-actions">
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={!queue.enabled || busy}
+            >
+              {busy ? "Sending" : "Send queue event"}
+            </button>
+          </div>
+        </form>
       ) : null}
       {!supportsCli && !supportsHttp && !supportsQueue ? (
         <p className="run-note">No live input adapters are declared.</p>

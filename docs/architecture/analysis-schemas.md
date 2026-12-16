@@ -15,9 +15,11 @@ Linux sandbox launch is implemented from decision
 the CLI live capture adapter with session artifact persistence is implemented
 from decision
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
-and the HTTP request composer is implemented from decision
-[0061](../design-decisions/0061-http-capture-adapter.md); the queue adapter
-remains target direction.
+the HTTP request composer is implemented from decision
+[0061](../design-decisions/0061-http-capture-adapter.md), and the queue/event
+adapter over sandbox stdin is implemented from decision
+[0065](../design-decisions/0065-queue-event-capture-adapter.md); broker-native
+queue transports remain target direction.
 
 ## Input configuration
 
@@ -286,9 +288,12 @@ Rules:
   workbench session list/detail routes. Decision
   [0061](../design-decisions/0061-http-capture-adapter.md) adds the HTTP request
   composer with allowlist/loopback target checks, resolved-endpoint transport,
-  status-only observations, and request/response redaction; the queue adapter,
-  callable-level static linkage, workbench Run, and reconciliation remain target
-  direction.
+  status-only observations, and request/response redaction. Decision
+  [0065](../design-decisions/0065-queue-event-capture-adapter.md) adds the
+  queue/event adapter with canonical newline-delimited JSON envelopes on
+  sandbox stdin, topic/header/body validation, and capture-time redaction;
+  broker-native queue transports, callable-level static linkage, static trace
+  overlays, and reconciliation remain target direction.
 
 ## Directional boundaries (implemented since v6)
 

@@ -161,8 +161,12 @@ Mitigations:
   loopback targets matching tcp/http readiness ports or allowlisted TCP targets,
   send through the resolved sandbox endpoint, discard response headers and
   bodies, and persist only the method/path summary, canonical request hash,
-  numeric status, and redaction markers; queue inputs fail closed until
-  implemented;
+  numeric status, and redaction markers;
+- queue event inputs validate topic, header, and body bounds, write one
+  canonical JSON event line to sandbox stdin, keep raw fields in sandbox
+  memory, and persist only the topic summary, canonical hash, unlinked unknown
+  steps, and `queue-event-headers`/`queue-event-body` redaction markers;
+  broker-native transports are not connected by the workbench;
 - secrets, headers, bodies, environment values, and sink payloads are redacted
   at capture before persistence or AI delivery;
 - local capture artifacts live under `.spec/runtime/`; promoted redacted

@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import { RuntimeCaptureIdentity } from "./capture-hash"
+import { RuntimeCaptureOutputStep } from "./capture-output-step"
 import { RuntimeCaptureRedactor } from "./capture-redactor"
 import type { RuntimeObservation, RuntimeObservationStep } from "./capture-types"
 import {
@@ -59,7 +60,10 @@ export class RuntimeCaptureCliAdapter {
     ]
     const unknowns = ["sandbox CLI execution is not linked to static callables"]
     const redactions = ["cli-input"]
-    this.outputStep(steps, observed, unknowns, redactions)
+    RuntimeCaptureOutputStep.append(steps, unknowns, redactions, observed, {
+      after: "CLI input",
+      subject: "CLI",
+    })
     return ok({
       id: RuntimeCaptureIdentity.observation(
         request.scenarioId,
@@ -79,26 +83,6 @@ export class RuntimeCaptureCliAdapter {
       unknowns,
       redactions,
     })
-  }
-
-  private outputStep(
-    steps: RuntimeObservationStep[],
-    observed: { stdoutCharacters: number; stderrCharacters: number; truncated: boolean },
-    unknowns: string[],
-    redactions: string[],
-  ): void {
-    if (observed.stdoutCharacters + observed.stderrCharacters === 0 && !observed.truncated) return
-    steps.push({
-      kind: "unknown",
-      ref: null,
-      linked: false,
-      summary: `Observed sandbox output after CLI input: ${observed.stdoutCharacters} stdout characters, ${observed.stderrCharacters} stderr characters`,
-      unknown_reason: "sandbox CLI output is not linked to static callables",
-      timing_ms: 0,
-    })
-    unknowns.push("sandbox CLI output is not attributed to a specific callable")
-    redactions.push("sandbox-output")
-    if (observed.truncated) unknowns.push("sandbox output buffer was truncated after this input")
   }
 
   private validationError(input: string): string | null {

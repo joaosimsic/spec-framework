@@ -1,5 +1,5 @@
 import { fail, ok, type Result } from "../core/result"
-import { RuntimeHttpHeaders } from "./capture-http-headers"
+import { RuntimeCaptureHeaders } from "./capture-headers"
 import { RuntimeCaptureHash } from "./capture-hash"
 import { RuntimeNetworkTarget } from "./sandbox-network-target"
 
@@ -36,7 +36,7 @@ export class RuntimeHttpRequest {
     if (method[1] !== null) return fail(method[1])
     const url = this.parseUrl(value["url"])
     if (url[1] !== null) return fail(url[1])
-    const headers = RuntimeHttpHeaders.parse(value["headers"])
+    const headers = RuntimeCaptureHeaders.parse(value["headers"])
     if (headers[1] !== null) return fail(headers[1])
     const body = this.parseBody(value["body"], method[0])
     if (body[1] !== null) return fail(body[1])

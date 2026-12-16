@@ -14,6 +14,12 @@ export {
   type RuntimeHttpMethod,
 } from "./capture-http-request"
 export { RuntimeCaptureCodec, type RuntimeCaptureDecodedPromoted } from "./capture-codec"
+export {
+  RuntimeCaptureQueueAdapter,
+  type RuntimeCaptureQueueAdapterOptions,
+  type RuntimeCaptureQueueRequest,
+} from "./capture-queue-adapter"
+export { RuntimeQueueEvent } from "./capture-queue-event"
 export { RuntimeCaptureFileSystem } from "./capture-file-system"
 export { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
 export { RuntimeCaptureRedactor } from "./capture-redactor"

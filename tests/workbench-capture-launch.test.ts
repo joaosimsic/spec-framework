@@ -794,6 +794,131 @@ describe("workbench capture launch API", () => {
     }
   })
 
+  test("accepts composed queue events through the session artifact pipeline", async () => {
+    const root = await mkdtemp(join(tmpdir(), "capture-queue-"))
+    await writeFile(
+      join(root, "spec-framework.json"),
+      JSON.stringify({
+        version: 2,
+        runtime: {
+          scenarios: [{ ...scenario("SCN-queue"), adapters: ["queue"] }],
+        },
+      }),
+    )
+    const backend = new LaunchTestBackend()
+    const snapshot = {
+      commit: "a1b2c3d",
+      snapshot_id: "SNAP-test",
+      analyzer_version: "2",
+    }
+    const workbench = new WorkbenchServer({
+      target: root,
+      port: 0,
+      token: "test-token",
+      assetDirectory: join(root, "missing"),
+      captureBackend: backend,
+      captureSnapshot: () => snapshot,
+    })
+    const [handle, startError] = await workbench.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+    const store = new RuntimeCaptureStore(root)
+    try {
+      const projectResponse = await fetch(`${origin}/api/v1/projects/current`)
+      const project = (await projectResponse.json()) as { data: { id: string } }
+      const launchPath = `${origin}/api/v1/projects/${project.data.id}/capture`
+      const tokenResponse = await fetch(`${launchPath}/launch-token`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ scenario_id: "SCN-queue", confirmed: true }),
+      })
+      const tokenBody = (await tokenResponse.json()) as { data: { token: string } }
+      const launched = await fetch(`${launchPath}/sessions`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          scenario_id: "SCN-queue",
+          launch_token: tokenBody.data.token,
+          confirmed: true,
+        }),
+      })
+      expect(launched.status).toBe(201)
+      const launchedBody = (await launched.json()) as { data: { id: string } }
+      const sessionId = launchedBody.data.id
+
+      const inputResponse = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          adapter: "queue",
+          event: {
+            topic: "orders.created",
+            headers: { authorization: "Bearer header-secret" },
+            body: "body-secret",
+          },
+        }),
+      })
+      expect(inputResponse.status).toBe(201)
+      const observationBody = (await inputResponse.json()) as {
+        data: {
+          input: { adapter: string; summary: string }
+          result: { status: string; summary: string }
+          redactions: string[]
+        }
+      }
+      expect(observationBody.data.input).toMatchObject({
+        adapter: "queue",
+        summary: "Event orders.created",
+      })
+      expect(observationBody.data.result).toEqual({
+        status: "unknown",
+        summary: "Queue event delivered; worker outcome is not observable",
+      })
+      expect(observationBody.data.redactions).toEqual(["queue-event-headers", "queue-event-body"])
+      expect(JSON.stringify(observationBody)).not.toContain("secret")
+      const wire = backend.processes[0]?.writtenInputs[0] ?? ""
+      expect(JSON.parse(wire)).toEqual({
+        version: 1,
+        kind: "queue.event",
+        topic: "orders.created",
+        headers: { authorization: "Bearer header-secret" },
+        body: "body-secret",
+      })
+      const observationsText = await readFile(
+        join(root, ".spec", "runtime", "SCN-queue", sessionId, "observations.ndjson"),
+        "utf8",
+      )
+      for (const secret of ["header-secret", "body-secret", "authorization"]) {
+        expect(observationsText).not.toContain(secret)
+      }
+      const persisted = await store.readLocal("SCN-queue", sessionId, { current: snapshot })
+      expect(persisted[0]?.observations).toHaveLength(1)
+
+      const legacyShape = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "queue", input: "orders.created" }),
+      })
+      expect(legacyShape.status).toBe(400)
+      const invalidEvent = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "queue", event: { topic: "" } }),
+      })
+      expect(invalidEvent.status).toBe(400)
+
+      const stopped = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/stop`, {
+        method: "POST",
+        headers: headers(origin),
+        body: "{}",
+      })
+      expect(stopped.status).toBe(200)
+    } finally {
+      handle.close()
+    }
+  })
+
   test("requires an analysis snapshot before launching capture", async () => {
     const root = await createRepository()
     const server = new WorkbenchServer({

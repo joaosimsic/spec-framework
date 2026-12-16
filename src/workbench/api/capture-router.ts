@@ -157,8 +157,14 @@ export class CaptureApiRouter {
         }
         return ok({ adapter, request })
       }
-      case "cli":
       case "queue": {
+        const event = body["event"]
+        if (!this.isRecord(event)) {
+          return fail(WorkbenchFailureFactory.badRequest("event must be an object"))
+        }
+        return ok({ adapter, event })
+      }
+      case "cli": {
         const input = body["input"]
         if (typeof input !== "string") {
           return fail(WorkbenchFailureFactory.badRequest("input must be a string"))

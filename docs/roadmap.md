@@ -12,11 +12,11 @@ decisions
 [0057](design-decisions/0057-runtime-capture-contracts.md),
 [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
-and
-[0064](design-decisions/0064-workbench-run-surface.md):
-capture launch, CLI/HTTP inputs, active-session artifacts, read routes, and the
-Run surface exist; the queue adapter and static trace overlays remain target
-direction. Output-quality
+[0064](design-decisions/0064-workbench-run-surface.md), and
+[0065](design-decisions/0065-queue-event-capture-adapter.md):
+capture launch, CLI/HTTP/queue inputs, active-session artifacts, read routes,
+and the Run surface exist; broker-native queue transports and static trace
+overlays remain target direction. Output-quality
 evaluation of what reviewers can understand and judge from output is target
 direction from decision
 [0053](design-decisions/0053-output-quality-tests.md).
@@ -57,8 +57,9 @@ The product consists of:
 - SQLite snapshots and `spec/generated/spec.gen.json`;
 - runtime capture session/observation records, hash-bound artifacts, read-only
   replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch,
-  CLI/HTTP live input capture, and the Run surface; target direction: queue
-  adapter, static trace overlays, and divergence findings;
+  CLI/HTTP/queue live input capture, and the Run surface; target direction:
+  broker-native queue transports, static trace overlays, and divergence
+  findings;
 - the human workbench: Map, Pipeline, Review, and Run;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
@@ -106,10 +107,12 @@ read routes from decision
 network allowlists with TCP/HTTP readiness from decision
 [0060](design-decisions/0060-network-allowlist-and-readiness.md), and the HTTP
 request composer from decision
-[0061](design-decisions/0061-http-capture-adapter.md), and the Run surface from
-decision [0064](design-decisions/0064-workbench-run-surface.md)
-are implemented; queue input capture, static trace overlays, and reconciliation
-remain target direction.
+[0061](design-decisions/0061-http-capture-adapter.md), the Run surface from
+decision [0064](design-decisions/0064-workbench-run-surface.md), and the
+queue/event adapter over sandbox stdin from decision
+[0065](design-decisions/0065-queue-event-capture-adapter.md)
+are implemented; broker-native queue transports, static trace overlays, and
+reconciliation remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
@@ -120,16 +123,18 @@ remain target direction.
 - [x] Add network allowlist enforcement and TCP/HTTP readiness through the
       fail-closed pasta/nftables network broker.
 - [x] Add the HTTP request composer input adapter.
-- [ ] Add the queue/event injector input adapter.
+- [x] Add the queue/event injector input adapter over sandbox stdin envelopes.
 - [x] Explicit human-driven capture inputs from the workbench Run surface.
 - [x] HTTP request composer and CLI command runner on one session/observation
       contract.
-- [ ] Queue/event injector on the same session/observation contract.
+- [x] Queue/event injector on the same session/observation contract.
 - [x] Capture session/observation records, hash binding to commit/snapshot/
       scenario/session, artifact hash chains, redaction schema, and stale/tamper
       validation.
 - [x] Capture-time redaction through the CLI and HTTP sandbox adapters.
-- [ ] Capture-time redaction for the queue adapter and Run enforcement.
+- [x] Capture-time redaction for the CLI, HTTP, and queue/event adapters.
+- [ ] Environment and sink-payload redaction. Broker-native queue transports
+      remain target direction.
 - [ ] Static/runtime reconciliation and divergence findings for dead behavior,
       unexpected paths, and resolved unknowns.
 - [ ] Observation overlay on Map and Pipeline with observed, inferred, and

@@ -88,8 +88,8 @@ describe("run surface model", () => {
     ).toContain("does not declare")
     expect(
       RunModel.inputState(scenario({ adapters: ["cli", "queue"] }), "active", "valid", "queue")
-        .reason,
-    ).toContain("not supported")
+        .enabled,
+    ).toBe(true)
     expect(RunModel.inputState(null, "active", "valid", "cli").reason).toContain("unavailable")
 
     expect(RunModel.stopState("active").enabled).toBe(true)
@@ -99,7 +99,7 @@ describe("run surface model", () => {
     expect(RunModel.promoteState("stopped", "valid").enabled).toBe(true)
   })
 
-  test("composes valid CLI and HTTP inputs", () => {
+  test("composes valid CLI, HTTP, and queue inputs", () => {
     expect(RunModel.cliInput("status --short")).toEqual([
       { adapter: "cli", input: "status --short" },
       null,
@@ -167,6 +167,40 @@ describe("run surface model", () => {
     ).toContain("valid JSON")
     expect(RunModel.allowsBody("POST")).toBe(true)
     expect(RunModel.allowsBody("head")).toBe(false)
+
+    expect(
+      RunModel.queueInput({
+        topic: " orders.created ",
+        headers: '{"X-Trace":"t-1"}',
+        body: "payload",
+      }),
+    ).toEqual([
+      {
+        adapter: "queue",
+        event: { topic: "orders.created", headers: { "X-Trace": "t-1" }, body: "payload" },
+      },
+      null,
+    ])
+    expect(RunModel.queueInput({ topic: "orders.created", headers: "", body: "" })).toEqual([
+      { adapter: "queue", event: { topic: "orders.created" } },
+      null,
+    ])
+    expect(RunModel.queueInput({ topic: " ", headers: "", body: "" })[1]).toContain("topic")
+    expect(RunModel.queueInput({ topic: "x".repeat(257), headers: "", body: "" })[1]).toContain(
+      "exceeds",
+    )
+    expect(RunModel.queueInput({ topic: "orders\ncreated", headers: "", body: "" })[1]).toContain(
+      "control",
+    )
+    expect(RunModel.queueInput({ topic: "orders", headers: "[]", body: "" })[1]).toContain(
+      "Event headers",
+    )
+    expect(RunModel.queueInput({ topic: "orders", headers: '{"x":1}', body: "" })[1]).toContain(
+      "string values",
+    )
+    expect(
+      RunModel.queueInput({ topic: "orders", headers: "", body: "x".repeat(65537) })[1],
+    ).toContain("65536")
   })
 
   test("labels status, artifacts, scenarios, and observations", () => {

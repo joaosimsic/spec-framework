@@ -9,9 +9,11 @@ routes over the contracts from decisions
 composer is implemented by decision
 [0061](0061-http-capture-adapter.md), and the Run surface is implemented by
 decision
-[0064](0064-workbench-run-surface.md); the queue adapter, callable-level static
-linkage, static trace overlays, and static/runtime reconciliation remain target
-direction.
+[0064](0064-workbench-run-surface.md), and the queue/event adapter is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
+callable-level static linkage, static trace overlays, and static/runtime
+reconciliation remain target direction.
 
 ## Context
 
@@ -59,8 +61,10 @@ only controlled stdin/stdout wiring inside the existing sandbox boundary.
   callable-level outcome is not observable. Sandbox output from one input may
   be asynchronous and is not attributed to a specific callable.
 - HTTP live inputs are implemented by decision
-  [0061](0061-http-capture-adapter.md). Queue live inputs fail closed as
-  unsupported until their transport contract is implemented.
+  [0061](0061-http-capture-adapter.md). Queue live inputs are implemented by
+  decision
+  [0065](0065-queue-event-capture-adapter.md) over canonical JSON event lines on
+  sandbox stdin.
 
 ### Workbench read routes
 

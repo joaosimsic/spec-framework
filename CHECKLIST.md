@@ -81,7 +81,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Validate with seeded AI-generated-code fixtures: defect detection,
       evidence quality, precision, and overclaim failures.
 
-## 4. Interactive runtime capture and Run surface — partial from 0052; queue, overlays, and reconciliation target
+## 4. Interactive runtime capture and Run surface — partial from 0052; broker transports, overlays, and reconciliation target
 
 - [x] Implement the fail-closed OS-level sandboxed runner for declared start
       commands (no container runtime required; Linux bubblewrap backend):
@@ -98,8 +98,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Implement the HTTP request composer on the same session and observation
       contract with target validation, loopback resolution, transport bounds,
       and capture-time redaction.
-- [ ] Implement the queue/event injector adapter on the same session and
-      observation contract.
+- [x] Implement the queue/event injector adapter on the same session and
+      observation contract over newline-delimited JSON envelopes on sandbox
+      stdin, with validation, redaction, and Run console controls.
 - [ ] Capture observed calls, branches, state changes, data access, sink
       crossings, results and errors, timings, and unresolved steps; link them
       to static symbols, components, and flows.
@@ -107,8 +108,10 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       persistence; raw values stay only in the live app.
 - [x] Redact HTTP headers, query strings, bodies, and response payloads at
       capture before persistence.
-- [ ] Redact queue headers, bodies, environment values, and sink payloads at
-      capture before persistence.
+- [x] Redact queue headers and bodies at capture before persistence; raw
+      events and observed output stay in sandbox memory.
+- [ ] Redact environment values and sink payloads at capture before
+      persistence; broker-native queue transports remain target direction.
 - [x] Persist local capture artifacts under `.spec/runtime/` with commit,
       snapshot, analyzer, scenario, and session hash binding; detect stale and
       tampered artifacts; define explicit deletion.

@@ -23,7 +23,7 @@ export type RuntimeObservationResultStatus = (typeof RUNTIME_OBSERVATION_RESULTS
 export type RuntimeCaptureInput =
   | { adapter: "cli"; input: string }
   | { adapter: "http"; request: Record<string, unknown> }
-  | { adapter: "queue"; input: string }
+  | { adapter: "queue"; event: Record<string, unknown> }
 
 export interface RuntimeCaptureSnapshotRef {
   commit: string

@@ -6,9 +6,12 @@ human-confirmed workbench Run surface for decisions
 [0057](0057-runtime-capture-contracts.md),
 [0059](0059-cli-capture-adapter-and-session-persistence.md),
 [0061](0061-http-capture-adapter.md), and
-[0062](0062-workbench-promotion-action.md). The queue adapter, captured trace
-overlays in Map and Pipeline, observation evidence in Review, callable-level
-static linkage, and static/runtime reconciliation remain target direction.
+[0062](0062-workbench-promotion-action.md). The queue/event adapter is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
+captured trace overlays in Map and Pipeline, observation evidence in Review,
+callable-level static linkage, and static/runtime reconciliation remain target
+direction.
 
 ## Context
 
@@ -43,9 +46,9 @@ capture.
   confirmation; the UI requests a one-time token immediately before launch,
   keeps it in memory only, and never launches implicitly on render.
 - The session panel shows integrity, staleness, status, reasons, and technical
-  details on demand. Active sessions expose a console with CLI input and HTTP
-  request forms matching the server validation shape; queue adapters are shown
-  as unsupported and fail closed. Stopped sessions close the console.
+  details on demand. Active sessions expose a console with CLI input, HTTP
+  request, and queue event forms matching the server validation shape. Stopped
+  sessions close the console.
 - Stop and promotion each require explicit confirmation. Promotion is offered
   only for verified non-active sessions; duplicate, tampered, stale, missing,
   and API errors are surfaced with their reasons.
@@ -75,4 +78,6 @@ Negative:
 
 - Observations remain unlinked to static callables and are not yet overlaid on
   Map/Pipeline or surfaced as Review evidence.
-- Queue/event inputs remain unsupported until their transport contract exists.
+- Queue/event inputs are delivered by decision
+  [0065](0065-queue-event-capture-adapter.md) as JSON envelopes on sandbox
+  stdin; broker-native queue transports remain target direction.

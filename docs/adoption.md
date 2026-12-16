@@ -66,7 +66,8 @@ persistence, terminal statuses, and artifact-backed workbench session
 list/detail routes are implemented from decision 0059, and the HTTP request
 composer is implemented from decision 0061, and the workbench Run surface with
 declared scenario listing and promotion controls is implemented from decision
-0064; the queue adapter, callable-level static linkage, and static trace
+0064, and the queue/event stdin envelope adapter from decision 0065;
+broker-native queue transports, callable-level static linkage, and static trace
 overlays remain target direction. Initial capture launches sandboxed start
 commands only; host-process
 attach and CLI/agent launch are not authorized.
@@ -87,8 +88,8 @@ attach and CLI/agent launch are not authorized.
   fail-closed Linux sandbox launch, allowlisted TCP networking and TCP/HTTP
   readiness, the CLI live input adapter with active-session artifact
   persistence, and the HTTP request composer from decisions 0052, 0057, 0058,
-  0059, 0060, and 0061; the queue adapter and static/runtime divergence findings
-  remain target direction;
+  0059, 0060, 0061, and 0065; broker-native queue transports and
+  static/runtime divergence findings remain target direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.

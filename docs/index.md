@@ -20,12 +20,14 @@ runtime capture from the workbench console; decisions
 [0060](design-decisions/0060-network-allowlist-and-readiness.md),
 [0061](design-decisions/0061-http-capture-adapter.md),
 [0062](design-decisions/0062-workbench-promotion-action.md),
-[0063](design-decisions/0063-read-only-plugin-capture-tools.md), and
-[0064](design-decisions/0064-workbench-run-surface.md)
-implement capture contracts, launch authority, CLI and HTTP live input, session
-artifacts, promotion, read-only plugin capture tools, network allowlists,
-TCP/HTTP readiness, and the Run surface, while the queue adapter, captured
-trace overlays, and reconciliation remain target direction. Decision record
+[0063](design-decisions/0063-read-only-plugin-capture-tools.md),
+[0064](design-decisions/0064-workbench-run-surface.md), and
+[0065](design-decisions/0065-queue-event-capture-adapter.md)
+implement capture contracts, launch authority, CLI/HTTP/queue live input,
+session artifacts, promotion, read-only plugin capture tools, network
+allowlists, TCP/HTTP readiness, and the Run surface, while broker-native queue
+transports, captured trace overlays, and reconciliation remain target
+direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
@@ -176,3 +178,4 @@ lineage, review finding, and runtime capture contracts.
 - [0062 Workbench promotion action](design-decisions/0062-workbench-promotion-action.md)
 - [0063 Read-only plugin runtime capture tools](design-decisions/0063-read-only-plugin-capture-tools.md)
 - [0064 Workbench Run surface and scenario listing](design-decisions/0064-workbench-run-surface.md)
+- [0065 Queue/event capture adapter](design-decisions/0065-queue-event-capture-adapter.md)

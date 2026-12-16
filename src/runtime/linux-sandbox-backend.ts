@@ -82,7 +82,10 @@ export class LinuxBubblewrapSandboxBackend implements RuntimeSandboxBackend {
       Bun.spawn(built[0].command, {
         cwd: request.repositoryRoot,
         env: built[0].environment,
-        stdin: scenario[0].adapters.includes("cli") ? "pipe" : "ignore",
+        stdin:
+          scenario[0].adapters.includes("cli") || scenario[0].adapters.includes("queue")
+            ? "pipe"
+            : "ignore",
         stdout: "pipe",
         stderr: "pipe",
       }),

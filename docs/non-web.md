@@ -34,8 +34,12 @@ HTTP. See [data lineage](architecture/data-lineage.md).
 Target runtime capture from decision
 [0052](design-decisions/0052-interactive-runtime-capture.md) uses the same
 session and observation contract for every adapter: HTTP request composer, CLI
-command runner, and queue or event injector. Non-web inputs are first-class
-capture actions, not an HTTP-shaped afterthought.
+command runner, and queue or event injector. The queue/event adapter is
+implemented by writing a canonical newline-delimited JSON envelope to sandbox
+stdin from decision
+[0065](design-decisions/0065-queue-event-capture-adapter.md); broker-native
+transports remain deferred. Non-web inputs are first-class capture actions, not
+an HTTP-shaped afterthought.
 
 ## Limits
 

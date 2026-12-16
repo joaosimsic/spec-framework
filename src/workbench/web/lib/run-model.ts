@@ -29,6 +29,12 @@ export interface HttpInputDraft {
   body: string
 }
 
+export interface QueueInputDraft {
+  topic: string
+  headers: string
+  body: string
+}
+
 export interface RunSelectionResolution {
   scenario: WorkbenchCaptureScenario | null
   session: WorkbenchCaptureSessionSummary | null
@@ -87,9 +93,6 @@ export class RunModel {
     if (!scenario.adapters.includes(adapter)) {
       return { enabled: false, reason: `The scenario does not declare the ${adapter} adapter.` }
     }
-    if (adapter === "queue") {
-      return { enabled: false, reason: "Queue inputs are not supported yet." }
-    }
     return { enabled: true, reason: null }
   }
 
@@ -129,6 +132,22 @@ export class RunModel {
     if (headers[0] !== null) request["headers"] = headers[0]
     if (draft.body !== "") request["body"] = draft.body
     return ok({ adapter: "http", request })
+  }
+
+  static queueInput(draft: QueueInputDraft): Result<WorkbenchCaptureInput, string> {
+    const topic = draft.topic.trim()
+    if (topic === "") return fail("Enter an event topic.")
+    if (topic.length > 256) return fail("Event topic exceeds 256 characters.")
+    if (RunModel.containsControl(topic)) return fail("Event topic contains control characters.")
+    const headers = RunModel.parseHeaders(draft.headers, "Event headers")
+    if (headers[1] !== null) return fail(headers[1])
+    if (new TextEncoder().encode(draft.body).length > 65536) {
+      return fail("Event body exceeds 65536 bytes.")
+    }
+    const event: Record<string, unknown> = { topic }
+    if (headers[0] !== null) event["headers"] = headers[0]
+    if (draft.body !== "") event["body"] = draft.body
+    return ok({ adapter: "queue", event })
   }
 
   static allowsBody(method: string): boolean {
@@ -244,25 +263,36 @@ export class RunModel {
     return "Unknown outcome"
   }
 
-  private static parseHeaders(value: string): Result<Record<string, string> | null, string> {
+  private static parseHeaders(
+    value: string,
+    label = "Request headers",
+  ): Result<Record<string, string> | null, string> {
     if (value.trim() === "") return ok(null)
     let parsed: unknown
     try {
       parsed = JSON.parse(value) as unknown
     } catch {
-      return fail("Request headers must be valid JSON.")
+      return fail(`${label} must be valid JSON.`)
     }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return fail("Request headers must be a JSON object with string values.")
+      return fail(`${label} must be a JSON object with string values.`)
     }
     const headers: Record<string, string> = {}
     for (const [name, item] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof item !== "string") {
-        return fail("Request headers must be a JSON object with string values.")
+        return fail(`${label} must be a JSON object with string values.`)
       }
       headers[name] = item
     }
     return ok(headers)
+  }
+
+  private static containsControl(value: string): boolean {
+    for (const character of value) {
+      const code = character.codePointAt(0) ?? 0
+      if (code < 32 || code === 127) return true
+    }
+    return false
   }
 
   private static quoteArgument(argument: string): string {

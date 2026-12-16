@@ -7,9 +7,11 @@ readiness for the fail-closed Linux sandbox from decisions
 composer is implemented by decision
 [0061](0061-http-capture-adapter.md), and the Run surface is implemented by
 decision
-[0064](0064-workbench-run-surface.md); the queue capture adapter, callable-level
-static linkage, static trace overlays, and static/runtime reconciliation remain
-target direction.
+[0064](0064-workbench-run-surface.md), and the queue/event adapter is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
+callable-level static linkage, static trace overlays, and static/runtime
+reconciliation remain target direction.
 
 ## Context
 

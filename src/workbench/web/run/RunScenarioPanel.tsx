@@ -53,15 +53,7 @@ export function RunScenarioPanel({
         </div>
         <div>
           <dt>Input adapters</dt>
-          <dd>
-            {scenario.adapters
-              .map((adapter) =>
-                adapter === "queue"
-                  ? `${RunModel.adapterLabel(adapter)} (not supported)`
-                  : RunModel.adapterLabel(adapter),
-              )
-              .join(" · ")}
-          </dd>
+          <dd>{scenario.adapters.map((adapter) => RunModel.adapterLabel(adapter)).join(" · ")}</dd>
         </div>
         <div>
           <dt>Network</dt>

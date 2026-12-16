@@ -15,9 +15,11 @@ with network allowlists and TCP/HTTP readiness from decision
 request composer from decision
 [0061](../design-decisions/0061-http-capture-adapter.md), and the Run surface
 from decision
-[0064](../design-decisions/0064-workbench-run-surface.md), are implemented
-through the local workbench; the queue input adapter and static trace overlays
-remain target direction from decisions
+[0064](../design-decisions/0064-workbench-run-surface.md), and the queue/event
+adapter from decision
+[0065](../design-decisions/0065-queue-event-capture-adapter.md), are
+implemented through the local workbench; broker-native queue transports and
+static trace overlays remain target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -184,8 +186,9 @@ request composer from decision
 [0061](../design-decisions/0061-http-capture-adapter.md).
 The Run surface launches a human-confirmed declared start scenario in an
 OS-level sandbox (no container runtime required; fails closed when unavailable)
-and lets the reviewer drive the app through the console with CLI input and HTTP
-requests; the queue/event injector remains target direction. A session groups
+and lets the reviewer drive the app through the console with CLI input, HTTP
+requests, or queue events delivered as JSON envelopes on sandbox stdin;
+broker-native queue transports remain target direction. A session groups
 inputs that share fresh sandbox state; captured observations show explicit
 unknowns and redaction markers, while overlay of observed calls, branches, state
 changes, and sink crossings on Map and Pipeline remains target direction.

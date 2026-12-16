@@ -10,17 +10,17 @@ promotion routes are implemented from decisions
 [0061](../design-decisions/0061-http-capture-adapter.md),
 [0062](../design-decisions/0062-workbench-promotion-action.md), and
 [0064](../design-decisions/0064-workbench-run-surface.md).
-Source-system-sink lineage endpoints, dedicated review-finding endpoints, and
-queue capture inputs remain target direction.
+Source-system-sink lineage endpoints and dedicated review-finding endpoints
+remain target direction.
 
 Base path: `/api/v1`.
 
 The API is local-only by default. It follows the localhost, origin, and CSRF
 rules for mutation endpoints. Analysis and query endpoints are read-only over
 generated output. Runtime-capture routes are explicit mutating, local-only
-human actions under decisions 0052, 0057, 0058, 0059, 0061, 0062, and 0064;
-scenario listing, launch, stop, session listing/detail, CLI/HTTP inputs, and
-promotion are implemented, while queue input remains target direction.
+human actions under decisions 0052, 0057, 0058, 0059, 0061, 0062, 0064, and
+0065; scenario listing, launch, stop, session listing/detail, CLI/HTTP/queue
+inputs, and promotion are implemented.
 
 ## Projects
 
@@ -149,24 +149,24 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
-## Runtime capture endpoints (0058, 0059, 0061, 0062, 0064 implemented; queue target)
+## Runtime capture endpoints (0058, 0059, 0061, 0062, 0064, 0065 implemented)
 
 These routes exist only on a loopback-bound workbench and require the normal
 same-origin, CSRF, and JSON checks. CLI, plugin, and agent callers have no
 launch or input route. Launch routes accept a JSON body with `confirmed: true`;
 CLI input submission uses only the loopback workbench and CSRF protection.
 
-| Method | Endpoint                             | Purpose                                                                    |
-| ------ | ------------------------------------ | -------------------------------------------------------------------------- |
-| GET    | `/projects/:id/capture/scenarios`    | List declared runnable start scenarios; coverage scenarios are omitted     |
-| POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry          |
-| POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox        |
-| GET    | `/projects/:id/capture/sessions`     | List local captured sessions from artifacts with integrity and staleness   |
-| GET    | `/capture/sessions/:id`              | Session detail and observations; invalid artifacts omit payloads           |
-| POST   | `/capture/sessions/:id/inputs`       | Send one CLI or HTTP input to the active sandbox and record an observation |
-| POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                     |
-| POST   | `/capture/sessions/:id/promote`      | Promote a stopped session to a replayable scenario under `scenarios/`      |
-| GET    | `/projects/:id/capture/observations` | Target: list captured observations                                         |
+| Method | Endpoint                             | Purpose                                                                                  |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| GET    | `/projects/:id/capture/scenarios`    | List declared runnable start scenarios; coverage scenarios are omitted                   |
+| POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry                        |
+| POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox                      |
+| GET    | `/projects/:id/capture/sessions`     | List local captured sessions from artifacts with integrity and staleness                 |
+| GET    | `/capture/sessions/:id`              | Session detail and observations; invalid artifacts omit payloads                         |
+| POST   | `/capture/sessions/:id/inputs`       | Send one CLI, HTTP, or queue event input to the active sandbox and record an observation |
+| POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                                   |
+| POST   | `/capture/sessions/:id/promote`      | Promote a stopped session to a replayable scenario under `scenarios/`                    |
+| GET    | `/projects/:id/capture/observations` | Target: list captured observations                                                       |
 
 Launch token request:
 
@@ -204,6 +204,19 @@ HTTP input request:
 }
 ```
 
+Queue event input request:
+
+```json
+{
+  "adapter": "queue",
+  "event": {
+    "topic": "orders.created",
+    "headers": { "x-trace-id": "hidden" },
+    "body": "raw payload"
+  }
+}
+```
+
 The CLI adapter sends a newline-terminated input to the active scenario's
 sandbox stdin and waits a bounded output window. The observation records a
 redacted summary and raw-input hash, unlinked steps with explicit unknown
@@ -215,8 +228,14 @@ non-loopback targets to be listed in `sandbox.network_allowlist`. It sends
 through the resolved sandbox endpoint and records only `METHOD /pathname`,
 a canonical request hash, and the numeric response status as unlinked observed
 steps with explicit unknowns. Raw query strings, headers, request bodies,
-response headers, and response bodies are never persisted. Queue inputs fail
-closed until implemented.
+response headers, and response bodies are never persisted.
+
+The queue adapter validates topic, header, and body bounds, serializes one
+canonical newline-delimited JSON envelope (`kind: "queue.event"`, `version: 1`)
+to the sandbox worker's stdin, and records only `Event <topic>`, the canonical
+input hash, unlinked unknown steps, `result.status: "unknown"`, and redaction
+markers for omitted headers and body. Raw events, headers, and bodies are never
+persisted. External broker-native transports remain target direction.
 
 Promotion request:
 

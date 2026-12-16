@@ -11,8 +11,11 @@ enforcement and TCP/HTTP readiness are implemented by decision
 is implemented by decision
 [0061](0061-http-capture-adapter.md), and the Run surface is implemented by
 decision
-[0064](0064-workbench-run-surface.md). The queue adapter, callable-level static
-linkage, static trace overlays, and reconciliation remain target direction.
+[0064](0064-workbench-run-surface.md), and the queue/event adapter is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md). Broker-native queue transports,
+callable-level static linkage, static trace overlays, and reconciliation remain
+target direction.
 
 ## Context
 

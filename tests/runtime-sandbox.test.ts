@@ -299,6 +299,32 @@ describe("linux bubblewrap sandbox", () => {
     expect(stopped[1]).toBeNull()
   })
 
+  test("opens sandbox stdin for queue-only scenarios", async () => {
+    const backend = new LinuxBubblewrapSandboxBackend()
+    const probe = await backend.probe()
+    if (probe[1] !== null) return
+    const root = await mkdtemp(join(tmpdir(), "runtime-sandbox-queue-stdin-"))
+    const runner = new RuntimeSandboxRunner(backend)
+    const started = await runner.start({
+      scenario: scenario({
+        args: ["-c", 'echo READY; IFS= read -r line; echo "GOT:$line"; sleep 5'],
+        readiness: { kind: "log", target: "READY", timeout_ms: 3000 },
+        adapters: ["queue"],
+      }),
+      repositoryRoot: root,
+      environment: {},
+    })
+    expect(started[1]).toBeNull()
+    if (started[0] === null) return
+    const written = await started[0].writeInput('{"topic":"orders.created"}\n')
+    expect(written[1]).toBeNull()
+    expect(await started[0].output.waitForText('GOT:{"topic":"orders.created"}', 3000)).toBe(
+      "matched",
+    )
+    const stopped = await started[0].stop()
+    expect(stopped[1]).toBeNull()
+  })
+
   test("copies repositories into ephemeral workspaces and cleans them up", async () => {
     const root = await mkdtemp(join(tmpdir(), "runtime-sandbox-copy-"))
     await writeFile(join(root, "input.txt"), "original\n")

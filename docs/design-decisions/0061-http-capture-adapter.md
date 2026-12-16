@@ -8,7 +8,9 @@ decision
 forwarding and network allowlist policy from decision
 [0060](0060-network-allowlist-and-readiness.md). The Run surface is
 implemented by decision
-[0064](0064-workbench-run-surface.md); the queue/event injector,
+[0064](0064-workbench-run-surface.md), and the queue/event injector is
+implemented by decision
+[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
 callable-level static linkage, static trace overlays, and static/runtime
 reconciliation remain target direction.
 
@@ -83,5 +85,6 @@ Negative:
   observation proves delivery and status only.
 - Loopback HTTP capture requires `tcp` or `http` readiness on the service port;
   a log-only scenario cannot target an arbitrary loopback port.
-- Queue/event injection remains unsupported until its transport contract is
-  defined.
+- Queue/event injection is implemented over sandbox stdin by decision
+  [0065](0065-queue-event-capture-adapter.md); broker-native transports remain
+  target direction.

@@ -12,7 +12,7 @@ import {
   type IrLineagePath,
 } from "../analysis"
 import { IrIdentity } from "../analysis/ir"
-import type { GeneratedMapping } from "../spec"
+import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
   "call",
@@ -40,6 +40,7 @@ export interface ReviewSignalInput {
   behaviors?: IrBehaviorContract[]
   boundaries?: IrBoundaries
   lineage?: IrLineage
+  components?: GeneratedConceptualElement[]
   mappings?: GeneratedMapping[]
 }
 
@@ -72,7 +73,8 @@ export class ReviewSignalEngine {
   }
 
   private duplicatedBehavior(input: ReviewSignalInput): IrFinding[] {
-    const mappings = this.mappingMap(input.mappings)
+    const components = this.componentMap(input.components)
+    const mappings = this.componentOwnershipMap(input.mappings, components)
     const elements = this.elementMap(input.elements)
     const groups = new Map<string, IrBehaviorContract[]>()
     for (const behavior of input.behaviors ?? []) {
@@ -92,18 +94,60 @@ export class ReviewSignalEngine {
       const symbols = [...new Set(members.map((behavior) => behavior.symbolId))].sort()
       if (symbols.length < 2) continue
       const component = this.sharedComponent(symbols, mappings)
-      const scope = FindingScopeFactory.empty(component === null ? {} : { component_id: component })
+      const ownedComponents = [
+        ...new Set(
+          symbols
+            .map((symbol) => mappings.get(symbol) ?? null)
+            .filter((componentId): componentId is string => componentId !== null),
+        ),
+      ].sort()
+      const scattered = ownedComponents.length >= 2
+      const scope = FindingScopeFactory.empty(
+        scattered || component === null ? {} : { component_id: component },
+      )
       const evidence: IrFindingEvidence[] = members.flatMap((behavior) => {
         const anchor = behavior.evidence[0] ?? behavior.nodes[0]?.anchor ?? null
+        const owner = mappings.get(behavior.symbolId) ?? null
+        const note = scattered
+          ? owner === null
+            ? "normalized behavior structure matches this group; owner is unmapped"
+            : `normalized behavior structure matches this group in ${this.componentLabel(owner, components)}`
+          : "normalized behavior structure matches this group"
         return [
           {
             ref: behavior.id,
             anchor: anchor === null ? null : { file: anchor.filePath, line: anchor.startLine },
-            note: "normalized behavior structure matches this group",
+            note,
           },
         ]
       })
       const names = symbols.map((symbol) => this.label(symbol, elements))
+      if (scattered) {
+        const ownerLabels = ownedComponents.map((id) => this.componentLabel(id, components))
+        const unknownMappings = symbols.some((symbol) => !mappings.has(symbol))
+        const unknowns = [
+          "Normalized structural similarity does not prove identical intent.",
+          "Separate component ownership is inferred from the derived architecture and does not prove unrelated human ownership.",
+        ]
+        if (unknownMappings) {
+          unknowns.push("Some duplicated symbols have no conceptual component mapping.")
+        }
+        findings.push(
+          this.finding(
+            "REV-005",
+            "scattered_behavior",
+            "Scattered behavior",
+            scope,
+            symbols,
+            evidence,
+            `${names.join(", ")} implement the same normalized behavior structure in separate components: ${ownerLabels.join(", ")}.`,
+            "Consolidate the repeated behavior under one owner or route both components through a shared capability.",
+            "inferred",
+            unknowns,
+          ),
+        )
+        continue
+      }
       findings.push(
         this.finding(
           "REV-001",
@@ -198,7 +242,8 @@ export class ReviewSignalEngine {
     const endpoints = new Map(
       boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint] as const),
     )
-    const mappings = this.mappingMap(input.mappings)
+    const components = this.componentMap(input.components)
+    const mappings = this.componentOwnershipMap(input.mappings, components)
     const elements = this.elementMap(input.elements)
     const groups = new Map<string, UnresolvedBoundaryGroup>()
     for (const crossing of boundaries.crossings) {
@@ -398,10 +443,37 @@ export class ReviewSignalEngine {
     )
   }
 
-  private mappingMap(mappings: GeneratedMapping[] | undefined): Map<string, string> {
+  private componentOwnershipMap(
+    mappings: GeneratedMapping[] | undefined,
+    components: Map<string, GeneratedConceptualElement>,
+  ): Map<string, string> {
+    const ownership = new Map<string, string>()
+    for (const mapping of mappings ?? []) {
+      if (components.size > 0) {
+        if (!components.has(mapping.conceptual_id)) continue
+      } else if (!mapping.conceptual_id.startsWith("CMP-")) {
+        continue
+      }
+      ownership.set(mapping.implementation_id, mapping.conceptual_id)
+    }
+    return ownership
+  }
+
+  private componentMap(
+    components: GeneratedConceptualElement[] | undefined,
+  ): Map<string, GeneratedConceptualElement> {
     return new Map(
-      (mappings ?? []).map((mapping) => [mapping.implementation_id, mapping.conceptual_id]),
+      (components ?? [])
+        .filter((component) => component.type === "component")
+        .map((component) => [component.id, component] as const),
     )
+  }
+
+  private componentLabel(
+    componentId: string,
+    components: Map<string, GeneratedConceptualElement>,
+  ): string {
+    return components.get(componentId)?.label ?? componentId
   }
 
   private elementMap(elements: IrElement[] | undefined): Map<string, IrElement> {

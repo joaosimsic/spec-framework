@@ -33,11 +33,11 @@ adds:
 - implemented review finding records with categories, stable `FIND-`/`HYP-`
   identities, enum confidence, evidence references, local human annotations,
   and comparative snapshot fields;
-- implemented first deterministic review signal detectors for duplicated
-  behavior, unresolved boundary access, and unresolved lineage paths
-  (`REV-001`–`REV-003`); remaining review signal categories for scattered
-  behavior, boundary violations, inefficient logic, and inconsistent handling
-  remain target direction;
+- implemented deterministic review signal detectors for duplicated behavior,
+  unresolved boundary access, unresolved lineage paths, and scattered behavior
+  across derived components (`REV-001`–`REV-003`, `REV-005`); remaining review
+  signal categories for boundary violations, inefficient logic, and
+  inconsistent handling remain target direction;
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;

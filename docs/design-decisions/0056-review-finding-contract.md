@@ -5,7 +5,9 @@ confidence, deterministic/AI hypothesis separation, local annotation
 separation, and comparative snapshot fields are implemented in analysis IR v8
 and generated spec v8; the first deterministic review detectors are implemented
 by decision
-[0066](0066-review-signal-detectors.md), and the first runtime divergence
+[0066](0066-review-signal-detectors.md) with scattered-behavior `REV-005`
+added by decision
+[0071](0071-scattered-behavior-detector.md), and the first runtime divergence
 rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), with local annotations for
 recomputed runtime findings added by decision

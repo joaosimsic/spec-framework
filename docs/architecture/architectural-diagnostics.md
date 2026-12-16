@@ -45,6 +45,7 @@ Both appear in the findings panel. They never share an evidence class.
 | REV-001 | Duplicated behavior             | Normalized nontrivial behavior contracts   | Deterministic |
 | REV-002 | Unresolved boundary access      | Unresolved/ambiguous boundary crossings    | Deterministic |
 | REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths         | Deterministic |
+| REV-005 | Scattered behavior              | Same normalized behavior across components | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -58,16 +59,18 @@ Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md
 adds review signals over behavior contracts and source-system-sink lineage.
 Decision [0066](../design-decisions/0066-review-signal-detectors.md) implements
 `REV-001` duplicated behavior, `REV-002` unresolved boundary access, and
-`REV-003` unresolved lineage path. Remaining candidate families are target:
+`REV-003` unresolved lineage path; decision
+[0071](../design-decisions/0071-scattered-behavior-detector.md) splits
+cross-component behavior matches into `REV-005` scattered behavior. Remaining
+candidate families are target:
 
-| Family               | Detection                                                                   |
-| -------------------- | --------------------------------------------------------------------------- |
-| Scattered processing | One responsibility or transformation repeated across unrelated owners       |
-| Boundary violation   | Source/sink crossing from an owner that should not access that boundary     |
-| Boundary bypass      | Source-to-sink path skipping an expected interface or capability            |
-| Unexpected lineage   | Source→processing→sink path contradicting intended ownership or design      |
-| Logic inefficiency   | Repeated work, unnecessary indirection, complex control flow, bounded loops |
-| Consistency drift    | Divergent error, state, type, configuration, or data handling for peers     |
+| Family             | Detection                                                                   |
+| ------------------ | --------------------------------------------------------------------------- |
+| Boundary violation | Source/sink crossing from an owner that should not access that boundary     |
+| Boundary bypass    | Source-to-sink path skipping an expected interface or capability            |
+| Unexpected lineage | Source→processing→sink path contradicting intended ownership or design      |
+| Logic inefficiency | Repeated work, unnecessary indirection, complex control flow, bounded loops |
+| Consistency drift  | Divergent error, state, type, configuration, or data handling for peers     |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic

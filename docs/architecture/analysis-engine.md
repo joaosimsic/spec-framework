@@ -211,8 +211,10 @@ Boundary endpoint, crossing, lineage node and path, and review finding record
 extraction are part of generated-spec v8 output. Deterministic `REV-001`–`REV-003`
 review detectors cover duplicated behavior, unresolved boundary access, and
 unresolved lineage paths from decision
-[0066](../design-decisions/0066-review-signal-detectors.md); remaining review
-signal categories remain target direction. See
+[0066](../design-decisions/0066-review-signal-detectors.md), and `REV-005`
+covers scattered behavior across derived components from decision
+[0071](../design-decisions/0071-scattered-behavior-detector.md); remaining
+review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

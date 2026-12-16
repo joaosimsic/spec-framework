@@ -59,6 +59,7 @@ export class DiagnosticsEngine {
       behaviors: input.behaviors,
       boundaries: input.boundaries,
       lineage: input.lineage,
+      components: input.components,
       mappings: input.mappings,
     })
     for (const finding of review) this.findings.set(finding.id, finding)

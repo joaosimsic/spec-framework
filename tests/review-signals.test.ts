@@ -19,7 +19,11 @@ import { ReviewSignalEngine } from "../src/diagnostics/review-engine"
 import { FlowAnalyzer } from "../src/flows/analyzer"
 import { GeneratedSpecBuilder } from "../src/generation"
 import type { ProjectRecord, SnapshotRecord } from "../src/persistence"
-import { GeneratedSpecValidator, type GeneratedSpec } from "../src/spec"
+import {
+  GeneratedSpecValidator,
+  type GeneratedConceptualElement,
+  type GeneratedSpec,
+} from "../src/spec"
 import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
 
 const fixture = join(import.meta.dir, "fixtures", "repositories", "review-signals")
@@ -102,6 +106,28 @@ function mapping(implementationId: string, conceptualId: string) {
     confidence: "observed" as const,
     evidence: [],
     provenance: "test",
+  }
+}
+
+function component(id: string, label: string): GeneratedConceptualElement {
+  return {
+    id,
+    type: "component",
+    label,
+    label_role: "CAPABILITY",
+    label_anchor: label,
+    label_evidence: [],
+    parent_id: null,
+    summary: `${label} component.`,
+    confidence: "inferred",
+    status: "inferred",
+    provenance: "test",
+    evidence: [],
+    entry_points: [],
+    public_surface: [],
+    data_access: [],
+    tests: [],
+    unknowns: [],
   }
 }
 
@@ -232,6 +258,64 @@ describe("deterministic review signals", () => {
     const unscoped = engine.run({ behaviors: [alpha, beta] })[0]!
     expect(unscoped.scope.component_id).toBeNull()
     expect(unscoped.id).not.toBe(finding.id)
+  })
+
+  test("detects scattered behavior across distinct components without duplicating it", () => {
+    const alpha = behavior("SYM-src/a.ts#first")
+    const beta = behavior("SYM-src/b.ts#second")
+    const gamma = behavior("SYM-src/c.ts#third")
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [
+        element("SYM-src/a.ts#first", "src/a.ts", "first"),
+        element("SYM-src/b.ts#second", "src/b.ts", "second"),
+      ],
+      behaviors: [gamma, beta, alpha],
+      components: [component("CMP-ORDERS", "Orders"), component("CMP-BILLING", "Billing")],
+      mappings: [
+        mapping("SYM-src/a.ts#first", "CMP-ORDERS"),
+        mapping("SYM-src/b.ts#second", "CMP-BILLING"),
+        mapping("SYM-src/b.ts#second", "IFACE-API-billing"),
+      ],
+    })
+    expect(findings.some((finding) => finding.rule_id === "REV-001")).toBe(false)
+    const scattered = findings.filter((finding) => finding.rule_id === "REV-005")
+    expect(scattered).toHaveLength(1)
+    const finding = scattered[0]!
+    expect(finding.category).toBe("scattered_behavior")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-005-")
+    expect(finding.scope.component_id).toBeNull()
+    expect(finding.affected_ids).toEqual([
+      "SYM-src/a.ts#first",
+      "SYM-src/b.ts#second",
+      "SYM-src/c.ts#third",
+    ])
+    expect(finding.explanation).toContain("Orders")
+    expect(finding.explanation).toContain("Billing")
+    expect(finding.evidence.map((item) => item.note)).toContain(
+      "normalized behavior structure matches this group in Orders",
+    )
+    expect(finding.evidence.map((item) => item.note)).toContain(
+      "normalized behavior structure matches this group; owner is unmapped",
+    )
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Normalized structural similarity does not prove identical intent.",
+      "Separate component ownership is inferred from the derived architecture and does not prove unrelated human ownership.",
+      "Some duplicated symbols have no conceptual component mapping.",
+    ])
+    const reordered = engine.run({
+      behaviors: [alpha, beta],
+      components: [component("CMP-BILLING", "Billing"), component("CMP-ORDERS", "Orders")],
+      mappings: [
+        mapping("SYM-src/b.ts#second", "CMP-BILLING"),
+        mapping("SYM-src/a.ts#first", "CMP-ORDERS"),
+      ],
+    })[0]!
+    expect(reordered.id).toStartWith("FIND-REV-005-")
+    expect(reordered.explanation).not.toContain("Orders, Billing")
+    expect(reordered.explanation).toContain("Billing, Orders")
   })
 
   test("groups unresolved boundary crossings by owner and channel", () => {
@@ -484,23 +568,27 @@ async function generateSpec(root: string): Promise<GeneratedSpec> {
 }
 
 describe("review signal fixture output", () => {
-  test("emits deterministic referenced findings for duplicated behavior and unresolved lineage", async () => {
+  test("emits deterministic referenced findings for scattered behavior and unresolved lineage", async () => {
     const spec = await generateSpec(fixture)
     const validator = new GeneratedSpecValidator()
     expect(validator.check(spec)[1]).toBeNull()
     expect(validator.checkReferences(spec)[1]).toBeNull()
 
     const review = spec.findings.filter((finding) => finding.rule_id.startsWith("REV-"))
-    const duplicate = review.find((finding) => finding.rule_id === "REV-001")
-    expect(duplicate).toBeDefined()
-    expect(duplicate?.category).toBe("duplicate_behavior")
-    expect(duplicate?.affected_ids).toContain("SYM-src/orders.ts#validateOrder")
-    expect(duplicate?.affected_ids).toContain("SYM-src/billing.ts#validateInvoice")
-    expect(duplicate?.affected_ids.some((id) => id.includes(".test.ts"))).toBe(false)
-    expect(duplicate?.affected_ids).not.toContain("SYM-src/billing.ts#identity")
-    expect(duplicate?.affected_ids).not.toContain("SYM-src/billing.ts#identityCopy")
-    expect(duplicate?.evidence.every((item) => item.ref !== null)).toBe(true)
-    expect(duplicate?.confidence).toBe("inferred")
+    const scattered = review.find((finding) => finding.rule_id === "REV-005")
+    expect(scattered).toBeDefined()
+    expect(scattered?.category).toBe("scattered_behavior")
+    expect(scattered?.affected_ids).toContain("SYM-src/orders.ts#validateOrder")
+    expect(scattered?.affected_ids).toContain("SYM-src/billing.ts#validateInvoice")
+    expect(scattered?.affected_ids.some((id) => id.includes(".test.ts"))).toBe(false)
+    expect(scattered?.affected_ids).not.toContain("SYM-src/billing.ts#identity")
+    expect(scattered?.affected_ids).not.toContain("SYM-src/billing.ts#identityCopy")
+    expect(scattered?.evidence.every((item) => item.ref !== null)).toBe(true)
+    expect(scattered?.scope.component_id).toBeNull()
+    expect(scattered?.explanation).toContain("Unique format")
+    expect(scattered?.explanation).toContain("Identity")
+    expect(scattered?.confidence).toBe("inferred")
+    expect(review.some((finding) => finding.rule_id === "REV-001")).toBe(false)
 
     const boundary = review.find((finding) => finding.rule_id === "REV-002")
     expect(boundary).toBeDefined()
@@ -566,9 +654,9 @@ describe("review signal fixture output", () => {
       spec?.findings
         .filter((finding) => finding.rule_id.startsWith("REV-"))
         .map((finding) => finding.id) ?? []
-    expect(ids.some((id) => id.startsWith("FIND-REV-001-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-002-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-003-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-005-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

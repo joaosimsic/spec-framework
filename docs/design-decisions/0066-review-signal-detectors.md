@@ -1,8 +1,10 @@
 # 0066 — Deterministic review signal detectors
 
-Status: accepted. Implements the first deterministic review-oriented rule
-family over behavior contracts, directional boundary crossings, and lineage
-paths from decisions
+Status: accepted. Amended by decision
+[0071](0071-scattered-behavior-detector.md), which splits cross-component
+behavior matches into `REV-005` scattered behavior. Implements the first
+deterministic review-oriented rule family over behavior contracts, directional
+boundary crossings, and lineage paths from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md),
 [0055](0055-lineage-path-contract.md), and
@@ -27,7 +29,10 @@ review findings.
 ### Rule catalog
 
 - `REV-001` (`duplicate_behavior`): production callables with the same
-  normalized nontrivial behavior structure are grouped into one finding.
+  normalized nontrivial behavior structure are grouped into one finding when
+  they do not span multiple derived components; cross-component groups emit
+  `REV-005` scattered behavior under decision
+  [0071](0071-scattered-behavior-detector.md).
   - Excludes test/fixture contracts (`tests` non-empty) and trivial contracts
     with no call, branch, throw, data access, or external call.
   - Normalized structure covers parameter types/optional/rest/defaults, node

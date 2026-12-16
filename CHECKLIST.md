@@ -72,7 +72,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       with explicit unresolved markers and no initial configured budgets; any
       future limit cutoff must be an explicit unknown.
 - [x] Detect duplicated behavior with evidence and confidence (`REV-001`).
-- [ ] Detect scattered behavior across unrelated owners.
+- [x] Detect scattered behavior across unrelated owners (`REV-005`).
 - [ ] Detect wrong, mixed, bypassed, or leaked boundaries and boundary access
       from the wrong owner.
 - [ ] Detect unexpected source-to-sink paths.

@@ -78,7 +78,9 @@ Detailed phase gates live in
 Status: directional boundaries, branch-aware lineage paths, review finding
 records, comparative snapshot fields, and the first deterministic review signal
 detectors (`REV-001`–`REV-003` from decision
-[0066](design-decisions/0066-review-signal-detectors.md)) and the first
+[0066](design-decisions/0066-review-signal-detectors.md)) and scattered behavior
+(`REV-005` from decision
+[0071](design-decisions/0071-scattered-behavior-detector.md)) and the first
 runtime divergence rule (`REV-004` from decision
 [0068](design-decisions/0068-runtime-reconciliation.md)) and its Review,
 local-annotation, query, and plugin exposure from decision
@@ -103,8 +105,9 @@ lineage, and review finding contracts are defined by decisions
       snapshot fields.
 - [x] First deterministic review detectors: duplicated behavior, unresolved
       boundary access, and unresolved lineage paths (`REV-001`–`REV-003`).
-- [ ] Remaining review diagnostics for scattered behavior, boundary violations,
-      unexpected lineage, inefficient logic, consistency drift, and ownership.
+- [x] Scattered behavior across derived components (`REV-005`).
+- [ ] Remaining review diagnostics for boundary violations, unexpected lineage,
+      inefficient logic, consistency drift, and ownership.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.
 - [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review

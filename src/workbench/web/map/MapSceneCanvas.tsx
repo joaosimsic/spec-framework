@@ -15,6 +15,7 @@ import type { MapScene, MapSceneNode } from "./scene/types"
 export function MapSceneCanvas({
   scene,
   warningIds,
+  observedIds,
   graph,
   labelSize,
   onSelect,
@@ -22,6 +23,7 @@ export function MapSceneCanvas({
 }: {
   scene: MapScene
   warningIds: Set<string>
+  observedIds: Set<string>
   graph: GraphViewportControl
   labelSize: number
   onSelect(id: string): void
@@ -129,7 +131,13 @@ export function MapSceneCanvas({
           </g>
         ))}
         {scene.sceneNodes.map((node) => (
-          <SceneNode key={node.id} node={node} warning={warningIds.has(node.id)} onOpen={onOpen} />
+          <SceneNode
+            key={node.id}
+            node={node}
+            warning={warningIds.has(node.id)}
+            captured={observedIds.has(node.id)}
+            onOpen={onOpen}
+          />
         ))}
         {labels.map((label) => (
           <text

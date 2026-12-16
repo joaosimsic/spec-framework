@@ -61,8 +61,9 @@ The product consists of:
   replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch,
   CLI/HTTP/queue live input capture, entry-surface static linkage,
   scenario-scoped unexpected-path findings in Run and Review, local finding
-  annotations, read-only query/plugin finding access, and the Run surface;
-  target direction: broker-native queue transports, static trace overlays,
+  annotations, read-only query/plugin finding access, an entry-surface capture
+  overlay on Map and Pipeline, and the Run surface; target direction:
+  broker-native queue transports, deeper internal trace overlays,
   dead-behavior/resolved-unknown reconciliation, and deeper divergence
   findings;
 - the human workbench: Map, Pipeline, Review, and Run;
@@ -81,7 +82,9 @@ detectors (`REV-001`–`REV-003` from decision
 runtime divergence rule (`REV-004` from decision
 [0068](design-decisions/0068-runtime-reconciliation.md)) and its Review,
 local-annotation, query, and plugin exposure from decision
-[0069](design-decisions/0069-runtime-findings-review-query.md) are implemented;
+[0069](design-decisions/0069-runtime-findings-review-query.md) and the
+entry-surface overlay on Map and Pipeline from decision
+[0070](design-decisions/0070-capture-trace-overlay.md) are implemented;
 remaining review signal categories and runtime divergence kinds remain target
 direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
@@ -130,7 +133,8 @@ entry-surface observation static linkage from decision
 reconciliation rule from decision
 [0068](design-decisions/0068-runtime-reconciliation.md)
 are implemented; broker-native queue transports, internal callable linkage,
-static trace overlays, and remaining reconciliation remain target direction.
+deeper internal trace overlays, and remaining reconciliation remain target
+direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.

@@ -13,6 +13,9 @@ target direction; Review, query, and plugin access to recomputed findings is
 implemented by decision
 [0069](0069-runtime-findings-review-query.md).
 
+Decision [0070](0070-capture-trace-overlay.md) derives the read-only Map and
+Pipeline entry-surface capture overlay from this contract.
+
 ## Context
 
 Decision [0067](0067-capture-static-linkage.md) links captured HTTP, CLI, and
@@ -67,7 +70,7 @@ not run.
 - Review queue integration, local human annotations, query/plugin read access,
   and shared catalog recomputation are implemented by decision
   [0069](0069-runtime-findings-review-query.md). Comparative snapshot views
-  and static trace overlays remain target direction.
+  and deeper internal trace overlays remain target direction.
 
 ### Redaction correction
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type {
+  WorkbenchCaptureOverlay,
   WorkbenchDesignProposal,
   WorkbenchFinding,
   WorkbenchSystemImplementation,
@@ -7,6 +8,7 @@ import type {
   WorkbenchTargetDesign,
 } from "../src/workbench/types"
 import type { GapFinding } from "../src/gap"
+import { CaptureOverlayModel } from "../src/workbench/web/lib/capture-overlay-model"
 import { JsonLineDiff } from "../src/workbench/web/lib/json-diff"
 import { CodeHighlighter } from "../src/workbench/web/lib/code-highlighter"
 import { MapGraphFilter } from "../src/workbench/web/map/scene/map-visibility"
@@ -356,6 +358,71 @@ describe("review models", () => {
       },
     ])
     expect(rows[0]?.subtitle).not.toContain("OBS-")
+  })
+
+  test("maps capture overlay evidence to monitored nodes and flows", () => {
+    const overlay: WorkbenchCaptureOverlay = {
+      snapshot_id: "SNAP-1",
+      selected_session_id: null,
+      sessions: [
+        {
+          id: "CAP-0123456789abcdef",
+          scenario_id: "SCN-review",
+          scenario_name: "Review capture",
+          source: "local",
+          observation_count: 2,
+          linked_observation_count: 1,
+          unlinked_observation_count: 1,
+          finding_count: 1,
+        },
+      ],
+      entry_points: [
+        {
+          entry_point_id: "ENTRY-http-src/http.ts#get:/orders/:id",
+          label: "GET /orders/:id",
+          symbol_ref: "SYM-src/http.ts#registerOrders",
+          component_ids: ["CMP-orders"],
+          flow_ids: ["FLOW-orders"],
+          lineage_path_ids: [],
+          boundary_crossing_ids: [],
+          observation_ids: ["OBS-1"],
+          observation_summaries: ["GET /orders/42"],
+          session_ids: ["CAP-0123456789abcdef"],
+          scenario_names: ["Review capture"],
+        },
+      ],
+      linked_context: {
+        component_ids: ["CMP-orders"],
+        flow_ids: ["FLOW-orders"],
+        lineage_path_ids: [],
+        boundary_crossing_ids: [],
+      },
+      unlinked: [
+        {
+          session_id: "CAP-0123456789abcdef",
+          observation_id: "OBS-2",
+          input_summary: "GET /missing",
+          reason: "no static http route matches GET /missing",
+          finding_ids: ["FIND-REV-004-1"],
+        },
+      ],
+      finding_count: 1,
+      input_count: 2,
+      linked_input_count: 1,
+      unlinked_input_count: 1,
+      unknowns: ["Entry-surface links only."],
+    }
+    expect([...CaptureOverlayModel.nodeIds(overlay)]).toEqual(["CMP-orders"])
+    expect(CaptureOverlayModel.nodeIds(null)).toEqual(new Set())
+    expect(CaptureOverlayModel.nodeEntryPoints(overlay, "CMP-orders")).toHaveLength(1)
+    expect(CaptureOverlayModel.nodeEntryPoints(overlay, "CMP-other")).toEqual([])
+    expect(CaptureOverlayModel.flowEntryPoints(overlay, "FLOW-orders")).toHaveLength(1)
+    expect(CaptureOverlayModel.flowEntryPoints(overlay, "FLOW-other")).toEqual([])
+    expect(CaptureOverlayModel.nodeInputCount(overlay.entry_points)).toBe(1)
+    expect(CaptureOverlayModel.sessionLabel(overlay.sessions[0]!)).toBe("Review capture · 2 inputs")
+    expect(CaptureOverlayModel.scopeLabel(overlay)).toBe(
+      "1 capture · 2 inputs · 1 linked · 1 unmatched",
+    )
   })
 
   test("uses proposal title and deterministic gap wording", () => {

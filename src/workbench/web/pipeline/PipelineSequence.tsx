@@ -9,11 +9,13 @@ export function PipelineSequence({
   selectedStepId,
   onSelect,
   branchLabel,
+  captureLinkedStepId,
 }: {
   steps: PipelineStep[]
   selectedStepId: string | null
   onSelect(id: string): void
   branchLabel: string
+  captureLinkedStepId: string | null
 }) {
   const [showAll, setShowAll] = useState(false)
   const long = steps.length > LONG_FLOW
@@ -52,6 +54,7 @@ export function PipelineSequence({
               key={step.id}
               step={step}
               selected={step.id === selectedStepId}
+              captured={step.id === captureLinkedStepId}
               onSelect={onSelect}
             />
           ))}
@@ -72,16 +75,21 @@ export function PipelineSequence({
               {index === 0 ? null : <span className="pipeline-card-arrow">→</span>}
               <button
                 type="button"
-                className={
-                  step.id === selectedStepId
-                    ? "pipeline-card pipeline-card-selected"
-                    : "pipeline-card"
-                }
+                className={[
+                  "pipeline-card",
+                  step.id === selectedStepId ? "pipeline-card-selected" : "",
+                  step.id === captureLinkedStepId ? "pipeline-card-capture" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 onClick={() => onSelect(step.id)}
               >
                 <span className="pipeline-card-index">{String(index + 1).padStart(2, "0")}</span>
                 <span className="pipeline-card-title">{step.label}</span>
-                <span className="pipeline-card-kind">{stepKind(step)}</span>
+                <span className="pipeline-card-kind">
+                  {stepKind(step)}
+                  {step.id === captureLinkedStepId ? " · capture linked" : ""}
+                </span>
               </button>
             </div>
           ))}
@@ -94,22 +102,33 @@ export function PipelineSequence({
 function SequenceRow({
   step,
   selected,
+  captured,
   onSelect,
 }: {
   step: PipelineStep
   selected: boolean
+  captured: boolean
   onSelect(id: string): void
 }) {
   return (
     <button
       type="button"
-      className={selected ? "timeline-row timeline-row-selected" : "timeline-row"}
+      className={[
+        "timeline-row",
+        selected ? "timeline-row-selected" : "",
+        captured ? "timeline-row-capture" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onClick={() => onSelect(step.id)}
     >
       <span className="timeline-index">{String(step.index + 1).padStart(2, "0")}</span>
       <span className="timeline-dot" aria-hidden="true" />
       <span className="timeline-label">{step.label}</span>
-      <span className="timeline-kind">{stepKind(step)}</span>
+      <span className="timeline-kind">
+        {stepKind(step)}
+        {captured ? " · capture linked" : ""}
+      </span>
     </button>
   )
 }

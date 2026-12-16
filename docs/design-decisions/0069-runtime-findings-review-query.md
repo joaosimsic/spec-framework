@@ -8,6 +8,9 @@ resolved-unknown reconciliation, internal callable observations, comparative
 runtime findings, and agent access to local annotations remain target
 direction.
 
+Decision [0070](0070-capture-trace-overlay.md) derives the read-only Map and
+Pipeline entry-surface capture overlay from this contract.
+
 ## Context
 
 Decision [0068](0068-runtime-reconciliation.md) recomputed `REV-004`

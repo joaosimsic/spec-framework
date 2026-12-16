@@ -7,12 +7,15 @@ observations over the runtime capture contracts from decisions
 [0061](0061-http-capture-adapter.md),
 [0064](0064-workbench-run-surface.md), and
 [0065](0065-queue-event-capture-adapter.md). Internal callable-level,
-branch, state, data-access, and sink-crossing linkage, static trace overlays,
-and remaining static/runtime reconciliation remain target direction; the first
-runtime divergence rule is implemented by decision
+branch, state, data-access, and sink-crossing linkage, deeper internal trace
+overlays, and remaining static/runtime reconciliation remain target direction;
+the first runtime divergence rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), and Review/query/plugin exposure of
 recomputed findings is implemented by decision
 [0069](0069-runtime-findings-review-query.md).
+
+Decision [0070](0070-capture-trace-overlay.md) derives the read-only Map and
+Pipeline entry-surface capture overlay from this contract.
 
 ## Context
 

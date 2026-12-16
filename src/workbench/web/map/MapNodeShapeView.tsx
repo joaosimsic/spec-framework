@@ -4,10 +4,12 @@ import type { MapSceneNode } from "./scene/types"
 export function SceneNode({
   node,
   warning,
+  captured,
   onOpen,
 }: {
   node: MapSceneNode
   warning: boolean
+  captured: boolean
   onOpen(id: string): void
 }) {
   return (
@@ -19,6 +21,7 @@ export function SceneNode({
         node.selected ? "map-node-selected" : "",
         node.dimmed ? "map-node-dimmed" : "",
         warning ? "map-node-warning" : "",
+        captured ? "map-node-captured" : "",
         MapNodeShape.dashed(node.kind) ? "map-node-dashed" : "",
       ]
         .filter(Boolean)
@@ -29,10 +32,12 @@ export function SceneNode({
       }}
     >
       {node.selected ? <circle className="map-node-halo" r={node.radius + 14} /> : null}
+      {captured ? <circle className="map-node-capture-ring" r={node.radius + 5} /> : null}
       <NodeShape kind={node.kind} radius={node.radius} />
       <circle className="map-node-core" r={node.kind === "system" ? 4 : 2.6} />
       <title>
         {node.label} - {node.kindLabel}
+        {captured ? " - capture linked" : ""}
       </title>
     </g>
   )

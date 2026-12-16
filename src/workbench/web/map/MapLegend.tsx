@@ -27,6 +27,9 @@ function LegendPanel() {
         <LegendNode kind="interface" label="Boundary interface" />
         <LegendNode kind="external_system" label="External point" />
       </LegendGroup>
+      <LegendGroup title="Capture">
+        <LegendNode kind="captured" label="Capture-linked surface" />
+      </LegendGroup>
       <LegendGroup title="Boundary">
         <LegendEdge type="reads" label="Input crossing" />
         <LegendEdge type="writes" label="Output crossing" />

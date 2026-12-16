@@ -67,9 +67,10 @@ list/detail routes are implemented from decision 0059, and the HTTP request
 composer is implemented from decision 0061, and the workbench Run surface with
 declared scenario listing and promotion controls is implemented from decision
 0064, and the queue/event stdin envelope adapter from decision 0065, and
-entry-surface observation static linkage from decision 0067; broker-native queue
-transports, internal callable-level linkage, and static trace overlays remain
-target direction. Initial capture launches sandboxed start
+entry-surface observation static linkage from decision 0067 and the
+entry-surface Map/Pipeline overlay from decision 0070; broker-native queue
+transports, internal callable-level linkage, and deeper internal trace overlays
+remain target direction. Initial capture launches sandboxed start
 commands only; host-process
 attach and CLI/agent launch are not authorized.
 

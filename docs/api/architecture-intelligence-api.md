@@ -132,12 +132,13 @@ unknowns, and must never expose secrets or raw source bodies.
 
 ## Findings
 
-| Method | Endpoint                         | Purpose                                                                |
-| ------ | -------------------------------- | ---------------------------------------------------------------------- |
-| GET    | `/projects/:id/findings`         | List findings                                                          |
-| GET    | `/findings/:id`                  | Finding detail and evidence                                            |
-| PATCH  | `/findings/:id`                  | Local status and annotation                                            |
-| GET    | `/projects/:id/capture/findings` | Recomputed runtime findings with capture context and local annotations |
+| Method | Endpoint                         | Purpose                                                                                 |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/projects/:id/findings`         | List findings                                                                           |
+| GET    | `/findings/:id`                  | Finding detail and evidence                                                             |
+| PATCH  | `/findings/:id`                  | Local status and annotation                                                             |
+| GET    | `/projects/:id/capture/findings` | Recomputed runtime findings with capture context and local annotations                  |
+| GET    | `/projects/:id/capture/overlay`  | Read-only Map/Pipeline overlay from current stopped captures (`?session=<id>` optional) |
 
 Patch request:
 
@@ -174,6 +175,7 @@ CLI input submission uses only the loopback workbench and CSRF protection.
 | POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                                   |
 | POST   | `/capture/sessions/:id/promote`      | Promote a stopped session to a replayable scenario under `scenarios/`                    |
 | GET    | `/projects/:id/capture/findings`     | Read-only recomputed runtime findings for Review                                         |
+| GET    | `/projects/:id/capture/overlay`      | Read-only Map/Pipeline overlay from current stopped captures (`?session=<id>` optional)  |
 | GET    | `/projects/:id/capture/observations` | Target: list captured observations                                                       |
 
 Launch token request:
@@ -256,6 +258,15 @@ point IDs and labels, mapped component/subsystem IDs and labels, flow IDs,
 lineage path IDs, and boundary crossing IDs. A linked step only claims static
 entry-surface linkage; internal callable execution remains an explicit
 unknown.
+
+`GET /projects/:id/capture/overlay` returns the derived Map/Pipeline overlay
+from valid, current, stopped local and promoted captures under decision
+[0070](../design-decisions/0070-capture-trace-overlay.md). It returns session
+summaries, linked entry points and static context IDs, unlinked captured
+inputs, counts, and explicit unknowns; duplicate local/promoted sessions prefer
+local evidence. `session` selects one stopped current session and returns 400
+for malformed IDs or 404 for unknown/ineligible sessions. Overlay reads write
+nothing.
 
 They also include `findings` recomputed read-only from the bound snapshot and
 stored observations under decision

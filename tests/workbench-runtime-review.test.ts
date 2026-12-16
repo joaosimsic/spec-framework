@@ -61,6 +61,46 @@ function observation(scenarioId: string, sessionId: string, sequence = 1): Runti
   }
 }
 
+function linkedObservation(
+  scenarioId: string,
+  sessionId: string,
+  sequence: number,
+  ref: string,
+): RuntimeObservation {
+  const summary = "GET /orders/42"
+  const input = RuntimeCaptureRedactor.input("http", summary, `orders-secret-${sequence}`)
+  return {
+    id: RuntimeCaptureIdentity.observation(scenarioId, sessionId, sequence, input.hash),
+    session_id: sessionId,
+    sequence,
+    basis: "observed",
+    input,
+    steps: [
+      {
+        kind: "call",
+        ref,
+        linked: true,
+        summary: `HTTP ${summary}`,
+        unknown_reason: null,
+        timing_ms: 2,
+      },
+      {
+        kind: "result",
+        ref,
+        linked: true,
+        summary: "HTTP 200",
+        unknown_reason: null,
+        timing_ms: 0,
+      },
+    ],
+    result: { status: "ok", summary: "HTTP 200" },
+    unknowns: [
+      "static entry-point linkage does not prove internal callable execution was observed",
+    ],
+    redactions: ["http-request"],
+  }
+}
+
 function headers(origin: string, token = "test-token"): Record<string, string> {
   return {
     "content-type": "application/json",
@@ -120,7 +160,10 @@ describe("workbench runtime capture review", () => {
       session_id: sessionId,
       status: "stopped",
       snapshot,
-      observations: [observation(value.id, sessionId)],
+      observations: [
+        observation(value.id, sessionId),
+        linkedObservation(value.id, sessionId, 2, "SYM-src/http.ts#registerOrders"),
+      ],
     })
     expect(written).not.toBeNull()
 
@@ -223,6 +266,125 @@ describe("workbench runtime capture review", () => {
       expect(finding.affected_ids).toHaveLength(1)
       expect(finding.evidence[0]?.note).toBe("no static http route matches GET /missing/[REDACTED]")
       expect(JSON.stringify(findingsBody)).not.toContain("secret-1")
+      expect(JSON.stringify(findingsBody)).not.toContain("orders-secret")
+
+      const overlayResponse = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay`,
+      )
+      expect(overlayResponse.status).toBe(200)
+      const overlayBody = (await overlayResponse.json()) as {
+        data: {
+          snapshot_id: string
+          selected_session_id: string | null
+          sessions: Array<{
+            id: string
+            scenario_id: string
+            scenario_name: string
+            source: string
+            observation_count: number
+            linked_observation_count: number
+            unlinked_observation_count: number
+            finding_count: number
+          }>
+          entry_points: Array<{
+            entry_point_id: string
+            label: string
+            symbol_ref: string
+            component_ids: string[]
+            flow_ids: string[]
+            observation_summaries: string[]
+            session_ids: string[]
+            scenario_names: string[]
+          }>
+          linked_context: {
+            component_ids: string[]
+            flow_ids: string[]
+            lineage_path_ids: string[]
+            boundary_crossing_ids: string[]
+          }
+          unlinked: Array<{
+            session_id: string
+            observation_id: string
+            input_summary: string
+            reason: string
+            finding_ids: string[]
+          }>
+          finding_count: number
+          input_count: number
+          linked_input_count: number
+          unlinked_input_count: number
+          unknowns: string[]
+        }
+      }
+      expect(overlayBody.data.snapshot_id).toBe(snapshot.snapshot_id)
+      expect(overlayBody.data.selected_session_id).toBeNull()
+      expect(overlayBody.data.sessions).toEqual([
+        {
+          id: sessionId,
+          scenario_id: value.id,
+          scenario_name: value.name,
+          source: "local",
+          observation_count: 2,
+          linked_observation_count: 1,
+          unlinked_observation_count: 1,
+          finding_count: 1,
+        },
+      ])
+      expect(overlayBody.data.input_count).toBe(2)
+      expect(overlayBody.data.linked_input_count).toBe(1)
+      expect(overlayBody.data.unlinked_input_count).toBe(1)
+      expect(overlayBody.data.finding_count).toBe(1)
+      expect(overlayBody.data.linked_context.component_ids).toHaveLength(1)
+      expect(overlayBody.data.linked_context.component_ids[0]).toStartWith("CMP-")
+      expect(overlayBody.data.linked_context.flow_ids).toHaveLength(2)
+      expect(overlayBody.data.entry_points).toHaveLength(2)
+      expect(
+        overlayBody.data.entry_points.every(
+          (entryPoint) =>
+            entryPoint.symbol_ref === "SYM-src/http.ts#registerOrders" &&
+            entryPoint.component_ids.length === 1 &&
+            entryPoint.flow_ids.length === 2 &&
+            entryPoint.observation_summaries.includes("GET /orders/42") &&
+            entryPoint.session_ids.includes(sessionId) &&
+            entryPoint.scenario_names.includes(value.name),
+        ),
+      ).toBe(true)
+      expect(overlayBody.data.unlinked).toEqual([
+        {
+          session_id: sessionId,
+          observation_id: finding.affected_ids[0],
+          input_summary: "GET /missing/[REDACTED]",
+          reason: "no static http route matches GET /missing/[REDACTED]",
+          finding_ids: [finding.id],
+        },
+      ])
+      expect(overlayBody.data.unknowns).toContain(
+        "Capture evidence links inputs only to static entry surfaces; internal callables, branches, state changes, and sink crossings remain unobserved.",
+      )
+      expect(JSON.stringify(overlayBody)).not.toContain("secret-1")
+      expect(JSON.stringify(overlayBody)).not.toContain("orders-secret")
+
+      const selectedOverlay = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay?session=${sessionId}`,
+      )
+      expect(selectedOverlay.status).toBe(200)
+      const selectedOverlayBody = (await selectedOverlay.json()) as {
+        data: { selected_session_id: string | null; sessions: Array<{ id: string }> }
+      }
+      expect(selectedOverlayBody.data.selected_session_id).toBe(sessionId)
+      expect(selectedOverlayBody.data.sessions.map((item) => item.id)).toEqual([sessionId])
+      const invalidOverlay = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay?session=invalid`,
+      )
+      expect(invalidOverlay.status).toBe(400)
+      const missingOverlay = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay?session=CAP-ffffffffffffffff`,
+      )
+      expect(missingOverlay.status).toBe(404)
+      const activeOverlay = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay?session=${activeSession}`,
+      )
+      expect(activeOverlay.status).toBe(404)
 
       const patched = await fetch(`${origin}/api/v1/findings/${finding.id}`, {
         method: "PATCH",
@@ -260,6 +422,19 @@ describe("workbench runtime capture review", () => {
       )
       const emptyBody = (await emptyResponse.json()) as { data: unknown[] }
       expect(emptyBody.data).toEqual([])
+      const emptyOverlay = await fetch(
+        `${origin}/api/v1/projects/${project.data.id}/capture/overlay`,
+      )
+      const emptyOverlayBody = (await emptyOverlay.json()) as {
+        data: {
+          sessions: unknown[]
+          entry_points: unknown[]
+          linked_context: { component_ids: string[] }
+        }
+      }
+      expect(emptyOverlayBody.data.sessions).toEqual([])
+      expect(emptyOverlayBody.data.entry_points).toEqual([])
+      expect(emptyOverlayBody.data.linked_context.component_ids).toEqual([])
       const missing = await fetch(`${origin}/api/v1/findings/${finding.id}`)
       expect(missing.status).toBe(404)
 

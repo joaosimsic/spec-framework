@@ -402,9 +402,11 @@ scenario/session-scoped `REV-004` unexpected-entry-surface findings read-only
 on capture session detail, and decision
 [0069](../design-decisions/0069-runtime-findings-review-query.md) exposes the
 same catalog in Review, query, and plugin read surfaces with local annotations
-stored outside capture artifacts; broker-native queue transports, internal
-callable-level linkage, static trace overlays, and remaining reconciliation
-remain target direction.
+stored outside capture artifacts, and decision
+[0070](../design-decisions/0070-capture-trace-overlay.md) derives the
+Map/Pipeline entry-surface overlay from the same catalog; broker-native queue
+transports, internal callable-level linkage, deeper internal trace overlays, and
+remaining reconciliation remain target direction.
 
 ## Contracts
 

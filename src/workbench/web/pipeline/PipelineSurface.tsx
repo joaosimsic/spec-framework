@@ -1,7 +1,15 @@
 import { useMemo, useState } from "react"
-import type { WorkbenchSession } from "../../types"
+import type { ApiFailure } from "../api"
+import type {
+  WorkbenchCaptureOverlay,
+  WorkbenchCaptureOverlayEntryPoint,
+  WorkbenchSession,
+} from "../../types"
 import { EmptyState, StaleBanner } from "../components/States"
 import { AnalyzeButton, TopBar } from "../components/TopBar"
+import { CaptureOverlayBanner } from "../components/CaptureOverlayBanner"
+import { CaptureOverlayControl } from "../components/CaptureOverlayControl"
+import { CaptureOverlayModel } from "../lib/capture-overlay-model"
 import { PipelineModel } from "../lib/pipeline-model"
 import type { PipelineItem } from "../lib/pipeline-types"
 import type { WorkbenchData } from "../state/workbench-data"
@@ -15,6 +23,11 @@ export function PipelineSurface({
   onAnalyze,
   analyzing,
   onOpenSource,
+  captureOverlay,
+  captureOverlayLoading,
+  captureOverlayFailure,
+  captureOverlaySessionId,
+  onCaptureOverlaySession,
 }: {
   data: WorkbenchData
   session: WorkbenchSession
@@ -22,6 +35,11 @@ export function PipelineSurface({
   onAnalyze(): void
   analyzing: boolean
   onOpenSource(path: string, line: number): void
+  captureOverlay: WorkbenchCaptureOverlay | null
+  captureOverlayLoading: boolean
+  captureOverlayFailure: ApiFailure | null
+  captureOverlaySessionId: string | null
+  onCaptureOverlaySession(sessionId: string | null): void
 }) {
   const items = useMemo(
     () => PipelineModel.build(data.flows, data.entryPoints, data.implementation, data.graph.nodes),
@@ -51,14 +69,33 @@ export function PipelineSurface({
   }
 
   const target = PipelineModel.sourceTarget(item, step)
+  const captureEntryPoints = CaptureOverlayModel.flowEntryPoints(captureOverlay, item.id)
+  const captureLinkedStepId = captureEntryPoints.length === 0 ? null : (item.steps[0]?.id ?? null)
 
   return (
     <div className="surface pipeline-surface">
       <TopBar
         title="Pipeline"
-        actions={<AnalyzeButton running={analyzing} onClick={onAnalyze} />}
+        actions={
+          <>
+            <CaptureOverlayControl
+              overlay={captureOverlay}
+              loading={captureOverlayLoading}
+              failure={captureOverlayFailure}
+              selectedSessionId={captureOverlaySessionId}
+              onSelect={onCaptureOverlaySession}
+            />
+            <AnalyzeButton running={analyzing} onClick={onAnalyze} />
+          </>
+        }
       />
       <StaleBanner stale={session.stale} />
+      <CaptureOverlayBanner
+        overlay={captureOverlay}
+        failure={captureOverlayFailure}
+        selectedSessionId={captureOverlaySessionId}
+        onSelect={onCaptureOverlaySession}
+      />
       <main id="main" className="surface-main pipeline-main">
         <header className="pipeline-header">
           <div className="pipeline-header-title">
@@ -66,7 +103,15 @@ export function PipelineSurface({
             <span className={`pipeline-kind pipeline-kind-${item.kind}`}>{item.kindLabel}</span>
             <code className="pipeline-source-path">{item.sourcePath}</code>
           </div>
-          <span className="pipeline-header-count">{item.capabilityCount} caps</span>
+          <div className="pipeline-header-badges">
+            {captureEntryPoints.length === 0 ? null : (
+              <span className="pipeline-capture-chip">
+                Capture linked · {CaptureOverlayModel.nodeInputCount(captureEntryPoints)} input
+                {CaptureOverlayModel.nodeInputCount(captureEntryPoints) === 1 ? "" : "s"}
+              </span>
+            )}
+            <span className="pipeline-header-count">{item.capabilityCount} caps</span>
+          </div>
         </header>
         <div className="pipeline-grid">
           <PipelineAccessPanel key={`inputs-${item.id}`} title="Inputs" groups={item.inputs} />
@@ -75,9 +120,13 @@ export function PipelineSurface({
             selectedStepId={step?.id ?? null}
             onSelect={setSelectedStepId}
             branchLabel={branchLabel(item)}
+            captureLinkedStepId={captureLinkedStepId}
           />
           <PipelineAccessPanel key={`outputs-${item.id}`} title="Outputs" groups={item.outputs} />
         </div>
+        {captureEntryPoints.length === 0 ? null : (
+          <CaptureEvidencePanel entryPoints={captureEntryPoints} />
+        )}
         {step === null ? null : (
           <section className="pipeline-step-detail" aria-label="Selected step">
             <span className="pipeline-step-index">{String(step.index + 1).padStart(2, "0")}</span>
@@ -87,6 +136,11 @@ export function PipelineSurface({
                 {step.filePath}:{step.line}
               </code>
               <p>{step.summary === "" ? "No deterministic summary is available." : step.summary}</p>
+              {step.id === captureLinkedStepId ? (
+                <p className="pipeline-capture-note">
+                  Capture inputs link to this entry step only; downstream calls remain unobserved.
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
@@ -103,6 +157,37 @@ export function PipelineSurface({
         <PipelineUnknowns item={item} />
       </main>
     </div>
+  )
+}
+
+function CaptureEvidencePanel({
+  entryPoints,
+}: {
+  entryPoints: WorkbenchCaptureOverlayEntryPoint[]
+}) {
+  const inputCount = CaptureOverlayModel.nodeInputCount(entryPoints)
+  return (
+    <section className="pipeline-capture-panel" aria-label="Capture evidence">
+      <div className="pipeline-capture-panel-heading">
+        <h2>Capture evidence</h2>
+        <span>
+          {inputCount} linked input{inputCount === 1 ? "" : "s"}
+        </span>
+      </div>
+      <p>
+        Linked to this entry surface only. Downstream calls, branches, state changes, and sinks
+        remain unobserved.
+      </p>
+      <ul>
+        {entryPoints.map((entryPoint) => (
+          <li key={entryPoint.entry_point_id}>
+            <code>{entryPoint.label}</code>
+            <span>{entryPoint.scenario_names.join(", ")}</span>
+            <span>{entryPoint.observation_summaries.join(" · ")}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

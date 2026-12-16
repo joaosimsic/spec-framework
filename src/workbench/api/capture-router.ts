@@ -8,6 +8,7 @@ import type { AnalysisRuntime } from "../analysis-runtime"
 import type { CaptureLaunchFailure } from "../capture-launch-types"
 import type { WorkbenchRuntimeCaptureLaunch } from "../runtime-capture-launch"
 import { RuntimeCaptureReviewFindings } from "../runtime-capture-review"
+import { RuntimeCaptureOverlayService } from "../runtime-capture-overlay"
 import type { WorkbenchFailure } from "../failure"
 import { WorkbenchFailureFactory } from "../failure"
 
@@ -32,13 +33,14 @@ export class CaptureApiRouter {
         WorkbenchFailureFactory.forbidden("runtime capture launch requires a local workbench"),
       )
     }
-    if (projectCapture) return this.project(request, path)
+    if (projectCapture) return this.project(request, path, new URL(request.url))
     return this.session(request, path)
   }
 
   private async project(
     request: Request,
     path: string[],
+    url: URL,
   ): Promise<Result<Response | null, WorkbenchFailure>> {
     const project = this.runtime.currentProject()
     if (project === null || project.id !== path[1]) {
@@ -50,6 +52,7 @@ export class CaptureApiRouter {
     if (path[3] === "sessions" && request.method === "GET") return this.sessions()
     if (path[3] === "scenarios" && request.method === "GET") return this.scenarios()
     if (path[3] === "findings" && request.method === "GET") return this.findings()
+    if (path[3] === "overlay" && request.method === "GET") return this.overlay(url)
     if (request.method !== "POST") {
       return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
@@ -95,6 +98,16 @@ export class CaptureApiRouter {
     const sessions = await capture.listSessions()
     if (sessions[1] !== null) return fail(this.failure(sessions[1]))
     return ok(this.envelope(sessions[0]))
+  }
+
+  private async overlay(url: URL): Promise<Result<Response | null, WorkbenchFailure>> {
+    const sessionId = url.searchParams.get("session") ?? undefined
+    const overlay = await new RuntimeCaptureOverlayService(
+      this.runtime.currentPath,
+      this.runtime,
+    ).list(sessionId)
+    if (overlay[1] !== null) return fail(this.failure(overlay[1]))
+    return ok(this.envelope(overlay[0]))
   }
 
   private async findings(): Promise<Result<Response | null, WorkbenchFailure>> {

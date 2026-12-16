@@ -21,6 +21,7 @@ import { WorkbenchNavigation } from "./state/navigation"
 import type { MapView, WorkbenchSurface } from "./state/navigation"
 import { useRunData } from "./state/run-data"
 import { useRuntimeReviewFindings } from "./state/review-data"
+import { useRuntimeCaptureOverlay } from "./state/capture-overlay-data"
 import { useWorkbenchData } from "./state/workbench-data"
 import type { WorkbenchSession } from "../types"
 
@@ -31,12 +32,19 @@ export function App() {
   const [reviewSelection, setReviewSelection] = useState<ReviewSelection | null>(null)
   const [pipelineSelection, setPipelineSelection] = useState<string | null>(null)
   const [runSelection, setRunSelection] = useState<RunSelection | null>(null)
+  const [overlaySessionId, setOverlaySessionId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
   const workspace = useWorkbenchData(session?.snapshot_id ?? null)
   const runData = useRunData(session?.project_id ?? null, surface === "run")
   const reviewData = useRuntimeReviewFindings(session?.project_id ?? null, surface === "review")
+  const captureOverlay = useRuntimeCaptureOverlay(
+    session?.project_id ?? null,
+    session?.snapshot_id ?? null,
+    surface === "map" || surface === "pipeline",
+    overlaySessionId,
+  )
   const resolvedRun = RunModel.resolve(runData.scenarios, runData.sessions, runSelection)
   const activeRunSelection: RunSelection | null =
     resolvedRun.session !== null
@@ -256,6 +264,11 @@ export function App() {
                 analyzing={analyzing}
                 onStatus={setStatus}
                 onError={setError}
+                captureOverlay={captureOverlay.overlay}
+                captureOverlayLoading={captureOverlay.loading}
+                captureOverlayFailure={captureOverlay.failure}
+                captureOverlaySessionId={overlaySessionId}
+                onCaptureOverlaySession={setOverlaySessionId}
               />
             ) : surface === "pipeline" ? (
               <PipelineSurface
@@ -265,6 +278,11 @@ export function App() {
                 onAnalyze={() => void analyze()}
                 analyzing={analyzing}
                 onOpenSource={openPipelineSource}
+                captureOverlay={captureOverlay.overlay}
+                captureOverlayLoading={captureOverlay.loading}
+                captureOverlayFailure={captureOverlay.failure}
+                captureOverlaySessionId={overlaySessionId}
+                onCaptureOverlaySession={setOverlaySessionId}
               />
             ) : surface === "review" ? (
               <ReviewSurface

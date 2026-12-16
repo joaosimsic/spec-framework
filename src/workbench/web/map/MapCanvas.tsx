@@ -21,6 +21,7 @@ export function MapCanvas({
   edges,
   selectedId,
   warningIds,
+  observedIds,
   categories,
   boundary,
   variant,
@@ -33,6 +34,7 @@ export function MapCanvas({
   edges: WorkbenchSystemEdge[]
   selectedId: string | null
   warningIds: Set<string>
+  observedIds: Set<string>
   categories: Set<MapFilterCategory>
   boundary: MapBoundaryModel
   variant: "map" | "node"
@@ -62,6 +64,7 @@ export function MapCanvas({
       <MapSceneCanvas
         scene={scene}
         warningIds={warningIds}
+        observedIds={observedIds}
         graph={graph}
         labelSize={variant === "node" ? MAP_TEXT_SIZE.focusedNode : MAP_TEXT_SIZE.node}
         onSelect={onSelect}

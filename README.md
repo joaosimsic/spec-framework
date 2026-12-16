@@ -28,10 +28,11 @@ scenario-scoped unexpected-path divergence rule from decision
 [0068](docs/design-decisions/0068-runtime-reconciliation.md), and recomputed
 runtime findings appear in Review with local annotations and read-only
 query/plugin access from decision
-[0069](docs/design-decisions/0069-runtime-findings-review-query.md);
-broker-native queue transports, internal callable linkage,
-dead-behavior/resolved-unknown reconciliation, and static trace overlays remain
-target direction.
+[0069](docs/design-decisions/0069-runtime-findings-review-query.md), with an
+entry-surface capture overlay on Map and Pipeline from decision
+[0070](docs/design-decisions/0070-capture-trace-overlay.md); broker-native queue
+transports, internal callable linkage, dead-behavior/resolved-unknown
+reconciliation, and deeper internal trace overlays remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -56,10 +57,11 @@ target direction.
   console, drive HTTP, CLI, or queue/event inputs, inspect redacted
   observations linked to matched static entry surfaces, review
   scenario-scoped divergence findings for unmatched inputs in Run and Review,
-  annotate findings locally, and promote replays; runtime findings are also
-  available through read-only query and plugin tools. Internal callable linkage, dead-behavior/resolved-unknown findings,
-  observed trace overlays on Map and Pipeline, and broker-native queue
-  transports remain target direction.
+  annotate findings locally, promote replays, and inspect an entry-surface
+  capture overlay on Map and Pipeline; runtime findings are also available
+  through read-only query and plugin tools. Internal callable linkage,
+  dead-behavior/resolved-unknown findings, deeper internal trace overlays, and
+  broker-native queue transports remain target direction.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
@@ -217,8 +219,10 @@ observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
 `design/`. CLI and HTTP live inputs, local artifact-backed session routes, the
 workbench promotion action, Run surface, and read-only plugin capture tools are
-implemented; broker-native queue transports, captured trace overlays, and
-Review observation evidence remain target direction.
+implemented; capture entry-surface overlays, Review runtime findings, and
+read-only query/plugin findings are implemented; broker-native queue transports
+and deeper internal callable/branch/state/sink trace overlays remain target
+direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -258,8 +262,9 @@ code. Operational completeness is claimed only for the declared scenario.
 Configuration version 2 supports declared runnable scenarios; the local
 workbench Run surface can discover declared scenarios, launch and stop sandboxed
 sessions, send CLI, HTTP, or queue event inputs, inspect observations, and
-promote stopped captures, while broker-native queue transports and static
-trace overlays remain target direction.
+promote stopped captures and overlay captured entry-surface evidence on Map
+and Pipeline, while broker-native queue transports and deeper internal trace
+overlays remain target direction.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -295,7 +300,8 @@ Declared scenario (partial)
   -> sandboxed capture session and observations
   -> entry-surface static linkage and REV-004 mismatch findings
   -> Review annotations plus read-only query/plugin findings
-  -> target: deeper reconciliation over Map and Pipeline
+  -> entry-surface capture overlay on Map and Pipeline
+  -> target: deeper internal reconciliation over Map and Pipeline
 ```
 
 See:
@@ -510,9 +516,10 @@ bun run build:workbench
 - Runtime capture executes only human-launched declared scenarios in a
   fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
   and writes only runtime capture artifacts under `.spec/`; observations link
-  only to uniquely matched static entry surfaces, while broker-native queue
-  transports, internal callable linkage, and static trace overlays remain
-  target direction.
+  only to uniquely matched static entry surfaces, overlays entry-surface capture
+  evidence on Map and Pipeline, while broker-native queue transports, internal
+  callable linkage, and deeper internal trace overlays remain target
+  direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

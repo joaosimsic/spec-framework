@@ -266,3 +266,11 @@ export interface WorkbenchFinding extends GeneratedFinding {
   annotation: string | null
   capture?: WorkbenchFindingCapture
 }
+
+export type {
+  WorkbenchCaptureOverlay,
+  WorkbenchCaptureOverlayContext,
+  WorkbenchCaptureOverlayEntryPoint,
+  WorkbenchCaptureOverlaySession,
+  WorkbenchCaptureOverlayUnlinked,
+} from "./capture-overlay-types"

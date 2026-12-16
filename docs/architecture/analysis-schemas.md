@@ -292,7 +292,7 @@ Rules:
   [0065](../design-decisions/0065-queue-event-capture-adapter.md) adds the
   queue/event adapter with canonical newline-delimited JSON envelopes on
   sandbox stdin, topic/header/body validation, and capture-time redaction;
-  broker-native queue transports, static trace overlays, and remaining
+  broker-native queue transports, deeper internal trace overlays, and remaining
   reconciliation remain target direction; entry-surface observation static
   linkage is implemented by decision
   [0067](../design-decisions/0067-capture-static-linkage.md), with linked steps
@@ -303,7 +303,10 @@ Rules:
   detail; decision
   [0069](../design-decisions/0069-runtime-findings-review-query.md) reuses the
   same read-only catalog for Review, query, and plugin surfaces with local
-  annotations. They are not written into generated spec or capture artifacts.
+  annotations, and decision
+  [0070](../design-decisions/0070-capture-trace-overlay.md) derives the
+  Map/Pipeline entry-surface overlay from the same stopped current captures.
+  They are not written into generated spec or capture artifacts.
 
 ## Directional boundaries (implemented since v6)
 

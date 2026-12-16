@@ -19,9 +19,11 @@ from decision
 adapter from decision
 [0065](../design-decisions/0065-queue-event-capture-adapter.md), and
 entry-surface static linkage from decision
-[0067](../design-decisions/0067-capture-static-linkage.md), are implemented
+[0067](../design-decisions/0067-capture-static-linkage.md), and the Map/Pipeline
+entry-surface overlay from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md), are implemented
 through the local workbench; broker-native queue transports, internal
-callable linkage, and static trace overlays remain target direction from
+callable linkage, and deeper internal trace overlays remain target direction from
 decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -202,10 +204,16 @@ entry labels and context when uniquely matched, explicit unlinked/unknown
 markers, and redaction markers. Session detail also reports scenario-scoped
 divergence findings (`REV-004` unexpected entry surface); the same recomputed
 findings appear in Review with local annotations and are available read-only
-through query and plugin tools. Internal callable evidence,
-dead-behavior/resolved-unknown findings, and overlay of observed calls,
-branches, state changes, and sink crossings on Map and Pipeline remain target
-direction.
+through query and plugin tools. Map and Pipeline overlay captured
+entry-surface evidence for the current snapshot from stopped local/promoted
+captures; Map marks linked components and dossier evidence, while Pipeline
+marks linked flows and only their entry step. Overlay scope and explicit
+internal-unobserved warnings stay visible, and unmatched inputs are not
+attached to a flow or component. Decision
+[0070](../design-decisions/0070-capture-trace-overlay.md) defines the overlay.
+Internal callable evidence, dead-behavior/resolved-unknown findings, and
+overlay of observed calls, branches, state changes, and sink crossings remain
+target direction.
 Captured sessions can be promoted by the reviewer to committed replayable
 scenarios under `scenarios/`. Launch is human workbench only; CLI, plugin, and
 agents are read-only over capture evidence. The Run surface writes only runtime

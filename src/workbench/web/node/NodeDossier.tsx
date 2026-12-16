@@ -1,11 +1,13 @@
 import { useState } from "react"
 import type {
   WorkbenchBehavior,
+  WorkbenchCaptureOverlayEntryPoint,
   WorkbenchSystemEdge,
   WorkbenchSystemNode,
   WorkbenchTypeDefinition,
 } from "../../types"
 import { BehaviorOutline } from "../../../comprehension"
+import { CaptureOverlayModel } from "../lib/capture-overlay-model"
 import { HumanLabel } from "../lib/human-label"
 import { DossierRelationGroupView } from "./DossierRelationGroup"
 import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
@@ -19,6 +21,7 @@ export function NodeDossier({
   files,
   behaviors,
   types,
+  captureEntryPoints,
   onOpenSource,
 }: {
   node: WorkbenchSystemNode
@@ -27,6 +30,7 @@ export function NodeDossier({
   files: WorkbenchSystemNode[]
   behaviors: WorkbenchBehavior[]
   types: WorkbenchTypeDefinition[]
+  captureEntryPoints: WorkbenchCaptureOverlayEntryPoint[]
   onOpenSource(path: string): void
 }) {
   const groups = NodeDossierModel.relationGroups(node.id, edges, nodeById)
@@ -50,6 +54,31 @@ export function NodeDossier({
         <h2>{HumanLabel.of(node.label)}</h2>
         <p>{node.summary ?? "No deterministic behavior summary is available."}</p>
       </header>
+      {captureEntryPoints.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="capture-heading">
+          <div className="dossier-heading-row">
+            <h3 id="capture-heading" className="dossier-heading">
+              Capture evidence
+            </h3>
+            <span className="dossier-count">
+              {CaptureOverlayModel.nodeInputCount(captureEntryPoints)} linked input
+              {CaptureOverlayModel.nodeInputCount(captureEntryPoints) === 1 ? "" : "s"}
+            </span>
+          </div>
+          <p className="dossier-empty">
+            Linked to static entry surfaces only. Internal callable execution remains unobserved.
+          </p>
+          <ul className="implementation-list">
+            {captureEntryPoints.map((entryPoint) => (
+              <li key={entryPoint.entry_point_id}>
+                <code>{entryPoint.label}</code>
+                <div className="dossier-empty">{entryPoint.observation_summaries.join(" · ")}</div>
+                <div className="dossier-empty">{entryPoint.scenario_names.join(", ")}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {inputs.length === 0 ? null : (
         <section className="dossier-section" aria-labelledby="inputs-heading">
           <h3 id="inputs-heading" className="dossier-heading">

@@ -182,7 +182,9 @@ Mitigations:
   approval; reconciliation findings are recomputed read-only and carry explicit
   scenario/session scope; human annotations for runtime findings live only in
   local SQLite metadata with target kind `runtime_finding` and are never written
-  into capture or generated artifacts.
+  into capture or generated artifacts; capture overlays are derived read-only
+  from valid, current, stopped captures and exclude active, stale, tampered,
+  and snapshot-mismatched artifacts.
 
 ### Supply chain
 

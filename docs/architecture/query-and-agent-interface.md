@@ -93,7 +93,7 @@ them the substrate for source-free review of AI-generated code.
   snapshot-mismatched captures contribute no findings.
 - Broader static/runtime divergence views from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md) with dead
-  behavior, resolved unknowns, and static trace overlays remain target
+  behavior, resolved unknowns, and deeper internal trace overlays remain target
   direction.
 
 ## Agent access

@@ -5,6 +5,7 @@ import type {
   WorkbenchCaptureLaunchGrant,
   WorkbenchCaptureLaunchReceipt,
   WorkbenchCaptureObservation,
+  WorkbenchCaptureOverlay,
   WorkbenchCaptureScenario,
   WorkbenchCaptureSessionDetail,
   WorkbenchCaptureSessionSummary,
@@ -138,6 +139,16 @@ export async function getRuntimeCaptureFindings(
 ): Promise<ApiResult<WorkbenchFinding[]>> {
   return requestV1<WorkbenchFinding[]>(
     `/api/v1/projects/${encodeURIComponent(projectId)}/capture/findings`,
+  )
+}
+
+export async function getCaptureOverlay(
+  projectId: string,
+  sessionId: string | null,
+): Promise<ApiResult<WorkbenchCaptureOverlay>> {
+  const query = sessionId === null ? "" : `?session=${encodeURIComponent(sessionId)}`
+  return requestV1<WorkbenchCaptureOverlay>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/capture/overlay${query}`,
   )
 }
 

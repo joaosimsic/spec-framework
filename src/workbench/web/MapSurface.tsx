@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { fail, ok } from "../../core/result"
-import { getProjectSource } from "./api"
+import { getProjectSource, type ApiFailure } from "./api"
 import { ActionButton } from "./components/ActionButton"
+import { CaptureOverlayBanner } from "./components/CaptureOverlayBanner"
+import { CaptureOverlayControl } from "./components/CaptureOverlayControl"
 import { EmptyState, StaleBanner } from "./components/States"
 import { AnalyzeButton, TopBar } from "./components/TopBar"
 import { useApiResource } from "./components/useApiResource"
 import { NodeImplementation } from "./lib/node-implementation"
+import { CaptureOverlayModel } from "./lib/capture-overlay-model"
 import { MapCanvas, type MapCanvasHandle } from "./map/MapCanvas"
 import {
   BoundaryCrossingInspector,
@@ -22,7 +25,7 @@ import { SourceReader } from "./source/SourceReader"
 import type { MapView } from "./state/navigation"
 import { WorkbenchNavigation as Navigation } from "./state/navigation"
 import type { WorkbenchData } from "./state/workbench-data"
-import type { WorkbenchSession, WorkbenchSourceFile } from "../types"
+import type { WorkbenchCaptureOverlay, WorkbenchSession, WorkbenchSourceFile } from "../types"
 
 export function MapSurface({
   data,
@@ -34,6 +37,11 @@ export function MapSurface({
   analyzing,
   onStatus,
   onError,
+  captureOverlay,
+  captureOverlayLoading,
+  captureOverlayFailure,
+  captureOverlaySessionId,
+  onCaptureOverlaySession,
 }: {
   data: WorkbenchData
   boundary: MapBoundaryModel
@@ -44,6 +52,11 @@ export function MapSurface({
   analyzing: boolean
   onStatus(message: string): void
   onError(message: string): void
+  captureOverlay: WorkbenchCaptureOverlay | null
+  captureOverlayLoading: boolean
+  captureOverlayFailure: ApiFailure | null
+  captureOverlaySessionId: string | null
+  onCaptureOverlaySession(sessionId: string | null): void
 }) {
   const [visibleCategories, setVisibleCategories] = useState(() => MapGraphFilter.initial())
   const [zoom, setZoom] = useState(1)
@@ -60,8 +73,16 @@ export function MapSurface({
       ),
     [data.gap.findings],
   )
+  const observedIds = useMemo(() => CaptureOverlayModel.nodeIds(captureOverlay), [captureOverlay])
   const selectedId = view.selectedId
   const selectedNode = selectedId === null ? null : (nodeById.get(selectedId) ?? null)
+  const selectedCaptureEntryPoints = useMemo(
+    () =>
+      selectedNode === null
+        ? []
+        : CaptureOverlayModel.nodeEntryPoints(captureOverlay, selectedNode.id),
+    [captureOverlay, selectedNode],
+  )
   useEffect(() => {
     if (selectedNode === null) return
     const category = categoryFor(selectedNode.kind)
@@ -131,6 +152,15 @@ export function MapSurface({
           <>
             <AnalyzeButton running={analyzing} onClick={onAnalyze} />
             {view.kind === "map" || view.kind === "node" ? (
+              <CaptureOverlayControl
+                overlay={captureOverlay}
+                loading={captureOverlayLoading}
+                failure={captureOverlayFailure}
+                selectedSessionId={captureOverlaySessionId}
+                onSelect={onCaptureOverlaySession}
+              />
+            ) : null}
+            {view.kind === "map" || view.kind === "node" ? (
               <MapFilters
                 visibleCategories={visibleCategories}
                 onToggle={(category) =>
@@ -171,6 +201,14 @@ export function MapSurface({
         }
       />
       <StaleBanner stale={session.stale} />
+      {view.kind === "source" ? null : (
+        <CaptureOverlayBanner
+          overlay={captureOverlay}
+          failure={captureOverlayFailure}
+          selectedSessionId={captureOverlaySessionId}
+          onSelect={onCaptureOverlaySession}
+        />
+      )}
       {view.kind === "source" ? (
         <main id="main" className="surface-main source-main">
           <SourceReader
@@ -190,6 +228,7 @@ export function MapSurface({
               edges={edges}
               selectedId={selectedId}
               warningIds={warningIds}
+              observedIds={observedIds}
               categories={visibleCategories}
               boundary={boundary}
               variant="node"
@@ -210,6 +249,7 @@ export function MapSurface({
             types={data.types.filter((definition) =>
               selectedNode.public_surface.some((name) => definition.title.endsWith(` ${name}`)),
             )}
+            captureEntryPoints={selectedCaptureEntryPoints}
             onOpenSource={(path) => {
               const target = NodeImplementation.sourceTarget(selectedNode.id, data.implementation)
               openSource(selectedNode.id, path, target?.path === path ? target.line : null)
@@ -277,6 +317,7 @@ export function MapSurface({
               edges={edges}
               selectedId={selectedId}
               warningIds={warningIds}
+              observedIds={observedIds}
               categories={visibleCategories}
               boundary={boundary}
               variant="map"

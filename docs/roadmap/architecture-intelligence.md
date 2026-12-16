@@ -52,23 +52,23 @@ adds:
 
 ## Locked decisions
 
-| Concern           | Decision                                                                                                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Product boundary  | Generated spec product; no curated spec inputs in the workbench                                                                                                                                                        |
-| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                                                                                                                                                                     |
-| Persistence       | Local SQLite plus generated JSON artifacts                                                                                                                                                                             |
-| Inputs            | Source repository plus root `spec-framework.json`                                                                                                                                                                      |
-| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                                                                                                                |
-| Approval          | Retired; generated output never claims approval                                                                                                                                                                        |
-| AI                | Evidence-bound; hypotheses only; never a verdict                                                                                                                                                                       |
-| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                                                                                                                      |
-| Graph UX          | Phased force-directed graph with labels                                                                                                                                                                                |
-| Workbench landing | Generated Map overview                                                                                                                                                                                                 |
-| Drill-down        | System to subsystem or component to file to function or class                                                                                                                                                          |
-| Mapping           | Generated from structure and ownership                                                                                                                                                                                 |
-| Entry points      | Heuristics plus root configuration overrides                                                                                                                                                                           |
-| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                                                                                                                                                              |
-| Runtime capture   | Explicit human-launched sandbox, CLI/HTTP/queue-over-stdin capture, Run surface, and entry-surface static linkage implemented (0052, 0057–0065, 0067); broker transports, internal linkage, and static overlays target |
+| Concern           | Decision                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product boundary  | Generated spec product; no curated spec inputs in the workbench                                                                                                                                                                                         |
+| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                                                                                                                                                                                                      |
+| Persistence       | Local SQLite plus generated JSON artifacts                                                                                                                                                                                                              |
+| Inputs            | Source repository plus root `spec-framework.json`                                                                                                                                                                                                       |
+| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                                                                                                                                                 |
+| Approval          | Retired; generated output never claims approval                                                                                                                                                                                                         |
+| AI                | Evidence-bound; hypotheses only; never a verdict                                                                                                                                                                                                        |
+| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                                                                                                                                                       |
+| Graph UX          | Phased force-directed graph with labels                                                                                                                                                                                                                 |
+| Workbench landing | Generated Map overview                                                                                                                                                                                                                                  |
+| Drill-down        | System to subsystem or component to file to function or class                                                                                                                                                                                           |
+| Mapping           | Generated from structure and ownership                                                                                                                                                                                                                  |
+| Entry points      | Heuristics plus root configuration overrides                                                                                                                                                                                                            |
+| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                                                                                                                                                                                               |
+| Runtime capture   | Explicit human-launched sandbox, CLI/HTTP/queue-over-stdin capture, Run surface, entry-surface static linkage, Review findings, and Map/Pipeline overlay implemented (0052, 0057–0070); broker transports, internal linkage, and deeper overlays target |
 
 ## Phase 0 — Product contract
 
@@ -245,10 +245,12 @@ entry-surface static linkage from decision
 runtime reconciliation rule from decision
 [0068](../design-decisions/0068-runtime-reconciliation.md), with Review/query/
 plugin exposure and local annotations from decision
-[0069](../design-decisions/0069-runtime-findings-review-query.md)
+[0069](../design-decisions/0069-runtime-findings-review-query.md), and an
+entry-surface capture overlay on Map and Pipeline from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md)
 are implemented; broker-native queue transports, internal callable-level
-linkage, static trace overlays, and remaining reconciliation remain target
-direction.
+linkage, deeper internal trace overlays, and remaining reconciliation remain
+target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
@@ -284,7 +286,9 @@ direction.
       inspection, stop, and promotion.
 - [x] Observation evidence and recomputed runtime findings in Review with local
       annotations.
-- [ ] Observed trace overlay in Map and Pipeline.
+- [x] Capture entry-surface overlay on Map and Pipeline with explicit
+      unobserved-internal bounds.
+- [ ] Deeper internal callable/branch/state/sink trace overlay.
 - [x] Promoted scenario validation and deterministic replay without a live
       process (read-only CLI/store path).
 - [x] Workbench promotion action for stopped validated sessions.

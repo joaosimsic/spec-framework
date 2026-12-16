@@ -13,7 +13,7 @@ from decision [0061](0061-http-capture-adapter.md), and the Run surface from
 decision [0064](0064-workbench-run-surface.md), and the queue/event adapter
 from decision
 [0065](0065-queue-event-capture-adapter.md), while broker-native queue
-transports, captured trace overlays, and reconciliation remain pending except
+transports, deeper internal trace overlays, and reconciliation remain pending except
 the first scenario-scoped unexpected-path rule implemented by decision
 [0068](0068-runtime-reconciliation.md) and its Review/query/plugin exposure
 implemented by decision
@@ -24,6 +24,9 @@ implemented by decision
 evaluation of capture evidence is defined by
 [0053](0053-output-quality-tests.md). Contract details are defined by
 [0057](0057-runtime-capture-contracts.md).
+
+Decision [0070](0070-capture-trace-overlay.md) derives the read-only Map and
+Pipeline entry-surface capture overlay from this contract.
 
 ## Context
 

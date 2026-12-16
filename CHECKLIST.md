@@ -91,7 +91,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Validate with seeded AI-generated-code fixtures: defect detection,
       evidence quality, precision, and overclaim failures.
 
-## 4. Interactive runtime capture and Run surface — partial from 0052; broker transports, overlays, and reconciliation target
+## 4. Interactive runtime capture and Run surface — partial from 0052; broker transports, deeper overlays, and reconciliation target
 
 - [x] Implement the fail-closed OS-level sandboxed runner for declared start
       commands (no container runtime required; Linux bubblewrap backend):
@@ -142,7 +142,8 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       console actions, stop, session inspection, and promotion.
 - [x] Show recomputed runtime divergence findings in Review with local
       annotations and read-only query/plugin access.
-- [ ] Add captured trace overlay in Map and Pipeline.
+- [x] Overlay captured entry-surface evidence on Map and Pipeline with explicit
+      internal-execution unknowns.
 - [x] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
 - [ ] Keep the input-adapter seam ready for the deferred proxied-UI adapter

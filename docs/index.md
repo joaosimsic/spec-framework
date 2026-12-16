@@ -28,8 +28,9 @@ session artifacts, promotion, read-only plugin capture tools, network
 allowlists, TCP/HTTP readiness, the Run surface, entry-surface static linkage,
 the first scenario-scoped runtime divergence rule (0067 and 0068), and
 Review/query/plugin access to recomputed runtime findings with local
-annotations (0069), while broker-native queue transports, captured trace
-overlays, and remaining reconciliation remain target direction. Decision record
+annotations (0069), and a read-only capture trace overlay on Map and Pipeline
+(0070), while broker-native queue transports, deeper capture overlays, and
+remaining reconciliation remain target direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
@@ -185,3 +186,4 @@ lineage, review finding, and runtime capture contracts.
 - [0067 Capture observation static linkage](design-decisions/0067-capture-static-linkage.md)
 - [0068 Runtime reconciliation first slice](design-decisions/0068-runtime-reconciliation.md)
 - [0069 Runtime findings in Review, query, and plugin surfaces](design-decisions/0069-runtime-findings-review-query.md)
+- [0070 Capture trace overlay on Map and Pipeline](design-decisions/0070-capture-trace-overlay.md)

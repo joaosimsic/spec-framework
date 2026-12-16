@@ -17,7 +17,7 @@ export interface AnalysisExportInput {
   annotations?: unknown[]
 }
 
-export const ANALYSIS_EXPORT_VERSION = 5
+export const ANALYSIS_EXPORT_VERSION = 6
 
 export class AnalysisArtifactExporter {
   static async write(target: string, input: AnalysisExportInput): Promise<Result<string, string>> {

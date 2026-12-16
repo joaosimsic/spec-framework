@@ -3,7 +3,13 @@ import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fail, ok, type Result } from "../src/core/result"
-import { AnalysisDatabase, ProjectRepository } from "../src/persistence"
+import {
+  ANALYSIS_EXPORT_VERSION,
+  ANALYSIS_SCHEMA_VERSION,
+  AnalysisDatabase,
+  ProjectRepository,
+  SnapshotRepository,
+} from "../src/persistence"
 import { AnalysisJobRunner, JobEventBus } from "../src/jobs"
 import type {
   AnalysisExecutionRequest,
@@ -111,10 +117,17 @@ describe("analysis jobs", () => {
     expect(finished.snapshotId).not.toBeNull()
     expect(runner.history(job.id).map((event) => event.type)).toContain("completed")
 
+    const snapshot = new SnapshotRepository(database).latest(project.id)
+    expect(snapshot?.schemaVersion).toBe(ANALYSIS_SCHEMA_VERSION)
     const exported = Bun.file(
       join(project.repositoryPath, "spec", "generated", "analysis.gen.json"),
     )
     expect(await exported.exists()).toBe(true)
+    expect((await exported.json()) as { version: number }).toMatchObject({
+      version: ANALYSIS_EXPORT_VERSION,
+    })
+    const generated = Bun.file(join(project.repositoryPath, "spec", "generated", "spec.gen.json"))
+    expect((await generated.json()) as { version: number }).toMatchObject({ version: 8 })
     database.close()
   })
 

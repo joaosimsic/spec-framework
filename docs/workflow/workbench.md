@@ -260,6 +260,9 @@ the [API contract](../api/architecture-intelligence-api.md).
 
 - No snapshot: show **Analyze**.
 - Workspace changed after the snapshot: show the stale warning.
+- Stale generated spec version: report the stale state and refuse to render the
+  affected data until re-analysis.
+- Invalid generated spec: report the invalid state and refuse to serve it.
 - Incompatible schema: refuse to render the affected data.
 - Analysis failure: show the job error and retry.
 - Invalid proposal: keep the proposal pending and show the validation error.

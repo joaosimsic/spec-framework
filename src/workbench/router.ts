@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import { GitStateReader } from "../analysis/git-state"
+import { GeneratedSpecFreshness } from "../spec"
 import { WorkbenchStaleness } from "./staleness"
 import { AnalysisApiRouter } from "./api/v1-router"
 import { CaptureApiRouter } from "./api/capture-router"
@@ -49,6 +50,10 @@ export class WorkbenchRouter {
     const workspace = project === null ? null : new GitStateReader().read(project.repositoryPath)
     const current = workspace?.[1] === null ? workspace[0] : null
     const stale = WorkbenchStaleness.isStale(snapshot, current)
+    const spec =
+      project === null
+        ? new GeneratedSpecFreshness().inspect(null)
+        : this.options.analysis.specStatus(project)
     const session: WorkbenchSession = {
       csrf_token: this.options.security.token,
       mode: "generated",
@@ -59,6 +64,8 @@ export class WorkbenchRouter {
       workspace_commit: current?.commit ?? "",
       workspace_dirty: current === null ? false : !current.clean,
       stale,
+      spec_state: spec.state,
+      spec_reason: spec.reason,
       views: ["map", "pipeline", "review", "run"],
       asset_ready: this.options.assetReady,
     }

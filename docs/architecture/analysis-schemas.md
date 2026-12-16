@@ -7,7 +7,10 @@ relationship code evidence, complete behavior contracts, behavior outlines,
 type/value definitions, branch-aware flow paths, directional boundary
 endpoints and crossings, branch-aware source → processing/state → sink lineage
 paths, and review finding records with comparative snapshot fields. Older
-versions fail closed; the workbench requires version 8. Runtime capture
+versions fail closed; stored generated specs with a stale version or invalid
+structure are detected and never served, and the workbench requires version 8.
+Snapshot schema version 3 and analysis export version 6 carry the current
+shared record model. Runtime capture
 artifacts are separate version 1 artifacts implemented from decision
 [0057](../design-decisions/0057-runtime-capture-contracts.md); fail-closed
 Linux sandbox launch is implemented from decision
@@ -75,7 +78,7 @@ Path: `spec/generated/spec.gen.json`.
     "commit": "a1b2c3d",
     "dirty": false,
     "analyzer_version": "1",
-    "schema_version": 2
+    "schema_version": 3
   },
   "project": {
     "id": "PROJ-...",
@@ -163,7 +166,7 @@ Rules:
 
 Path: `spec/generated/analysis.gen.json`.
 
-Contains the IR details:
+Contains the IR details (export version 6):
 
 - files and hashes;
 - modules, symbols, and references;
@@ -530,6 +533,11 @@ Rules:
 - Version 8: review finding records, enum confidence, family separation, and
   comparative snapshot fields from decision
   [0056](../design-decisions/0056-review-finding-contract.md).
+- Snapshot schema version 3 and analysis export version 6 capture the current
+  shared boundary, lineage, finding, and runtime-goal record model; generated
+  spec and runtime capture artifacts remain version 8 and version 1.
+- Stored generated specs with an unsupported version are reported as stale and
+  invalid stored specs as invalid; neither is rendered or served.
 - Runtime capture session/observation artifacts are version 1 records from
   decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
   [0057](../design-decisions/0057-runtime-capture-contracts.md), stored

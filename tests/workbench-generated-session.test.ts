@@ -24,11 +24,15 @@ describe("generated workbench session", () => {
         views: string[]
         snapshot_id: string | null
         stale: boolean
+        spec_state: string
+        spec_reason: string | null
       }
       expect(session.mode).toBe("generated")
       expect(session.views).toEqual(["map", "pipeline", "review", "run"])
       expect(session.snapshot_id).toBeNull()
       expect(session.stale).toBe(false)
+      expect(session.spec_state).toBe("missing")
+      expect(session.spec_reason).not.toBeNull()
       const legacy = await fetch(`${handle.url}/api/graph`)
       expect(legacy.status).toBe(404)
     } finally {

@@ -31,7 +31,7 @@ import {
 import { AnalysisJobRunner, JobEventBus } from "../jobs"
 import { AnalysisRootPolicy, ProjectRegistry } from "../projects"
 import { SystemProjectionService } from "../implementation"
-import { GENERATED_SPEC_VERSION } from "../spec"
+import { GeneratedSpecFreshness, type GeneratedSpecInspection } from "../spec"
 import { AiConfigLoader } from "../ai/config"
 import { AiComponentHypothesisGenerator } from "../ai/hypotheses"
 import { AiDiagnosisGenerator } from "../ai/diagnosis"
@@ -70,6 +70,7 @@ export class AnalysisRuntime {
     readonly aiConfig: AiConfig | null,
     readonly aiProvider: AiProvider | null,
     readonly currentPath: string,
+    private readonly specFreshness = new GeneratedSpecFreshness(),
   ) {}
 
   interpreter(): AiInterpreter | null {
@@ -151,9 +152,13 @@ export class AnalysisRuntime {
     )
   }
 
-  spec(project: ProjectRecord): import("../spec").GeneratedSpec | null {
+  specStatus(project: ProjectRecord): GeneratedSpecInspection {
     const spec = this.generatedSpecs.latest(project.id)
-    return spec !== null && spec.version === GENERATED_SPEC_VERSION ? spec : null
+    return this.specFreshness.inspect(spec)
+  }
+
+  spec(project: ProjectRecord): import("../spec").GeneratedSpec | null {
+    return this.specStatus(project).spec
   }
 
   latest(project: ProjectRecord): SnapshotRecord | null {

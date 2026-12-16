@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { attempt, type Result, fail, ok } from "../../core/result"
-import type { GeneratedSpec } from "../../spec"
+import { GeneratedSpecValidator, type GeneratedSpec } from "../../spec"
 import type { AnalysisDatabase } from "../db"
 
 interface GeneratedSpecRow {
@@ -12,10 +12,19 @@ interface GeneratedSpecRow {
 }
 
 export class GeneratedSpecRepository {
+  private readonly validator = new GeneratedSpecValidator()
+
   constructor(private readonly database: AnalysisDatabase) {}
 
   save(snapshotId: string, spec: GeneratedSpec): Result<GeneratedSpec, string> {
-    const json = JSON.stringify(spec)
+    const [validated, validationError] = this.validator.check(spec)
+    if (validationError !== null || validated === null) {
+      return fail(validationError ?? "generated spec is invalid")
+    }
+    const [, referenceError] = this.validator.checkReferences(validated)
+    if (referenceError !== null) return fail(referenceError)
+
+    const json = JSON.stringify(validated)
     const [saved, saveError] = attempt(() => {
       this.database.connection
         .query(
@@ -25,13 +34,13 @@ export class GeneratedSpecRepository {
         )
         .run(
           snapshotId,
-          spec.version,
+          validated.version,
           createHash("sha256").update(json).digest("hex"),
           json,
           new Date().toISOString(),
         )
 
-      return spec
+      return validated
     })
     if (saveError !== null || saved === null)
       return fail(saveError ?? "generated spec was not saved")

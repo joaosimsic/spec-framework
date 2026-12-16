@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import {
+  ANALYSIS_SCHEMA_VERSION,
   AnalysisArtifactExporter,
   AnalysisDatabase,
   AnalysisIds,
@@ -237,7 +238,7 @@ export class AnalysisJobRunner {
       dirty: result.dirty,
       analyzer: result.analyzer,
       analyzerVersion: result.analyzerVersion,
-      schemaVersion: 2,
+      schemaVersion: ANALYSIS_SCHEMA_VERSION,
       ruleVersion: result.ruleVersion,
       promptVersion: result.promptVersion,
       modelVersion: result.modelVersion,
@@ -282,7 +283,7 @@ export class AnalysisJobRunner {
       dirty: result.dirty,
       analyzer: result.analyzer,
       analyzerVersion: result.analyzerVersion,
-      schemaVersion: 2,
+      schemaVersion: ANALYSIS_SCHEMA_VERSION,
       ruleVersion: result.ruleVersion,
       promptVersion: result.promptVersion,
       modelVersion: result.modelVersion,

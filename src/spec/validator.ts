@@ -46,7 +46,11 @@ export class GeneratedSpecValidator {
 
   private structure(spec: GeneratedSpec): Result<true, string> {
     if (!this.isRecord(spec.snapshot)) return fail("generated spec has no snapshot")
+    const snapshotError = this.snapshotFields(spec.snapshot)
+    if (snapshotError !== null) return fail(snapshotError)
     if (!this.isRecord(spec.project)) return fail("generated spec has no project")
+    const projectError = this.projectFields(spec.project)
+    if (projectError !== null) return fail(projectError)
     if (!this.isRecord(spec.architecture)) return fail("generated spec has no architecture")
     if (!this.isRecord(spec.implementation)) return fail("generated spec has no implementation")
     if (!this.conceptual(spec.architecture.system, "system")) {
@@ -100,6 +104,30 @@ export class GeneratedSpecValidator {
     if (findings[1] !== null) return fail(findings[1])
 
     return ok(true)
+  }
+
+  private snapshotFields(value: GeneratedSpec["snapshot"]): string | null {
+    for (const field of ["id", "project_id", "commit", "analyzer", "analyzer_version"] as const) {
+      if (!this.nonEmptyString(value[field])) return `generated snapshot has invalid ${field}`
+    }
+    if (typeof value.dirty !== "boolean") return "generated snapshot has invalid dirty flag"
+    if (!Number.isInteger(value.schema_version) || value.schema_version < 1) {
+      return "generated snapshot has invalid schema_version"
+    }
+
+    return null
+  }
+
+  private projectFields(value: GeneratedSpec["project"]): string | null {
+    for (const field of ["id", "name", "root", "language"] as const) {
+      if (!this.nonEmptyString(value[field])) return `generated project has invalid ${field}`
+    }
+
+    return null
+  }
+
+  private nonEmptyString(value: unknown): value is string {
+    return typeof value === "string" && value.trim() !== ""
   }
 
   private conceptual(value: GeneratedConceptualElement, expected: string): boolean {

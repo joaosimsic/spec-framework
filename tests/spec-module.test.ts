@@ -106,6 +106,16 @@ describe("generated spec module", () => {
     expect(JSON.parse(text)).toMatchObject({ version: GENERATED_SPEC_VERSION })
   })
 
+  test("rejects invalid generated spec before writing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "spec-writer-invalid-"))
+    const invalid = spec()
+    invalid.architecture.system.label = ""
+    const [path, writeError] = await new GeneratedSpecWriter(root).write(invalid)
+    expect(path).toBeNull()
+    expect(writeError).not.toBeNull()
+    expect(await Bun.file(join(root, "spec", "generated", "spec.gen.json")).exists()).toBe(false)
+  })
+
   test("rejects a wrong version and missing reference identities", () => {
     const wrongVersion = { ...spec(), version: 1 }
     expect(new GeneratedSpecValidator().check(wrongVersion)[1]).not.toBeNull()

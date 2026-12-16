@@ -5,6 +5,7 @@ import type {
   GeneratedBoundaries,
   GeneratedFinding,
   GeneratedLineage,
+  GeneratedSpecState,
 } from "../spec"
 import type { FindingStatus } from "../persistence"
 import type {
@@ -53,6 +54,8 @@ export interface WorkbenchSession {
   workspace_commit: string
   workspace_dirty: boolean
   stale: boolean
+  spec_state: GeneratedSpecState
+  spec_reason: string | null
   views: string[]
   asset_ready: boolean
 }

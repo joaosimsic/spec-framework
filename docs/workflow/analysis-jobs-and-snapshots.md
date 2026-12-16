@@ -49,7 +49,8 @@ A snapshot records:
 - Git commit;
 - dirty state;
 - analyzer ID and version;
-- schema version;
+- schema version (currently 3; a bump gives the same inputs a new snapshot
+  identity so stale generated output is not reused);
 - rule version;
 - prompt and model versions for AI outputs;
 - input hashes;

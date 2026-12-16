@@ -1,4 +1,4 @@
-export const ANALYSIS_SCHEMA_VERSION = 1
+export const ANALYSIS_SCHEMA_VERSION = 3
 
 export type SnapshotConfidence = "observed" | "inferred" | "ambiguous" | "unknown"
 

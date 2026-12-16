@@ -39,7 +39,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Add review finding records and comparative snapshot fields.
 - [x] Add runtime capture session and observation records bound to commit,
       snapshot, analyzer version, scenario, and session hashes.
-- [ ] Version bump, schema validation, migrations, and stale-output detection.
+- [x] Version bump, schema validation, migrations, and stale-output detection.
 - [ ] Deterministic canonical writer and export for all new records.
 - [ ] Evidence labels: observed, static-inferred, unknown, AI hypothesis; keep
       counts and normalization consistent across spec, query, packet, and

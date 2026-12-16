@@ -440,5 +440,8 @@ interfaces, contracts, and conceptual components.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.
+- Stored generated specs are inspected for freshness: unsupported versions are
+  reported as stale, invalid structure or references as invalid, and neither is
+  rendered or served.
 - The workbench refuses to render incompatible snapshots.
 - Version 1 validation remains historical.

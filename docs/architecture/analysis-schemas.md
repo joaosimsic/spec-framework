@@ -9,8 +9,10 @@ endpoints and crossings, branch-aware source → processing/state → sink linea
 paths, and review finding records with comparative snapshot fields. Older
 versions fail closed; the workbench requires version 8. Runtime capture
 artifacts are separate version 1 artifacts implemented from decision
-[0057](../design-decisions/0057-runtime-capture-contracts.md); sandbox
-execution and capture adapters remain target direction.
+[0057](../design-decisions/0057-runtime-capture-contracts.md); fail-closed
+Linux sandbox launch is implemented from decision
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+while capture adapters remain target direction.
 
 ## Input configuration
 
@@ -262,8 +264,14 @@ Rules:
   replay validates stored hashes and renders the fixture without executing a
   live process;
 - read-only CLI and query surfaces expose captures, sessions, and observations;
-  sandbox execution, console adapters, workbench Run, and reconciliation remain
-  target direction.
+  the Linux bubblewrap sandbox runner and loopback-only workbench launch
+  authority from decision
+  [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+  launch declared start scenarios fail-closed with log readiness, read-only or
+  ephemeral copy filesystem, deny-all network, environment allowlist, resource
+  limits, and cleanup; unsupported network allowlists and TCP/HTTP readiness
+  fail closed, while console adapters, live observation capture, workbench Run,
+  and reconciliation remain target direction.
 
 ## Directional boundaries (implemented since v6)
 

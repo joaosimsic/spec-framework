@@ -64,11 +64,13 @@ target direction and not yet satisfied by generated-spec v8:
   hashes.
 
 Decisions
-[0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md) define
-runtime-capture checks. Capture record validation, artifact hash binding,
-redaction schema, read-only replay, and stale/tamper rejection are implemented;
-sandbox execution checks remain target direction:
+[0052](../design-decisions/0052-interactive-runtime-capture.md),
+[0057](../design-decisions/0057-runtime-capture-contracts.md), and
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+define runtime-capture checks. Capture record validation, artifact hash
+binding, redaction schema, read-only replay, stale/tamper rejection, and
+fail-closed Linux sandbox launch with human-only workbench authority are
+implemented; live capture adapters remain target direction:
 
 - capture records include scenario/session bindings, observation schema,
   hash chain, exact artifact hashes, and leaf-only redacted fields;
@@ -78,10 +80,12 @@ sandbox execution checks remain target direction:
   current-snapshot staleness separately;
 - capture artifact writers target only `.spec/runtime/` and `scenarios/`,
   never generated output, source files, or `design/`;
-- target direction: static analysis and workbench rendering never execute
-  repository code; human-launched capture runs only a declared scenario in a
-  sandbox, stops and cleans up, resets session state, and redacts raw values at
-  capture before persistence.
+- static analysis and workbench rendering never execute repository code;
+  human-launched capture runs only a declared scenario in a sandbox, stops and
+  cleans up, resets session state, isolates filesystem/network/environment and
+  limits, and fails closed on unsupported policy or unavailable backend;
+- target direction: capture-time redaction through console adapters before
+  persistence or AI delivery.
 
 Date: 2026-11-13
 

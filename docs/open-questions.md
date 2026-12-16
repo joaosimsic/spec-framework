@@ -26,8 +26,10 @@
 ## Runtime capture
 
 - Which base rates keep runtime capture and divergence findings calibrated?
-- Which OS-level sandbox backend should each platform use first, and when is a
-  platform considered unsupported?
+- Which OS-level sandbox backend should non-Linux platforms use, and when is a
+  platform considered unsupported? Linux currently uses bubblewrap from
+  decision
+  [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md).
 - How should promoted replay scenarios be reviewed and updated when the
   repository changes?
 

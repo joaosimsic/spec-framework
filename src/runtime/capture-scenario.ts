@@ -10,6 +10,9 @@ export type RuntimeReadinessKind = (typeof RUNTIME_READINESS_KINDS)[number]
 export const RUNTIME_SANDBOX_FILESYSTEMS = ["read-only", "copy"] as const
 export type RuntimeSandboxFilesystem = (typeof RUNTIME_SANDBOX_FILESYSTEMS)[number]
 
+export const RUNTIME_STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGKILL"] as const
+export type RuntimeStopSignal = (typeof RUNTIME_STOP_SIGNALS)[number]
+
 export interface RuntimeReadinessConfig {
   kind: RuntimeReadinessKind
   target: string
@@ -17,7 +20,7 @@ export interface RuntimeReadinessConfig {
 }
 
 export interface RuntimeStopConfig {
-  signal: string
+  signal: RuntimeStopSignal
   timeout_ms: number
 }
 

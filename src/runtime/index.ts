@@ -11,6 +11,7 @@ export {
   RUNTIME_CAPTURE_SCENARIO_KINDS,
   RUNTIME_READINESS_KINDS,
   RUNTIME_SANDBOX_FILESYSTEMS,
+  RUNTIME_STOP_SIGNALS,
 } from "./capture-scenario"
 export type {
   RuntimeCaptureAdapterKind,
@@ -22,6 +23,7 @@ export type {
   RuntimeSandboxLimits,
   RuntimeSandboxPolicy,
   RuntimeStopConfig,
+  RuntimeStopSignal,
 } from "./capture-scenario"
 export { RuntimeCaptureScenarioValidator } from "./capture-scenario-validator"
 export { RuntimeCaptureStore, type RuntimeCaptureReadOptions } from "./capture-store"
@@ -57,6 +59,23 @@ export type {
   RuntimeSessionStatus,
 } from "./capture-types"
 export { LcovParser } from "./lcov"
+export { LinuxBubblewrapSandboxBackend } from "./linux-sandbox-backend"
+export { RuntimeSandboxExecutionController } from "./sandbox-execution"
+export { RuntimeSandboxPolicyChecker } from "./sandbox-policy"
+export { RuntimeSandboxReadiness } from "./sandbox-readiness"
+export { RuntimeSandboxRunner } from "./sandbox-runner"
+export {
+  RuntimeSandboxFailureFactory,
+  type RuntimeSandboxBackend,
+  type RuntimeSandboxCapabilities,
+  type RuntimeSandboxExecution,
+  type RuntimeSandboxExit,
+  type RuntimeSandboxFailure,
+  type RuntimeSandboxFailureCode,
+  type RuntimeSandboxLaunchRequest,
+  type RuntimeSandboxLimitSupport,
+  type RuntimeSandboxProcess,
+} from "./sandbox-types"
 export { RuntimeStore } from "./store"
 export type {
   RuntimeBehaviorNodeObservation,

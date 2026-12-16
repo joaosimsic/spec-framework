@@ -1,8 +1,11 @@
 # 0052 — Interactive runtime capture
 
 Status: accepted target direction; capture records and artifact storage are
-implemented from decision 0057, while sandbox execution, console adapters, the
-Run surface, and reconciliation remain pending. Amends
+implemented from decision 0057, and fail-closed Linux sandbox launch with
+human-only workbench authority is implemented from decision
+[0058](0058-linux-sandbox-backend-and-launch-authority.md), while console
+adapters, live observation capture, the Run surface, and reconciliation remain
+pending. Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality

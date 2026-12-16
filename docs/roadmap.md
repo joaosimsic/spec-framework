@@ -89,13 +89,20 @@ lineage, and review finding contracts are defined by decisions
 
 Status: contracts from decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md) and
-[0057](design-decisions/0057-runtime-capture-contracts.md) and the capture
-record/artifact layer are implemented; sandbox execution, Run surface, and
-reconciliation remain target direction.
+[0057](design-decisions/0057-runtime-capture-contracts.md), the capture
+record/artifact layer, and the fail-closed Linux sandbox runner with local
+human-only launch authority from decision
+[0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+are implemented; interactive input capture, the Run surface, network
+allowlists, and reconciliation remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
-- [ ] Explicit human-launched sandboxed capture from the workbench Run surface.
+- [x] Implement fail-closed Linux sandbox launch, one-time scenario launch
+      tokens, local-only workbench authority, limits, cleanup, and state reset.
+- [ ] Add network allowlist enforcement, TCP/HTTP readiness, and console input
+      adapters.
+- [ ] Explicit human-driven capture inputs from the workbench Run surface.
 - [ ] HTTP request composer, CLI command runner, and queue/event injector on
       one session/observation contract.
 - [x] Capture session/observation records, hash binding to commit/snapshot/

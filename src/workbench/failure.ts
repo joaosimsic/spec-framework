@@ -27,6 +27,14 @@ export class WorkbenchFailureFactory {
     return { code: "WORKBENCH-FORBIDDEN", message: "asset path is not allowed", status: 403 }
   }
 
+  static forbidden(message: string): WorkbenchFailure {
+    return { code: "WORKBENCH-FORBIDDEN", message, status: 403 }
+  }
+
+  static unavailable(message: string): WorkbenchFailure {
+    return { code: "WORKBENCH-UNAVAILABLE", message, status: 503 }
+  }
+
   static internal(message: string): WorkbenchFailure {
     return { code: "WORKBENCH-INTERNAL", message, status: 500 }
   }

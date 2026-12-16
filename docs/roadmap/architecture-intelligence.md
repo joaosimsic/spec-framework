@@ -217,14 +217,22 @@ Status: complete for validation and generated-product verification.
 
 Status: contracts from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md) and the capture
-record/artifact layer are implemented; sandbox execution, console adapters, Run
-surface, and reconciliation remain target direction.
+[0057](../design-decisions/0057-runtime-capture-contracts.md), the capture
+record/artifact layer, and the fail-closed Linux sandbox runner with local
+human-only launch authority from decision
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+are implemented; console adapters, network allowlists, the Run surface, and
+reconciliation remain target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
-- [ ] Implement sandboxed runner and console adapters: HTTP request composer,
-      CLI command runner, queue/event injector.
+- [x] Implement the fail-closed Linux bubblewrap sandbox runner, resource
+      limits, cleanup, ephemeral state reset, human-only launch tokens, and
+      concurrency limits; unsupported policy fields fail closed.
+- [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
+      sandboxes.
+- [ ] Implement console adapters: HTTP request composer, CLI command runner,
+      queue/event injector.
 - [x] Capture sessions and observations bound to commit, snapshot, and hashes.
 - [x] Capture artifact storage under `.spec/runtime/` and `scenarios/`, exact
       artifact hashes, observation hash chain, redaction schema, and

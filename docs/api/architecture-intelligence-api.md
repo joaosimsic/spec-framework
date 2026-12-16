@@ -141,29 +141,49 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
-## Runtime capture endpoints (0052, not yet implemented)
+## Runtime capture launch endpoints (0058 implemented; capture inputs target)
 
-| Method | Endpoint                             | Purpose                                                                      |
-| ------ | ------------------------------------ | ---------------------------------------------------------------------------- |
-| POST   | `/projects/:id/capture/sessions`     | Human-confirmed launch of a declared scenario session in an OS-level sandbox |
-| GET    | `/projects/:id/capture/sessions`     | List capture sessions                                                        |
-| GET    | `/capture/sessions/:id`              | Session detail and observations                                              |
-| POST   | `/capture/sessions/:id/inputs`       | Send a console input and record an observation                               |
-| POST   | `/capture/sessions/:id/stop`         | Stop and clean up the session                                                |
-| POST   | `/capture/sessions/:id/promote`      | Promote the session to a replayable scenario                                 |
-| GET    | `/projects/:id/capture/observations` | List captured observations                                                   |
+These routes exist only on a loopback-bound workbench and require the normal
+same-origin, CSRF, and JSON checks. CLI, plugin, and agent callers have no
+launch route. All launch routes accept a JSON body with `confirmed: true`.
 
-Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md) define the
-sandbox, observation, authority, and artifact contracts; exact request and
-response shapes will be fixed with implementation. These routes require
-explicit human workbench confirmation and a launch token not exposed to CLI,
-plugin, or agent callers; they run only declared start scenarios in an OS-level
-sandbox (no container runtime required), redact payloads at capture, hash-bind
-artifacts to commit, snapshot, analyzer version, scenario, and session, reject
-stale or tampered artifacts, and write only runtime capture artifacts under
-`.spec/runtime/` and explicitly promoted scenarios under `scenarios/`. They
-never write `spec/generated/`, source files, or `design/`.
+| Method | Endpoint                             | Purpose                                                             |
+| ------ | ------------------------------------ | ------------------------------------------------------------------- |
+| POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry   |
+| POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox |
+| POST   | `/capture/sessions/:id/stop`         | Stop and clean up an active sandbox session                         |
+| GET    | `/projects/:id/capture/sessions`     | Target: list captured sessions from artifacts                       |
+| GET    | `/capture/sessions/:id`              | Target: session detail and observations                             |
+| POST   | `/capture/sessions/:id/inputs`       | Target: send a console input and record an observation              |
+| POST   | `/capture/sessions/:id/promote`      | Target: promote the session to a replayable scenario                |
+| GET    | `/projects/:id/capture/observations` | Target: list captured observations                                  |
+
+Launch token request:
+
+```json
+{ "scenario_id": "SCN-checkout-smoke", "confirmed": true }
+```
+
+Launch request:
+
+```json
+{
+  "scenario_id": "SCN-checkout-smoke",
+  "launch_token": "<one-time token>",
+  "confirmed": true
+}
+```
+
+Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md),
+[0057](../design-decisions/0057-runtime-capture-contracts.md), and
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+define the sandbox, observation, authority, and artifact contracts. Launch runs
+only declared start scenarios through the fail-closed OS-level backend; one
+active session per scenario and bounded concurrency apply. Unsupported policy
+fields fail closed. Capture inputs, observation persistence, promotion, and
+artifact-backed session listing remain target direction; capture writes only
+runtime artifacts under `.spec/runtime/` and explicitly promoted scenarios under
+`scenarios/`, never `spec/generated/`, source files, or `design/`.
 
 ## Snapshots
 

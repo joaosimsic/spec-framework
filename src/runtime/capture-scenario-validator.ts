@@ -3,11 +3,14 @@ import {
   RUNTIME_CAPTURE_ADAPTERS,
   RUNTIME_READINESS_KINDS,
   RUNTIME_SANDBOX_FILESYSTEMS,
+  RUNTIME_STOP_SIGNALS,
   type RuntimeCaptureScenario,
 } from "./capture-scenario"
 
 const SCENARIO_ID = /^SCN-[A-Za-z0-9._-]+$/
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+const FORBIDDEN_ENVIRONMENT_PREFIXES = ["LD_", "DYLD_"]
+const FORBIDDEN_ENVIRONMENT_NAMES = ["GCONV_PATH"]
 const SCENARIO_KEYS = [
   "id",
   "name",
@@ -71,6 +74,14 @@ export class RuntimeCaptureScenarioValidator {
     if (invalidEnvironment !== undefined) {
       return "runtime scenario env_allowlist entries must be environment variable names"
     }
+    const unsafeEnvironment = value["env_allowlist"].find(
+      (name) =>
+        FORBIDDEN_ENVIRONMENT_NAMES.includes(name) ||
+        FORBIDDEN_ENVIRONMENT_PREFIXES.some((prefix) => name.startsWith(prefix)),
+    )
+    if (unsafeEnvironment !== undefined) {
+      return "runtime scenario env_allowlist cannot pass dynamic loader variables"
+    }
 
     return null
   }
@@ -96,7 +107,9 @@ export class RuntimeCaptureScenarioValidator {
     if (!this.isRecord(value)) return "runtime scenario has no stop policy"
     const keyError = this.exactKeys(value, STOP_KEYS)
     if (keyError !== null) return `runtime scenario stop ${keyError}`
-    if (!this.nonEmptyString(value["signal"])) return "runtime scenario stop has no signal"
+    if (!(RUNTIME_STOP_SIGNALS as readonly unknown[]).includes(value["signal"])) {
+      return "runtime scenario stop signal is invalid"
+    }
     if (!this.positiveInteger(value["timeout_ms"])) {
       return "runtime scenario stop timeout_ms is invalid"
     }

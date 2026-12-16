@@ -83,10 +83,14 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 ## 4. Interactive runtime capture and Run surface — target direction from 0052
 
-- [ ] Implement the OS-level sandboxed runner for declared start commands (no
-      container runtime required; fail closed when no sandbox backend is
-      available): readiness, filesystem, network, and environment policy,
-      cleanup, per-session state reset, human launch authorization.
+- [x] Implement the fail-closed OS-level sandboxed runner for declared start
+      commands (no container runtime required; Linux bubblewrap backend):
+      log readiness, filesystem isolation, deny-all network, environment
+      allowlist, resource limits, cleanup, per-session state reset, and
+      human-only workbench launch authorization with one-time tokens and
+      concurrency limits.
+- [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
+      sandboxes.
 - [ ] Implement console input adapters on one session and observation contract: - [ ] HTTP request composer - [ ] CLI command runner - [ ] queue or event injector
 - [ ] Capture observed calls, branches, state changes, data access, sink
       crossings, results and errors, timings, and unresolved steps; link them

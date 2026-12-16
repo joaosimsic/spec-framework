@@ -99,8 +99,9 @@ Mitigations:
 - explicit allowed origins for non-local access;
 - same-origin and CSRF checks for mutation endpoints;
 - design-proposal decisions as the only design-mutating route;
-- target direction: runtime capture routes require explicit human launch and
-  remain local-only;
+- runtime capture launch routes exist only on a loopback-bound workbench,
+  require explicit confirmation plus a one-time scenario-scoped launch token,
+  and are not exposed to CLI, plugin, or agent callers;
 - registered roots only;
 - no arbitrary filesystem access.
 
@@ -129,9 +130,14 @@ Mitigations:
   cannot launch;
 - execution runs inside an OS-level sandbox with explicit filesystem, network,
   environment, and resource policy from decision
-  [0057](design-decisions/0057-runtime-capture-contracts.md); no container
-  runtime is required, no unsandboxed child-process fallback exists, and
-  unsupported platforms fail closed;
+  [0057](design-decisions/0057-runtime-capture-contracts.md); the implemented
+  Linux bubblewrap backend from decision
+  [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+  isolates namespaces, mounts approved system paths read-only, mounts the
+  repository read-only or in an ephemeral copy, denies network by default,
+  filters environment variables, enforces agent limits, cleans up the process
+  tree and ephemeral workspace, and fails closed when unavailable; no container
+  runtime is required and no unsandboxed child-process fallback exists;
 - initial capture never attaches to an already-running host process;
 - sessions reset state by recreating the sandbox and clean up processes after
   use; one active session per scenario and bounded concurrency apply;
@@ -172,11 +178,12 @@ Mitigations:
 ## Product invariants
 
 - Static analysis never executes repository code.
-- Runtime capture executes only human-launched declared scenarios in an
-  OS-level sandbox and records hashed, redacted observations; implementation is
-  target direction from decisions
-  [0052](design-decisions/0052-interactive-runtime-capture.md) and
-  [0057](design-decisions/0057-runtime-capture-contracts.md).
+- Runtime capture executes only human-launched declared scenarios in a
+  fail-closed OS-level sandbox from decisions
+  [0052](design-decisions/0052-interactive-runtime-capture.md),
+  [0057](design-decisions/0057-runtime-capture-contracts.md), and
+  [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+  and records hashed, redacted observations.
 - Runtime evidence is ingested from an existing artifact or captured explicitly
   by the reviewer; analysis never produces it implicitly.
 - Static analysis is read-only over source.
@@ -187,7 +194,8 @@ Mitigations:
   components, runtime proof, or approval.
 - Unresolved or truncated boundary crossings stay explicit unknowns.
 - The workbench reads generated output, snapshots, the authored design, and
-  explicit runtime capture artifacts (target direction from decision 0052).
+  explicit runtime capture artifacts; capture launch is authoritative only
+  through the local workbench.
 - LLM tools never write `design/`; only human proposal decisions do.
 - No approval path and no `spec.lock` write path exist.
 - AI never provides a verdict.

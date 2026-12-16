@@ -177,7 +177,7 @@ the extraction complete enough for source-free comprehension.
 Behavior and type extraction are deterministic. Static analysis never executes
 repository code and never claims complete runtime behavior. Runtime evidence is
 a separate artifact: ingested from a declared scenario (decision 0048) or
-captured interactively in a sandbox (decision 0052, target direction), and is
+captured interactively in a sandbox (decisions 0052, 0057, and 0058), and is
 not part of static extraction.
 
 ## Source-system-sink lineage extraction

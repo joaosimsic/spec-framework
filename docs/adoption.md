@@ -46,19 +46,24 @@ Commit `spec-framework.json` at the repository root:
 Do not hand-write architecture or requirement files. Analysis reconstructs them
 from the repository.
 
-## Runnable scenarios (records implemented; launch target direction)
+## Runnable scenarios (records and Linux launch implemented; adapters target)
 
 Decisions
-[0052](design-decisions/0052-interactive-runtime-capture.md) and
-[0057](design-decisions/0057-runtime-capture-contracts.md) define an explicit
-human-launched runtime capture path from the workbench Run surface.
-Configuration version 2 accepts runnable `kind: "start"` scenarios under
-`runtime.scenarios` with start commands, readiness checks, stop policy,
+[0052](design-decisions/0052-interactive-runtime-capture.md),
+[0057](design-decisions/0057-runtime-capture-contracts.md), and
+[0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+define an explicit human-launched runtime capture path from the workbench Run
+surface. Configuration version 2 accepts runnable `kind: "start"` scenarios
+under `runtime.scenarios` with start commands, readiness checks, stop policy,
 environment allowlists, adapters, and sandbox policy; the capture artifact
-record layer validates and replays redacted observations. Sandbox execution,
-console adapters, and the workbench Run surface remain target direction.
-Initial capture launches sandboxed start commands only; host-process attach
-and CLI/agent launch are not authorized.
+record layer validates and replays redacted observations. The Linux bubblewrap
+backend launches declared start scenarios fail-closed with log readiness,
+filesystem/network/environment isolation, resource limits, cleanup, and
+loopback-only human launch tokens; unsupported network allowlists and TCP/HTTP
+readiness fail closed. Console adapters, live observation capture, and the
+workbench Run surface remain target direction. Initial capture launches
+sandboxed start commands only; host-process attach and CLI/agent launch are not
+authorized.
 
 ## What is generated
 
@@ -72,9 +77,10 @@ and CLI/agent launch are not authorized.
   directional boundary crossings;
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
-- runtime capture artifact records and read-only query/replay surfaces from
-  decisions 0052 and 0057; sandboxed capture and static/runtime divergence
-  findings remain target direction;
+- runtime capture artifact records, read-only query/replay surfaces, and
+  fail-closed Linux sandbox launch from decisions 0052, 0057, and 0058;
+  console adapters and static/runtime divergence findings remain target
+  direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.
@@ -93,17 +99,17 @@ Expand analysis roots or add external checks when useful.
 
 ## Support matrix
 
-| Capability                             | Supported now | Fallback                    |
-| -------------------------------------- | ------------- | --------------------------- |
-| TypeScript/JavaScript analysis         | yes           | none                        |
-| Generated architecture                 | yes           | package/directory grouping  |
-| Static flows                           | yes           | bounded unresolved findings |
-| Source-system-sink lineage/review      | target        | static data access + flows  |
-| Interactive runtime capture            | target        | LCOV ingestion only         |
-| Deterministic diagnostics              | yes           | unknown classification      |
-| AI hypotheses                          | optional      | none                        |
-| Rust discovery                         | legacy only   | not part of generated spec  |
-| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source      |
+| Capability                             | Supported now | Fallback                                            |
+| -------------------------------------- | ------------- | --------------------------------------------------- |
+| TypeScript/JavaScript analysis         | yes           | none                                                |
+| Generated architecture                 | yes           | package/directory grouping                          |
+| Static flows                           | yes           | bounded unresolved findings                         |
+| Source-system-sink lineage/review      | target        | static data access + flows                          |
+| Interactive runtime capture            | partial       | LCOV ingestion and fail-closed Linux sandbox launch |
+| Deterministic diagnostics              | yes           | unknown classification                              |
+| AI hypotheses                          | optional      | none                                                |
+| Rust discovery                         | legacy only   | not part of generated spec                          |
+| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source                              |
 
 ## Migration from curated specs
 

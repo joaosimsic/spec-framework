@@ -2,7 +2,9 @@ import { fail, ok, type Result } from "../core/result"
 import { GitStateReader } from "../analysis/git-state"
 import { WorkbenchStaleness } from "./staleness"
 import { AnalysisApiRouter } from "./api/v1-router"
+import { CaptureApiRouter } from "./api/capture-router"
 import type { AnalysisRuntime } from "./analysis-runtime"
+import type { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
 import { WorkbenchFailureFactory, type WorkbenchFailure } from "./failure"
 import type { WorkbenchSecurity } from "./security"
 import type { WorkbenchSession } from "./types"
@@ -11,6 +13,7 @@ export interface WorkbenchRouterOptions {
   security: WorkbenchSecurity
   assetReady: boolean
   analysis: AnalysisRuntime
+  capture: WorkbenchRuntimeCaptureLaunch | null
 }
 
 export class WorkbenchRouter {
@@ -24,8 +27,15 @@ export class WorkbenchRouter {
     if (securityFailure !== null) return fail(securityFailure)
 
     if (segments[0] !== "api") return fail(WorkbenchFailureFactory.notFound("unknown endpoint"))
-    if (segments[1] === "v1")
+    if (segments[1] === "v1") {
+      const capture = await new CaptureApiRouter(
+        this.options.analysis,
+        this.options.capture,
+      ).handle(request, segments)
+      if (capture[1] !== null) return fail(capture[1])
+      if (capture[0] !== null) return ok(capture[0])
       return new AnalysisApiRouter(this.options.analysis).handle(request, url, segments)
+    }
     if (segments.length === 2 && segments[1] === "session" && request.method === "GET") {
       return this.session()
     }

@@ -4,9 +4,12 @@ Status: accepted contracts. Capture session/observation records, runnable
 scenario configuration (configuration version 2), `.spec/runtime/` and
 `scenarios/` artifact storage with hash binding and hash chains, redaction
 helpers, structural/reference validation, stale/tamper detection, and read-only
-CLI/query inspection and replay are implemented. Sandbox execution, console
-adapters, the workbench Run surface, and static/runtime reconciliation remain
-target direction. Amends
+CLI/query inspection and replay are implemented. The fail-closed Linux
+bubblewrap sandbox backend and human-only workbench launch authority are
+implemented by decision
+[0058](0058-linux-sandbox-backend-and-launch-authority.md). Console adapters,
+live observation capture, the workbench Run surface, and static/runtime
+reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run
 configuration, authority, and input-adapter contract. Amended by

@@ -223,4 +223,4 @@ optional verification, never a required review path.
 - AI flow hypotheses are separate from static flows.
 - Flows never grant approval.
 - Static analysis parses repository code and never executes it; runtime capture
-  is a separate explicit sandboxed step (decision 0052, target direction).
+  is a separate explicit sandboxed step (decisions 0052, 0057, and 0058).

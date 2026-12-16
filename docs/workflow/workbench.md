@@ -2,8 +2,11 @@
 
 Status: implemented with the Map, Pipeline, and Review surfaces from decision
 records [0022](../design-decisions/0022-map-review-workbench.md) and
-[0030](../design-decisions/0030-workbench-pipeline-surface.md). Interactive
-runtime capture and a Run surface are target direction from decisions
+[0030](../design-decisions/0030-workbench-pipeline-surface.md). Fail-closed
+Linux sandbox launch and human-only launch authorization from decision
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+are implemented through local workbench routes; interactive input adapters and
+the Run surface are target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -65,16 +68,16 @@ plugin.
 
 ## Write boundary
 
-| Context                  | Allowed                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Generated spec           | Read-only                                                                                                      |
-| Generated analysis       | Read-only                                                                                                      |
-| Snapshot database        | Analysis jobs only                                                                                             |
-| Finding annotation       | Local `.spec/` review metadata                                                                                 |
-| `spec-framework.json`    | Read-only                                                                                                      |
-| `spec/generated/`        | Never written by the workbench                                                                                 |
-| `design/`                | Written only through proposal decisions                                                                        |
-| Runtime capture (target) | Written only by the explicit Run capture path under `.spec/runtime/` and promoted scenarios under `scenarios/` |
+| Context               | Allowed                                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated spec        | Read-only                                                                                                                                                                                    |
+| Generated analysis    | Read-only                                                                                                                                                                                    |
+| Snapshot database     | Analysis jobs only                                                                                                                                                                           |
+| Finding annotation    | Local `.spec/` review metadata                                                                                                                                                               |
+| `spec-framework.json` | Read-only                                                                                                                                                                                    |
+| `spec/generated/`     | Never written by the workbench                                                                                                                                                               |
+| `design/`             | Written only through proposal decisions                                                                                                                                                      |
+| Runtime capture       | Launch/stop requires a loopback workbench, explicit confirmation, and a one-time scenario token; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
 
 ## Surfaces
 

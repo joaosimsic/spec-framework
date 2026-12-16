@@ -1,8 +1,12 @@
 # System workspace
 
 Status: implemented as the Map, Pipeline, and Review surfaces of the workbench.
-The Run surface for interactive runtime capture is target direction from
-decision [0052](../design-decisions/0052-interactive-runtime-capture.md).
+Fail-closed Linux sandbox launch and loopback-only launch authority from
+decision
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+are implemented; the Run surface for interactive runtime capture is target
+direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 

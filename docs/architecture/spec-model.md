@@ -10,7 +10,11 @@ lineage paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md), and review finding
 records with comparative snapshots from decision
 [0056](../design-decisions/0056-review-finding-contract.md). Runtime capture
-records remain target direction.
+records and fail-closed Linux sandbox launch with human-only workbench authority
+are separate artifacts from decisions
+[0057](../design-decisions/0057-runtime-capture-contracts.md) and
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md);
+interactive capture adapters remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -354,7 +358,7 @@ store or channel may be both. Lineage record shapes and stable identity
 prefixes are summarized in [analysis schemas](analysis-schemas.md) and
 [data lineage](data-lineage.md).
 
-## Runtime capture artifacts (implemented records; execution target)
+## Runtime capture artifacts (implemented records; capture adapters target)
 
 Decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) adds runtime
@@ -365,8 +369,10 @@ linked to static symbols and flows. Captures are hash-bound to commit,
 snapshot, analyzer version, scenario, and session, and are labeled
 scenario-scoped observed evidence. Decision 0057 version 1 records, local and
 promoted artifact storage, hash chains, redaction helpers, validation, replay,
-and read-only CLI/query inspection are implemented; sandbox execution, console
-adapters, and the workbench Run surface remain target direction.
+and read-only CLI/query inspection are implemented. Decision 0058 adds
+fail-closed Linux bubblewrap launch and loopback-only human workbench launch
+authority; console input adapters, live observation capture, the Run surface,
+and reconciliation remain target direction.
 
 ## Contracts
 

@@ -6,6 +6,13 @@ import { WorkbenchFailureFactory } from "./failure"
 import { WorkbenchSecurity } from "./security"
 import { AnalysisRuntime } from "./analysis-runtime"
 import { WorkbenchStaticAssets } from "./static-assets"
+import {
+  LinuxBubblewrapSandboxBackend,
+  RuntimeSandboxRunner,
+  type RuntimeSandboxBackend,
+} from "../runtime"
+import { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
+import { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
 
 export interface WorkbenchLogger {
   log(message: string): void
@@ -20,6 +27,9 @@ export interface WorkbenchServerOptions {
   token?: string
   analysisRoots?: string[]
   logger?: WorkbenchLogger
+  captureBackend?: RuntimeSandboxBackend
+  captureConcurrency?: number
+  launchEnvironment?: Record<string, string | undefined>
 }
 
 export interface WorkbenchServerHandle {
@@ -40,6 +50,7 @@ export class WorkbenchServer {
   private readonly logger: WorkbenchLogger
   private readonly assetDirectory: string
   private analysis: AnalysisRuntime | null = null
+  private capture: WorkbenchRuntimeCaptureLaunch | null = null
 
   constructor(private readonly options: WorkbenchServerOptions) {
     this.host = options.host ?? "127.0.0.1"
@@ -84,10 +95,12 @@ export class WorkbenchServer {
       allowedOrigins: this.options.allowedOrigins,
       token: this.token,
     })
+    this.capture = this.isLoopback(this.host) ? this.captureRuntime() : null
     this.router = new WorkbenchRouter({
       security: this.security,
       assetReady: this.assetReady,
       analysis,
+      capture: this.capture,
     })
 
     return ok({
@@ -98,10 +111,25 @@ export class WorkbenchServer {
   }
 
   close(): void {
+    void this.capture?.close()
+    this.capture = null
     this.server?.stop(true)
     this.server = null
     this.analysis?.close()
     this.analysis = null
+  }
+
+  private captureRuntime(): WorkbenchRuntimeCaptureLaunch {
+    const backend = this.options.captureBackend ?? new LinuxBubblewrapSandboxBackend()
+    const authority = new WorkbenchCaptureLaunchAuthority({
+      maxConcurrentSessions: this.options.captureConcurrency,
+    })
+    return new WorkbenchRuntimeCaptureLaunch(
+      this.options.target,
+      new RuntimeSandboxRunner(backend),
+      authority,
+      { environment: this.options.launchEnvironment },
+    )
   }
 
   private async handle(request: Request): Promise<Response> {

@@ -15,9 +15,12 @@ are separate artifacts from decisions
 [0057](../design-decisions/0057-runtime-capture-contracts.md),
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 and
-[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
-the CLI live adapter and artifact-backed session routes are implemented while
-HTTP/queue adapters and the Run surface remain target direction.
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+and network allowlists and TCP/HTTP readiness from decision
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md);
+the CLI live adapter, network broker/readiness, and artifact-backed session
+routes are implemented while HTTP/queue adapters and the Run surface remain
+target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -376,7 +379,9 @@ and read-only CLI/query inspection are implemented. Decision 0058 adds
 fail-closed Linux bubblewrap launch and loopback-only human workbench launch
 authority. Decision 0059 adds the CLI live input adapter, active-session
 artifact persistence and terminal statuses, redacted CLI observations, and
-artifact-backed workbench session list/detail routes; HTTP/queue adapters,
+artifact-backed workbench session list/detail routes. Decision 0060 adds the
+pasta/nftables network broker for allowlisted TCP endpoints and implements TCP
+and HTTP readiness probes with loopback port forwarding; HTTP/queue adapters,
 callable-level static linkage, the Run surface, and reconciliation remain
 target direction.
 

@@ -1,6 +1,7 @@
 import { fail, ok, type Result } from "../core/result"
 import type { RuntimeCaptureScenario } from "./capture-scenario"
 import type {
+  RuntimeSandboxEndpoint,
   RuntimeSandboxExit,
   RuntimeSandboxFailure,
   RuntimeSandboxOutput,
@@ -38,6 +39,10 @@ export class RuntimeSandboxExecutionController {
 
   get output(): RuntimeSandboxOutput {
     return this.process.output
+  }
+
+  resolveEndpoint(host: string, port: number): RuntimeSandboxEndpoint {
+    return this.process.resolveEndpoint(host, port)
   }
 
   writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>> {

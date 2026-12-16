@@ -5,7 +5,9 @@ import {
   RUNTIME_SANDBOX_FILESYSTEMS,
   RUNTIME_STOP_SIGNALS,
   type RuntimeCaptureScenario,
+  type RuntimeReadinessKind,
 } from "./capture-scenario"
+import { RuntimeNetworkTarget } from "./sandbox-network-target"
 
 const SCENARIO_ID = /^SCN-[A-Za-z0-9._-]+$/
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -96,11 +98,33 @@ export class RuntimeCaptureScenarioValidator {
     if (!this.nonEmptyString(value["target"])) {
       return "runtime scenario readiness has no target"
     }
+    const kind = value["kind"] as RuntimeReadinessKind
+    const targetError = this.readinessTargetError(kind, value["target"])
+    if (targetError !== null) return targetError
     if (!this.positiveInteger(value["timeout_ms"])) {
       return "runtime scenario readiness timeout_ms is invalid"
     }
 
     return null
+  }
+
+  private readinessTargetError(kind: RuntimeReadinessKind, target: string): string | null {
+    switch (kind) {
+      case "log":
+        return null
+      case "tcp": {
+        const parsed = RuntimeNetworkTarget.parseEndpoint(target)
+        return parsed[1] === null ? null : "runtime scenario readiness target is invalid"
+      }
+      case "http": {
+        const parsed = RuntimeNetworkTarget.parseHttpUrl(target)
+        return parsed[1] === null ? null : "runtime scenario readiness target is invalid"
+      }
+      default: {
+        const exhaustive: never = kind
+        return `runtime scenario readiness kind is invalid: ${exhaustive}`
+      }
+    }
   }
 
   private stopError(value: unknown): string | null {
@@ -139,8 +163,14 @@ export class RuntimeCaptureScenarioValidator {
     if (!this.stringArray(value["network_allowlist"])) {
       return "runtime scenario sandbox network_allowlist is invalid"
     }
-    if (!value["network_allowlist"].every((entry) => entry.trim() !== "")) {
-      return "runtime scenario sandbox network_allowlist entries must be non-empty"
+    for (const entry of value["network_allowlist"]) {
+      if (entry.trim() === "") {
+        return "runtime scenario sandbox network_allowlist entries must be non-empty"
+      }
+      const parsed = RuntimeNetworkTarget.parseEndpoint(entry)
+      if (parsed[1] !== null) {
+        return "runtime scenario sandbox network_allowlist entries must be host:port"
+      }
     }
 
     return this.limitsError(value["limits"])

@@ -1,9 +1,11 @@
 import type { FileSink, Subprocess } from "bun"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import type { LinuxSandboxNetworkPlan } from "./linux-sandbox-network"
 import type { LinuxSandboxWorkspace } from "./linux-sandbox-workspace"
 import { RuntimeSandboxOutputBuffer } from "./sandbox-output"
 import {
   RuntimeSandboxFailureFactory,
+  type RuntimeSandboxEndpoint,
   type RuntimeSandboxFailure,
   type RuntimeSandboxProcess,
 } from "./sandbox-types"
@@ -18,6 +20,7 @@ export class LinuxSandboxProcess implements RuntimeSandboxProcess {
   constructor(
     private readonly child: Subprocess,
     private readonly workspace: LinuxSandboxWorkspace,
+    private readonly network: LinuxSandboxNetworkPlan | null = null,
   ) {
     const stdout = child.stdout instanceof ReadableStream ? child.stdout : null
     const stderr = child.stderr instanceof ReadableStream ? child.stderr : null
@@ -31,6 +34,11 @@ export class LinuxSandboxProcess implements RuntimeSandboxProcess {
 
   get pid(): number {
     return this.child.pid
+  }
+
+  resolveEndpoint(host: string, port: number): RuntimeSandboxEndpoint {
+    if (this.network !== null) return this.network.resolveEndpoint(host, port)
+    return { host, port }
   }
 
   async writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>> {
@@ -77,7 +85,19 @@ export class LinuxSandboxProcess implements RuntimeSandboxProcess {
 
   cleanup(): Promise<Result<true, RuntimeSandboxFailure>> {
     if (this.cleanupPromise !== null) return this.cleanupPromise
-    this.cleanupPromise = this.workspace.cleanup()
+    this.cleanupPromise = this.performCleanup()
     return this.cleanupPromise
+  }
+
+  private async performCleanup(): Promise<Result<true, RuntimeSandboxFailure>> {
+    const workspace = await this.workspace.cleanup()
+    let networkError: RuntimeSandboxFailure | null = null
+    if (this.network !== null) {
+      const network = await this.network.cleanup()
+      if (network[1] !== null) networkError = network[1]
+    }
+    if (workspace[1] !== null) return fail(workspace[1])
+    if (networkError !== null) return fail(networkError)
+    return ok(true)
   }
 }

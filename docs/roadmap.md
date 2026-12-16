@@ -101,8 +101,10 @@ human-only launch authority from decision
 and the CLI live input adapter with active-session artifact persistence and
 read routes from decision
 [0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-are implemented; HTTP/queue input capture, the Run surface, network allowlists,
-and reconciliation remain target direction.
+and network allowlists with TCP/HTTP readiness from decision
+[0060](design-decisions/0060-network-allowlist-and-readiness.md)
+are implemented; HTTP/queue input capture, the Run surface, and reconciliation
+remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
@@ -110,8 +112,9 @@ and reconciliation remain target direction.
       tokens, local-only workbench authority, limits, cleanup, and state reset.
 - [x] Add the CLI input adapter, active-session artifact persistence, terminal
       status updates, and artifact-backed workbench read routes.
-- [ ] Add network allowlist enforcement, TCP/HTTP readiness, and HTTP/queue
-      input adapters.
+- [x] Add network allowlist enforcement and TCP/HTTP readiness through the
+      fail-closed pasta/nftables network broker.
+- [ ] Add HTTP/queue input adapters.
 - [ ] Explicit human-driven capture inputs from the workbench Run surface.
 - [ ] HTTP request composer, CLI command runner, and queue/event injector on
       one session/observation contract.

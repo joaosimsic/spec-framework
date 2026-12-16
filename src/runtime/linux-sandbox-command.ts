@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises"
 import { isAbsolute, relative, resolve } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import type { RuntimeCaptureScenario } from "./capture-scenario"
+import type { LinuxSandboxNetworkPlan, LinuxSandboxNetworkTools } from "./linux-sandbox-network"
 import type { LinuxSandboxToolchain } from "./linux-sandbox-toolchain"
 import { RuntimeSandboxFailureFactory, type RuntimeSandboxFailure } from "./sandbox-types"
 
@@ -20,7 +21,15 @@ export class LinuxSandboxCommandFactory {
     scenario: RuntimeCaptureScenario,
     workspacePath: string,
     environment: Record<string, string>,
+    network: LinuxSandboxNetworkPlan | null,
   ): Promise<Result<LinuxSandboxCommand, RuntimeSandboxFailure>> {
+    if (network !== null && this.toolchain.network === null) {
+      return fail(
+        RuntimeSandboxFailureFactory.unsupported(
+          "sandbox backend cannot enforce network policy or network readiness",
+        ),
+      )
+    }
     const executable = await this.executable(scenario.command)
     if (executable[1] !== null) return fail(executable[1])
     const cpuList = this.cpuList(scenario.sandbox.limits.cpu)
@@ -28,6 +37,7 @@ export class LinuxSandboxCommandFactory {
     const limits = scenario.sandbox.limits
     const bwrap = [
       "--unshare-all",
+      ...(network === null ? [] : ["--share-net"]),
       "--die-with-parent",
       "--new-session",
       "--unshare-user",
@@ -35,6 +45,7 @@ export class LinuxSandboxCommandFactory {
       "ALL",
       "--disable-userns",
       ...this.toolchain.systemMounts,
+      ...(network === null ? [] : ["--ro-bind", network.hostsPath, "/etc/hosts"]),
       scenario.sandbox.filesystem === "copy" ? "--bind" : "--ro-bind",
       workspacePath,
       "/workspace",
@@ -50,6 +61,11 @@ export class LinuxSandboxCommandFactory {
       executable[0],
       ...scenario.args,
     ]
+    const sandboxCommand = [this.toolchain.bubblewrap, ...bwrap]
+    const sandboxed =
+      network === null || this.toolchain.network === null
+        ? sandboxCommand
+        : this.pastaCommand(network, this.toolchain.network, sandboxCommand)
     const command = [
       this.toolchain.prlimit,
       `--as=${limits.memory_mb * 1024 * 1024}`,
@@ -58,11 +74,46 @@ export class LinuxSandboxCommandFactory {
       this.toolchain.taskset,
       "-c",
       cpuList[0],
-      this.toolchain.bubblewrap,
-      ...bwrap,
+      ...sandboxed,
     ]
 
     return ok({ command, environment })
+  }
+
+  private pastaCommand(
+    plan: LinuxSandboxNetworkPlan,
+    tools: LinuxSandboxNetworkTools,
+    sandboxCommand: string[],
+  ): string[] {
+    const script = [
+      "set -eu",
+      'nft_bin="$1"',
+      'bwrap_bin="$2"',
+      "shift 2",
+      '"$nft_bin" add table inet spec_capture',
+      `"$nft_bin" 'add chain inet spec_capture output { type filter hook output priority 0; policy drop; }'`,
+      ...plan.nftRules().map((rule) => `"$nft_bin" '${rule}'`),
+      'exec "$bwrap_bin" "$@"',
+    ].join("\n")
+    const bubblewrap = sandboxCommand[0]
+    if (bubblewrap === undefined) return sandboxCommand
+    return [
+      tools.pasta,
+      ...(tools.ipv6 ? [] : ["-4"]),
+      "--config-net",
+      "--tcp-ports",
+      plan.tcpPortsSpec(),
+      "--udp-ports",
+      "none",
+      "--",
+      tools.shell,
+      "-c",
+      script,
+      "sh",
+      tools.nft,
+      bubblewrap,
+      ...sandboxCommand.slice(1),
+    ]
   }
 
   private async executable(command: string): Promise<Result<string, RuntimeSandboxFailure>> {

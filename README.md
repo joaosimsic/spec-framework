@@ -9,11 +9,13 @@ unreadable generated source, you inspect a deterministic, evidence-bound model
 to find duplicated or scattered behavior, bad boundaries, inefficient or
 accidental logic, and inconsistent handling of state, errors, types, data, and
 configuration. Interactive runtime capture from the workbench is partially
-implemented: fail-closed Linux sandbox launch, the CLI live input adapter,
-active-session artifacts, and local read routes exist from decisions
+implemented: fail-closed Linux sandbox launch, network allowlists and TCP/HTTP
+readiness, the CLI live input adapter, active-session artifacts, and local read
+routes exist from decisions
 [0052](docs/design-decisions/0052-interactive-runtime-capture.md),
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md),
 [0058](docs/design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+[0060](docs/design-decisions/0060-network-allowlist-and-readiness.md),
 and
 [0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
 the Run surface and HTTP/queue adapters remain target direction.
@@ -91,10 +93,11 @@ reachable through the CLI and plugin.
   is processed, and where it leaves, with unresolved paths and cycle markers
   explicit.
 - Partial: explicit human-launched runtime capture from the local workbench
-  routes with a fail-closed Linux sandbox and CLI stdin adapter. Sessions and
-  observations are hash-bound to the snapshot and redacted at capture; HTTP and
-  queue adapters, the Run surface, and static-model overlays remain target
-  direction, and unobserved behavior stays inferred or unknown.
+  routes with a fail-closed Linux sandbox, allowlisted TCP networking, TCP/HTTP
+  readiness, and a CLI stdin adapter. Sessions and observations are hash-bound
+  to the snapshot and redacted at capture; HTTP and queue adapters, the Run
+  surface, and static-model overlays remain target direction, and unobserved
+  behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.

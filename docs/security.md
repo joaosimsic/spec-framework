@@ -138,6 +138,15 @@ Mitigations:
   filters environment variables, enforces agent limits, cleans up the process
   tree and ephemeral workspace, and fails closed when unavailable; no container
   runtime is required and no unsandboxed child-process fallback exists;
+- non-empty network allowlists and TCP/HTTP readiness use the fail-closed
+  pasta/nftables network broker from decision
+  [0060](design-decisions/0060-network-allowlist-and-readiness.md): an nftables
+  output policy drops all UDP and undeclared TCP, accepts only loopback,
+  established replies, and resolved allowlisted TCP endpoints, mounts only
+  generated host entries for allowlisted hostnames, disables automatic port
+  forwarding except the loopback readiness mapping, and fails closed when the
+  broker tools are unavailable; readiness targets must be loopback or
+  allowlisted;
 - initial capture never attaches to an already-running host process;
 - sessions reset state by recreating the sandbox and clean up processes after
   use; one active session per scenario and bounded concurrency apply;

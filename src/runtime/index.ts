@@ -61,6 +61,7 @@ export type {
 } from "./capture-types"
 export { LcovParser } from "./lcov"
 export { LinuxBubblewrapSandboxBackend } from "./linux-sandbox-backend"
+export { RuntimeNetworkTarget } from "./sandbox-network-target"
 export { RuntimeSandboxExecutionController } from "./sandbox-execution"
 export { RuntimeSandboxPolicyChecker } from "./sandbox-policy"
 export { RuntimeSandboxReadiness } from "./sandbox-readiness"
@@ -70,6 +71,7 @@ export {
   RuntimeSandboxFailureFactory,
   type RuntimeSandboxBackend,
   type RuntimeSandboxCapabilities,
+  type RuntimeSandboxEndpoint,
   type RuntimeSandboxExecution,
   type RuntimeSandboxExit,
   type RuntimeSandboxFailure,

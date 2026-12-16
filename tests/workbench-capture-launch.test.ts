@@ -57,6 +57,10 @@ class LaunchTestProcess implements RuntimeSandboxProcess {
     return ok(true)
   }
 
+  resolveEndpoint(host: string, port: number): { host: string; port: number } {
+    return { host, port }
+  }
+
   async stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>> {
     this.signals.push(signal)
     this.finish(0)

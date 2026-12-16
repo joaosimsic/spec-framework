@@ -50,6 +50,11 @@ export interface RuntimeSandboxCapabilities {
   limits: RuntimeSandboxLimitSupport
 }
 
+export interface RuntimeSandboxEndpoint {
+  host: string
+  port: number
+}
+
 export interface RuntimeSandboxLaunchRequest {
   scenario: RuntimeCaptureScenario
   repositoryRoot: string
@@ -80,6 +85,7 @@ export interface RuntimeSandboxProcess {
   pid: number
   output: RuntimeSandboxOutput
   exited: Promise<number>
+  resolveEndpoint(host: string, port: number): RuntimeSandboxEndpoint
   writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>>
   closeInput(): Promise<Result<true, RuntimeSandboxFailure>>
   stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>>
@@ -98,6 +104,7 @@ export interface RuntimeSandboxExecution {
   backend: string
   pid: number
   output: RuntimeSandboxOutput
+  resolveEndpoint(host: string, port: number): RuntimeSandboxEndpoint
   writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>>
   closeInput(): Promise<Result<true, RuntimeSandboxFailure>>
   stop(): Promise<Result<true, RuntimeSandboxFailure>>

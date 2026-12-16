@@ -68,12 +68,15 @@ Decisions
 [0057](../design-decisions/0057-runtime-capture-contracts.md),
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 and
-[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+and
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md)
 define runtime-capture checks. Capture record validation, artifact hash
 binding, redaction schema, read-only replay, stale/tamper rejection,
-fail-closed Linux sandbox launch with human-only workbench authority, and the
-CLI live input adapter with session artifact persistence are implemented;
-HTTP/queue adapters remain target direction:
+fail-closed Linux sandbox launch with human-only workbench authority, network
+allowlist enforcement and TCP/HTTP readiness, and the CLI live input adapter
+with session artifact persistence are implemented; HTTP/queue adapters remain
+target direction:
 
 - capture records include scenario/session bindings, observation schema,
   hash chain, exact artifact hashes, and leaf-only redacted fields;

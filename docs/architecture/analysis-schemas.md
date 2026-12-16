@@ -270,10 +270,13 @@ Rules:
   the Linux bubblewrap sandbox runner and loopback-only workbench launch
   authority from decision
   [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-  launch declared start scenarios fail-closed with log readiness, read-only or
-  ephemeral copy filesystem, deny-all network, environment allowlist, resource
-  limits, and cleanup; unsupported network allowlists and TCP/HTTP readiness
-  fail closed. Decision
+  launch declared start scenarios fail-closed with log, TCP, or HTTP readiness,
+  read-only or ephemeral copy filesystem, deny-by-default network with
+  allowlisted TCP endpoints, environment allowlist, resource limits, and
+  cleanup. Decision
+  [0060](../design-decisions/0060-network-allowlist-and-readiness.md) implements
+  the pasta/nftables network broker for allowlisted endpoints and TCP/HTTP
+  readiness, failing closed when the broker tools are unavailable. Decision
   [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
   adds the CLI live input adapter, active-session artifact updates, terminal
   status finalization, redacted input/output observations, and artifact-backed

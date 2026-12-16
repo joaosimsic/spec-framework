@@ -10,8 +10,10 @@ implemented by decision
 [0058](0058-linux-sandbox-backend-and-launch-authority.md). The CLI live input
 adapter, active-session artifact persistence, and artifact-backed workbench
 session routes are implemented by decision
-[0059](0059-cli-capture-adapter-and-session-persistence.md). HTTP and queue
-adapters, callable-level static linkage, the Run surface, and static/runtime
+[0059](0059-cli-capture-adapter-and-session-persistence.md), and network
+allowlist enforcement and TCP/HTTP readiness are implemented by decision
+[0060](0060-network-allowlist-and-readiness.md). HTTP and queue adapters,
+callable-level static linkage, the Run surface, and static/runtime
 reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run

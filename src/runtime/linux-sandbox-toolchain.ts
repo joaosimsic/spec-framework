@@ -1,4 +1,5 @@
-import { attempt, fail, ok, type Result } from "../core/result"
+import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import type { LinuxSandboxNetworkTools } from "./linux-sandbox-network"
 import { LinuxSandboxSystem } from "./linux-sandbox-system"
 import { RuntimeSandboxFailureFactory, type RuntimeSandboxFailure } from "./sandbox-types"
 
@@ -8,6 +9,7 @@ export interface LinuxSandboxToolchain {
   taskset: string
   cpuNumbers: number[]
   systemMounts: string[]
+  network: LinuxSandboxNetworkTools | null
 }
 
 export class LinuxSandboxToolchainLoader {
@@ -37,6 +39,7 @@ export class LinuxSandboxToolchainLoader {
     if (systemMounts[1] !== null) return fail(systemMounts[1])
     const probe = await this.probeBubblewrap(bubblewrap)
     if (probe[1] !== null) return fail(probe[1])
+    const network = await this.networkTools()
 
     return ok({
       bubblewrap,
@@ -44,7 +47,70 @@ export class LinuxSandboxToolchainLoader {
       taskset,
       cpuNumbers: cpuNumbers[0],
       systemMounts: systemMounts[0],
+      network,
     })
+  }
+
+  private async networkTools(): Promise<LinuxSandboxNetworkTools | null> {
+    const pasta = Bun.which("pasta")
+    const nft = Bun.which("nft")
+    const shell = Bun.which("sh")
+    if (pasta === null || nft === null || shell === null) return null
+    const detected = await this.probeNetwork(pasta, nft, [])
+    if (detected[1] !== null || detected[0] === null) return null
+    const ipv6 = !detected[0].stderr.includes("IPv6 is disabled")
+    if (!ipv6) {
+      const ipv4Only = await this.probeNetwork(pasta, nft, ["-4"])
+      if (ipv4Only[1] !== null) return null
+    }
+    return { pasta, nft, shell, ipv6 }
+  }
+
+  private async probeNetwork(
+    pasta: string,
+    nft: string,
+    flags: string[],
+  ): Promise<Result<{ stderr: string }, string>> {
+    const spawned = attempt(() =>
+      Bun.spawn(
+        [
+          pasta,
+          ...flags,
+          "--config-net",
+          "--tcp-ports",
+          "none",
+          "--udp-ports",
+          "none",
+          "--",
+          nft,
+          "add",
+          "table",
+          "inet",
+          "spec_probe",
+        ],
+        { env: {}, stdin: "ignore", stdout: "ignore", stderr: "pipe" },
+      ),
+    )
+    if (spawned[1] !== null || spawned[0] === null) {
+      return fail(spawned[1] ?? "network sandbox probe did not start")
+    }
+    const child = spawned[0]
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const timeout = new Promise<"timeout">((resolveTimeout) => {
+      timer = setTimeout(() => resolveTimeout("timeout"), 5000)
+    })
+    const outcome = await Promise.race([child.exited.then((code) => code), timeout])
+    if (timer !== null) clearTimeout(timer)
+    if (outcome === "timeout") {
+      child.kill("SIGKILL")
+      return fail("network sandbox probe timed out")
+    }
+    const stderr =
+      child.stderr instanceof ReadableStream
+        ? await attemptAsync(() => new Response(child.stderr).text())
+        : ok("")
+    if (outcome !== 0) return fail(`network sandbox probe failed with exit code ${outcome}`)
+    return ok({ stderr: stderr[0] ?? "" })
   }
 
   private async probeBubblewrap(bubblewrap: string): Promise<Result<true, RuntimeSandboxFailure>> {

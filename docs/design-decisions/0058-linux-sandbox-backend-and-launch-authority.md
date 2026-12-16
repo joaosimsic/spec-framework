@@ -5,9 +5,11 @@ Status: accepted. Implements the sandbox and authority boundary from decisions
 [0057](0057-runtime-capture-contracts.md) for declared start scenarios. The
 CLI input adapter, session artifact persistence, and artifact-backed workbench
 session routes are implemented by decision
-[0059](0059-cli-capture-adapter-and-session-persistence.md). HTTP and queue
-adapters, callable-level static linkage, the Run surface, and reconciliation
-remain target direction.
+[0059](0059-cli-capture-adapter-and-session-persistence.md). Network allowlist
+enforcement and TCP/HTTP readiness are implemented by decision
+[0060](0060-network-allowlist-and-readiness.md). HTTP and queue adapters,
+callable-level static linkage, the Run surface, and reconciliation remain target
+direction.
 
 ## Context
 
@@ -35,9 +37,12 @@ not be exposed to CLI, plugin, or agent callers.
 - `read-only` writes fail. `copy` writes affect only the ephemeral workspace,
   which is removed after the process exits or is stopped. Every session creates
   a new workspace or mount, so state reset means a new sandbox.
-- Network access is denied by default by the isolated network namespace. The
-  Linux backend does not yet implement allowlisted network endpoints, so a
-  non-empty `network_allowlist` fails closed as unsupported.
+- Network access is denied by default by the isolated network namespace.
+  Decision
+  [0060](0060-network-allowlist-and-readiness.md) adds the fail-closed
+  pasta/nftables network broker for allowlisted TCP endpoints and TCP/HTTP
+  readiness; when the broker tools or probe are unavailable, non-empty
+  `network_allowlist` and TCP/HTTP readiness fail closed as unsupported.
 - Only declared environment variable names pass to the sandbox, resolved from
   the human launch environment and never persisted. Dynamic loader variables
   (`LD_*`, `DYLD_*`, `GCONV_PATH`) are rejected so they cannot affect host
@@ -47,9 +52,10 @@ not be exposed to CLI, plugin, or agent callers.
   count, and wall-clock time by the supervisor timer. Stop sends the declared
   signal, waits the stop timeout, then sends `SIGKILL`. Process-tree teardown
   follows from the PID namespace and bubblewrap's parent-death handling.
-- Log readiness is implemented. TCP and HTTP readiness are not yet supported
-  because the sandbox network namespace is isolated; unsupported readiness
-  kinds fail closed before launch.
+- Log, TCP, and HTTP readiness are implemented; TCP and HTTP use the network
+  broker from decision
+  [0060](0060-network-allowlist-and-readiness.md) and fail closed when it is
+  unavailable.
 
 ### Launch authority
 
@@ -83,8 +89,8 @@ Positive:
 Negative:
 
 - Non-Linux platforms fail closed until a backend exists.
-- Allowlisted network endpoints and TCP/HTTP readiness remain unavailable until
-  an in-sandbox adapter or network broker is implemented.
+- Allowlisted endpoints cover TCP only and hostname resolution is fixed at
+  launch; UDP endpoints remain unsupported.
 - The copy filesystem mode duplicates repository files and excludes `.spec/`
   and `.git/` from the copy.
 

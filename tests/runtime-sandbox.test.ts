@@ -58,6 +58,10 @@ class FakeSandboxProcess implements RuntimeSandboxProcess {
     return ok(true)
   }
 
+  resolveEndpoint(host: string, port: number): { host: string; port: number } {
+    return { host, port }
+  }
+
   async stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>> {
     this.signals.push(signal)
     if (!this.ignoreSignals.includes(signal)) this.finish(0)

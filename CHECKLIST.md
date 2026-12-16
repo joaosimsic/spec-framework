@@ -89,8 +89,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       allowlist, resource limits, cleanup, per-session state reset, and
       human-only workbench launch authorization with one-time tokens and
       concurrency limits.
-- [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
-      sandboxes.
+- [x] Add network allowlist enforcement through the fail-closed pasta/nftables
+      network broker and TCP/HTTP readiness probes for isolated sandboxes,
+      including loopback port forwarding and allowlist validation.
 - [x] Implement the CLI command runner adapter on the session/observation
       contract: newline-terminated stdin input, bounded output observation,
       explicit unlinked/unknown steps, and capture-time input/output redaction.

@@ -57,10 +57,11 @@ surface. Configuration version 2 accepts runnable `kind: "start"` scenarios
 under `runtime.scenarios` with start commands, readiness checks, stop policy,
 environment allowlists, adapters, and sandbox policy; the capture artifact
 record layer validates and replays redacted observations. The Linux bubblewrap
-backend launches declared start scenarios fail-closed with log readiness,
-filesystem/network/environment isolation, resource limits, cleanup, and
-loopback-only human launch tokens; unsupported network allowlists and TCP/HTTP
-readiness fail closed. The CLI input adapter, active-session artifact
+backend launches declared start scenarios fail-closed with log, TCP, or HTTP
+readiness, filesystem isolation, deny-by-default networking with allowlisted TCP
+endpoints enforced by the pasta/nftables broker, resource limits, cleanup, and
+loopback-only human launch tokens; missing broker tools fail closed. The CLI
+input adapter, active-session artifact
 persistence, terminal statuses, and artifact-backed workbench session
 list/detail routes are implemented from decision 0059; HTTP/queue adapters,
 callable-level static linkage, and the workbench Run surface remain target
@@ -80,10 +81,10 @@ attach and CLI/agent launch are not authorized.
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
 - runtime capture artifact records, read-only query/replay surfaces,
-  fail-closed Linux sandbox launch, and the CLI live input adapter with
-  active-session artifact persistence from decisions 0052, 0057, 0058, and
-  0059; HTTP/queue adapters and static/runtime divergence findings remain
-  target direction;
+  fail-closed Linux sandbox launch, allowlisted TCP networking and TCP/HTTP
+  readiness, and the CLI live input adapter with active-session artifact
+  persistence from decisions 0052, 0057, 0058, 0059, and 0060; HTTP/queue
+  adapters and static/runtime divergence findings remain target direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.

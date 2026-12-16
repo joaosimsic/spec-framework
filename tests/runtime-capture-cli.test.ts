@@ -67,6 +67,10 @@ class TestExecution implements RuntimeSandboxExecution {
     return Promise.resolve(ok(true))
   }
 
+  resolveEndpoint(host: string, port: number): { host: string; port: number } {
+    return { host, port }
+  }
+
   stop(): Promise<Result<true, RuntimeSandboxFailure>> {
     return Promise.resolve(ok(true))
   }

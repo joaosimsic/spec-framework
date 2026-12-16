@@ -224,16 +224,18 @@ human-only launch authority from decision
 and the CLI live input adapter with active-session artifact persistence and
 artifact-backed session routes from decision
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-are implemented; HTTP/queue adapters, callable-level static linkage, network
-allowlists, the Run surface, and reconciliation remain target direction.
+and the network allowlist broker with TCP/HTTP readiness from decision
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md)
+are implemented; HTTP/queue adapters, callable-level static linkage, the Run
+surface, and reconciliation remain target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
 - [x] Implement the fail-closed Linux bubblewrap sandbox runner, resource
       limits, cleanup, ephemeral state reset, human-only launch tokens, and
       concurrency limits; unsupported policy fields fail closed.
-- [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
-      sandboxes.
+- [x] Add network allowlist enforcement and TCP/HTTP readiness for isolated
+      sandboxes through the fail-closed pasta/nftables network broker.
 - [x] Implement the CLI command runner adapter with bounded stdin/stdout
       observation, explicit unlinked/unknown steps, and capture-time redaction.
 - [ ] Implement HTTP request composer and queue/event injector adapters on the

@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import type { RuntimeCaptureScenario } from "./capture-scenario"
+import { RuntimeNetworkTarget } from "./sandbox-network-target"
 import {
   RuntimeSandboxFailureFactory,
   type RuntimeSandboxCapabilities,
@@ -49,6 +50,10 @@ export class RuntimeSandboxPolicyChecker {
         RuntimeSandboxFailureFactory.unsupported("sandbox backend cannot enforce CPU limits"),
       )
     }
+    const readinessTarget = this.readinessTargetError(scenario)
+    if (readinessTarget !== null) {
+      return fail(RuntimeSandboxFailureFactory.invalid(readinessTarget))
+    }
 
     return ok(true)
   }
@@ -64,5 +69,43 @@ export class RuntimeSandboxPolicyChecker {
     }
 
     return selected
+  }
+
+  private static readinessTargetError(scenario: RuntimeCaptureScenario): string | null {
+    const target = this.readinessTarget(scenario)
+    if (target[1] !== null) return target[1]
+    const current = target[0]
+    if (current === null || current.loopback) return null
+    const allowed = scenario.sandbox.network_allowlist.map((entry) =>
+      RuntimeNetworkTarget.parseEndpoint(entry),
+    )
+    const matches = allowed.some((entry) => entry[1] === null && entry[0].matches(current))
+    if (!matches) {
+      return "runtime scenario readiness target must be loopback or listed in network_allowlist"
+    }
+    return null
+  }
+
+  private static readinessTarget(
+    scenario: RuntimeCaptureScenario,
+  ): Result<RuntimeNetworkTarget | null, string> {
+    switch (scenario.readiness.kind) {
+      case "log":
+        return ok(null)
+      case "tcp": {
+        const parsed = RuntimeNetworkTarget.parseEndpoint(scenario.readiness.target)
+        if (parsed[1] !== null) return fail("runtime scenario readiness target is invalid")
+        return ok(parsed[0])
+      }
+      case "http": {
+        const parsed = RuntimeNetworkTarget.parseHttpUrl(scenario.readiness.target)
+        if (parsed[1] !== null) return fail("runtime scenario readiness target is invalid")
+        return ok(parsed[0].target)
+      }
+      default: {
+        const exhaustive: never = scenario.readiness.kind
+        return fail(`runtime scenario readiness kind is invalid: ${exhaustive}`)
+      }
+    }
   }
 }

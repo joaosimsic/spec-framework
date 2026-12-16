@@ -7,9 +7,11 @@ Linux sandbox launch and human-only launch authorization from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
 and the CLI live input adapter with artifact-backed session listing/detail from
 decision
-[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
-are implemented through local workbench routes; HTTP/queue input adapters and
-the Run surface are target direction from decisions
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+with network allowlists and TCP/HTTP readiness from decision
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md), are
+implemented through local sandbox and workbench launch routes; HTTP/queue input
+adapters and the Run surface are target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
@@ -169,7 +171,9 @@ OS-level sandbox, accept CLI inputs, and list/show artifact-backed sessions, as
 implemented by decisions
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
 and
-[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md).
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
+with network policy and TCP/HTTP readiness from decision
+[0060](../design-decisions/0060-network-allowlist-and-readiness.md).
 The Run surface UI and HTTP/queue console adapters remain target direction. The
 Run surface launches a human-confirmed declared start scenario in an OS-level
 sandbox (no container runtime required; fails closed when unavailable) and lets

@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { SpecFrameworkConfigLoader } from "../config"
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureIdentity,
   RuntimeCaptureStore,
   RuntimeSandboxRunner,
   type RuntimeCaptureInput,
-  type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
 } from "../runtime"
@@ -20,6 +18,8 @@ import {
 } from "./capture-launch-types"
 import type { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
 import { WorkbenchCaptureSession } from "./runtime-capture-session"
+import { WorkbenchCapturePromotion } from "./workbench-capture-promotion"
+import { WorkbenchCaptureScenarios } from "./workbench-capture-scenarios"
 
 export interface WorkbenchRuntimeCaptureLaunchOptions {
   environment?: Record<string, string | undefined>
@@ -32,6 +32,8 @@ export class WorkbenchRuntimeCaptureLaunch {
   private readonly environment: Record<string, string | undefined>
   private readonly now: () => number
   private readonly seed: () => string
+  private readonly scenarios: WorkbenchCaptureScenarios
+  private readonly promotion: WorkbenchCapturePromotion
 
   constructor(
     private readonly repositoryRoot: string,
@@ -44,10 +46,17 @@ export class WorkbenchRuntimeCaptureLaunch {
     this.environment = options.environment ?? process.env
     this.now = options.now ?? (() => Date.now())
     this.seed = options.seed ?? (() => randomUUID())
+    this.scenarios = new WorkbenchCaptureScenarios(repositoryRoot)
+    this.promotion = new WorkbenchCapturePromotion(
+      store,
+      this.scenarios,
+      () => this.snapshot(),
+      (sessionId) => this.active.has(sessionId),
+    )
   }
 
   async issueToken(scenarioId: string): Promise<Result<CaptureLaunchGrant, CaptureLaunchFailure>> {
-    const scenario = await this.scenario(scenarioId)
+    const scenario = await this.scenarios.find(scenarioId)
     if (scenario[1] !== null) return fail(scenario[1])
     const issued = this.authority.issue(scenarioId)
     if (issued[1] !== null) return fail(issued[1])
@@ -62,7 +71,7 @@ export class WorkbenchRuntimeCaptureLaunch {
     scenarioId: string,
     token: string,
   ): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
-    const scenario = await this.scenario(scenarioId)
+    const scenario = await this.scenarios.find(scenarioId)
     if (scenario[1] !== null) return fail(scenario[1])
     const snapshot = this.snapshot()
     if (snapshot === null) {
@@ -130,6 +139,10 @@ export class WorkbenchRuntimeCaptureLaunch {
     return ok(stopped[0])
   }
 
+  promote(sessionId: string): Promise<Result<CaptureSessionDetail, CaptureLaunchFailure>> {
+    return this.promotion.promote(sessionId)
+  }
+
   async listSessions(): Promise<Result<CaptureSessionSummary[], CaptureLaunchFailure>> {
     const catalog = await this.store.catalogLocal(this.currentSnapshot())
     if (catalog[1] !== null) return fail(CaptureLaunchFailureFactory.unavailable(catalog[1]))
@@ -169,7 +182,7 @@ export class WorkbenchRuntimeCaptureLaunch {
     if (entry.inspection.integrity !== "valid") {
       return ok({ ...base, session: null, observations: [], manifest: null })
     }
-    const scenario = await this.scenarioOptional(entry.inspection.scenario_id)
+    const scenario = await this.scenarios.optional(entry.inspection.scenario_id)
     const loaded = await this.store.readLocal(entry.inspection.scenario_id, sessionId, {
       scenario: scenario ?? undefined,
       current,
@@ -202,33 +215,5 @@ export class WorkbenchRuntimeCaptureLaunch {
 
   private currentSnapshot(): RuntimeCaptureSnapshotRef | undefined {
     return this.snapshot() ?? undefined
-  }
-
-  private async scenario(
-    scenarioId: string,
-  ): Promise<Result<RuntimeCaptureScenario, CaptureLaunchFailure>> {
-    const loaded = await new SpecFrameworkConfigLoader(this.repositoryRoot).load()
-    if (loaded[1] !== null || loaded[0] === null) {
-      return fail(
-        CaptureLaunchFailureFactory.invalid(
-          loaded[1] ?? "spec-framework.json configuration is unavailable",
-        ),
-      )
-    }
-    const found = loaded[0].runtime.scenarios.find(
-      (scenario) => scenario.id === scenarioId && "kind" in scenario,
-    )
-    if (found === undefined || !("kind" in found)) {
-      return fail(
-        CaptureLaunchFailureFactory.notFound(`runtime capture scenario not found: ${scenarioId}`),
-      )
-    }
-    return ok(found)
-  }
-
-  private async scenarioOptional(scenarioId: string): Promise<RuntimeCaptureScenario | null> {
-    const scenario = await this.scenario(scenarioId)
-    if (scenario[1] !== null) return null
-    return scenario[0]
   }
 }

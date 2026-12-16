@@ -70,22 +70,22 @@ plugin.
 - Non-local access requires an explicit allowed origin.
 - The top bar starts analysis with **Analyze**.
 - The mutating routes are analysis jobs, design-proposal decisions, local
-  finding annotations, and local workbench capture launch/input/stop routes.
-  Replay promotion remains target direction from decision 0052; capture never
+  finding annotations, and local workbench capture launch/input/stop/promote
+  routes. Promotion commits a stopped capture under `scenarios/`; capture never
   runs implicitly.
 
 ## Write boundary
 
-| Context               | Allowed                                                                                                                                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Generated spec        | Read-only                                                                                                                                                                                                                                               |
-| Generated analysis    | Read-only                                                                                                                                                                                                                                               |
-| Snapshot database     | Analysis jobs only                                                                                                                                                                                                                                      |
-| Finding annotation    | Local `.spec/` review metadata                                                                                                                                                                                                                          |
-| `spec-framework.json` | Read-only                                                                                                                                                                                                                                               |
-| `spec/generated/`     | Never written by the workbench                                                                                                                                                                                                                          |
-| `design/`             | Written only through proposal decisions                                                                                                                                                                                                                 |
-| Runtime capture       | Launch/input/stop require a loopback workbench; launch/stop need explicit confirmation and one-time launch tokens; CLI inputs append redacted observations; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
+| Context               | Allowed                                                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated spec        | Read-only                                                                                                                                                                                                                                                                             |
+| Generated analysis    | Read-only                                                                                                                                                                                                                                                                             |
+| Snapshot database     | Analysis jobs only                                                                                                                                                                                                                                                                    |
+| Finding annotation    | Local `.spec/` review metadata                                                                                                                                                                                                                                                        |
+| `spec-framework.json` | Read-only                                                                                                                                                                                                                                                                             |
+| `spec/generated/`     | Never written by the workbench                                                                                                                                                                                                                                                        |
+| `design/`             | Written only through proposal decisions                                                                                                                                                                                                                                               |
+| Runtime capture       | Launch/input/stop/promote require a loopback workbench; launch, stop, and promotion need explicit confirmation; launch tokens are one-time; CLI/HTTP inputs append redacted observations; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
 
 ## Surfaces
 
@@ -208,9 +208,10 @@ The workbench uses `/api/v1`.
 Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
 `/api/v1/projects/:id/entry-points`. Local-only runtime capture routes now
-provide launch tokens, sandbox session launch/stop, CLI input submission, and
-artifact-backed session list/detail under decisions 0057, 0058, and 0059;
-promotion and a dedicated observation-list route remain target direction. See
+provide launch tokens, sandbox session launch/stop, CLI/HTTP input submission,
+artifact-backed session list/detail, and promotion under decisions 0057, 0058,
+0059, 0061, and 0062; a dedicated observation-list route remains target
+direction. See
 the [API contract](../api/architecture-intelligence-api.md).
 
 ## Failure states

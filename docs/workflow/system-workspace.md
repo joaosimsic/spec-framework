@@ -46,8 +46,8 @@ Generated documents workbench views are retired.
 
 - **Rail**: Map, Pipeline, Review; target direction adds Run.
 - **Navigator**: project search, architecture tree, repository files, or the
-  Review queue; local capture session list/detail routes exist, while UI
-  controls remain target direction.
+  Review queue; local capture session list/detail and promotion routes exist,
+  while UI controls remain target direction.
 - **Workspace**: top bar plus map, node split, source reader, pipeline, or
   review reader; target direction adds the Run console, CLI input controls,
   and observed trace overlay.

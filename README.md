@@ -194,8 +194,9 @@ design/proposals.json
 Decisions 0052, 0057, 0058, and 0059 add runtime capture sessions and
 observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
-`design/`. CLI and HTTP live inputs and local artifact-backed session routes are
-implemented; queue inputs and promotion UI remain target direction.
+`design/`. CLI and HTTP live inputs, local artifact-backed session routes, and
+the workbench promotion action are implemented; queue inputs and promotion UI
+controls remain target direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the

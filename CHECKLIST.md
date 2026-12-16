@@ -112,9 +112,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Persist local capture artifacts under `.spec/runtime/` with commit,
       snapshot, analyzer, scenario, and session hash binding; detect stale and
       tampered artifacts; define explicit deletion.
-- [ ] Promote a captured session to a named replayable scenario committed
-      under `scenarios/`; verify deterministic replay from the redacted fixture
-      without a live process.
+- [x] Promote a captured session to a named replayable scenario committed
+      under `scenarios/` through the local workbench promotion action; verify
+      deterministic replay from the redacted fixture without a live process.
 - [ ] Reconcile static and runtime evidence: overlay observed paths and report
       divergence (dead behavior, unexpected runtime path, newly resolved or
       contradicted static edge).

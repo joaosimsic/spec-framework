@@ -9,17 +9,17 @@ from decisions
 [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
 and
 [0061](../design-decisions/0061-http-capture-adapter.md).
-Source-system-sink lineage endpoints, dedicated review-finding endpoints, queue
-capture inputs, and promotion remain target direction.
+Source-system-sink lineage endpoints, dedicated review-finding endpoints, and
+queue capture inputs remain target direction.
 
 Base path: `/api/v1`.
 
 The API is local-only by default. It follows the localhost, origin, and CSRF
 rules for mutation endpoints. Analysis and query endpoints are read-only over
 generated output. Runtime-capture routes are explicit mutating, local-only
-human actions under decisions 0052, 0057, 0058, 0059, and 0061; launch, stop,
-listing/detail, and CLI/HTTP inputs are implemented, while queue input and
-promotion remain target direction.
+human actions under decisions 0052, 0057, 0058, 0059, 0061, and 0062; launch,
+stop, listing/detail, CLI/HTTP inputs, and promotion are implemented, while
+queue input remains target direction.
 
 ## Projects
 
@@ -148,7 +148,7 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
-## Runtime capture endpoints (0058, 0059, 0061 implemented; queue and promotion target)
+## Runtime capture endpoints (0058, 0059, 0061, 0062 implemented; queue target)
 
 These routes exist only on a loopback-bound workbench and require the normal
 same-origin, CSRF, and JSON checks. CLI, plugin, and agent callers have no
@@ -163,7 +163,7 @@ CLI input submission uses only the loopback workbench and CSRF protection.
 | GET    | `/capture/sessions/:id`              | Session detail and observations; invalid artifacts omit payloads           |
 | POST   | `/capture/sessions/:id/inputs`       | Send one CLI or HTTP input to the active sandbox and record an observation |
 | POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                     |
-| POST   | `/capture/sessions/:id/promote`      | Target: promote the session to a replayable scenario                       |
+| POST   | `/capture/sessions/:id/promote`      | Promote a stopped session to a replayable scenario under `scenarios/`      |
 | GET    | `/projects/:id/capture/observations` | Target: list captured observations                                         |
 
 Launch token request:
@@ -215,6 +215,16 @@ a canonical request hash, and the numeric response status as unlinked observed
 steps with explicit unknowns. Raw query strings, headers, request bodies,
 response headers, and response bodies are never persisted. Queue inputs fail
 closed until implemented.
+
+Promotion request:
+
+```json
+{ "confirmed": true }
+```
+
+Promotion requires a stopped, valid local session, and an existing promoted
+scenario directory is never overwritten. The response returns the promoted
+session detail; replay stays read-only and never runs a live process.
 
 Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md),
 [0057](../design-decisions/0057-runtime-capture-contracts.md),

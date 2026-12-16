@@ -494,6 +494,16 @@ describe("workbench capture launch API", () => {
       expect(detailBody.data.observations).toHaveLength(2)
       expect(detailBody.data.manifest.hash_chain).toHaveLength(2)
 
+      const activePromotion = await fetch(
+        `${origin}/api/v1/capture/sessions/${sessionId}/promote`,
+        {
+          method: "POST",
+          headers: headers(origin),
+          body: JSON.stringify({ confirmed: true }),
+        },
+      )
+      expect(activePromotion.status).toBe(409)
+
       const stopped = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/stop`, {
         method: "POST",
         headers: headers(origin),
@@ -503,6 +513,46 @@ describe("workbench capture launch API", () => {
       const stoppedArtifact = await store.readLocal("SCN-alpha", sessionId, { current: snapshot })
       expect(stoppedArtifact[0]?.session.status).toBe("stopped")
       expect(stoppedArtifact[0]?.observations).toHaveLength(2)
+
+      const unconfirmedPromotion = await fetch(
+        `${origin}/api/v1/capture/sessions/${sessionId}/promote`,
+        { method: "POST", headers: headers(origin), body: "{}" },
+      )
+      expect(unconfirmedPromotion.status).toBe(400)
+      const promotedResponse = await fetch(
+        `${origin}/api/v1/capture/sessions/${sessionId}/promote`,
+        {
+          method: "POST",
+          headers: headers(origin),
+          body: JSON.stringify({ confirmed: true }),
+        },
+      )
+      expect(promotedResponse.status).toBe(200)
+      const promotedBody = (await promotedResponse.json()) as {
+        data: {
+          id: string
+          scenario_id: string
+          session: { status: string }
+          observations: Array<{ id: string }>
+        }
+      }
+      expect(promotedBody.data.id).toBe(sessionId)
+      expect(promotedBody.data.scenario_id).toBe("SCN-alpha")
+      expect(promotedBody.data.session.status).toBe("stopped")
+      expect(promotedBody.data.observations).toHaveLength(2)
+      await readFile(join(root, "scenarios", "SCN-alpha", "manifest.json"), "utf8")
+      const replayed = await store.replayPromoted("SCN-alpha", { current: snapshot })
+      expect(replayed[1]).toBeNull()
+      expect(replayed[0]?.observations).toHaveLength(2)
+      const duplicatePromotion = await fetch(
+        `${origin}/api/v1/capture/sessions/${sessionId}/promote`,
+        {
+          method: "POST",
+          headers: headers(origin),
+          body: JSON.stringify({ confirmed: true }),
+        },
+      )
+      expect(duplicatePromotion.status).toBe(409)
 
       const afterStop = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
         method: "POST",

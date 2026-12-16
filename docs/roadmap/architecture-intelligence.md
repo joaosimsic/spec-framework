@@ -255,7 +255,8 @@ surface, and reconciliation remain target direction.
 - [ ] Workbench Run surface and observed overlay in Map and Pipeline.
 - [x] Promoted scenario validation and deterministic replay without a live
       process (read-only CLI/store path).
-- [ ] Workbench promotion action and seeded validation/security fixtures.
+- [x] Workbench promotion action for stopped validated sessions.
+- [ ] Seeded validation/security fixtures for capture.
 - [ ] Deferred proxied-UI adapter on the same contract.
 
 Exit criteria: the reviewer launches a declared scenario in the workbench,

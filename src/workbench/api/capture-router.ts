@@ -100,6 +100,7 @@ export class CaptureApiRouter {
     }
     if (path[3] === "stop") return this.stop(request, sessionId)
     if (path[3] === "inputs") return this.input(request, sessionId)
+    if (path[3] === "promote") return this.promote(request, sessionId)
     return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
   }
 
@@ -160,6 +161,22 @@ export class CaptureApiRouter {
         return fail(WorkbenchFailureFactory.badRequest(String(exhaustive)))
       }
     }
+  }
+
+  private async promote(
+    request: Request,
+    sessionId: string,
+  ): Promise<Result<Response | null, WorkbenchFailure>> {
+    const body = await this.body(request)
+    if (body[1] !== null) return fail(body[1])
+    if (body[0]["confirmed"] !== true) {
+      return fail(WorkbenchFailureFactory.badRequest("explicit confirmation is required"))
+    }
+    const capture = this.capture
+    if (capture === null) return this.notLocal()
+    const promoted = await capture.promote(sessionId)
+    if (promoted[1] !== null) return fail(this.failure(promoted[1]))
+    return ok(this.envelope(promoted[0]))
   }
 
   private async stop(

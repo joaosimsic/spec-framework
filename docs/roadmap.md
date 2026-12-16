@@ -131,8 +131,8 @@ remain target direction.
       unexpected paths, and resolved unknowns.
 - [ ] Observation overlay on Map and Pipeline with observed, inferred, and
       unknown labels kept distinct.
-- [x] Promoted scenario artifact validation and deterministic replay without a
-      live process (read-only CLI/store path); workbench promotion pending.
+- [x] Promoted scenario artifact validation, deterministic replay without a live
+      process, and the local workbench promotion action.
 - [ ] Deferred proxied-UI input adapter on the same contract.
 - [ ] Seeded review fixtures and security tests for capture.
 

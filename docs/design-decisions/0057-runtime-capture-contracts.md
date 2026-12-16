@@ -14,8 +14,10 @@ session routes are implemented by decision
 allowlist enforcement and TCP/HTTP readiness are implemented by decision
 [0060](0060-network-allowlist-and-readiness.md), and the HTTP request composer
 is implemented by decision
-[0061](0061-http-capture-adapter.md). The queue adapter, callable-level static
-linkage, the Run surface, and static/runtime reconciliation remain target
+[0061](0061-http-capture-adapter.md), and the workbench promotion action is
+implemented by decision
+[0062](0062-workbench-promotion-action.md). The queue adapter, callable-level
+static linkage, the Run surface, and static/runtime reconciliation remain target
 direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run

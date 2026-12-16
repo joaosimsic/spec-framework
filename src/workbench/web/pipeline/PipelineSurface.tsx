@@ -140,9 +140,10 @@ function PipelineUnknowns({ item }: { item: PipelineItem }) {
 
 function branchLabel(item: PipelineItem): string {
   const parts: string[] = []
-  if (item.limits.includes("branch")) parts.push("branching path")
+  if (item.pathCount > 1) parts.push(`${item.pathCount} bounded paths`)
   if (item.limits.includes("max_depth")) parts.push("depth limit reached")
   if (item.limits.includes("max_steps")) parts.push("step limit reached")
+  if (item.limits.includes("max_paths")) parts.push("path limit reached")
   if (item.unknowns.length > 0) parts.push(`${item.unknowns.length} unresolved calls`)
 
   return parts.length === 0 ? "static flow" : parts.join(" · ")

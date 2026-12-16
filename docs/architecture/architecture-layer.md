@@ -48,6 +48,16 @@ Every conceptual element links to implementation:
 Directory paths appear in mapping evidence and source locations, never as the
 reason a conceptual element exists.
 
+## Ownership and source-free dossiers
+
+Component ownership comes from behavior, not from every entry surface that
+reaches a capability. A capability component's public surface and summary
+contain its owned behavior; crossing entry surfaces remain relationships or
+context. Component dossiers include ownership, behavior outlines, type/value
+definitions, data access, tests, and relations so a reader can understand the
+component without opening source. See
+[0050](../design-decisions/0050-source-free-comprehension.md).
+
 ## Behavior anchors
 
 Components are seeded from:

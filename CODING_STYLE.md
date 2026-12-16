@@ -184,6 +184,11 @@ if (err !== null) return fail(err)
   strings, or analyzer bookkeeping.
 - Generated output never claims approval, normative intent, or complete runtime
   behavior.
+- Generated output is the source-free comprehension surface. Behavior contracts,
+  type/value definitions, behavior outlines, branch-aware flows, and dossiers
+  answer comprehension questions without source reading. Source paths are
+  evidence metadata; secrets stay redacted, raw source bodies stay forbidden,
+  and unknowns stay explicit. Validation rejects source-dependent fair answers.
 - Conceptual architecture comes from behavior and interfaces. Directories and
   files are implementation mapping evidence, never conceptual identity.
 - Target design identity is human-assigned. Derived identity is
@@ -214,7 +219,9 @@ if (err !== null) return fail(err)
 - Workbench changes require `bun run build:workbench` before verifying the
   served UI.
 - New analysis behavior requires fixture repositories and deterministic output
-  assertions.
+  assertions. Behavior, type, flow, packet, and query changes also require
+  output-only comprehension assertions covering concrete control flow, state
+  changes, types/config, errors, and boundaries.
 
 ## 9. No code comments
 

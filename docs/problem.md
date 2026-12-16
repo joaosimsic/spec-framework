@@ -2,9 +2,12 @@
 
 ## The failure mode
 
-Repositories become hard to understand because their architecture exists only
-in code, package metadata, imports, calls, data access, and tests. The visible
-documentation is usually stale, incomplete, or disconnected from implementation.
+Repositories become hard to understand because their architecture and behavior
+exist only in code, package metadata, imports, calls, control flow, types, data
+access, and tests. The visible documentation is usually stale, incomplete, or
+disconnected from implementation, and readers are forced to open source files to
+answer basic comprehension questions. The product target is source-free
+comprehension: generated output alone must explain the codebase.
 
 LLM-written specifications make this worse. They can produce fluent prose that
 looks complete while inventing components, omitting flows, and asserting

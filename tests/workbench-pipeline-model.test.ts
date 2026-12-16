@@ -62,6 +62,42 @@ const flows: WorkbenchFlow[] = [
         kind: "call",
       },
     ],
+    paths: [
+      {
+        id: "ENTRY-cli-src/cli.ts#analyze#path-1",
+        steps: [
+          {
+            nodeId: "SYM-analyze",
+            filePath: "src/cli.ts",
+            line: 79,
+            resolution: "resolved",
+            confidence: "observed",
+            kind: "entry",
+          },
+        ],
+      },
+      {
+        id: "ENTRY-cli-src/cli.ts#analyze#path-2",
+        steps: [
+          {
+            nodeId: "SYM-analyze",
+            filePath: "src/cli.ts",
+            line: 79,
+            resolution: "resolved",
+            confidence: "observed",
+            kind: "entry",
+          },
+          {
+            nodeId: "SYM-build",
+            filePath: "src/architecture/builder.ts",
+            line: 40,
+            resolution: "resolved",
+            confidence: "observed",
+            kind: "call",
+          },
+        ],
+      },
+    ],
     sources: [
       { nodeId: "SYM-analyze", channel: "filesystem", source: "Bun.file", line: 26 },
       { nodeId: "SYM-analyze", channel: "environment", source: "process.env", line: 15 },
@@ -174,6 +210,7 @@ describe("pipeline model", () => {
     expect(analyze?.kindLabel).toBe("CLI")
     expect(analyze?.steps.map((step) => step.label)).toEqual(["CLI", "Architecture"])
     expect(analyze?.capabilityCount).toBe(2)
+    expect(analyze?.pathCount).toBe(2)
     expect(analyze?.inputs.map((group) => group.label).sort()).toEqual([
       "Environment",
       "Filesystem",

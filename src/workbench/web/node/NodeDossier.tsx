@@ -1,5 +1,11 @@
 import { useState } from "react"
-import type { WorkbenchBehavior, WorkbenchSystemEdge, WorkbenchSystemNode } from "../../types"
+import type {
+  WorkbenchBehavior,
+  WorkbenchSystemEdge,
+  WorkbenchSystemNode,
+  WorkbenchTypeDefinition,
+} from "../../types"
+import { BehaviorOutline } from "../../../comprehension"
 import { HumanLabel } from "../lib/human-label"
 import { DossierRelationGroupView } from "./DossierRelationGroup"
 import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
@@ -12,6 +18,7 @@ export function NodeDossier({
   nodeById,
   files,
   behaviors,
+  types,
   onOpenSource,
 }: {
   node: WorkbenchSystemNode
@@ -19,6 +26,7 @@ export function NodeDossier({
   nodeById: Map<string, WorkbenchSystemNode>
   files: WorkbenchSystemNode[]
   behaviors: WorkbenchBehavior[]
+  types: WorkbenchTypeDefinition[]
   onOpenSource(path: string): void
 }) {
   const groups = NodeDossierModel.relationGroups(node.id, edges, nodeById)
@@ -80,6 +88,24 @@ export function NodeDossier({
           </div>
         )}
       </section>
+      {types.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="types-heading">
+          <div className="dossier-heading-row">
+            <h3 id="types-heading" className="dossier-heading">
+              Type and value definitions
+            </h3>
+            <span className="dossier-count">{types.length}</span>
+          </div>
+          <ul className="implementation-list">
+            {types.slice(0, 20).map((definition) => (
+              <li key={definition.id}>
+                <div className="dossier-empty">{definition.title}</div>
+                <pre className="dossier-outline">{definition.surface.join("\n")}</pre>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {behaviors.length === 0 ? null : (
         <section className="dossier-section" aria-labelledby="behavior-heading">
           <div className="dossier-heading-row">
@@ -105,12 +131,13 @@ export function NodeDossier({
                       .join(" | ")}
                   </div>
                 )}
+                <pre className="dossier-outline">{BehaviorOutline.text(behavior)}</pre>
                 <button
                   type="button"
                   className="dossier-more"
                   onClick={() => onOpenSource(behavior.nodes[0]?.anchor.file ?? behavior.symbol_id)}
                 >
-                  Open source
+                  Inspect source evidence
                 </button>
               </li>
             ))}

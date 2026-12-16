@@ -101,6 +101,7 @@ export class GeneratedRecordFactory {
             end_line: node.anchor.endLine,
             end_column: node.anchor.endColumn,
           },
+          ...(node.calleeId === undefined ? {} : { callee_id: node.calleeId }),
         })),
         edges: behavior.edges.map((edge) => ({
           source_id: edge.sourceId,
@@ -187,11 +188,44 @@ export class GeneratedRecordFactory {
       if (cli !== null) records.push(cli)
     }
     records.push(...(await this.schemaContracts(files, evidence)))
+    records.push(...this.definitionContracts(elements, evidence))
 
     return {
       records: records.sort((left, right) => left.id.localeCompare(right.id)),
       evidence,
     }
+  }
+
+  private definitionContracts(
+    elements: IrElement[],
+    evidence: GeneratedEvidence[],
+  ): GeneratedContractRecord[] {
+    const records: GeneratedContractRecord[] = []
+    const types = new Set(["interface", "type_alias", "enum", "class"])
+    for (const element of elements) {
+      const isType = types.has(element.type)
+      const isValue = element.type === "constant" && element.exported
+      if (!isType && !isValue) continue
+      const signature = element.signature.trim()
+      if (signature === "") continue
+      const item = GeneratedEvidenceFactory.fromProvenance(
+        element.provenance,
+        element.qualifiedName,
+      )
+      evidence.push(item)
+      records.push({
+        id: GeneratedSpecIdentity.contract(`definition:${element.id}`),
+        kind: isType ? "type_definition" : "value_definition",
+        title: `${isType ? "Type" : "Value"} ${element.qualifiedName}`,
+        owner: element.filePath,
+        surface: [signature],
+        evidence: [item.id],
+        confidence: "observed",
+        status: "observed",
+      })
+    }
+
+    return records
   }
 
   verification(elements: IrElement[]): {
@@ -249,6 +283,11 @@ export class GeneratedRecordFactory {
       for (const unknown of flow.unknowns) {
         const id = GeneratedSpecIdentity.unknown(`${flow.id}:${unknown}`)
         values.set(id, { id, reason: unknown, source: flow.id, confidence: "ambiguous" })
+      }
+      for (const limit of flow.limitsReached) {
+        const reason = `traversal limit reached: ${limit}`
+        const id = GeneratedSpecIdentity.unknown(`${flow.id}:${reason}`)
+        values.set(id, { id, reason, source: flow.id, confidence: "ambiguous" })
       }
     }
 

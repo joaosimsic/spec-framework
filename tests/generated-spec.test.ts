@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { GeneratedBundleWriter } from "../src/bundle"
 import { GeneratedSpecValidator, GENERATED_SPEC_VERSION, type GeneratedSpec } from "../src/spec"
+import { SpecPluginService } from "../src/plugin"
 import type { VerificationRunDetails } from "../src/persistence"
 
 function spec(): GeneratedSpec {
@@ -76,7 +77,7 @@ describe("generated spec", () => {
     const validator = new GeneratedSpecValidator()
     const [validated, validationError] = validator.check(spec())
     expect(validationError).toBeNull()
-    expect(validated?.version).toBe(4)
+    expect(validated?.version).toBe(5)
 
     const invalid = spec()
     invalid.requirements.push({
@@ -105,6 +106,57 @@ describe("generated spec", () => {
     missingEvidence.architecture.system.label_evidence = []
     const [, evidenceError] = new GeneratedSpecValidator().check(missingEvidence)
     expect(evidenceError).not.toBeNull()
+  })
+
+  test("serves source-free behavior outlines and type definitions", async () => {
+    const target = spec()
+    const anchor = {
+      file: "src/sample.ts",
+      start_line: 1,
+      start_column: 1,
+      end_line: 1,
+      end_column: 10,
+    }
+    target.contracts.push({
+      id: "CON-TYPE",
+      kind: "type_definition",
+      title: "Type Input",
+      owner: "src/sample.ts",
+      surface: ["export interface Input { value: number }"],
+      evidence: [],
+      confidence: "observed",
+      status: "observed",
+    })
+    target.behaviors.push({
+      id: "BEH-1",
+      symbol_id: "SYM-src/sample.ts#run",
+      owner: null,
+      entry_points: [],
+      parameters: [],
+      returns: [],
+      throws: [],
+      side_effects: [],
+      data_access: [],
+      external_calls: [],
+      nodes: [{ id: "BEH-1#0", kind: "declaration", text: null, anchor }],
+      edges: [],
+      tests: [],
+      unknowns: [],
+      confidence: "observed",
+      evidence: [],
+    })
+    const runtime = {
+      currentProject: () => ({ id: "PROJ-1" }),
+      spec: () => target,
+    }
+    const service = new SpecPluginService("fixture", { runtime: runtime as never })
+    const [view, error] = await service.behaviors({ name: "run" })
+    expect(error).toBeNull()
+    expect(view?.behaviors).toHaveLength(1)
+    expect(view?.behaviors[0]?.outline.join("\n")).toContain("SYM-src/sample.ts#run")
+    const [definitions] = await service.behaviors({ name: "Input" })
+    expect(definitions?.definitions).toHaveLength(1)
+    expect(definitions?.definitions[0]?.surface[0]).toContain("interface Input")
   })
 
   test("writes a generated audit bundle", async () => {

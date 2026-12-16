@@ -27,6 +27,24 @@ export class TypeScriptExpressionNormalizer {
     }
   }
 
+  static text(
+    value: string,
+    node: ts.Node,
+    sourceFile: ts.SourceFile,
+    filePath: string,
+  ): IrExpression | null {
+    const normalized = value.replaceAll(/\s+/g, " ").trim()
+    if (normalized === "") return null
+    const redacted = SecretRedactor.redactExpression(normalized)
+
+    return {
+      text: redacted,
+      anchor: this.anchor(node, sourceFile, filePath),
+      fingerprint: createHash("sha256").update(redacted, "utf8").digest("hex"),
+      redacted: redacted !== normalized,
+    }
+  }
+
   static anchor(node: ts.Node, sourceFile: ts.SourceFile, filePath: string): IrSourceAnchor {
     const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
     const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd())

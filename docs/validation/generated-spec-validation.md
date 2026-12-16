@@ -1,5 +1,25 @@
 # Generated spec validation
 
+## Source-free comprehension gate (current direction)
+
+Decision record [0050](../design-decisions/0050-source-free-comprehension.md)
+makes source-free comprehension the primary validation target. Current
+generated-spec v5 output must pass:
+
+- matrix A/B2 threshold checks plus construct-level branch-path, state-mutation,
+  error-path, type/config, call-chain, and flow-path recall;
+- output-only comprehension questions answered from generated output, query
+  surfaces, or frozen packet without source reads;
+- zero source-dependent fair answers (`answerable_from_output=false` rejects a
+  validated gate);
+- canonical unknown counts and normalized labels across generated spec and
+  packet;
+- owned-only component surfaces without unrelated reaching entry surfaces;
+- byte-identical deterministic output across repeated analyses.
+
+The historical validation results below remain evidence for earlier versions
+and do not satisfy the source-free gate.
+
 Date: 2026-11-13
 
 Scope: generated-spec v2 historical validation, behavior-derived conceptual

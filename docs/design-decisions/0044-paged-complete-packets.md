@@ -5,8 +5,9 @@ Status: accepted. Amends [0024](0024-refinement-loop.md),
 [0036](0036-interview-component-dossiers.md),
 [0037](0037-interview-pipeline-hardening.md), and
 [0042](0042-interview-packet-counts.md). Amended by
-[0045](0045-verifiable-source-review-and-answer-budget.md) and
-[0046](0046-behavior-summary-global-totals.md).
+[0045](0045-verifiable-source-review-and-answer-budget.md),
+[0046](0046-behavior-summary-global-totals.md), and
+[0050](0050-source-free-comprehension.md).
 
 ## Context
 
@@ -41,10 +42,15 @@ Silent host truncation is worse than an explicit budget.
 - The required `behavior-census` section lists callable families by owner with
   exact callable, branch, loop, parameter, return, throw, and side-effect counts,
   normalized branch conditions, and branch targets.
-- Per-contract behavior detail remains available as optional sections. It is not
-  required reading.
-- Component dossiers remain required. Intentional index excerpts remain where a
-  complete section exists elsewhere.
+- Per-contract behavior detail remains available as optional sections with
+  deterministic behavior outlines, callee links, and normalized semantics. It
+  is delivered on demand through paged query access rather than required reading
+  of thousands of contracts.
+- Type and value definitions are delivered as a required packet section when
+  present.
+- Component dossiers remain required and include owned-only surfaces and
+  behavior outlines.
+- Source anchors never require source reading; they remain evidence metadata.
 
 ## Consequences
 

@@ -3,8 +3,9 @@
 Status: accepted. Amended by
 [0039](0039-source-derived-equivalence.md),
 [0043](0043-interview-consistency-evidence.md),
-[0045](0045-verifiable-source-review-and-answer-budget.md), and
-[0047](0047-bounded-operational-completeness.md). Amends
+[0045](0045-verifiable-source-review-and-answer-budget.md),
+[0047](0047-bounded-operational-completeness.md), and
+[0050](0050-source-free-comprehension.md). Amends
 [0032](0032-interview-validation-pipeline.md),
 [0033](0033-paged-frozen-interview-evidence.md),
 [0036](0036-interview-component-dossiers.md), and
@@ -175,8 +176,10 @@ The target surfaces are:
 - source-reader links from every anchor;
 - an equivalence matrix report for evaluation.
 
-Behavior output is never a replacement for source. It is a complete,
-deterministic behavior summary with explicit anchors and unknowns.
+[0050](0050-source-free-comprehension.md) supersedes the claim that behavior
+output is never a replacement for source. Generated output is the primary
+comprehension surface; source anchors remain evidence metadata, and secrets or
+unresolved semantics stay explicit.
 
 ### Interview and validation
 

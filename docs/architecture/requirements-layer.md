@@ -17,7 +17,10 @@ surfaces, then linked to a behavior-derived conceptual component.
 
 A behavior record links to a conceptual component, an interface, and
 implementation evidence. The component exists because of that behavior, not
-because of its directory.
+because of its directory. Callable behavior contracts and deterministic behavior
+outlines under `behaviors` carry source-free comprehension detail; entry-point
+behavior records remain summary records. See
+[0050](../design-decisions/0050-source-free-comprehension.md).
 
 ## Record shape
 

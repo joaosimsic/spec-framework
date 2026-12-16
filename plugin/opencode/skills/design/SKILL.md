@@ -11,5 +11,5 @@ description: Use when an architecture discussion should land in the target desig
 4. Give each element `anchors` that identify it in code: package names, command names, or route paths. Anchors are hints for deterministic gap matching, not evidence.
 5. One element, one responsibility. Name the responsibility in one sentence in the `responsibility` field.
 6. Prefer many small proposals over one large proposal; the human reviews each one.
-7. If code already exists, call `spec_design_gap` afterward so the human sees what the new design changes in practice.
+7. If code already exists, call `spec_design_gap` and `spec_behavior` afterward so the human sees existing behavior and what the new design changes in practice from generated output alone.
 8. Never edit `design/architecture.json` or `design/proposals.json` directly, and never accept or reject a proposal. Acceptance happens in the workbench Review surface by a human.

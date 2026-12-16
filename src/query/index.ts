@@ -1,5 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
+import { BehaviorOutline } from "../comprehension"
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
 
@@ -30,7 +31,13 @@ export class GeneratedQuery {
     if (spec === null)
       return ok({ output: JSON.stringify({ error: "no generated spec" }, null, 2), code: 1 })
     if (options.section !== undefined) {
-      const section = this.section(spec, options.section, verification, interpretations)
+      const section = this.section(
+        spec,
+        options.section,
+        verification,
+        interpretations,
+        options.name,
+      )
       if (section === null) return fail(`unknown generated section: ${options.section}`)
 
       return ok({
@@ -65,7 +72,36 @@ export class GeneratedQuery {
     section: string,
     verification: VerificationRunDetails | null,
     interpretations: InterpretationRunDetails | null,
+    name?: string,
   ): unknown {
+    const matches = (value: string): boolean =>
+      name === undefined || name.trim() === "" || value.toLowerCase().includes(name.toLowerCase())
+    if (section === "behavior-outlines") {
+      return spec.behaviors
+        .filter(
+          (behavior) =>
+            matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+        )
+        .map((behavior) => ({
+          id: behavior.id,
+          symbol_id: behavior.symbol_id,
+          owner: behavior.owner,
+          outline: BehaviorOutline.text(behavior),
+        }))
+    }
+    if (section === "behaviors") {
+      return spec.behaviors.filter(
+        (behavior) =>
+          matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+      )
+    }
+    if (section === "types") {
+      return spec.contracts.filter(
+        (contract) =>
+          (contract.kind === "type_definition" || contract.kind === "value_definition") &&
+          (matches(contract.title) || matches(contract.surface.join(" "))),
+      )
+    }
     const values: Record<string, unknown> = {
       project: spec.project,
       snapshot: spec.snapshot,

@@ -21,7 +21,8 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_status`         | Project, snapshot, commit, dirty state, analysis status |
 | `spec_context`        | Bounded generated context for the current task          |
 | `spec_query`          | Generated elements, relations, files, symbols           |
-| `spec_flows`          | Entry points and static flow paths                      |
+| `spec_behavior`       | Behavior outlines and type/value definitions            |
+| `spec_flows`          | Entry points and branch-aware static flow paths         |
 | `spec_findings`       | Deterministic and AI-assisted findings                  |
 | `spec_snapshots`      | Snapshot history                                        |
 | `spec_validate`       | Run generated consistency checks                        |
@@ -33,6 +34,12 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_design_gap`     | Plain-language gaps between code and design             |
 | `spec_interview_*`    | Questions, answers, grading, matrix, and reports        |
 | `spec_validate_*`     | Independent gating, matrix, and packet review           |
+
+Comprehension tools are source-free: `spec_behavior` and query sections return
+behavior outlines, type/value definitions, and branch-aware flows for
+architecture, state, type, error, data, and flow questions without opening
+source. Source-reading tools remain limited to independent evidence and
+equivalence roles.
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,
@@ -91,6 +98,13 @@ four subagents with separate tool boundaries:
 | `spec-judge`        | Packet plus snapshot-bounded subject source                         |
 | `spec-refiner`      | Judgment, blind analysis, gate/patch artifacts, and analyzer source |
 | `spec-reviser`      | Plan and isolated analyzer worktree tools only                      |
+
+The interview roles are source-free on the comprehension side: `spec-answerer`
+sees only frozen generated output sections; `spec-source-answerer` separately
+reviews source for equivalence; `spec-interview` and `spec-validate` reject
+source-dependent fair answers, and validation requires concrete behavior, type,
+state, and flow coverage. `spec-reviewer`, `spec-audit`, and
+`spec-refactor-impact` answer from generated output and query surfaces first.
 
 The primary agent records role output through validating `spec_refine_*` tools.
 The tools enforce phase order, schema checks, evidence paths, comprehension

@@ -1,4 +1,4 @@
-export const IR_VERSION = 4
+export const IR_VERSION = 5
 
 export type IrElementType =
   | "module"
@@ -151,10 +151,16 @@ export interface IrFlowAccess {
   line: number
 }
 
+export interface IrFlowPath {
+  id: string
+  steps: IrFlowStep[]
+}
+
 export interface IrFlow {
   id: string
   entryPointId: string
   steps: IrFlowStep[]
+  paths?: IrFlowPath[]
   sources: IrFlowAccess[]
   sinks: IrFlowAccess[]
   returns: string[]
@@ -191,9 +197,13 @@ export interface IrExpression {
 export const IR_BEHAVIOR_NODE_KINDS = [
   "entry",
   "block",
+  "statement",
+  "declaration",
   "if",
   "switch",
   "loop",
+  "break",
+  "continue",
   "try",
   "catch",
   "throw",
@@ -214,6 +224,7 @@ export interface IrBehaviorNode {
   kind: IrBehaviorNodeKind
   text: IrExpression | null
   anchor: IrSourceAnchor
+  calleeId?: string | null
 }
 
 export interface IrBehaviorEdge {

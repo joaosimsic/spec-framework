@@ -21,6 +21,15 @@ reads one projection.
 
 Every generated element, edge, flow, contract, and finding cites source
 locations or a configured check. Prose explains evidence; it does not replace it.
+Generated output must still be sufficient for source-free comprehension:
+evidence anchors are metadata, never a requirement to open source.
+
+## 4a. Source-free comprehension
+
+Behavior contracts, behavior outlines, type/value definitions, branch-aware
+flows, and dossiers answer architecture, behavior, state, type, error, data, and
+impact questions without source access. Secrets stay redacted and unknowns stay
+explicit. See [0050](design-decisions/0050-source-free-comprehension.md).
 
 ## 5. Confidence is mandatory
 

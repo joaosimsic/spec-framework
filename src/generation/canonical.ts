@@ -130,6 +130,16 @@ export class GeneratedSpecOrder {
     return {
       ...flow,
       steps: flow.steps.map((step) => ({ ...step })),
+      ...(flow.paths === undefined
+        ? {}
+        : {
+            paths: [...flow.paths]
+              .sort((left, right) => left.id.localeCompare(right.id))
+              .map((path) => ({
+                ...path,
+                steps: path.steps.map((step) => ({ ...step })),
+              })),
+          }),
       sources: [...flow.sources].sort((left, right) =>
         this.compare(
           `${left.nodeId}\u0000${left.channel}\u0000${left.source}\u0000${left.line}`,

@@ -1,7 +1,13 @@
 import type { GeneratedConfidence } from "./types"
 
 export type GeneratedContractKind =
-  "cli" | "http_routes" | "json_schema" | "library_api" | "package_exports"
+  | "cli"
+  | "http_routes"
+  | "json_schema"
+  | "library_api"
+  | "package_exports"
+  | "type_definition"
+  | "value_definition"
 
 export type GeneratedVerificationMethod =
   "compiler" | "test" | "analysis" | "inspection" | "external"

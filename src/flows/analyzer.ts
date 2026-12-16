@@ -3,6 +3,7 @@ import {
   type IrEntryPoint,
   type IrFlow,
   type IrFlowAccess,
+  type IrFlowPath,
   type IrFlowStep,
   type IrRelationship,
 } from "../analysis/ir"
@@ -10,9 +11,24 @@ import {
 export interface FlowLimits {
   maxDepth: number
   maxSteps: number
+  maxPaths?: number
 }
 
-const DEFAULT_LIMITS: FlowLimits = { maxDepth: 8, maxSteps: 250 }
+const DEFAULT_LIMITS: FlowLimits = { maxDepth: 8, maxSteps: 250, maxPaths: 16 }
+const TARGETED_CHANNELS = new Set(["filesystem", "network", "environment", "database", "external"])
+
+interface SpanNode {
+  id: string
+  depth: number
+  seen: Set<string>
+}
+
+interface PendingPath {
+  id: string
+  depth: number
+  steps: IrFlowStep[]
+  seen: Set<string>
+}
 
 export class FlowAnalyzer {
   constructor(private readonly limits: FlowLimits = DEFAULT_LIMITS) {}
@@ -47,12 +63,15 @@ export class FlowAnalyzer {
     const unknowns = new Set<string>()
     const limitsReached = new Set<string>()
     const steps = this.chain(entry, byId, adjacency, limitsReached)
+    const paths = this.paths(entry, byId, adjacency, limitsReached)
     this.reachability(entry.nodeId, byId, adjacency, sources, sinks, unknowns, limitsReached)
+    for (const limit of limitsReached) unknowns.add(`traversal limit reached: ${limit}`)
 
     return {
       id: `FLOW-${entry.id}`,
       entryPointId: entry.id,
       steps,
+      paths,
       sources: [...sources.values()].sort((left, right) =>
         this.accessKey(left).localeCompare(this.accessKey(right)),
       ),
@@ -78,31 +97,148 @@ export class FlowAnalyzer {
     const visited = new Set<string>()
     let currentId = entry.nodeId
     let depth = 0
-    while (steps.length < this.limits.maxSteps) {
+    for (;;) {
       const element = byId.get(currentId)
       if (element === undefined) break
       steps.push(this.step(element, steps.length === 0 ? "entry" : "call"))
       visited.add(currentId)
+      const targets = (adjacency.get(currentId) ?? []).filter(
+        (id) => byId.has(id) && !visited.has(id),
+      )
+      if (targets.length === 0) break
       if (depth >= this.limits.maxDepth) {
-        const targets = (adjacency.get(currentId) ?? []).filter(
-          (id) => byId.has(id) && !visited.has(id),
-        )
-        if (targets.length > 0) limitsReached.add("max_depth")
+        limitsReached.add("max_depth")
         break
       }
-      const targets = (adjacency.get(currentId) ?? []).filter((id) => byId.has(id))
-      if (targets.length > 1) limitsReached.add("branch")
-      const next = targets.find((id) => !visited.has(id))
-      if (next === undefined) break
       if (steps.length >= this.limits.maxSteps) {
         limitsReached.add("max_steps")
         break
       }
-      currentId = next
+      currentId = this.deepestTarget(
+        targets,
+        byId,
+        adjacency,
+        visited,
+        this.limits.maxDepth - depth,
+      )
       depth++
     }
 
     return steps
+  }
+
+  private paths(
+    entry: IrEntryPoint,
+    byId: Map<string, IrElement>,
+    adjacency: Map<string, string[]>,
+    limitsReached: Set<string>,
+  ): IrFlowPath[] {
+    const maximumPaths = this.limits.maxPaths ?? 16
+    const pending: PendingPath[] = [{ id: entry.nodeId, depth: 0, steps: [], seen: new Set() }]
+    const paths: IrFlowPath[] = []
+    while (pending.length > 0 && paths.length < maximumPaths) {
+      const current = pending.pop()
+      if (current === undefined) continue
+      const element = byId.get(current.id)
+      if (element === undefined) continue
+      const steps = [
+        ...current.steps,
+        this.step(element, current.steps.length === 0 ? "entry" : "call"),
+      ]
+      const seen = new Set([...current.seen, current.id])
+      const targets = (adjacency.get(current.id) ?? [])
+        .filter((id) => byId.has(id) && !seen.has(id))
+        .sort()
+      const depthLimited = current.depth >= this.limits.maxDepth && targets.length > 0
+      const stepLimited = steps.length >= this.limits.maxSteps && targets.length > 0
+      if (depthLimited) limitsReached.add("max_depth")
+      if (stepLimited) limitsReached.add("max_steps")
+      if (targets.length === 0 || depthLimited || stepLimited) {
+        paths.push({ id: `${entry.id}#path-${paths.length + 1}`, steps })
+        continue
+      }
+      for (const target of [...targets].reverse()) {
+        pending.push({
+          id: target,
+          depth: current.depth + 1,
+          steps,
+          seen,
+        })
+      }
+      if (pending.length > 0 && paths.length + pending.length > maximumPaths) {
+        limitsReached.add("max_paths")
+      }
+    }
+    if (pending.length > 0) limitsReached.add("max_paths")
+    if (paths.length === 0) {
+      const element = byId.get(entry.nodeId)
+      if (element !== undefined) {
+        paths.push({
+          id: `${entry.id}#path-1`,
+          steps: [this.step(element, "entry")],
+        })
+      }
+    }
+
+    return paths
+  }
+
+  private deepestTarget(
+    candidates: string[],
+    byId: Map<string, IrElement>,
+    adjacency: Map<string, string[]>,
+    visited: Set<string>,
+    budget: number,
+  ): string {
+    let selected = candidates[0] ?? ""
+    let bestLength = -1
+    for (const candidate of [...candidates].sort()) {
+      const length = this.span(candidate, byId, adjacency, visited, budget)
+      if (length <= bestLength) continue
+      selected = candidate
+      bestLength = length
+    }
+
+    return selected
+  }
+
+  private span(
+    start: string,
+    byId: Map<string, IrElement>,
+    adjacency: Map<string, string[]>,
+    visited: Set<string>,
+    budget: number,
+  ): number {
+    if (budget <= 0) return 0
+    const pending: SpanNode[] = [{ id: start, depth: 1, seen: new Set([...visited, start]) }]
+    let best = 0
+    for (let index = 0; index < pending.length; index++) {
+      const current = pending[index]
+      if (current === undefined) continue
+      if (!byId.has(current.id)) continue
+      best = Math.max(best, current.depth)
+      pending.push(...this.spanExtensions(current, adjacency, byId, budget))
+    }
+
+    return best
+  }
+
+  private spanExtensions(
+    current: SpanNode,
+    adjacency: Map<string, string[]>,
+    byId: Map<string, IrElement>,
+    budget: number,
+  ): SpanNode[] {
+    if (current.depth >= budget) return []
+
+    return (adjacency.get(current.id) ?? [])
+      .filter((id) => byId.has(id) && !current.seen.has(id))
+      .sort()
+      .map((id) => ({
+        id,
+        depth: current.depth + 1,
+        seen: new Set([...current.seen, id]),
+      }))
   }
 
   private reachability(
@@ -127,7 +263,7 @@ export class FlowAnalyzer {
       const element = byId.get(current.id)
       if (element === undefined) continue
       visited.add(current.id)
-      this.accesses(element, sources, sinks)
+      this.accesses(element, sources, sinks, unknowns)
       for (const call of element.calls) {
         if (call.state !== "unresolved" && call.state !== "ambiguous") continue
         unknowns.add(`${element.filePath}:${call.name} (${call.state})`)
@@ -158,8 +294,12 @@ export class FlowAnalyzer {
     element: IrElement,
     sources: Map<string, IrFlowAccess>,
     sinks: Map<string, IrFlowAccess>,
+    unknowns: Set<string>,
   ): void {
     for (const access of element.dataAccess) {
+      if (this.unresolvedAccess(access)) {
+        unknowns.add(`unresolved ${access.channel} access: ${this.sourceLabel(access.source)}`)
+      }
       const value: IrFlowAccess = {
         nodeId: element.id,
         channel: access.channel,
@@ -171,6 +311,17 @@ export class FlowAnalyzer {
       const key = this.accessIdentity(value)
       if (!values.has(key)) values.set(key, value)
     }
+  }
+
+  private sourceLabel(value: string): string {
+    const normalized = value.replace(/\s+/g, " ").trim()
+    if (normalized.length <= 120) return normalized
+    return `${normalized.slice(0, 117)}...`
+  }
+
+  private unresolvedAccess(access: IrElement["dataAccess"][number]): boolean {
+    if (!TARGETED_CHANNELS.has(access.channel)) return false
+    return access.target === undefined || access.target.trim() === ""
   }
 
   private accessIdentity(value: IrFlowAccess): string {

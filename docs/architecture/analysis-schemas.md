@@ -2,9 +2,10 @@
 
 All generated artifacts carry a `version`. Incompatible versions fail closed.
 
-Status: version 4 is implemented for behavior-derived architecture with
-relationship code evidence and behavior contracts. Version 2 remains readable
-for historical snapshots; the workbench requires version 4.
+Status: version 5 is implemented for behavior-derived architecture with
+relationship code evidence, complete behavior contracts, behavior outlines,
+type/value definitions, and branch-aware flow paths. Version 2 remains readable
+for historical snapshots; the workbench requires version 5.
 
 ## Input configuration
 
@@ -41,7 +42,7 @@ Path: `spec/generated/spec.gen.json`.
 
 ```json
 {
-  "version": 2,
+  "version": 5,
   "snapshot": {
     "id": "SNAP-...",
     "project_id": "PROJ-...",
@@ -72,6 +73,7 @@ Path: `spec/generated/spec.gen.json`.
   },
   "mappings": [],
   "requirements": [],
+  "behaviors": [],
   "contracts": [],
   "verification": [],
   "flows": [],

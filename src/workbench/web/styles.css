@@ -914,6 +914,16 @@ kbd {
   font-size: 13px;
 }
 
+.dossier-outline {
+  margin: 4px 0;
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .source-layout {
   display: flex;
   flex-direction: column;

@@ -25,8 +25,8 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
     "spec-review": {
       description: "Review generated architecture and findings",
       template: [
-        "Review generated repository evidence.",
-        "Call spec_status, spec_context, spec_findings, and spec_validate. Cite evidence and confidence.",
+        "Review generated repository evidence from output alone. Source-free comprehension is the default; do not read source unless explicitly verifying an evidence anchor.",
+        "Call spec_status, spec_context, spec_behavior, spec_query, spec_findings, and spec_validate. Cite generated evidence and confidence.",
       ].join("\n\n"),
     },
     "spec-design": {
@@ -51,11 +51,11 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
       ].join("\n\n"),
     },
     "spec-interview": {
-      description: "Run an interview and write a source-grounded comprehension report",
+      description: "Run a source-free comprehension interview and write a report",
       agent: "spec-interview",
       template: [
         "Interview the generated output for the current repository: $ARGUMENTS",
-        "Call spec_interview_start. Page the frozen equivalence matrix, write dynamic questions with matrix row ids from source, delegate packet answers to spec-answerer, delegate the source review to spec-source-answerer, grade every answer against source, and record improvement suggestions.",
+        "Call spec_interview_start. Page the frozen equivalence matrix, write dynamic questions with matrix row ids from source that probe concrete behavior, state changes, branches, errors, types/config, data, and flows. Delegate packet answers to the output-only spec-answerer, source review to spec-source-answerer, grade every answer against source and frozen packet, and record improvement suggestions for any output gap.",
         "Never edit files. Report the written report path and the full report.",
       ].join("\n\n"),
     },
@@ -72,7 +72,7 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
       agent: "spec-validate",
       template: [
         "Validate interview reports for the current repository: $ARGUMENTS",
-        "Call spec_validate_start. For each pending report, read its context, frozen equivalence matrix, source review, frozen packet sections, and source evidence, gate it against the fixed criteria, and record validated or rejected with the packet and matrix hashes.",
+        "Call spec_validate_start. For each pending report, read its context, frozen equivalence matrix, source review, frozen packet sections, and source evidence; use spec_behavior for current behavior/type definitions. Gate concrete behavior/type/state/error/flow coverage and reject source-dependent answers or aggregate-only questioning. Record validated or rejected with the packet and matrix hashes.",
         "Never edit files or implement suggestions. Report statuses, reasons, and artifact paths.",
       ].join("\n\n"),
     },

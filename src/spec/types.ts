@@ -8,7 +8,7 @@ import type {
   GeneratedVerificationRecord,
 } from "./records"
 
-export const GENERATED_SPEC_VERSION = 4
+export const GENERATED_SPEC_VERSION = 5
 
 export type GeneratedLabelRole =
   | "SYSTEM"
@@ -124,6 +124,7 @@ export interface GeneratedBehaviorNode {
   kind: string
   text: GeneratedBehaviorExpression | null
   anchor: GeneratedSourceAnchor
+  callee_id?: string | null
 }
 
 export interface GeneratedBehaviorEdge {

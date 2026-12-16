@@ -33,6 +33,7 @@ const SYMBOL_TYPES = new Set([
   "constant",
   "enum",
 ])
+const TYPE_DECLARATION_TYPES = new Set(["interface", "type_alias"])
 
 const TRAVERSAL = new Set(["calls", "imports", "references", "inherits", "implements"])
 const MERGE_THRESHOLD = 0.9
@@ -171,7 +172,14 @@ export class ConceptualArchitectureBuilder {
     const subsystems = [...subsystemByFamily.values()].sort((left, right) =>
       left.id.localeCompare(right.id),
     )
-    const interfaces = this.interfaces(merged, byId, flowByEntry, componentIds, implementation)
+    const interfaces = this.interfaces(
+      merged,
+      byId,
+      flowByEntry,
+      componentIds,
+      implementation,
+      ownership,
+    )
     const data = this.dataObservations(
       input.elements,
       componentIds,
@@ -1121,7 +1129,11 @@ export class ConceptualArchitectureBuilder {
     )
     const mappedIds = new Set([...mapped.map(([id]) => id), ...anchorSet])
     const files = [...mappedIds].filter((id) => id.startsWith("FILE-")).length
-    const symbols = [...mappedIds].filter((id) => id.startsWith("SYM-")).length
+    const symbolIds = [...mappedIds].filter((id) => id.startsWith("SYM-"))
+    const typeSymbols = symbolIds.filter((id) =>
+      TYPE_DECLARATION_TYPES.has(byId.get(id)?.type ?? ""),
+    ).length
+    const symbols = symbolIds.length - typeSymbols
     const ambiguous = mapped.some(([, owner]) => owner.ambiguous.size > 0)
     const ambiguousElements = mapped.filter(([, owner]) => owner.ambiguous.size > 0).length
     const confidence = ambiguous
@@ -1131,24 +1143,31 @@ export class ConceptualArchitectureBuilder {
         : group.entries.some((entry) => entry.confidence === "observed")
           ? "observed"
           : "inferred"
+    const publicSymbols = implementation.symbols.filter((symbol) => {
+      const owner = ownership.get(symbol.id)
+      return (
+        owner?.componentKey === group.key && (symbol.exported || symbol.visibility === "public")
+      )
+    })
     const exposed = [
       ...new Set(
-        implementation.symbols
-          .filter((symbol) => {
-            const owner = ownership.get(symbol.id)
-            return (
-              owner?.componentKey === group.key &&
-              (symbol.exported || symbol.visibility === "public")
-            )
-          })
+        publicSymbols
+          .filter((symbol) => !TYPE_DECLARATION_TYPES.has(symbol.type))
+          .map((symbol) => symbol.name.trim())
+          .filter((name) => name !== "" && name !== "constructor"),
+      ),
+    ].sort()
+    const publicNames = [
+      ...new Set(
+        publicSymbols
           .map((symbol) => symbol.name.trim())
           .filter((name) => name !== "" && name !== "constructor"),
       ),
     ].sort()
     const internalCalls = this.internalCalls(group, relationships, ownership, byId)
-    const publicSurface = [
-      ...new Set([...group.entries.map((entry) => this.surface(entry)), ...exposed]),
-    ].sort()
+    const entrySurfaces =
+      group.role === "CAPABILITY" ? [] : group.entries.map((entry) => this.surface(entry))
+    const publicSurface = [...new Set([...entrySurfaces, ...publicNames])].sort()
     const summary = this.componentSummary(
       group,
       data,
@@ -1158,6 +1177,7 @@ export class ConceptualArchitectureBuilder {
       internalCalls,
       files,
       symbols,
+      typeSymbols,
       unknowns,
       implementation,
       [...mappedIds].sort(),
@@ -1283,6 +1303,14 @@ export class ConceptualArchitectureBuilder {
     return `${visible.join(", ")}${more}`
   }
 
+  private mappedCount(files: number, symbols: number, typeSymbols: number): string {
+    const symbolText = `${symbols} runtime symbol${symbols === 1 ? "" : "s"}`
+    const typeText =
+      typeSymbols > 0 ? ` and ${typeSymbols} type declaration${typeSymbols === 1 ? "" : "s"}` : ""
+
+    return `${files} files and ${symbolText}${typeText} are mapped`
+  }
+
   private sentence(value: string): string {
     const trimmed = value.trim()
 
@@ -1331,6 +1359,7 @@ export class ConceptualArchitectureBuilder {
     flowByEntry: Map<string, IrFlow>,
     componentIds: Map<string, string>,
     implementation: GeneratedImplementation,
+    ownership: Map<string, Owner>,
   ): GeneratedConceptualElement[] {
     return groups
       .filter((group) => group.role === "API" || group.role === "HTTP")
@@ -1342,7 +1371,20 @@ export class ConceptualArchitectureBuilder {
             access.set(`${item.kind}:${item.channel}:${item.target}`, item)
           }
         }
-        const surface = [...new Set(group.entries.map((entry) => this.surface(entry)))].sort()
+        const exported = implementation.symbols
+          .filter((symbol) => {
+            const owner = ownership.get(symbol.id)
+            return (
+              owner?.componentKey === group.key &&
+              (symbol.exported || symbol.visibility === "public") &&
+              symbol.name !== "constructor"
+            )
+          })
+          .map((symbol) => symbol.name.trim())
+          .filter((name) => name !== "")
+        const surface = [
+          ...new Set([...group.entries.map((entry) => this.surface(entry)), ...exported]),
+        ].sort()
         const confidence: GeneratedConfidence = group.entries.some(
           (entry) => entry.confidence === "observed",
         )
@@ -1558,6 +1600,14 @@ export class ConceptualArchitectureBuilder {
     return "unresolved"
   }
 
+  private observedTarget(access: { channel?: string; source?: string; target?: string }): string {
+    const target = access.target?.trim() ?? ""
+    if (target === "") return "unresolved"
+    if (access.channel === "database" && SQL_STATEMENT.test(target)) return "unresolved"
+
+    return this.accessTarget(access)
+  }
+
   private storeIdentity(access: { channel: string; target?: string; source?: string }): string {
     if (access.channel === "filesystem") return this.filesystemIdentity(access.target)
     if (access.channel === "database") return this.databaseIdentity(access)
@@ -1611,6 +1661,7 @@ export class ConceptualArchitectureBuilder {
     internalCalls: string[],
     files: number,
     symbols: number,
+    typeSymbols: number,
     unknowns: string[],
     implementation: GeneratedImplementation,
     mappingIds: string[],
@@ -1619,13 +1670,10 @@ export class ConceptualArchitectureBuilder {
     const parts: string[] = []
     const surfaces = [...new Set(group.entries.map((entry) => entry.label))].sort()
     if (group.role === "CAPABILITY") {
-      const owns =
-        exposed.length > 0
-          ? `Owns exported symbols ${this.summaryList(exposed, SUMMARY_LIST_LIMIT)}.`
-          : "Owns implementation behavior without exported symbol names."
-      const mapped =
-        files > 0 || symbols > 0 ? ` ${files} files and ${symbols} symbols are mapped.` : ""
-      parts.push(`${owns}${mapped}`)
+      parts.push(`Provides ${group.anchor} behavior.`)
+      if (files > 0 || symbols > 0) {
+        parts.push(`${this.mappedCount(files, symbols, typeSymbols)}.`)
+      }
     } else if (group.role === "API") {
       parts.push(`Publishes ${ConceptualLabeler.label("API", group.anchor).label}.`)
     } else if (surfaces.length > 0) {
@@ -1639,10 +1687,7 @@ export class ConceptualArchitectureBuilder {
       )
     }
     if (group.role !== "CAPABILITY" && exposed.length > 0) {
-      const visible = exposed.slice(0, SUMMARY_LIST_LIMIT)
-      const more =
-        exposed.length > visible.length ? ` and ${exposed.length - visible.length} more` : ""
-      parts.push(`Exposes ${visible.join(", ")}${more}.`)
+      parts.push(`Exposes ${exposed.length} runtime API name${exposed.length === 1 ? "" : "s"}.`)
     }
     const reads = [
       ...new Set(data.filter((item) => item.kind === "read").map((item) => item.channel)),
@@ -1675,7 +1720,7 @@ export class ConceptualArchitectureBuilder {
     if (tests.length > 0)
       parts.push(`Covered by ${tests.length} test module${tests.length === 1 ? "" : "s"}.`)
     if (group.role !== "CAPABILITY" && (files > 0 || symbols > 0)) {
-      parts.push(`${files} files and ${symbols} symbols are mapped.`)
+      parts.push(`${this.mappedCount(files, symbols, typeSymbols)}.`)
     }
     if (ambiguousElements > 0) {
       parts.push(
@@ -1991,7 +2036,7 @@ export class ConceptualArchitectureBuilder {
   ): void {
     const identity = this.storeIdentity(access)
     const key = `${access.channel}\u0000${identity}`
-    const target = this.accessTarget(access)
+    const target = this.observedTarget(access)
     const evidence = this.dataEvidence(componentId, access.kind, filePath, line, reference)
     const existing = values.get(key)
     if (existing !== undefined) {
@@ -2174,19 +2219,21 @@ export class ConceptualArchitectureBuilder {
       })
       const more =
         targets.length > visible.length ? ` and ${targets.length - visible.length} more` : ""
-      const identity =
-        value.identity === value.channel || value.identity === "unresolved"
-          ? ""
-          : ConceptualLabeler.anchor(value.identity.replaceAll(":", " "))
+      const unresolved = value.identity === "unresolved"
+      const label = this.dataStoreLabel(base.label, value.identity, unresolved, value.channel)
+      const detail = `${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points: ${visible.join(", ")}${more}.`
+      const summary = unresolved
+        ? `Unresolved ${category} boundary: ${detail}`
+        : `${category}: ${detail}`
       return {
         id: this.dataStoreId(value),
         type: "data_store" as const,
-        label: identity === "" ? base.label : `${base.label} ${identity}`,
+        label,
         label_role: base.role,
         label_anchor: value.channel,
         label_evidence: [value.channel],
         parent_id: systemId,
-        summary: `${category}: ${accesses.length} observed ${ConceptualLabeler.dataChannel(value.channel)} access points: ${visible.join(", ")}${more}.`,
+        summary,
         confidence: "inferred",
         status: "inferred",
         provenance: "analysis:data-access",
@@ -2195,9 +2242,23 @@ export class ConceptualArchitectureBuilder {
         public_surface: targets,
         data_access: accesses,
         tests: [],
-        unknowns: [],
+        unknowns: unresolved ? [`unresolved ${value.channel} access target`] : [],
       }
     })
+  }
+
+  private dataStoreLabel(
+    baseLabel: string,
+    identity: string,
+    unresolved: boolean,
+    channel: string,
+  ): string {
+    if (unresolved) return `Unresolved ${baseLabel.toLowerCase()} access`
+    if (identity === channel) return baseLabel
+    const anchor = ConceptualLabeler.anchor(identity.replaceAll(":", " "))
+    if (anchor === "unknown") return baseLabel
+
+    return `${baseLabel} ${anchor}`
   }
 
   private externalSystems(
@@ -2233,16 +2294,16 @@ export class ConceptualArchitectureBuilder {
 
   private externalSummary(value: ExternalObservation): string {
     if (value.kind === "network") {
-      return `Contacted by ${value.elementIds.size} modules as a network host.`
+      return `Contacted by ${value.elementIds.size} modules as a network host boundary.`
     }
     if (value.kind === "process") {
-      return `Spawned by ${value.elementIds.size} modules as a process command dependency.`
+      return `Spawned by ${value.elementIds.size} modules as a process command boundary.`
     }
     if (value.kind === "runtime") {
-      return `Imported by ${value.elementIds.size} modules as a runtime built-in import and dependency, not a service boundary.`
+      return `Imported by ${value.elementIds.size} modules as a runtime built-in dependency, not a service boundary.`
     }
 
-    return `Imported by ${value.elementIds.size} modules as a package import and dependency, not a service boundary.`
+    return `Imported by ${value.elementIds.size} modules as a package dependency, not a service boundary.`
   }
 
   private externalProvenance(kind: ExternalKind): string {
@@ -2381,7 +2442,11 @@ export class ConceptualArchitectureBuilder {
     ): void => {
       if (sourceId === "" || targetId === "") return
       const id = GeneratedSpecIdentity.relationship(sourceId, type, targetId)
-      if (values.has(id)) return
+      const existing = values.get(id)
+      if (existing !== undefined) {
+        existing.evidence = this.relationshipEvidence([...existing.evidence, ...evidence])
+        return
+      }
       values.set(id, {
         id,
         source_id: sourceId,

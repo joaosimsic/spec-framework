@@ -14,6 +14,7 @@ import type {
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
   WorkbenchTargetDesign,
+  WorkbenchTypeDefinition,
 } from "../types"
 
 export interface ApiFailure {
@@ -85,6 +86,14 @@ export async function getProjectBehaviors(
   const query = owner === undefined ? "" : `?owner=${encodeURIComponent(owner)}`
   return requestV1<WorkbenchBehavior[]>(
     `/api/v1/projects/${encodeURIComponent(projectId)}/behaviors${query}`,
+  )
+}
+
+export async function getProjectTypes(
+  projectId: string,
+): Promise<ApiResult<WorkbenchTypeDefinition[]>> {
+  return requestV1<WorkbenchTypeDefinition[]>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/types`,
   )
 }
 

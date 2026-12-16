@@ -294,7 +294,9 @@ export class TypeScriptEntryPointExtractor {
       if ((target.flags & ts.SymbolFlags.Alias) !== 0) {
         target = this.typeScript.checker.getAliasedSymbol(target)
       }
+      if ((target.flags & ts.SymbolFlags.Value) === 0) continue
       const declarations = target.declarations ?? exported.declarations ?? []
+      if (!this.callableValue(target, declarations[0] ?? sourceFile)) continue
       const element = declarations.reduce<IrElement | undefined>((found, declaration) => {
         if (found !== undefined) return found
         const filePath = this.pathByAbsolute.get(
@@ -310,6 +312,15 @@ export class TypeScriptEntryPointExtractor {
     }
 
     return values
+  }
+
+  private callableValue(symbol: ts.Symbol, location: ts.Node): boolean {
+    if ((symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Class)) !== 0) return true
+    const type = this.typeScript.checker.getTypeOfSymbolAtLocation(symbol, location)
+    if (type.getCallSignatures().length > 0) return true
+    if (type.getConstructSignatures().length > 0) return true
+
+    return false
   }
 
   private commandEntries(manifests: PackageManifest[]): CommandExtraction {

@@ -2,22 +2,26 @@
 
 ## Purpose
 
-The framework is judged by whether generated output helps a human understand an
-unfamiliar repository and locate architectural problems without hand-maintained
-documentation.
+The framework is judged by whether generated output lets a human understand an
+unfamiliar repository and locate architectural problems **without opening source
+files** and without hand-maintained documentation. See
+[0050](design-decisions/0050-source-free-comprehension.md).
 
 ## Primary outcomes
 
-| Outcome                | Measurement                                                                 |
-| ---------------------- | --------------------------------------------------------------------------- |
-| Architecture accuracy  | Generated subsystem/component hierarchy matches repository structure        |
-| Code traceability      | Percentage of generated elements linked to files and symbols                |
-| Flow coverage          | Percentage of detected entry points with bounded static paths               |
-| Uncertainty visibility | Percentage of unresolved calls, ambiguous edges, and missing tests reported |
-| Diagnostic usefulness  | Percentage of deterministic findings accepted for investigation             |
-| Snapshot determinism   | Byte-identical output for the same commit and versions                      |
-| Review time            | Time to answer “what does this system do and where should I look?”          |
-| Migration completeness | Curated spec reads removed from workbench and query paths                   |
+| Outcome                   | Measurement                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| Source-free comprehension | Share of fair comprehension questions answerable from output alone with zero source reads   |
+| Architecture accuracy     | Generated subsystem/component hierarchy and ownership match repository behavior             |
+| Code traceability         | Percentage of generated elements linked to files and symbols                                |
+| Behavior completeness     | Share of callables with complete declarations, control flow, calls, state, returns, errors  |
+| Type/schema completeness  | Share of interfaces, type aliases, class shapes, enums, values, and config schemas exposed  |
+| Flow coverage             | Percentage of entry points with bounded branch-aware paths and explicit truncation unknowns |
+| Uncertainty visibility    | Percentage of unresolved calls, ambiguous edges, limits, and missing tests reported         |
+| Diagnostic usefulness     | Percentage of deterministic findings accepted for investigation                             |
+| Snapshot determinism      | Byte-identical output for the same commit and versions                                      |
+| Review time               | Time to answer “what does this system do and where should I look?” without source           |
+| Migration completeness    | Curated spec reads removed from workbench and query paths                                   |
 
 ## Equivalence levels
 
@@ -54,11 +58,36 @@ are redacted; rows that depend on them are marked `redacted_equivalent`.
 | Runtime observation    | Share of production callables and behavior nodes observed in the declared scenario    |
 | Runtime mismatch       | Runtime rows contradicted by evidence                                                 |
 
+### Source-free comprehension metrics
+
+The source-free gate asks concrete repository questions over behavior, state
+mutations, branch outcomes, error paths, type/config shapes, call chains, data
+channels, and flows. The output-only reader sees generated output, query
+surfaces, and the frozen packet only; source-only readers verify the answers.
+
+| Metric                   | Meaning                                                                  |
+| ------------------------ | ------------------------------------------------------------------------ |
+| Source-dependent answers | Fair questions whose answer requires source (`0` required)               |
+| Branch-path recall       | Share of sampled branches/cases/paths represented or explicitly unknown  |
+| State-mutation recall    | Share of sampled declarations, assignments, and mutations represented    |
+| Error-path recall        | Share of sampled throws/catches/finally paths represented                |
+| Type/config completeness | Share of sampled interfaces/aliases/classes/enums/config schemas exposed |
+| Call-chain recall        | Share of sampled call targets linked to behavior/type definitions        |
+| Flow path completeness   | Share of entry points with all bounded paths or explicit cutoffs         |
+| Claim precision          | Share of substantive claims supported by generated evidence              |
+| Unsupported claims       | Number of substantive claims without packet/output evidence (must be 0)  |
+| Unknown calibration      | Share of declared unknowns source also cannot determine                  |
+| Output/source agreement  | Share of sampled rows where output-only and source-only readers agree    |
+| Run stability            | Byte-identical output, matrix, and packet hashes across repeated builds  |
+
 Suggested thresholds are recorded per repository:
 
+- source-dependent answers: 0;
 - inventory parity: 100%;
 - B2 callable coverage: 100% represented or explicitly unknown;
 - deterministic branch, return, and error coverage: 100%;
+- state-mutation, type/config, and call-chain recall: 100% or explicitly unknown;
+- flow paths: bounded paths or explicit cutoff unknown for every entry point;
 - claim precision: 100%;
 - unsupported claims: 0;
 - reader agreement: at least 95%;
@@ -107,7 +136,15 @@ needs-investigation rates.
 Test whether AI explanations cite valid evidence and whether invalid references
 are rejected. Compare review confidence with and without AI.
 
-### Experiment 5: output/code equivalence
+### Experiment 5: source-free comprehension
+
+Give an output-only reader generated spec, workbench, query, and packet surfaces
+and forbid source access. Ask concrete behavior, state, branch, error, type/config,
+and flow questions derived from source. A judge verifies correctness and marks
+any fair question needing source as a failure. `version: validated` requires
+zero source-dependent answers and construct-level thresholds.
+
+### Experiment 6: output/code equivalence
 
 Use the source-derived matrix and answer it with an output-only reader and a
 source-only reader. Score agreement, recall, precision, unsupported claims,
@@ -143,7 +180,9 @@ Measured outcomes:
 ## Success criteria
 
 - Behavior-derived conceptual architecture is coherent for a real repository.
-- Entry points and flows are useful without manual modeling.
+- Concrete behavior, state, branch, error, type/config, and flow questions are
+  answerable from output alone with zero source reads.
+- Entry points and branch-aware flows are useful without manual modeling.
 - Findings have actionable evidence.
 - Snapshots reproduce deterministically.
 - Workbench and query consume conceptual architecture plus explicit implementation mappings.

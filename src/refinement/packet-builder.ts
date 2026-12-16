@@ -102,6 +102,19 @@ export class WorkbenchPacketBuilder implements PacketBuilder {
       )
       files.push(behaviorsPath)
     }
+    if (specData !== null && Array.isArray(specData["contracts"])) {
+      const definitions = specData["contracts"].filter(
+        (contract) =>
+          typeof contract === "object" &&
+          contract !== null &&
+          ["type_definition", "value_definition"].includes(
+            String((contract as Record<string, unknown>)["kind"] ?? ""),
+          ),
+      )
+      const typesPath = join(request.outputDirectory, "types.json")
+      await Bun.write(typesPath, `${JSON.stringify({ data: definitions }, null, 2)}\n`)
+      files.push(typesPath)
+    }
     const runtimeSource = join(request.subjectRoot, ".spec", "runtime", "latest", "runtime.json")
     const runtimeFile = Bun.file(runtimeSource)
     if (await runtimeFile.exists()) {

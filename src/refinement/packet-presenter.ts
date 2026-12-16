@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "../comprehension"
+import { BehaviorOutline, COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "../comprehension"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import {
   GENERATED_CONCEPTUAL_ELEMENT_TYPES,
@@ -61,9 +61,18 @@ interface ArchitectureData {
   unknowns?: unknown[]
 }
 
+interface TypeDefinition {
+  id: string
+  kind: string
+  title: string
+  owner: string | null
+  surface: string[]
+}
+
 interface LoadedPacket {
   graph: GraphData
   behaviors: GeneratedBehaviorContract[]
+  types: TypeDefinition[]
   findings: Finding[]
   flows: Flow[]
   architecture: ArchitectureData
@@ -116,6 +125,7 @@ export class PacketPresenter {
         data.graph,
         data.findings,
         data.behaviors,
+        data.types,
         data.flows,
         data.architecture,
         data.implementation,
@@ -134,6 +144,7 @@ export class PacketPresenter {
       return fail(findings[1] ?? "findings are unavailable")
     }
     const behaviors = await this.readOptional(join(packet.directory, "behaviors.json"))
+    const types = await this.readOptional(join(packet.directory, "types.json"))
     const runtime = await this.readOptional(join(packet.directory, "runtime.json"))
     const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
     if (flows[1] !== null || flows[0] === null) {
@@ -164,6 +175,7 @@ export class PacketPresenter {
     return ok({
       graph: graphData,
       behaviors: this.behaviors(behaviors),
+      types: this.types(types),
       findings: findingData,
       flows: flowData,
       architecture: architectureData,
@@ -268,6 +280,7 @@ export class PacketPresenter {
     graph: GraphData,
     findings: Finding[],
     behaviors: GeneratedBehaviorContract[],
+    types: TypeDefinition[],
     flows: Flow[],
     architecture: ArchitectureData,
     implementation: ImplementationData | null,
@@ -343,6 +356,19 @@ export class PacketPresenter {
       this.presentedSection("relations", "Relations", this.relationLines(graph), true),
     )
     sections.push(...ComponentDossiers.sections(graph, implementation, flows))
+    if (types.length > 0) {
+      sections.push(
+        this.presentedSection(
+          "types",
+          "Type and Value Definitions",
+          types.flatMap((item) => [
+            `- [${item.kind}] ${item.title} id=${item.id} owner=${item.owner ?? "none"}`,
+            ...item.surface.map((line) => `  ${line}`),
+          ]),
+          true,
+        ),
+      )
+    }
     sections.push(...this.behaviorSections(behaviors, graph))
     if (runtime !== null) {
       sections.push(
@@ -424,10 +450,13 @@ export class PacketPresenter {
         `- nodes: ${behavior.nodes.length}`,
         `- edges: ${behavior.edges.length}`,
         "",
+        "Outline:",
+        ...BehaviorOutline.lines(behavior).map((line) => `- ${line}`),
+        "",
         "Nodes:",
         ...behavior.nodes.map(
           (node) =>
-            `- ${node.kind}: ${node.text === null ? "none" : this.behaviorExpression(node.text)} [${node.anchor.file}:${node.anchor.start_line}:${node.anchor.start_column}]`,
+            `- ${node.kind}: ${node.text === null ? "none" : this.behaviorExpression(node.text)}${node.callee_id === undefined ? "" : ` -> ${node.callee_id}`} [${node.anchor.file}:${node.anchor.start_line}:${node.anchor.start_column}]`,
         ),
         "",
         "Edges:",
@@ -622,8 +651,9 @@ export class PacketPresenter {
   }
 
   private static behaviorNodeValue(node: GeneratedBehaviorContract["nodes"][number]): string {
-    if (node.text === null) return `${node.kind} ${node.id}`
-    return `${node.kind} ${this.behaviorExpressionValue(node.text)}`
+    const callee = node.callee_id === undefined ? "" : ` -> ${node.callee_id}`
+    if (node.text === null) return `${node.kind} ${node.id}${callee}`
+    return `${node.kind} ${this.behaviorExpressionValue(node.text)}${callee}`
   }
 
   private static behaviorExpressionValue(
@@ -671,6 +701,21 @@ export class PacketPresenter {
     if (value["version"] !== 1) return null
     if (!this.isRecord(value["scenario"]) || !this.isRecord(value["metrics"])) return null
     return value as unknown as RuntimeEvidence
+  }
+
+  private static types(value: unknown | null): TypeDefinition[] {
+    const data = this.isRecord(value) && Array.isArray(value["data"]) ? value["data"] : []
+    return data.flatMap((item) => {
+      if (!this.isRecord(item)) return []
+      const id = typeof item["id"] === "string" ? item["id"] : ""
+      const kind = typeof item["kind"] === "string" ? item["kind"] : ""
+      const title = typeof item["title"] === "string" ? item["title"] : ""
+      const owner = typeof item["owner"] === "string" ? item["owner"] : null
+      const surface = Array.isArray(item["surface"])
+        ? item["surface"].filter((line): line is string => typeof line === "string")
+        : []
+      return id === "" ? [] : [{ id, kind, title, owner, surface }]
+    })
   }
 
   private static behaviors(value: unknown): GeneratedBehaviorContract[] {
@@ -1020,11 +1065,12 @@ export class PacketPresenter {
     const groups = new Map<string, { source: string; detail: string; names: Set<string> }>()
     const entries = new Set<string>()
     const add = (source: string, name: string, detail: string): void => {
-      const entry = `${source}\u0000${name}\u0000${detail}`
+      const normalized = detail.replace(/\s+/g, " ").trim()
+      const entry = `${source}\u0000${name}\u0000${normalized}`
       if (entries.has(entry)) return
       entries.add(entry)
-      const key = `${source}\u0000${detail}`
-      const group = groups.get(key) ?? { source, detail, names: new Set<string>() }
+      const key = `${source}\u0000${normalized}`
+      const group = groups.get(key) ?? { source, detail: normalized, names: new Set<string>() }
       if (name !== "") group.names.add(name)
       groups.set(key, group)
     }
@@ -1034,10 +1080,12 @@ export class PacketPresenter {
     for (const flow of flows) {
       for (const unknown of flow.unknowns) add("flow", flow.id, unknown)
     }
+    let recordTotal = 0
     for (const item of unknowns) {
       if (!this.isRecord(item)) continue
       const reason = item["reason"]
       if (typeof reason !== "string") continue
+      recordTotal++
       const source = typeof item["source"] === "string" ? item["source"] : "unknown"
       const separator = reason.indexOf(": ")
       const name = separator === -1 ? "" : reason.slice(0, separator)
@@ -1046,7 +1094,9 @@ export class PacketPresenter {
     }
     if (groups.size === 0) return ["- none"]
 
-    const lines = [`- total: ${entries.size}`]
+    const total = recordTotal > 0 ? recordTotal : entries.size
+    const lines = [`- total: ${total}`]
+    if (entries.size !== total) lines.push(`- grouped entries: ${entries.size}`)
     for (const group of [...groups.values()].sort((left, right) =>
       `${left.source}:${left.detail}`.localeCompare(`${right.source}:${right.detail}`),
     )) {

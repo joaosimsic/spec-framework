@@ -33,6 +33,7 @@ export interface PipelineItem {
   sourcePath: string
   sourceLine: number
   steps: PipelineStep[]
+  pathCount: number
   capabilityCount: number
   inputs: PipelineAccessGroup[]
   outputs: PipelineAccessGroup[]

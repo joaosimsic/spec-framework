@@ -1603,6 +1603,34 @@ describe("interview service", () => {
     expect(error).toContain("report matrix thresholds do not match")
   })
 
+  test("rejects a validated gate with source-dependent answers", async () => {
+    const root = await workspace()
+    await completedInterview(root)
+    const reportPath = join(root, ".spec", "interviews", "INTERVIEW-test", "report.json")
+    const report = JSON.parse(await Bun.file(reportPath).text()) as {
+      answers: Array<{ answerable_from_output: boolean }>
+    }
+    const firstAnswer = report.answers[0]
+    expect(firstAnswer).toBeDefined()
+    if (firstAnswer === undefined) return
+    firstAnswer.answerable_from_output = false
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+    const gate = new InterviewGateService(root, { analyzer: new FakeAnalyzer() })
+    await gate.start()
+    await readValidationPacket(gate, "INTERVIEW-test")
+    const [context] = await gate.context("INTERVIEW-test")
+    const [recorded, error] = await gate.record(
+      "INTERVIEW-test",
+      gatePayload(
+        "validated",
+        context?.manifest.hash ?? "",
+        context?.report.equivalence.hash ?? "",
+      ),
+    )
+    expect(recorded).toBeNull()
+    expect(error).toContain("source-dependent answers")
+  })
+
   test("rejects a gate before every cited section is read", async () => {
     const root = await workspace()
     await completedInterview(root)

@@ -6,8 +6,13 @@
 capabilities and one audience, the human engineer:
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
-  its architecture from behavior — entry points, public surfaces, calls, data
-  access, external boundaries — as generated, evidence-bound records.
+  its architecture and behavior from source — entry points, public surfaces,
+  calls, control flow, state changes, types, data access, external boundaries —
+  as generated, evidence-bound records. The output is the source-free
+  comprehension surface: behavior outlines, type/value definitions,
+  branch-aware flows, dossiers, and queries answer comprehension questions
+  without opening source files. Source paths remain evidence metadata; secrets
+  stay redacted and unknowns stay explicit.
 - **Design**: author a target architecture in `design/architecture.json` from
   an LLM discussion without depending on the LLM's probabilistic output. The
   plugin drafts typed proposals; you accept or reject them in the workbench.
@@ -41,8 +46,15 @@ reachable through the CLI and plugin.
   are implementation evidence.
 - Shows capability interactions by default so the Map answers composition and
   dependency questions without source.
-- Generates observed behavior and contract records with source evidence.
-- Traces bounded static flows from entry points to sources and sinks.
+- Generates complete callable behavior contracts with parameters, declarations,
+  control flow, branch labels, calls, state changes, returns, throws, side
+  effects, and redacted normalized expressions.
+- Generates readable definitions for interfaces, type aliases, enums, class
+  shapes, exported values, and config/schema contracts.
+- Renders deterministic behavior outlines and branch-aware bounded flows from
+  normalized contracts, never raw source bodies.
+- Serves behavior, type, and flow comprehension through query tools and
+  workbench dossiers without requiring source reads.
 - Runs deterministic architectural diagnostics.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human

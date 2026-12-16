@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test"
 import { DiagnosticsEngine } from "../src/diagnostics/engine"
 import { DEFAULT_DIAGNOSTICS } from "../src/diagnostics/config"
 import type { IrElement, IrRelationship } from "../src/analysis/ir"
-import type { GeneratedConceptualElement } from "../src/spec"
+import type {
+  GeneratedArchitecture,
+  GeneratedConceptualElement,
+  GeneratedImplementation,
+  GeneratedMapping,
+  GeneratedRelationship,
+} from "../src/spec"
 
 function element(filePath: string, name: string, type: IrElement["type"] = "function"): IrElement {
   return {
@@ -45,6 +51,55 @@ function relationship(
   }
 }
 
+function generatedRelationship(
+  sourceId: string,
+  targetId: string,
+  type: GeneratedRelationship["type"] = "calls",
+  file = "src/a.ts",
+  line = 1,
+): GeneratedRelationship {
+  return {
+    id: `REL-${sourceId}-${type}-${targetId}`,
+    source_id: sourceId,
+    target_id: targetId,
+    type,
+    resolution: "resolved",
+    confidence: "observed",
+    provenance: "test",
+    evidence: [{ kind: "source", reference: type, file, line }],
+  }
+}
+
+function generatedArchitecture(
+  components: GeneratedConceptualElement[],
+  relationships: GeneratedRelationship[],
+): GeneratedArchitecture {
+  return {
+    system: component("SYS-TEST", {
+      type: "system",
+      label: "Test system",
+      label_role: "SYSTEM",
+    }),
+    subsystems: [],
+    components,
+    interfaces: [],
+    data_stores: [],
+    external_systems: [],
+    relationships,
+    coverage: {
+      mapped: [],
+      partial: [],
+      unmapped: [],
+      unassigned: [],
+      stale: [],
+      ambiguous: [],
+      entry_points_without_sinks: [],
+      behavior_without_implementation: [],
+      external_systems: [],
+    },
+  }
+}
+
 function component(
   id: string,
   overrides: Partial<GeneratedConceptualElement> = {},
@@ -72,36 +127,146 @@ function component(
 }
 
 describe("architectural diagnostics", () => {
-  test("detects a circular dependency", () => {
-    const elements = [
-      element("src/a.ts", "src/a.ts", "module"),
-      element("src/b.ts", "src/b.ts", "module"),
+  test("detects a circular component dependency", () => {
+    const components = [
+      component("CMP-ORDERS", { label: "Orders" }),
+      component("CMP-BILLING", { label: "Billing" }),
     ]
     const findings = new DiagnosticsEngine().run({
-      elements,
-      relationships: [
-        relationship("FILE-src/a.ts", "FILE-src/b.ts", "imports"),
-        relationship("FILE-src/b.ts", "FILE-src/a.ts", "imports"),
-      ],
+      elements: [],
+      relationships: [],
       entryPoints: [],
-      coverage: {
-        mapped: [],
-        partial: [],
-        unmapped: [],
-        unassigned: [],
-        stale: [],
-        ambiguous: [],
-        entry_points_without_sinks: [],
-        behavior_without_implementation: [],
-        external_systems: [],
-      },
+      coverage: generatedArchitecture(components, []).coverage,
+      architecture: generatedArchitecture(components, [
+        generatedRelationship("CMP-ORDERS", "CMP-BILLING", "calls", "src/orders.ts", 4),
+        generatedRelationship("CMP-BILLING", "CMP-ORDERS", "calls", "src/billing.ts", 7),
+      ]),
     })
     const cycle = findings.find((finding) => finding.ruleId === "ARC-001")
     expect(cycle).toBeDefined()
+    expect(cycle?.affectedElements).toEqual(["CMP-BILLING", "CMP-ORDERS"])
     expect(cycle?.evidence.map((item) => item.reference)).toEqual([
-      "FILE-src/a.ts -> FILE-src/b.ts",
-      "FILE-src/b.ts -> FILE-src/a.ts",
+      "CMP-BILLING -> CMP-ORDERS",
+      "CMP-ORDERS -> CMP-BILLING",
     ])
+    expect(cycle?.evidence[0]?.file).toBe("src/billing.ts")
+  })
+
+  test("emits separate component-scoped fan findings", () => {
+    const components = [
+      component("CMP-HUB", { label: "Hub" }),
+      component("CMP-SECOND", { label: "Second hub" }),
+      component("CMP-A", { label: "Caller A" }),
+      component("CMP-B", { label: "Caller B" }),
+      component("CMP-C", { label: "Caller C" }),
+    ]
+    const relationships = [
+      generatedRelationship("CMP-A", "CMP-HUB"),
+      generatedRelationship("CMP-B", "CMP-HUB"),
+      generatedRelationship("CMP-C", "CMP-HUB"),
+      generatedRelationship("CMP-A", "CMP-SECOND"),
+      generatedRelationship("CMP-B", "CMP-SECOND"),
+      generatedRelationship("CMP-C", "CMP-SECOND"),
+    ]
+    const findings = new DiagnosticsEngine().run({
+      elements: [],
+      relationships: [],
+      entryPoints: [],
+      coverage: generatedArchitecture(components, []).coverage,
+      architecture: generatedArchitecture(components, relationships),
+      config: { ...DEFAULT_DIAGNOSTICS, fanInThreshold: 2 },
+    })
+    const fanIn = findings.filter((finding) => finding.ruleId === "ARC-002")
+    expect(fanIn).toHaveLength(2)
+    expect(
+      fanIn
+        .map((finding) => finding.affectedElements)
+        .flat()
+        .sort(),
+    ).toEqual(["CMP-HUB", "CMP-SECOND"])
+    expect(fanIn.every((finding) => finding.affectedElements.length === 1)).toBe(true)
+  })
+
+  test("counts runtime symbols separately for large component findings", () => {
+    const large = component("CMP-LARGE", { label: "Large capability" })
+    const symbols: GeneratedImplementation["symbols"] = [
+      {
+        id: "SYM-src/large.ts#first",
+        file_id: "FILE-src/large.ts",
+        type: "function",
+        name: "first",
+        qualified_name: "first",
+        signature: "first()",
+        start_line: 1,
+        end_line: 2,
+        visibility: "public",
+        exported: true,
+      },
+      {
+        id: "SYM-src/large.ts#second",
+        file_id: "FILE-src/large.ts",
+        type: "function",
+        name: "second",
+        qualified_name: "second",
+        signature: "second()",
+        start_line: 3,
+        end_line: 4,
+        visibility: "public",
+        exported: true,
+      },
+      {
+        id: "SYM-src/large.ts#third",
+        file_id: "FILE-src/large.ts",
+        type: "class",
+        name: "Third",
+        qualified_name: "Third",
+        signature: "class Third",
+        start_line: 5,
+        end_line: 8,
+        visibility: "public",
+        exported: true,
+      },
+      {
+        id: "SYM-src/large.ts#Options",
+        file_id: "FILE-src/large.ts",
+        type: "interface",
+        name: "Options",
+        qualified_name: "Options",
+        signature: "interface Options",
+        start_line: 9,
+        end_line: 12,
+        visibility: "public",
+        exported: true,
+      },
+    ]
+    const implementation: GeneratedImplementation = {
+      files: [{ id: "FILE-src/large.ts", path: "src/large.ts", language: "typescript" }],
+      symbols,
+    }
+    const mappings: GeneratedMapping[] = symbols.map((symbol) => ({
+      id: `MAP-${symbol.id}`,
+      conceptual_id: large.id,
+      implementation_id: symbol.id,
+      confidence: "observed",
+      evidence: [],
+      provenance: "test",
+    }))
+    const findings = new DiagnosticsEngine().run({
+      elements: [],
+      relationships: [],
+      entryPoints: [],
+      coverage: generatedArchitecture([large], []).coverage,
+      architecture: generatedArchitecture([large], []),
+      implementation,
+      mappings,
+      config: { ...DEFAULT_DIAGNOSTICS, maxSymbols: 2 },
+    })
+    const largeFinding = findings.find((finding) => finding.ruleId === "ARC-004")
+    expect(largeFinding).toBeDefined()
+    expect(largeFinding?.affectedElements).toEqual([large.id])
+    expect(largeFinding?.explanation).toContain("3 runtime symbols")
+    expect(largeFinding?.explanation).toContain("1 type declaration")
+    expect(largeFinding?.evidence[0]?.file).toBe("src/large.ts")
   })
 
   test("respects thresholds and boundary configuration", () => {

@@ -42,9 +42,11 @@ bundle.
 
 ## Workbench
 
-- Map: derived architecture, node dossier, and source reader.
+- Map: derived architecture and node dossier with behavior outlines and type
+  context; source reader is optional evidence drill-down.
+- Pipeline: branch-aware generated flows with conditions, paths, and limits.
 - Review: pending proposals, gaps, and actionable findings.
-- Flows and generated documents stay in the CLI and plugin.
+- Generated documents and query surfaces stay in the CLI and plugin.
 - Technical details are on demand.
 - No approval or mapping curation controls.
 - Finding annotations are local review metadata.

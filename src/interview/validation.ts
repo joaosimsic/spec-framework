@@ -310,6 +310,12 @@ export class InterviewValidation {
           `validated gate does not cover every required equivalence area (${coverage.covered_areas}/${coverage.required_areas})`,
         )
       }
+      const sourceDependent = report.answers
+        .filter((answer) => !answer.answerable_from_output)
+        .map((answer) => answer.question_id)
+      if (sourceDependent.length > 0) {
+        return fail(`validated gate has source-dependent answers: ${sourceDependent.join(", ")}`)
+      }
       if (!matrix.thresholds.passed) {
         return fail("validated gate does not pass the equivalence matrix thresholds")
       }

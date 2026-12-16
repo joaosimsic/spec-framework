@@ -8,6 +8,7 @@ import { ConceptualArchitectureBuilder } from "../src/architecture"
 import { SpecFrameworkConfigLoader } from "../src/config"
 import { FlowAnalyzer } from "../src/flows/analyzer"
 import { GeneratedSpecBuilder } from "../src/generation"
+import { BehaviorOutline } from "../src/comprehension"
 import type { ProjectRecord, SnapshotRecord } from "../src/persistence"
 
 async function createRepository(): Promise<string> {
@@ -57,6 +58,50 @@ async function createRepository(): Promise<string> {
       "}",
       "",
       "export const values = [1, 2].map((value) => value + 1)",
+      "",
+      "export interface Input {",
+      "  value: number",
+      "  label?: string",
+      "}",
+      "",
+      'export type Decision = "yes" | "no"',
+      "",
+      'export enum Mode { Fast = "fast", Slow = "slow" }',
+      "",
+      "export function classify(input: Input): string {",
+      "  const { value, label } = input",
+      '  let result = label ?? "none"',
+      "  switch (value) {",
+      "    case 0:",
+      '      result = "zero"',
+      "      break",
+      "    case 1:",
+      "    case 2:",
+      '      result = "small"',
+      "      break",
+      "    default:",
+      '      result = "large"',
+      "  }",
+      "  try {",
+      "    for (let index = 0; index < value; index++) {",
+      "      if (index === 1) continue",
+      "      result = `${result}-${index}`",
+      "    }",
+      "  } catch (error) {",
+      '    return error instanceof Error ? error.message : "error"',
+      "  } finally {",
+      "    result = result.trim()",
+      "  }",
+      "  return result",
+      "}",
+      "",
+      "export function callDecide(input: number): Decision {",
+      '  return decide(input) === input.toString() ? "yes" : "no"',
+      "}",
+      "",
+      "export function runDecide(input: number): void {",
+      "  decide(input)",
+      "}",
       "",
       "export class Service {",
       '  private label = "service"',
@@ -115,9 +160,34 @@ describe("behavior extraction", () => {
         left.localeCompare(right),
       ),
     )
+    const classify = ir.behaviors.find((behavior) => behavior.symbolId.endsWith("#classify"))
+    expect(classify).toBeDefined()
+    expect(
+      classify?.nodes.some(
+        (node) => node.kind === "declaration" && node.text?.text.includes("result"),
+      ),
+    ).toBe(true)
+    expect(classify?.nodes.some((node) => node.kind === "switch")).toBe(true)
+    expect(classify?.nodes.some((node) => node.kind === "break")).toBe(true)
+    expect(classify?.nodes.some((node) => node.kind === "continue")).toBe(true)
+    expect(
+      classify?.nodes.some((node) => node.kind === "loop" && node.text?.text.includes("for (")),
+    ).toBe(true)
+    expect(
+      classify?.nodes.some(
+        (node) => node.kind === "catch" && node.text?.text.includes("catch (error)"),
+      ),
+    ).toBe(true)
+    expect(classify?.edges.some((edge) => edge.label === "case 0")).toBe(true)
+    expect(classify?.edges.some((edge) => edge.label === "default")).toBe(true)
+    const runDecide = ir.behaviors.find((behavior) => behavior.symbolId.endsWith("#runDecide"))
+    const callNode = runDecide?.nodes.find(
+      (node) => node.kind === "call" && node.text?.text.includes("decide"),
+    )
+    expect(callNode?.calleeId).toContain("#decide")
   })
 
-  test("carries behavior contracts into generated spec v4", async () => {
+  test("carries behavior contracts into generated spec v5", async () => {
     const root = await createRepository()
     const [scan, scanError] = await new RepositoryScanner().scan(root)
     expect(scanError).toBeNull()
@@ -191,12 +261,36 @@ describe("behavior extraction", () => {
       architecture,
       hypotheses: [],
     })
-    expect(spec.version).toBe(4)
+    expect(spec.version).toBe(5)
     expect(spec.behaviors).toHaveLength(ir.behaviors.length)
     const check = spec.behaviors.find((behavior) => behavior.symbol_id.endsWith("#check"))
     expect(check?.nodes.some((node) => node.kind === "if")).toBe(true)
     const condition = check?.nodes.find((node) => node.kind === "if")?.text
     expect(condition?.text).toContain("[REDACTED]")
     expect(condition?.redacted).toBe(true)
+    const definitions = spec.contracts.filter((contract) => contract.kind === "type_definition")
+    expect(definitions.some((contract) => contract.title === "Type Input")).toBe(true)
+    expect(definitions.some((contract) => contract.title === "Type Decision")).toBe(true)
+    expect(definitions.some((contract) => contract.title === "Type Mode")).toBe(true)
+    expect(definitions.find((contract) => contract.title === "Type Input")?.surface[0]).toContain(
+      "value: number",
+    )
+    expect(spec.flows.every((flow) => flow.paths !== undefined && flow.paths.length > 0)).toBe(true)
+    const generatedClassify = spec.behaviors.find((behavior) =>
+      behavior.symbol_id.endsWith("#classify"),
+    )
+    expect(generatedClassify?.nodes.some((node) => node.kind === "switch")).toBe(true)
+    expect(generatedClassify?.edges.some((edge) => edge.label === "case 0")).toBe(true)
+    expect(generatedClassify).toBeDefined()
+    if (generatedClassify === undefined) return
+    const outline = BehaviorOutline.text(generatedClassify)
+    expect(outline).toContain("classify(")
+    expect(outline).toContain("declaration: result")
+    expect(outline).toContain("when case 0")
+    expect(outline).toContain("catch (error)")
+    const runDecideGenerated = spec.behaviors.find((behavior) =>
+      behavior.symbol_id.endsWith("#runDecide"),
+    )
+    expect(JSON.stringify(runDecideGenerated?.nodes)).toContain("callee_id")
   }, 30000)
 })

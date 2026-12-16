@@ -164,13 +164,14 @@ describe("architecture revision packet", () => {
     expect(summary).toContain("authored audience and success criteria are absent")
   })
 
-  test("marks capability groups inferred and describes ownership instead of entries", () => {
+  test("marks capability groups inferred and describes purpose instead of exported symbols", () => {
     const components = capability.architecture.architecture.components
     for (const label of ["Reporting", "Storage"]) {
       const component = components.find((item) => item.label === label)
       expect(component).toBeDefined()
       expect(component?.confidence).toBe("inferred")
-      expect(component?.summary).toContain("Owns")
+      expect(component?.summary).toContain("Provides")
+      expect(component?.summary).not.toContain("Owns exported symbols")
       expect(component?.summary).not.toContain("Handles ")
     }
   })
@@ -233,7 +234,7 @@ describe("architecture revision packet", () => {
     expect(architecture.relationships.some((item) => item.type === "depends_on")).toBe(false)
   })
 
-  test("records a direct-call chain and retains branch evidence", () => {
+  test("records a direct-call chain without treating branches as limits", () => {
     const calls = new Set(
       capability.snapshot.relationships
         .filter((relationship) => relationship.type === "calls")
@@ -248,11 +249,10 @@ describe("architecture revision packet", () => {
         expect(calls.has(`${previous?.nodeId}\u0000${current?.nodeId}`)).toBe(true)
       }
     }
-    const archive = capability.flows.find((flow) => flow.entryPointId.includes("archive"))
-    expect(archive?.limitsReached).toContain("branch")
+    expect(capability.flows.some((flow) => flow.limitsReached.includes("branch"))).toBe(false)
   })
 
-  test("aggregates repeated findings by rule and keeps occurrence totals", () => {
+  test("emits one finding per unused symbol", () => {
     const elements = ["a", "b", "c"].map((name) => unused(`src/${name}.ts`, name))
     const findings = new DiagnosticsEngine().run({
       elements,
@@ -271,9 +271,8 @@ describe("architecture revision packet", () => {
       },
     })
     const unusedFindings = findings.filter((finding) => finding.ruleId === "ARC-007")
-    expect(unusedFindings).toHaveLength(1)
-    expect(unusedFindings[0]?.affectedElements.length).toBe(3)
-    expect(unusedFindings[0]?.explanation).toContain("3")
-    expect(unusedFindings[0]?.explanation.toLowerCase()).toContain("occurrence")
+    expect(unusedFindings).toHaveLength(3)
+    expect(unusedFindings.every((finding) => finding.affectedElements.length === 1)).toBe(true)
+    expect(new Set(unusedFindings.map((finding) => finding.id)).size).toBe(3)
   })
 })

@@ -201,10 +201,27 @@ export interface WorkbenchEntryPoint {
   metadata: Record<string, string>
 }
 
+export interface WorkbenchFlowPath {
+  id: string
+  steps: WorkbenchFlowStep[]
+}
+
+export interface WorkbenchTypeDefinition {
+  id: string
+  kind: string
+  title: string
+  owner: string | null
+  surface: string[]
+  evidence: string[]
+  confidence: string
+  status: string
+}
+
 export interface WorkbenchFlow {
   id: string
   entryPointId: string
   steps: WorkbenchFlowStep[]
+  paths?: WorkbenchFlowPath[]
   sources: WorkbenchFlowAccess[]
   sinks: WorkbenchFlowAccess[]
   returns: string[]

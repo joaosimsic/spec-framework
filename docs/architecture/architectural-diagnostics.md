@@ -20,10 +20,10 @@ Both appear in the findings panel. They never share an evidence class.
 
 | ID      | Rule                            | Detection                                  | Family        |
 | ------- | ------------------------------- | ------------------------------------------ | ------------- |
-| ARC-001 | Circular module dependency      | Dependency graph cycle detection           | Deterministic |
-| ARC-002 | High fan-in                     | Incoming edge count over threshold         | Deterministic |
-| ARC-003 | High fan-out                    | Outgoing edge count over threshold         | Deterministic |
-| ARC-004 | Large component                 | Size, symbol count, complexity metrics     | Deterministic |
+| ARC-001 | Circular component dependency   | Conceptual component call-cycle detection  | Deterministic |
+| ARC-002 | High fan-in                     | Incoming capability relationship threshold | Deterministic |
+| ARC-003 | High fan-out                    | Outgoing capability relationship threshold | Deterministic |
+| ARC-004 | Large component                 | Runtime symbol/type declaration budget     | Deterministic |
 | ARC-005 | Multiple responsibilities       | Responsibility classification              | AI-assisted   |
 | ARC-006 | Duplicate functionality         | Similarity and semantic comparison         | AI-assisted   |
 | ARC-007 | Unused code                     | Reference and reachability analysis        | Deterministic |
@@ -35,6 +35,9 @@ Both appear in the findings panel. They never share an evidence class.
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
+Architecture rules operate on conceptual components and emit one scoped finding
+per component/cycle/symbol instead of merging unrelated matches into a single
+file list. Implementation boundary rules remain file-scoped.
 
 ## Finding model
 

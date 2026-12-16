@@ -20,13 +20,17 @@ design, not a compatibility contract.
 - Record product or module-boundary changes as a decision record.
 - Run `bun run format`, `bun run lint`, `bun run typecheck`, and `bun test`
   after refactoring.
+- Behavior, type, flow, packet, or query changes require fixture-backed
+  output-only comprehension tests that answer concrete behavior/state/type/flow
+  questions without source access.
 
 ## Direction
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
-[0020](docs/design-decisions/0020-target-design-human-surface.md), and
-[0030](docs/design-decisions/0030-workbench-pipeline-surface.md) are the product
+[0020](docs/design-decisions/0020-target-design-human-surface.md),
+[0030](docs/design-decisions/0030-workbench-pipeline-surface.md), and
+[0050](docs/design-decisions/0050-source-free-comprehension.md) are the product
 direction. The tool has three capabilities and one audience, the human engineer:
 
 - **Derive**: the current architecture is generated from repository evidence.
@@ -44,13 +48,22 @@ direction. The tool has three capabilities and one audience, the human engineer:
   unobserved behavior is explicit, and operational completeness is claimed only
   for the declared scenario. Analysis never executes repository code.
 - The workbench is the human surface: Map, Pipeline, and Review. Map holds the
-  derived architecture, node dossier, and source reader. Pipeline holds the
-  generated entry-point flows. Review holds pending design proposals, gaps, and
-  findings. The workbench never shows evidence classes, provenance strings,
-  analyzer bookkeeping, or generated-document listings on the primary surface.
+  derived architecture, behavior/type dossiers, and optional source evidence
+  drill-down. Pipeline holds branch-aware generated entry-point flows. Review
+  holds pending design proposals, gaps, and findings. The workbench never shows
+  evidence classes, provenance strings, analyzer bookkeeping, or
+  generated-document listings on the primary surface.
+- **Source-free comprehension**: generated output is the primary comprehension
+  surface. Behavior contracts, type/value definitions, behavior outlines,
+  branch-aware flows, and dossiers must answer architecture, behavior, state,
+  type, data, error, configuration, and impact questions without opening source
+  files. Source paths are evidence metadata, not required reading. Secrets stay
+  redacted and unknowns stay explicit; raw source bodies remain forbidden.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
   Directories and file names are implementation evidence only and never create
   a component alone. Capability module labels require exported service behavior.
+  Component dossiers own only their behavior and surfaces; reaching entry
+  surfaces remain relations or context.
 - AI is evidence-bound, never decides a proposal, and never approves, rejects,
   passes, or fails a check.
 - Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and

@@ -1,4 +1,5 @@
 import ts from "typescript"
+import { SecretRedactor } from "../../../ai/redaction"
 import type { ScannedFile } from "../../types"
 import { IrIdentity, type IrElement, type IrElementType, type IrVisibility } from "../../ir"
 import { ElementIndex } from "./element-index"
@@ -292,11 +293,51 @@ export class TypeScriptElementExtractor {
   }
 
   private signature(node: ts.Node, sourceFile: ts.SourceFile): string {
-    const text = node.getText(sourceFile).replace(/\s+/g, " ").trim()
+    if (
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isEnumDeclaration(node)
+    ) {
+      return this.definitionText(node.getText(sourceFile))
+    }
+    if (ts.isClassDeclaration(node)) return this.classSignature(node, sourceFile)
+    const text = this.definitionText(node.getText(sourceFile))
     const brace = text.indexOf("{")
     const signature = brace === -1 ? text : text.slice(0, brace).trim()
 
     return signature.slice(0, 240)
+  }
+
+  private classSignature(node: ts.ClassDeclaration, sourceFile: ts.SourceFile): string {
+    const text = this.definitionText(node.getText(sourceFile))
+    const brace = text.indexOf("{")
+    const head = brace === -1 ? text : text.slice(0, brace).trim()
+    const members = node.members.flatMap((member) => {
+      if (ts.isPropertyDeclaration(member)) {
+        const name = member.name.getText(sourceFile).trim()
+        const optional = member.questionToken === undefined ? "" : "?"
+        const type =
+          member.type === undefined
+            ? this.checker.typeToString(this.checker.getTypeAtLocation(member))
+            : member.type.getText(sourceFile).trim()
+        return [`${name}${optional}: ${type}`]
+      }
+      if (ts.isConstructorDeclaration(member) || ts.isMethodDeclaration(member)) {
+        const signature = this.signature(member, sourceFile)
+        return signature === "" ? [] : [signature]
+      }
+      if (ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)) {
+        const signature = this.signature(member, sourceFile)
+        return signature === "" ? [] : [signature]
+      }
+      return []
+    })
+    return members.length === 0 ? head : `${head} { ${members.join("; ")} }`
+  }
+
+  private definitionText(value: string): string {
+    const normalized = value.replaceAll(/\s+/g, " ").trim()
+    return SecretRedactor.redactExpression(normalized)
   }
 
   private line(sourceFile: ts.SourceFile, position: number): number {

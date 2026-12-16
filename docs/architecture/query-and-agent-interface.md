@@ -8,6 +8,9 @@ Query reads the generated spec artifact, never curated sources.
 spec query [--json]
 spec query --kind component [--json]
 spec query --section mappings [--json]
+spec query --section behaviors [--name <symbol>] [--json]
+spec query --section behavior-outlines [--name <symbol>] [--json]
+spec query --section types [--name <name>] [--json]
 spec snapshots list [--json]
 spec snapshots show <id> [--json]
 spec snapshots compare <from> <to> [--json]
@@ -25,15 +28,25 @@ spec generated show <section> [--json]
 - Query never writes generated files.
 - Query never approves or rejects anything.
 
-## Behavior queries
+## Behavior and type queries
 
 [0038](../design-decisions/0038-behavioral-equivalence.md) adds one behavior
-contract per first-party callable.
+contract per first-party callable;
+[0050](../design-decisions/0050-source-free-comprehension.md) makes behavior,
+type, and flow query surfaces the source-free comprehension baseline.
 
-- Behavior queries return parameters, returns, throws, side effects, ordering,
-  control-flow nodes, normalized expressions, anchors, unknowns, and confidence.
+- Behavior queries return parameters, declarations/bindings, statements,
+  branches/cases, loops, calls with callee IDs, returns, throws, side effects,
+  data access, normalized expressions, anchors, unknowns, and confidence.
+- `behavior-outlines` returns deterministic readable outlines rendered from
+  those contracts, never raw function bodies.
+- `types` returns generated `type_definition` and `value_definition` contracts
+  for interfaces, type aliases, enums, class shapes, and exported values.
+- `spec_behavior` gives agent tools the same behavior outlines and type/value
+  definitions by symbol, owner, or name.
 - Secret-like literals are redacted before storage and query output.
-- Source anchors remain exact so a human can inspect the original value.
+- Source anchors remain exact metadata so a human can inspect the original
+  value, but source reading is never required for comprehension.
 - Raw function bodies and full files are never returned.
 - Behavior query output never claims runtime completeness.
 
@@ -42,10 +55,11 @@ contract per first-party callable.
 Agents may:
 
 - run analysis;
-- read generated architecture, flows, findings, contracts, verification, and
-  behavior contracts;
+- read generated architecture, flows, findings, contracts, verification,
+  behavior contracts, behavior outlines, and type/value definitions;
+- answer comprehension questions without source reads;
 - page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
-  review rows;
+  review rows when acting as the independent source-review role;
 - ask evidence-bound questions;
 - cite generated IDs and source locations;
 - annotate findings locally.

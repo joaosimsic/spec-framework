@@ -1,7 +1,8 @@
 # Generated spec model
 
-Status: version 4 implemented with behavior-derived conceptual architecture,
-relationship code evidence, and B2 behavior contracts.
+Status: version 5 implemented with behavior-derived conceptual architecture,
+relationship code evidence, complete B2 behavior contracts, type/value
+definitions, and source-free comprehension surfaces.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -12,11 +13,11 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
-## Version 4 shape
+## Version 5 shape
 
 ```json
 {
-  "version": 3,
+  "version": 5,
   "snapshot": {},
   "project": {},
   "architecture": {
@@ -256,18 +257,27 @@ record for every first-party callable.
 Behavior targets:
 
 - parameters, returns, throws, side effects, and external calls;
-- control-flow nodes and edges;
-- normalized conditions, returns, throws, and side-effect arguments;
-- exact source anchors;
-- deterministic fingerprints;
+- declarations with binding names/types/initializers, assignments and mutations;
+- control-flow nodes and edges, including switch case labels, fallthrough,
+  loop headers, break/continue, and catch bindings;
+- normalized statements, conditions, returns, throws, and side-effect
+  arguments;
+- callee IDs on call nodes linking to behavior/type definitions;
+- exact source anchors and deterministic fingerprints;
+- behavior outlines rendered deterministically from normalized contracts;
 - explicit unknowns for dynamic or unresolved behavior.
 
 Secret-like literals are redacted before persistence. The source anchor remains
 exact for human inspection. Raw function bodies and full source files never
 appear in a behavior record.
 
-The generated spec version is 4 when behavior records and their schema are
-present.
+Type/value definitions are generated contract records with kinds
+`type_definition` and `value_definition` for interfaces, type aliases, enums,
+class shapes, and exported values. Generated flows include `paths`: bounded
+deterministic paths per entry point, alongside the primary deepest chain.
+
+The generated spec version is 5 when behavior records, type/value definitions,
+and source-free flow paths are present.
 
 ## Contracts
 
@@ -286,6 +296,9 @@ interfaces, contracts, and conceptual components.
   evidence.
 - Version 4 adds B2 behavior contracts, control-flow nodes, normalized
   expressions, and exact source anchors.
+- Version 5 adds complete statement/declaration semantics, switch/loop/catch
+  details, callee IDs, behavior outlines, type/value definitions, and bounded
+  branch-aware flow paths.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

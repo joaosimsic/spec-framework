@@ -3,7 +3,11 @@
 `spec-framework` generates an evidence-bound spec from a repository. The
 workbench reads generated output only. Curated architecture, requirements,
 proposals, and hash-locked approval are retired by decision record
-[0016](design-decisions/0016-generated-spec-product.md).
+[0016](design-decisions/0016-generated-spec-product.md). Source-free
+comprehension is defined by decision record
+[0050](design-decisions/0050-source-free-comprehension.md): generated behavior,
+type, flow, and dossier output is sufficient to understand the codebase without
+opening source files.
 
 ## Orientation
 
@@ -58,6 +62,7 @@ proposals, and hash-locked approval are retired by decision record
 | [Security](security.md)                                                                       | What are the trust boundaries and threats?              |
 | [Presentation and identity](ux/presentation.md)                                               | What do humans see, and what stays internal?            |
 | [Evaluation](evaluation.md)                                                                   | How will the framework be judged?                       |
+| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)               | What must output make understandable without source?    |
 | [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                     | How can output and code be compared?                    |
 | [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)             | How is source truth bound to the matrix and review?     |
 | [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                       | When does a stale interview report become valid again?  |

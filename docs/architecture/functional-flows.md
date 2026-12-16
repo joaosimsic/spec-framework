@@ -67,10 +67,12 @@ A flow contains:
 | `confidence`  | observed, inferred, ambiguous, unknown                    |
 | `unknowns`    | Explicit unresolved steps                                 |
 
-The current implementation produces bounded entry-point flows. It records one
-static chain per entry point, leaves `returns` and `errors` empty, and marks
-branches only as a limit when many call targets exist. Flow fields remain
-bounded; B2 behavior contracts carry callable-level completeness.
+The current implementation produces bounded branch-aware entry-point flows. It
+records a deterministic primary chain plus `paths`: bounded call paths per entry
+point. Branching creates paths, not a limit; only real depth, step, or path
+budgets are recorded in `limitsReached` and as explicit unknowns. `returns` and
+`errors` remain bounded at entry level; B2 behavior contracts carry
+callable-level completeness for source-free comprehension.
 
 ### Behavior contracts
 

@@ -10,6 +10,7 @@ import {
   getProjectFindings,
   getProjectFlows,
   getProjectImplementation,
+  getProjectTypes,
   getSystemGraph,
   type ApiFailure,
   type ApiResult,
@@ -25,6 +26,7 @@ import type {
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
   WorkbenchTargetDesign,
+  WorkbenchTypeDefinition,
 } from "../../types"
 
 export interface WorkbenchData {
@@ -38,6 +40,7 @@ export interface WorkbenchData {
   flows: WorkbenchFlow[]
   entryPoints: WorkbenchEntryPoint[]
   behaviors: WorkbenchBehavior[]
+  types: WorkbenchTypeDefinition[]
 }
 
 export class WorkbenchDataLoader {
@@ -45,18 +48,29 @@ export class WorkbenchDataLoader {
     const [project, projectError] = await getCurrentProject()
     if (projectError !== null || project === null) return fail(projectError ?? missing("project"))
 
-    const [graph, implementation, design, proposals, gap, findings, flows, entryPoints, behaviors] =
-      await Promise.all([
-        getSystemGraph(project.id, 8),
-        getProjectImplementation(project.id),
-        getDesignTarget(),
-        getDesignProposals(),
-        getDesignGap(),
-        getProjectFindings(project.id),
-        getProjectFlows(project.id),
-        getProjectEntryPoints(project.id),
-        getProjectBehaviors(project.id),
-      ])
+    const [
+      graph,
+      implementation,
+      design,
+      proposals,
+      gap,
+      findings,
+      flows,
+      entryPoints,
+      behaviors,
+      types,
+    ] = await Promise.all([
+      getSystemGraph(project.id, 8),
+      getProjectImplementation(project.id),
+      getDesignTarget(),
+      getDesignProposals(),
+      getDesignGap(),
+      getProjectFindings(project.id),
+      getProjectFlows(project.id),
+      getProjectEntryPoints(project.id),
+      getProjectBehaviors(project.id),
+      getProjectTypes(project.id),
+    ])
     const failure =
       graph[1] ??
       implementation[1] ??
@@ -66,7 +80,8 @@ export class WorkbenchDataLoader {
       findings[1] ??
       flows[1] ??
       entryPoints[1] ??
-      behaviors[1]
+      behaviors[1] ??
+      types[1]
     if (failure !== null) return fail(failure)
     if (
       graph[0] === null ||
@@ -77,7 +92,8 @@ export class WorkbenchDataLoader {
       findings[0] === null ||
       flows[0] === null ||
       entryPoints[0] === null ||
-      behaviors[0] === null
+      behaviors[0] === null ||
+      types[0] === null
     ) {
       return fail(missing("workspace data"))
     }
@@ -93,6 +109,7 @@ export class WorkbenchDataLoader {
       flows: flows[0],
       entryPoints: entryPoints[0],
       behaviors: behaviors[0],
+      types: types[0],
     })
   }
 }

@@ -265,6 +265,9 @@ export class AnalysisJobRunner {
       entryPoints: result.entryPoints,
       coverage,
       components: architecture.architecture.components,
+      architecture: architecture.architecture,
+      implementation: architecture.implementation,
+      mappings: architecture.mappings,
       config: DiagnosticsConfigFactory.fromRecord(config.diagnostics),
     })
     const implementationIds = new Set([

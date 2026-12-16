@@ -103,7 +103,19 @@ describe("TypeScript analysis", () => {
         "",
       ].join("\n"),
     )
-    await writeFile(join(target, "src", "lib.ts"), "export function publicApi(): void {}\n")
+    await writeFile(
+      join(target, "src", "lib.ts"),
+      [
+        "export interface PublicConfig {",
+        "  name: string",
+        "}",
+        "",
+        "export type PublicId = string",
+        "",
+        "export function publicApi(): void {}",
+        "",
+      ].join("\n"),
+    )
     await writeFile(
       join(target, "src", "internal.ts"),
       "export function internalThing(): void {}\n",
@@ -122,6 +134,8 @@ describe("TypeScript analysis", () => {
     const surfaces = snapshot.entryPoints.filter((entry) => entry.kind === "library_api")
     expect(surfaces.some((entry) => entry.label === "publicApi")).toBe(true)
     expect(surfaces.some((entry) => entry.label === "internalThing")).toBe(false)
+    expect(surfaces.some((entry) => entry.label === "PublicConfig")).toBe(false)
+    expect(surfaces.some((entry) => entry.label === "PublicId")).toBe(false)
   })
 
   test("adds a web UI entry for React main modules", async () => {

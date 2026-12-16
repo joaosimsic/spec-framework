@@ -1,7 +1,20 @@
 import type { IrElement, IrEntryPoint, IrFinding, IrRelationship } from "../analysis/ir"
-import type { GeneratedConceptualElement, GeneratedCoverage } from "../spec"
+import {
+  GeneratedSpecIdentity,
+  type GeneratedArchitecture,
+  type GeneratedConceptualElement,
+  type GeneratedCoverage,
+  type GeneratedImplementation,
+  type GeneratedMapping,
+  type GeneratedRelationship,
+} from "../spec"
+
 import type { DiagnosticsConfig } from "./config"
 import { DEFAULT_DIAGNOSTICS } from "./config"
+
+const CYCLE_RELATIONSHIP_TYPES = new Set(["calls"])
+const CAPABILITY_RELATIONSHIP_TYPES = new Set(["calls", "reads", "writes", "uses_external"])
+const TYPE_DECLARATION_TYPES = new Set(["interface", "type_alias"])
 
 export interface DiagnosticsInput {
   elements: IrElement[]
@@ -9,19 +22,22 @@ export interface DiagnosticsInput {
   entryPoints: IrEntryPoint[]
   coverage: GeneratedCoverage
   components?: GeneratedConceptualElement[]
+  architecture?: GeneratedArchitecture
+  implementation?: GeneratedImplementation
+  mappings?: GeneratedMapping[]
   config?: DiagnosticsConfig
 }
 
 export class DiagnosticsEngine {
   private readonly findings = new Map<string, IrFinding>()
-  private readonly occurrences = new Map<string, number>()
-  private readonly explanations = new Map<string, string>()
 
   run(input: DiagnosticsInput): IrFinding[] {
     const config = input.config ?? DEFAULT_DIAGNOSTICS
-    this.cycles(input.elements, input.relationships)
-    this.fan(input.elements, input.relationships, config)
-    this.large(input.elements, config)
+    if (input.architecture !== undefined) {
+      this.cycles(input.architecture)
+      this.fan(input.architecture, config)
+      this.large(input.architecture, input.implementation, input.mappings, config)
+    }
     this.unused(input.elements, input.relationships, input.entryPoints)
     this.directions(input.elements, input.relationships, config)
     this.coverage(input.coverage)
@@ -30,21 +46,13 @@ export class DiagnosticsEngine {
     return [...this.findings.values()].sort((left, right) => left.id.localeCompare(right.id))
   }
 
-  private cycles(elements: IrElement[], relationships: IrRelationship[]): void {
-    const modules = new Set(
-      elements.filter((element) => element.type === "module").map((element) => element.id),
+  private cycles(architecture: GeneratedArchitecture): void {
+    const components = new Map(
+      architecture.components.map((component) => [component.id, component] as const),
     )
-    const dependencies = new Map<string, string[]>()
-    for (const relationship of relationships) {
-      if (relationship.type !== "imports") continue
-      if (!modules.has(relationship.sourceId) || !modules.has(relationship.targetId)) continue
-      const targets = dependencies.get(relationship.sourceId) ?? []
-      targets.push(relationship.targetId)
-      dependencies.set(relationship.sourceId, [...new Set(targets)].sort())
-    }
+    const dependencies = this.componentDependencies(architecture.relationships, components)
     const seen = new Set<string>()
-
-    for (const start of [...modules].sort()) {
+    for (const start of [...components.keys()].sort()) {
       const queue = (dependencies.get(start) ?? []).map((id) => [start, id])
       for (let index = 0; index < queue.length && index < 200; index++) {
         const path = queue[index]
@@ -52,111 +60,221 @@ export class DiagnosticsEngine {
         const current = path.at(-1)
         if (current === undefined) continue
         if (current === start && path.length > 1) {
-          const key = [...new Set(path)].sort().join("|")
-          if (seen.has(key) || path.slice(0, -1).some((id) => id < start)) continue
-          seen.add(key)
-          this.add(
-            "ARC-001",
-            "Circular module dependency",
-            [...new Set(path)],
-            path.slice(0, -1).map((id, index) => {
-              const target = path[index + 1] ?? path[0] ?? id
-              return {
-                kind: "edge",
-                reference: `${id} -> ${target}`,
-                file: this.fileOf(elements, target),
-                line: 1,
-              }
-            }),
-            "A dependency cycle exists between these modules.",
-            "Introduce a shared boundary or invert one dependency.",
-          )
+          this.recordCycle(architecture, components, path, seen)
           continue
         }
-        for (const next of dependencies.get(current) ?? []) {
-          if (path.includes(next) && next !== start) continue
-          queue.push([...path, next])
-        }
+        this.extendCycleQueue(queue, path, dependencies.get(current) ?? [], start)
       }
     }
   }
 
-  private fan(
-    elements: IrElement[],
-    relationships: IrRelationship[],
+  private componentDependencies(
+    relationships: GeneratedRelationship[],
+    components: Map<string, GeneratedConceptualElement>,
+  ): Map<string, string[]> {
+    const dependencies = new Map<string, string[]>()
+    for (const relationship of relationships) {
+      if (!CYCLE_RELATIONSHIP_TYPES.has(relationship.type)) continue
+      if (!components.has(relationship.source_id) || !components.has(relationship.target_id)) {
+        continue
+      }
+      const targets = dependencies.get(relationship.source_id) ?? []
+      targets.push(relationship.target_id)
+      dependencies.set(relationship.source_id, [...new Set(targets)].sort())
+    }
+
+    return dependencies
+  }
+
+  private extendCycleQueue(
+    queue: string[][],
+    path: string[],
+    targets: string[],
+    start: string,
+  ): void {
+    for (const next of targets) {
+      if (path.includes(next) && next !== start) continue
+      queue.push([...path, next])
+    }
+  }
+
+  private recordCycle(
+    architecture: GeneratedArchitecture,
+    components: Map<string, GeneratedConceptualElement>,
+    path: string[],
+    seen: Set<string>,
+  ): void {
+    const unique = [...new Set(path)]
+    const key = [...unique].sort().join("|")
+    if (seen.has(key)) return
+    seen.add(key)
+    const evidence = path.slice(0, -1).map((id, index) => {
+      const target = path[index + 1] ?? path[0] ?? id
+      const relationship = this.findRelationship(architecture.relationships, id, target)
+      return {
+        kind: "edge",
+        reference: `${id} -> ${target}`,
+        file: relationship?.evidence[0]?.file ?? "spec/generated/spec.gen.json",
+        line: relationship?.evidence[0]?.line ?? 1,
+      }
+    })
+    const labels = unique.map((id) => components.get(id)?.label ?? id)
+    this.add(
+      "ARC-001",
+      "Circular component dependency",
+      unique,
+      evidence,
+      `A dependency cycle connects ${labels.join(", ")}.`,
+      "Introduce a shared boundary or invert one dependency.",
+      key,
+    )
+  }
+
+  private fan(architecture: GeneratedArchitecture, config: DiagnosticsConfig): void {
+    const components = architecture.components
+    const componentIds = new Set(components.map((component) => component.id))
+    const incoming = new Map<string, GeneratedRelationship[]>()
+    const outgoing = new Map<string, GeneratedRelationship[]>()
+    for (const relationship of architecture.relationships) {
+      if (!CAPABILITY_RELATIONSHIP_TYPES.has(relationship.type)) continue
+      if (!componentIds.has(relationship.source_id) || !componentIds.has(relationship.target_id)) {
+        continue
+      }
+      this.collectRelationship(outgoing, relationship.source_id, relationship)
+      this.collectRelationship(incoming, relationship.target_id, relationship)
+    }
+    for (const component of components) {
+      this.fanFinding(
+        component,
+        "ARC-002",
+        "High fan-in",
+        incoming.get(component.id) ?? [],
+        config.fanInThreshold,
+        "incoming",
+        "Review whether the component has too many responsibilities.",
+      )
+      this.fanFinding(
+        component,
+        "ARC-003",
+        "High fan-out",
+        outgoing.get(component.id) ?? [],
+        config.fanOutThreshold,
+        "outgoing",
+        "Review whether the component should be split or its dependencies narrowed.",
+      )
+    }
+  }
+
+  private collectRelationship(
+    values: Map<string, GeneratedRelationship[]>,
+    componentId: string,
+    relationship: GeneratedRelationship,
+  ): void {
+    const current = values.get(componentId) ?? []
+    current.push(relationship)
+    values.set(componentId, current)
+  }
+
+  private fanFinding(
+    component: GeneratedConceptualElement,
+    ruleId: string,
+    title: string,
+    relationships: GeneratedRelationship[],
+    threshold: number,
+    direction: "incoming" | "outgoing",
+    recommendation: string,
+  ): void {
+    if (relationships.length <= threshold) return
+    const sourceEvidence = relationships.find((relationship) => relationship.evidence.length > 0)
+    const evidence = sourceEvidence?.evidence[0]
+    this.add(
+      ruleId,
+      title,
+      [component.id],
+      [
+        {
+          kind: "metric",
+          reference: `${relationships.length} ${direction} architectural relationships`,
+          file: evidence?.file ?? "spec/generated/spec.gen.json",
+          line: evidence?.line ?? 1,
+        },
+      ],
+      `${component.label} has ${relationships.length} ${direction} architectural relationships.`,
+      recommendation,
+      component.id,
+    )
+  }
+
+  private large(
+    architecture: GeneratedArchitecture,
+    implementation: GeneratedImplementation | undefined,
+    mappings: GeneratedMapping[] | undefined,
     config: DiagnosticsConfig,
   ): void {
-    const incoming = new Map<string, number>()
-    const outgoing = new Map<string, number>()
-    for (const relationship of relationships) {
-      if (relationship.type === "contains") continue
-      outgoing.set(relationship.sourceId, (outgoing.get(relationship.sourceId) ?? 0) + 1)
-      incoming.set(relationship.targetId, (incoming.get(relationship.targetId) ?? 0) + 1)
-    }
-    for (const element of elements) {
-      const fanIn = incoming.get(element.id) ?? 0
-      const fanOut = outgoing.get(element.id) ?? 0
-      if (fanIn > config.fanInThreshold) {
-        this.add(
-          "ARC-002",
-          "High fan-in",
-          [element.id],
-          [
-            {
-              kind: "metric",
-              reference: `${fanIn} incoming relationships`,
-              file: element.filePath,
-              line: element.startLine,
-            },
-          ],
-          `${element.name} has ${fanIn} incoming dependencies.`,
-          "Review whether the module has too many responsibilities.",
-        )
-      }
-      if (fanOut > config.fanOutThreshold) {
-        this.add(
-          "ARC-003",
-          "High fan-out",
-          [element.id],
-          [
-            {
-              kind: "metric",
-              reference: `${fanOut} outgoing relationships`,
-              file: element.filePath,
-              line: element.startLine,
-            },
-          ],
-          `${element.name} has ${fanOut} outgoing dependencies.`,
-          "Review whether the module should be split or its dependencies narrowed.",
-        )
-      }
-    }
-  }
-
-  private large(elements: IrElement[], config: DiagnosticsConfig): void {
-    for (const element of elements) {
-      if (element.type !== "module") continue
-      const symbols = elements.filter(
-        (candidate) => candidate.filePath === element.filePath && candidate.type !== "module",
-      ).length
-      const lines = element.endLine - element.startLine + 1
-      if (symbols <= config.maxSymbols && lines <= config.maxLines) continue
+    if (implementation === undefined || mappings === undefined) return
+    const components = new Map(
+      architecture.components.map((component) => [component.id, component] as const),
+    )
+    const counts = this.runtimeSymbolCounts(components, implementation, mappings)
+    for (const component of architecture.components) {
+      const count = counts.get(component.id)
+      if (count === undefined || count.runtime <= config.maxSymbols) continue
       this.add(
         "ARC-004",
         "Large component",
-        [element.id],
+        [component.id],
         [
           {
             kind: "metric",
-            reference: `${symbols} symbols, ${lines} lines`,
-            file: element.filePath,
-            line: element.startLine,
+            reference: `${count.runtime} runtime symbols, ${count.types} type declarations`,
+            file: count.file,
+            line: count.line,
           },
         ],
-        `${element.name} is larger than the configured component budget.`,
-        "Consider splitting the file along responsibility boundaries.",
+        `${component.label} maps ${count.runtime} runtime symbols and ${count.types} type declarations, above the ${config.maxSymbols}-symbol budget.`,
+        "Split the component or narrow its responsibilities.",
+        component.id,
       )
     }
+  }
+
+  private runtimeSymbolCounts(
+    components: Map<string, GeneratedConceptualElement>,
+    implementation: GeneratedImplementation,
+    mappings: GeneratedMapping[],
+  ): Map<string, { runtime: number; types: number; file: string; line: number }> {
+    const symbols = new Map(implementation.symbols.map((symbol) => [symbol.id, symbol] as const))
+    const files = new Map(implementation.files.map((file) => [file.id, file] as const))
+    const counts = new Map<string, { runtime: number; types: number; file: string; line: number }>()
+    for (const mapping of mappings) {
+      if (!components.has(mapping.conceptual_id)) continue
+      const symbol = symbols.get(mapping.implementation_id)
+      if (symbol === undefined) continue
+      const existing = counts.get(mapping.conceptual_id) ?? {
+        runtime: 0,
+        types: 0,
+        file: files.get(symbol.file_id)?.path ?? "spec/generated/spec.gen.json",
+        line: symbol.start_line,
+      }
+      if (TYPE_DECLARATION_TYPES.has(symbol.type)) existing.types++
+      else existing.runtime++
+      counts.set(mapping.conceptual_id, existing)
+    }
+
+    return counts
+  }
+
+  private findRelationship(
+    relationships: GeneratedRelationship[],
+    sourceId: string,
+    targetId: string,
+  ): GeneratedRelationship | undefined {
+    return relationships.find(
+      (relationship) =>
+        relationship.source_id === sourceId &&
+        relationship.target_id === targetId &&
+        CYCLE_RELATIONSHIP_TYPES.has(relationship.type),
+    )
   }
 
   private unused(
@@ -190,6 +308,7 @@ export class DiagnosticsEngine {
         ],
         `${element.name} has no incoming references in the analyzed snapshot.`,
         "Remove the symbol or mark it as an intentional entry point.",
+        element.id,
       )
     }
   }
@@ -220,6 +339,7 @@ export class DiagnosticsEngine {
           ],
           `${source.filePath} depends on forbidden boundary ${target.filePath}.`,
           "Move the shared contract to an allowed layer or remove the dependency.",
+          `${source.id}|${target.id}`,
         )
       }
     }
@@ -241,6 +361,7 @@ export class DiagnosticsEngine {
         ],
         `${element} has no resolved implementation mapping.`,
         "Review behavior anchors and implementation reachability, then add or correct evidence for this conceptual element.",
+        element,
       )
     }
   }
@@ -265,6 +386,7 @@ export class DiagnosticsEngine {
         ],
         `${component.label} has observed behavior but no test evidence in this snapshot.`,
         "Add a test that reaches this component or record the coverage gap as unknown.",
+        component.id,
       )
     }
   }
@@ -276,22 +398,12 @@ export class DiagnosticsEngine {
     evidence: IrFinding["evidence"],
     explanation: string,
     recommendation: string,
+    scope: string,
   ): void {
     if (evidence.length === 0) return
-    const key = `${ruleId}\u0000${title}`
-    const existing = this.findings.get(key)
-    const occurrences = (this.occurrences.get(key) ?? 0) + 1
-    this.occurrences.set(key, occurrences)
-    if (!this.explanations.has(key)) this.explanations.set(key, explanation)
-    const affectedElements = this.unique([
-      ...(existing?.affectedElements ?? []),
-      ...affected,
-    ]).sort()
-    const mergedEvidence = this.evidence([...(existing?.evidence ?? []), ...evidence])
-    const id = existing?.id ?? `FIND-${ruleId}-${this.slug(title)}`
-    const occurrencesText = `${occurrences} occurrence${occurrences === 1 ? "" : "s"} ${
-      occurrences === 1 ? "was" : "were"
-    } aggregated`
+    const key = `${ruleId}\u0000${title}\u0000${scope}`
+    const digest = GeneratedSpecIdentity.digest(`${title}\u0000${scope}`).slice(0, 16)
+    const id = `FIND-${ruleId}-${digest}`
     this.findings.set(key, {
       id,
       ruleId,
@@ -299,9 +411,9 @@ export class DiagnosticsEngine {
       title,
       severity: "warning",
       status: "open",
-      affectedElements,
-      evidence: mergedEvidence,
-      explanation: `${this.explanations.get(key) ?? explanation} ${occurrencesText} across ${affectedElements.length} affected elements and ${mergedEvidence.length} evidence references; presentation bounds representative lists.`,
+      affectedElements: this.unique(affected).sort(),
+      evidence: this.evidence(evidence),
+      explanation,
       recommendation,
       confidence: 1,
     })
@@ -330,10 +442,6 @@ export class DiagnosticsEngine {
       .slice(0, 48)
 
     return slug === "" ? "finding" : slug
-  }
-
-  private fileOf(elements: IrElement[], id: string): string {
-    return elements.find((element) => element.id === id)?.filePath ?? ""
   }
 
   private glob(pattern: string, path: string): boolean {

@@ -37,10 +37,10 @@ flowchart TB
 | Repository evidence     | Source files and manifests                   | Generated     | Files, symbols, imports, calls, entry points, data access                 |
 | Conceptual architecture | Entry points, interfaces, calls, data access | Generated     | System, subsystems, components, interfaces, data stores, external systems |
 | Implementation mapping  | IR and behavior reachability                 | Generated     | Files and symbols mapped to conceptual elements                           |
-| Observed behavior       | Entry points, public surface, calls          | Generated     | Behavior records with evidence                                            |
-| Observed contracts      | Package exports, routes, CLI, public API     | Generated     | Contract records                                                          |
+| Observed behavior       | Callables, control flow, declarations, calls | Generated     | Behavior contracts, outlines, and entry behavior records                  |
+| Observed contracts      | Package exports, routes, CLI, types, values  | Generated     | Contract and type/value definition records                                |
 | Verification            | Tests, compiler, configured checks           | Generated     | Verification targets and derived check runs                               |
-| Flows                   | Resolved call graph and data access          | Generated     | Entry-to-source/sink paths                                                |
+| Flows                   | Resolved call graph and data access          | Generated     | Branch-aware entry paths to sources/sinks with explicit limits            |
 | Diagnostics             | Graph metrics, cycles, mapping coverage      | Deterministic | Findings                                                                  |
 | AI interpretation       | Generated context                            | AI-inferred   | Hypotheses and explanations                                               |
 

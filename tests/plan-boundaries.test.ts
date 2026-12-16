@@ -101,4 +101,22 @@ describe("plan boundaries", () => {
       }),
     ).toBe(true)
   })
+
+  test("names unresolved data boundaries explicitly and masks raw SQL targets", async () => {
+    const architecture = await analyze(await createRepository())
+    const stores = architecture.architecture.data_stores
+    const labels = stores.map((store) => store.label)
+    const unresolved = stores.filter((store) => store.unknowns.length > 0)
+    expect(unresolved.length).toBeGreaterThan(0)
+    for (const store of unresolved) {
+      expect(store.label.startsWith("Unresolved ")).toBe(true)
+      expect(store.summary).toContain("Unresolved")
+      expect(store.summary).not.toContain("select 1")
+    }
+    for (const store of stores.filter((item) => item.unknowns.length === 0)) {
+      expect(store.label.startsWith("Unresolved ")).toBe(false)
+    }
+    expect(labels).not.toContain("Storage")
+    expect(labels).not.toContain("unresolved")
+  })
 })

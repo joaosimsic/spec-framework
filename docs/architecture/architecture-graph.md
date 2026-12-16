@@ -1,7 +1,8 @@
 # Architecture graph and traceability
 
-Status: implemented. Generated-spec v4 uses behavior-derived conceptual
-architecture, relationship code evidence, and behavior contracts.
+Status: implemented. Generated-spec v5 uses behavior-derived conceptual
+architecture, relationship code evidence, complete behavior contracts,
+type/value definitions, and branch-aware flows.
 
 The architecture graph is generated from one analysis snapshot. It separates the
 conceptual system from its implementation.
@@ -45,6 +46,9 @@ contracts between implementation symbols and conceptual owners.
   remain forbidden.
 - Secret-like literals are redacted before the record or packet is persisted.
 - Unresolved dynamic behavior is an unknown, not a graph edge.
+- Behavior nodes carry callee links and declaration/statement semantics; type
+  and value definitions connect to their owners. These records make the graph
+  a source-free comprehension surface, not a pointer back to source.
 
 ## Implementation graph
 

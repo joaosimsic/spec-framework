@@ -135,8 +135,8 @@ describe("behavior-derived architecture evidence", () => {
     expect(ledger).toBeDefined()
     expect(ledger?.public_surface).toContain("increment")
     expect(ledger?.public_surface).toContain("total")
-    expect(ledger?.summary).toContain("Ledger")
-    expect(ledger?.summary).toContain("total")
+    expect(ledger?.summary).toContain("runtime API names")
+    expect(ledger?.summary).not.toContain("Owns exported symbols")
   })
 
   test("retains public surface entries beyond the old directory cap", () => {

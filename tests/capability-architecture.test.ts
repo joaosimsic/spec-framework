@@ -58,6 +58,17 @@ describe("capability architecture", () => {
     expect(interactions).toContainEqual(["Reporting", "Storage"])
   })
 
+  test("merges evidence for repeated component relationships", async () => {
+    const architecture = await analyze()
+    const repeated = architecture.architecture.relationships.filter(
+      (relationship) => relationship.evidence.length > 1,
+    )
+    expect(repeated.length).toBeGreaterThan(0)
+    expect(new Set(architecture.architecture.relationships.map((item) => item.id)).size).toBe(
+      architecture.architecture.relationships.length,
+    )
+  })
+
   test("does not create capabilities from directory names without behavior", async () => {
     const architecture = await analyze()
     const labels = architecture.architecture.components.map((component) => component.label)

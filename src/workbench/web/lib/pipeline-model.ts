@@ -49,6 +49,7 @@ export class PipelineModel {
           sourcePath: entryPoint?.metadata["path"] ?? flow.steps[0]?.filePath ?? "",
           sourceLine: flow.steps[0]?.line ?? 0,
           steps,
+          pathCount: flow.paths?.length ?? 1,
           capabilityCount: new Set(steps.map((step) => step.nodeId)).size,
           inputs: PipelineAccessGroups.build(flow.sources),
           outputs: PipelineAccessGroups.build(flow.sinks),

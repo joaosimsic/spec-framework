@@ -96,7 +96,8 @@ export class DataAccessClassifier {
     if (network !== null) accesses.push(this.access(network, "network", source, target, line))
     const database = this.database(callee, node)
     if (database !== null) {
-      accesses.push(this.access(database, "database", source, target, line))
+      const databaseTarget = DATABASE_CONSTRUCTORS.has(callee.terminal) ? target : null
+      accesses.push(this.access(database, "database", source, databaseTarget, line))
     }
     const messaging = this.messaging(callee, source)
     if (messaging !== null) {

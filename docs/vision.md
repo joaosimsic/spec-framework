@@ -3,23 +3,29 @@
 ## End state
 
 A repository has a generated, auditable description of what it does, how it is
-implemented, and where its architecture is uncertain.
+implemented, and where its architecture is uncertain. The output is sufficient
+for source-free comprehension per decision
+[0050](design-decisions/0050-source-free-comprehension.md): a human or agent
+understands architecture, behavior, state changes, types, errors, data, and
+flows without reading source files.
 
 The description is produced by deterministic analysis:
 
 - conceptual architecture reconstructed from entry points, interfaces, calls,
   data access, and external boundaries;
 - implementation mapped underneath conceptual elements;
-- behavior records generated from entry points, calls, data access, and tests;
+- complete callable behavior contracts and deterministic behavior outlines;
+- generated type/value definitions for interfaces, aliases, classes, enums, and
+  exported values;
+- branch-aware bounded flows and diagnostics generated from the analysis graph;
 - contracts generated from observed public surfaces;
 - verification records generated from configured checks and test evidence;
-- flows and diagnostics generated from the analysis graph;
 - an audit bundle generated from the same snapshot.
 
 The workbench is the primary human surface. It reads generated output only. A
-human lands on the Map, drills from a generated subsystem or component
-to files and symbols, follows a flow from an entry point to its sources and
-sinks, and reviews findings with evidence and confidence.
+human lands on the Map, reads behavior outlines and type definitions in a
+component dossier, follows branch-aware flows, and reviews findings with
+evidence and confidence. Source anchors are optional evidence drill-down.
 
 Generated output never claims human approval, normative intent, or complete
 runtime behavior. It exposes provenance, confidence, and unknowns.
@@ -32,7 +38,8 @@ The human:
 
 - chooses which repositories to analyze;
 - sets analysis roots, exclusions, thresholds, and optional external checks;
-- reads the Map, source reader, Review queue, and audit bundle;
+- reads the Map, behavior/type dossiers, branch-aware Pipeline, Review queue,
+  query surfaces, optional source evidence, and audit bundle;
 - adds local annotations to findings;
 - uses the generated evidence to make engineering decisions.
 
@@ -56,8 +63,10 @@ are reproducible.
 
 ## What success looks like
 
-- An unfamiliar TypeScript repository produces a navigable Map without
-  hand-written architecture files.
+- An unfamiliar TypeScript repository produces a navigable Map and source-free
+  behavior/type model without hand-written architecture files.
+- Comprehension questions about behavior, state, types, errors, and flows are
+  answerable from output alone with zero source reads.
 - Every generated element cites source evidence or an explicit unknown.
 - Conceptual components are derived from observable behavior, not directory names.
 - Entry points are linked to flows and data access.

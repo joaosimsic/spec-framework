@@ -72,6 +72,19 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_behavior: defineTool({
+      description:
+        "Read generated behavior outlines and type/value definitions by symbol, owner, or name.",
+      input: {
+        name: z.string().optional().describe("Symbol, owner, or definition name"),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).behaviors(args)
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_flows: defineTool({
       description: "List generated static flows.",
       input: {},

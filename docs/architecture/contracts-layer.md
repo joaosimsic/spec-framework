@@ -32,11 +32,16 @@ not approve compatibility or normative API policy.
 - `http_routes`;
 - `json_schema`;
 - `library_api`;
-- `package_exports`.
+- `package_exports`;
+- `type_definition`;
+- `value_definition`.
 
 Route records use surface entries such as `GET /orders`. CLI records keep
 package bin entries and observed command names distinct. JSON Schema records
-include `$id`, `title`, and `$schema` values when present.
+include `$id`, `title`, and `$schema` values when present. `type_definition`
+records carry normalized readable definitions for interfaces, type aliases,
+enums, and class shapes; `value_definition` records carry exported constants.
+Secret-like literals are redacted; raw function bodies are excluded.
 
 ## Rules
 

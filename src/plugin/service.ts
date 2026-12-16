@@ -4,6 +4,7 @@ import { SecretRedactor } from "../ai/redaction"
 import { SourceBrowser } from "../refinement"
 import type { SourceListView, SourceReadView, SourceSearchView } from "../refinement"
 import { conceptualElements } from "../query"
+import { BehaviorOutline } from "../comprehension"
 import { DesignService } from "../design"
 import { GapEngine } from "../gap"
 import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
@@ -92,6 +93,68 @@ export class SpecPluginService {
     })
 
     return ok({ snapshot_id: spec.snapshot.id, commit: spec.snapshot.commit, elements })
+  }
+
+  async behaviors(input: { name?: string }): Promise<
+    Result<
+      {
+        snapshot_id: string
+        commit: string
+        behaviors: Array<{
+          id: string
+          symbol_id: string
+          owner: string | null
+          entry_points: string[]
+          outline: string[]
+        }>
+        definitions: Array<{
+          id: string
+          kind: string
+          title: string
+          owner: string | null
+          surface: string[]
+        }>
+      },
+      PluginFailure
+    >
+  > {
+    const [spec, specError] = await this.spec()
+    if (specError !== null || spec === null)
+      return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
+    const query = (input.name ?? "").trim().toLowerCase()
+    const matches = (value: string): boolean => query === "" || value.toLowerCase().includes(query)
+    const definitions = spec.contracts
+      .filter(
+        (contract) =>
+          (contract.kind === "type_definition" || contract.kind === "value_definition") &&
+          (matches(contract.title) || matches(contract.surface.join(" "))),
+      )
+      .map((contract) => ({
+        id: contract.id,
+        kind: contract.kind,
+        title: contract.title,
+        owner: contract.owner,
+        surface: contract.surface,
+      }))
+    const behaviors = spec.behaviors
+      .filter(
+        (behavior) =>
+          matches(behavior.symbol_id) || matches(behavior.id) || matches(behavior.owner ?? ""),
+      )
+      .map((behavior) => ({
+        id: behavior.id,
+        symbol_id: behavior.symbol_id,
+        owner: behavior.owner,
+        entry_points: behavior.entry_points,
+        outline: BehaviorOutline.lines(behavior),
+      }))
+
+    return ok({
+      snapshot_id: spec.snapshot.id,
+      commit: spec.snapshot.commit,
+      behaviors,
+      definitions,
+    })
   }
 
   async flows(): Promise<Result<unknown[], PluginFailure>> {

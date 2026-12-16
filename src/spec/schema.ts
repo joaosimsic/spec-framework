@@ -266,6 +266,7 @@ const behaviorNode = {
     kind: { type: "string", minLength: 1 },
     text: { anyOf: [behaviorExpression, { type: "null" }] },
     anchor: sourceAnchor,
+    callee_id: { type: ["string", "null"] },
   },
   additionalProperties: false,
 }

@@ -135,29 +135,39 @@ The first adapter uses the TypeScript compiler API.
 - classify data access for filesystem, network, environment, database, queue,
   and standard streams.
 
-## Behavior extraction
+## Behavior and type extraction
 
 [0038](../design-decisions/0038-behavioral-equivalence.md) adds B2 behavior
 extraction for every first-party callable, including private and internal
-callables.
+callables. [0050](../design-decisions/0050-source-free-comprehension.md) makes
+the extraction complete enough for source-free comprehension.
 
-- Extract parameters, returns, throws, side effects, data access, external calls,
-  call ordering, branches, loops, try/catch paths, and async boundaries.
-- Build a bounded control-flow graph per callable.
-- Record conditions, return expressions, throw expressions, and side-effect
-  arguments as normalized text.
-- Attach `file:line:column` anchors and deterministic fingerprints.
+- Extract parameters, declarations with binding names/types/initializers,
+  assignments and mutations, returns, throws, side effects, data access,
+  external calls, call ordering, branches, loops, switch cases/fallthrough,
+  break/continue, try/catch/finally bindings, and async boundaries.
+- Build a bounded control-flow graph per callable using node kinds
+  `entry`, `block`, `statement`, `declaration`, `if`, `switch`, `loop`,
+  `break`, `continue`, `try`, `catch`, `throw`, `return`, `await`, `call`,
+  `read`, `write`, `external`, `unknown`, and `exit`.
+- Record normalized expressions and statements with `file:line:column` anchors
+  and deterministic fingerprints. General statements retain semantic text;
+  nested function/class bodies are never copied as raw source blocks.
+- Link call nodes to resolved or ambiguous callee element IDs.
+- Extract readable type/value definitions for interfaces, type aliases, enums,
+  class shapes, and exported constants, with secret-like literals redacted.
 - Redact secret-like literals before persistence or AI delivery.
-- Mark dynamic dispatch, reflection, runtime input, and unresolved calls as
-  explicit unknowns.
+- Mark dynamic dispatch, reflection, runtime input, unresolved calls, and
+  truncation limits as explicit unknowns.
 - Keep test and fixture callables labeled separately from product behavior.
 - Run an independent AST callable census, including anonymous arrows and
   callbacks, and export it with the raw behavior contracts for equivalence
   review.
 
-Behavior extraction is deterministic. It never executes repository code and
-never claims complete runtime behavior. Runtime evidence is a separate artifact
-ingested from a declared scenario, not part of static extraction.
+Behavior and type extraction are deterministic. Analysis never executes
+repository code and never claims complete runtime behavior. Runtime evidence is
+a separate artifact ingested from a declared scenario, not part of static
+extraction.
 
 ## Uncertainty
 

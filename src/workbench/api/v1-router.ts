@@ -97,6 +97,16 @@ export class AnalysisApiRouter {
 
       return ok(this.envelope(behaviors))
     }
+    if (path.length === 3 && path[2] === "types" && method === "GET") {
+      const spec = this.runtime.spec(project)
+      if (spec === null)
+        return fail(this.missing("ANALYSIS-NOT-FOUND", "generated spec unavailable"))
+      const definitions = spec.contracts.filter(
+        (contract) => contract.kind === "type_definition" || contract.kind === "value_definition",
+      )
+
+      return ok(this.envelope(definitions))
+    }
     if (path.length === 3 && path[2] === "architecture" && method === "GET") {
       return this.architecture(project, url)
     }

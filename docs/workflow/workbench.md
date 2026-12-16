@@ -7,8 +7,10 @@ records [0022](../design-decisions/0022-map-review-workbench.md) and
 ## Purpose
 
 The workbench is the local human surface of the tool. It shows the derived
-architecture, the source behind it, and the decisions that connect code to the
-target design. Generated output stays read-only.
+architecture and behavior, optional source evidence, and the decisions that
+connect code to the target design. Generated output stays read-only. It is a
+source-free comprehension surface: behavior outlines, type/value context, and
+branch-aware flows answer architecture questions without opening source.
 
 It reads:
 
@@ -68,7 +70,7 @@ Default surface. Three states:
 - **Map** — architecture map, filter, zoom, and search.
 - **Node** — focused map plus the selected node's relations and implementation
   files.
-- **Source** — full-width source reader for the selected file.
+- **Source** — optional full-width source evidence reader for the selected file.
 
 The navigator holds the project search, the derived architecture tree, and the
 repository files. Selecting a tree row updates the map; double-clicking a node
@@ -90,15 +92,17 @@ required to reveal graph contents. Double-clicking a map node opens its dossier.
 hides members inside their cluster but never removes the cluster shell.
 
 The node dossier shows the deterministic summary, inputs, relations grouped by
-kind, and mapped implementation files with overflow.
+kind, behavior outlines with declarations/control flow/calls/state changes,
+type context, and mapped implementation files with overflow. Source evidence is
+optional drill-down, never required to understand behavior.
 
 ### Pipeline
 
-Read-only generated flows grouped by CLI, HTTP, Library API, and Application
-entry points. The detail view shows grouped inputs, the capability sequence,
-grouped outputs, the selected step's source location, and unresolved calls or
-reached limits. Opening source switches to the Map surface's full-width source
-reader. Pipeline never mutates design, findings, or generated output.
+Read-only branch-aware generated flows grouped by CLI, HTTP, Library API, and
+Application entry points. The detail view shows grouped inputs, the capability
+sequence, grouped outputs, bounded path alternatives, explicit path/step/depth
+limits and unknowns, and the selected step's evidence metadata. Source is
+optional evidence. Pipeline never mutates design, findings, or generated output.
 
 ### Review
 

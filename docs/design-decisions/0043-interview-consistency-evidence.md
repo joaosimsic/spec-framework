@@ -2,7 +2,8 @@
 
 Status: accepted. Amends [0032](0032-interview-validation-pipeline.md),
 [0038](0038-behavioral-equivalence.md), and
-[0042](0042-interview-packet-counts.md).
+[0042](0042-interview-packet-counts.md). Amended by
+[0050](0050-source-free-comprehension.md).
 
 ## Context
 

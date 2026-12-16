@@ -207,6 +207,9 @@ export function MapSurface({
               (behavior) =>
                 behavior.owner === selectedNode.id || behavior.symbol_id === selectedNode.id,
             )}
+            types={data.types.filter((definition) =>
+              selectedNode.public_surface.some((name) => definition.title.endsWith(` ${name}`)),
+            )}
             onOpenSource={(path) => {
               const target = NodeImplementation.sourceTarget(selectedNode.id, data.implementation)
               openSource(selectedNode.id, path, target?.path === path ? target.line : null)

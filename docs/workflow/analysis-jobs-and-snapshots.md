@@ -76,7 +76,8 @@ time is excluded from comparison.
 Compare two snapshots through `spec snapshots compare`, the workbench
 comparison API from decision
 [0074](../design-decisions/0074-workbench-snapshot-comparison-api.md), and the
-Review comparison presentation:
+Review comparison presentation from decision
+[0075](../design-decisions/0075-review-snapshot-comparison-view.md):
 
 - added, removed, and changed elements;
 - added, removed, and changed relationships;

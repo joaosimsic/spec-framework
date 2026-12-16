@@ -15,7 +15,10 @@ source-to-sink paths `REV-007` by decision
 rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), with local annotations for
 recomputed runtime findings added by decision
-[0069](0069-runtime-findings-review-query.md), while remaining review
+[0069](0069-runtime-findings-review-query.md), snapshot comparison API and
+Review presentation added by decisions
+[0074](0074-workbench-snapshot-comparison-api.md) and
+[0075](0075-review-snapshot-comparison-view.md), while remaining review
 categories and runtime divergence kinds remain target direction. Defines the review finding model required by
 [0051](0051-ai-generated-code-review-and-lineage.md) and builds on
 [0054](0054-directional-boundary-model.md) and

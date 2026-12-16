@@ -32,7 +32,8 @@ adds:
   explicit unresolved markers and no initial configured budgets;
 - implemented review finding records with categories, stable `FIND-`/`HYP-`
   identities, enum confidence, evidence references, local human annotations,
-  and comparative snapshot fields;
+  comparative snapshot fields, and a Review snapshot comparison view spanning
+  findings, boundaries, and lineage;
 - implemented deterministic review signal detectors for duplicated behavior,
   unresolved boundary access, unresolved lineage paths, and scattered behavior
   across derived components, configured boundary ownership violations, and
@@ -44,8 +45,9 @@ adds:
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;
 - target direction: source-free review validation on AI-generated code fixtures;
-- target direction: query, packet, workbench, and API surfaces for lineage and
-  review findings (generated query sections and bundle records exist);
+- target direction: deeper query, packet, workbench, and API surfaces for
+  lineage and review findings and comparative runtime-capture views (generated
+  query sections, bundle records, and static comparison exist);
 - target direction from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
   human-launched sandboxed runtime capture from the workbench console, sessions

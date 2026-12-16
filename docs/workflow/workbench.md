@@ -176,6 +176,15 @@ with scenario context instead of observation identifiers. Decision
 [0069](../design-decisions/0069-runtime-findings-review-query.md) defines this
 surface.
 
+The Review comparison selector can compare the current snapshot with an earlier
+snapshot. The comparison panel lists new, changed, persisted, and resolved
+findings with added/removed evidence deltas, summarizes boundary endpoint,
+boundary crossing, and lineage path changes, and keeps internal IDs behind
+technical details. Resolved findings appear only in this comparative view.
+Decision
+[0075](../design-decisions/0075-review-snapshot-comparison-view.md) defines
+this surface; comparative runtime-capture views remain target direction.
+
 Gap detail compares the derived and target sides, explains the gap, and links
 back to Map or to proposal review.
 

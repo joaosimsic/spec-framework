@@ -3901,3 +3901,238 @@ kbd {
     width: 100%;
   }
 }
+
+.review-compare-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-ink-tertiary);
+  font-size: 12px;
+}
+
+.review-compare-control select {
+  height: 30px;
+  max-width: 190px;
+  padding: 0 8px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 12px;
+}
+
+.review-comparison-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 1040px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.review-comparison-panel-error {
+  border-color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.review-comparison-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.review-comparison-heading h2 {
+  margin-top: 3px;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.review-comparison-heading p,
+.review-comparison-panel > p {
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.review-comparison-status {
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.review-comparison-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-change-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.review-change-new {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.review-change-changed {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.review-change-resolved {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.review-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.review-impact-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+}
+
+.review-impact-card span {
+  color: var(--color-ink-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.review-impact-card strong {
+  color: var(--color-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.review-comparison-empty {
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+}
+
+.review-comparison-findings h3 {
+  margin-bottom: 6px;
+  color: var(--color-ink-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.review-comparison-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-comparison-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.review-comparison-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-comparison-row-head strong {
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.review-comparison-confidence {
+  margin-left: auto;
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.review-comparison-row > p {
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.review-comparison-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-comparison-evidence li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.review-comparison-evidence li span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.review-comparison-evidence-added span {
+  color: var(--color-success);
+}
+
+.review-comparison-evidence-removed span {
+  color: var(--color-danger);
+}
+
+.review-comparison-evidence code {
+  color: var(--color-ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .review-impact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .review-comparison-heading {
+    flex-direction: column;
+    gap: 6px;
+  }
+}

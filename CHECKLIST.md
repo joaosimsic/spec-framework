@@ -85,7 +85,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Detect poorly organized behavior or ownership.
 - [x] Keep deterministic review findings separate from AI hypotheses;
       AI never decides a finding or verdict.
-- [ ] Add comparative snapshot views for lineage and findings.
+- [x] Add comparative snapshot views for lineage and findings in Review.
 - [ ] Show lineage and review evidence in Map, Pipeline, and Review.
 - [ ] Expose lineage and review through query, API, plugin tools, and packets
       without source reads.

@@ -3,8 +3,9 @@
 Status: accepted. Implements the read-only workbench HTTP surface for
 `SnapshotComparator` over generated snapshot findings, boundaries, and lineage
 from decision
-[0056](0056-review-finding-contract.md). Comparative Review presentation and
-comparative runtime-capture views remain target direction.
+[0056](0056-review-finding-contract.md). Decision
+[0075](0075-review-snapshot-comparison-view.md) adds the Review comparison
+presentation; comparative runtime-capture views remain target direction.
 
 ## Context
 
@@ -29,8 +30,9 @@ method did not reject snapshots from different projects.
 - `AnalysisRuntime.compare` returns null when either snapshot is missing or
   belongs to a different project. Comparison is read-only and never mutates
   the older snapshot.
-- Workbench client code exposes a typed `getSnapshotComparison` request;
-  Review presentation consumes it in a later slice.
+- Workbench client code exposes a typed `getSnapshotComparison` request used
+  by Review presentation from decision
+  [0075](0075-review-snapshot-comparison-view.md).
 - Comparative runtime-capture findings and runtime session/snapshot deltas are
   not part of this endpoint and remain target direction.
 

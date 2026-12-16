@@ -76,6 +76,31 @@ export interface WorkbenchAnalysisJob {
   finished_at: string | null
 }
 
+export interface WorkbenchSnapshotSummary {
+  id: string
+  project_id: string
+  run_id: string
+  commit: string
+  dirty: boolean
+  analyzer: string
+  analyzer_version: string
+  schema_version: number
+  rule_version: string
+  prompt_version: string
+  model_version: string
+  fingerprint: string
+  node_count: number
+  edge_count: number
+  flow_count: number
+  finding_count: number
+  created_at: string
+}
+
+export interface WorkbenchSnapshotHistory {
+  snapshots: WorkbenchSnapshotSummary[]
+  latest: WorkbenchSnapshotSummary | null
+}
+
 export interface WorkbenchProjectSummary {
   id: string
   name: string

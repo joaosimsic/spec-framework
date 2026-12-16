@@ -56,8 +56,9 @@ Source boundaries are where external information enters; the system interior is
 the owned processing, state, and control flow; sink boundaries are where
 information leaves. Source and sink are boundary roles, never internal
 components. A channel or store can play both roles when read and written.
-Lineage paths are bounded, branch-aware, evidence-bound, and explicit about
-unresolved or truncated crossings.
+Lineage paths are branch-aware, evidence-bound, and explicit about unresolved
+crossings; the initial contract has no configured budgets, and any later limit
+cutoff must be an explicit unknown.
 
 ## 5. Confidence is mandatory
 

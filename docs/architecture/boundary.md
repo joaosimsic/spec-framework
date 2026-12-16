@@ -4,7 +4,9 @@ Status: accepted. The Paper workbench design and the concentric Map are
 implemented. See [0034](../design-decisions/0034-concentric-boundary-map.md).
 Directional source-system-sink roles and lineage crossings are target direction
 from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); see
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md), with
+the boundary record contract in decision
+[0054](../design-decisions/0054-directional-boundary-model.md); see
 [data lineage](data-lineage.md).
 
 ## Purpose

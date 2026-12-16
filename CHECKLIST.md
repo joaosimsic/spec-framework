@@ -13,24 +13,29 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Record decision 0053: output tests are product-quality evaluations for
       the review, lineage, and runtime-capture goal; the legacy comprehension
       pipeline requires refactor.
-- [ ] Record decision 0052 follow-ups: sandbox boundary, capture artifact
-      storage and hash binding, observation schema, run configuration,
-      authority, and input-adapter contract.
-- [ ] Define the directional boundary model contract: source/system/sink roles,
-      channels versus resolved targets, crossings, owners, unknown markers.
-- [ ] Define the lineage path contract: nodes, branches and conditions, state
-      steps, evidence, confidence, budgets, truncation unknowns.
-- [ ] Define the review finding contract: categories, IDs, evidence references,
-      confidence, deterministic versus AI hypothesis, comparative diff.
-- [ ] Resolve open questions: sandbox implementation, replay determinism,
-      session state reset, graph scale, provider calibration, capture base rates.
+- [x] Record decision 0057: sandbox boundary with no container requirement,
+      capture artifact storage and hash binding, observation schema, run
+      configuration, authority, and input-adapter contract.
+- [x] Define the directional boundary model contract in decision 0054:
+      source/system/sink roles, channels versus resolved targets, crossings,
+      owners, unknown markers.
+- [x] Define the lineage path contract in decision 0055: nodes, branches and
+      conditions, state steps, evidence, confidence, unresolved markers, and no
+      initial budgets; any future limit cutoff must be explicit.
+- [x] Define the review finding contract in decision 0056: categories, IDs,
+      evidence references, enum confidence, deterministic versus AI hypothesis,
+      comparative diff.
+- [x] Resolve open questions for sandbox implementation, replay determinism,
+      session state reset, and graph scale in decisions 0054–0057.
+- [ ] Resolve open questions: provider calibration and capture base rates.
 - [ ] Audit docs for stale claims and status as implementation starts.
 
 ## 1. Shared spec and evidence model
 
 - [ ] Extend the spec schema and analysis IR with directional
       source/system/sink roles and evidence-bound boundary crossings.
-- [ ] Add bounded branch-aware source → processing/state → sink lineage paths.
+- [ ] Add branch-aware source → processing/state → sink lineage paths with
+      explicit unresolved markers and no initial configured budgets.
 - [ ] Add review finding records and comparative snapshot fields.
 - [ ] Add runtime capture session and observation records bound to commit,
       snapshot, analyzer version, scenario, and session hashes.
@@ -63,8 +68,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 - [ ] Generate directional source/system/sink boundaries and crossings from the
       static IR.
-- [ ] Generate bounded branch-aware source → processing/state → sink lineage
-      paths with explicit unresolved and truncated markers.
+- [ ] Generate branch-aware source → processing/state → sink lineage paths
+      with explicit unresolved markers and no initial configured budgets; any
+      future limit cutoff must be an explicit unknown.
 - [ ] Detect review defects with evidence and confidence: - [ ] duplicated or scattered behavior - [ ] wrong, mixed, bypassed, or leaked boundaries - [ ] boundary access from the wrong owner - [ ] unexpected source-to-sink paths - [ ] inefficient or accidental logic, unnecessary indirection, repeated work - [ ] inconsistent handling of errors, state, types, configuration, data - [ ] hidden dynamic behavior, unresolved access, truncation - [ ] poorly organized behavior or ownership
 - [ ] Keep deterministic review findings separate from AI-assisted hypotheses;
       AI never decides a finding or verdict.
@@ -77,25 +83,28 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 ## 4. Interactive runtime capture and Run surface — target direction from 0052
 
-- [ ] Implement the sandboxed runner for declared start or attach commands:
-      readiness, filesystem, network, and environment policy, cleanup,
-      per-session state reset, human launch authorization.
+- [ ] Implement the OS-level sandboxed runner for declared start commands (no
+      container runtime required; fail closed when no sandbox backend is
+      available): readiness, filesystem, network, and environment policy,
+      cleanup, per-session state reset, human launch authorization.
 - [ ] Implement console input adapters on one session and observation contract: - [ ] HTTP request composer - [ ] CLI command runner - [ ] queue or event injector
 - [ ] Capture observed calls, branches, state changes, data access, sink
       crossings, results and errors, timings, and unresolved steps; link them
       to static symbols, components, and flows.
 - [ ] Redact at capture: headers, bodies, environment values, sink payloads; raw
       values stay only in the live app.
-- [ ] Persist capture artifacts with commit, snapshot, analyzer, scenario, and
-      session hash binding; detect stale and tampered artifacts; define
-      retention.
-- [ ] Promote a captured session to a named replayable scenario; verify
-      deterministic replay without a live process.
+- [ ] Persist local capture artifacts under `.spec/runtime/` with commit,
+      snapshot, analyzer, scenario, and session hash binding; detect stale and
+      tampered artifacts; define explicit deletion.
+- [ ] Promote a captured session to a named replayable scenario committed
+      under `scenarios/`; verify deterministic replay from the redacted fixture
+      without a live process.
 - [ ] Reconcile static and runtime evidence: overlay observed paths and report
       divergence (dead behavior, unexpected runtime path, newly resolved or
       contradicted static edge).
-- [ ] Add the workbench Run surface: launch or attach, console actions, captured
-      trace overlay in Map and Pipeline, observation evidence in Review.
+- [ ] Add the workbench Run surface: human-confirmed sandboxed launch, console
+      actions, captured trace overlay in Map and Pipeline, observation evidence
+      in Review.
 - [ ] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
 - [ ] Keep the input-adapter seam ready for the deferred proxied-UI adapter
@@ -188,7 +197,8 @@ goal and is legacy pending refactor.
 - [ ] Extend `spec query` for lineage, review, runtime observation, and
       divergence questions.
 - [ ] Extend `spec check` for new generated records and runtime bindings.
-- [ ] Align `spec runtime ...` capture and collect commands and scenarios.
+- [ ] Align `spec runtime ...` read, validate, collect, and export commands for
+      captures and promoted scenarios; CLI never launches capture.
 - [ ] Include new artifacts with hashes and manifest entries in `spec export`,
       `spec bundle`, and the audit bundle.
 - [ ] Add API and SSE endpoints for capture sessions, observations, replay,
@@ -218,6 +228,8 @@ goal and is legacy pending refactor.
       and index for output-quality evaluation.
 - [x] Update principles, security, vision, problem, and glossary for explicit
       runtime capture.
+- [x] Record decisions 0054–0057 for boundary, lineage, review finding, and
+      runtime capture contracts and align affected docs.
 - [x] Update architecture, workflow, API, UX, non-web, and adoption docs.
 - [x] Update roadmap, open questions, evaluation, validation, README, and docs
       index.

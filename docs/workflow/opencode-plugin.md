@@ -6,10 +6,11 @@
 > [0020](../design-decisions/0020-target-design-human-surface.md) and
 > [0022](../design-decisions/0022-map-review-workbench.md).
 
-Runtime capture is not a plugin tool; target direction from decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md) keeps capture
-human-launched from the workbench, with future plugin tools reading captured
-evidence only.
+Runtime capture is not a plugin tool; target direction from decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md) makes capture a
+human-confirmed workbench launch, with plugin tools and agents read-only over
+captured evidence.
 
 Output-quality tests from decision
 [0053](../design-decisions/0053-output-quality-tests.md) are product-quality
@@ -57,7 +58,7 @@ tools remain limited to independent evidence and equivalence roles.
 
 Target review direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-source/sink boundary catalogs, bounded source → processing → sink lineage
+source/sink boundary catalogs, branch-aware source → processing → sink lineage
 queries, and review findings for duplicated behavior, bad boundaries,
 inefficient logic, and inconsistencies. These review tools are not yet
 implemented; do not present them as current plugin capabilities.

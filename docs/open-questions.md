@@ -14,26 +14,22 @@
 - When should a directory become a component instead of a subsystem?
 - How should generated ownership be represented when no manifest owner exists?
 
-## Flows
+## Flows and lineage
 
 - Which unresolved call patterns should become unknowns versus omitted edges?
 - How should branches be represented without a full control-flow graph?
 - What limits keep large-repository flows useful?
-- Sandbox boundary for runtime capture: child process or container, filesystem,
-  network, and environment policy, cleanup, and per-session state reset?
-- Capture artifact model: storage layout, snapshot/session hash binding,
-  retention, and session versus promoted replay scenario?
-- Observation schema and static/runtime reconciliation: which fields link
-  observed steps to static symbols and flows, and when does divergence become a
-  finding?
-- Run configuration fields for declared start/attach commands, readiness, stop,
-  environment allowlist, and adapter kind?
-- Capture authority: human workbench only, or CLI and agent launch later, and
-  how are tampered or stale artifacts handled?
-- Replay determinism: what must be reproduced from a promoted scenario without
-  a live process?
-- Which base rates and budgets keep runtime capture and divergence findings
-  calibrated?
+- If lineage traversal later needs limits on very large repositories, what
+  configurable cutoffs and unknown markers are acceptable?
+- How does the workbench page large lineage graphs without hiding records?
+
+## Runtime capture
+
+- Which base rates keep runtime capture and divergence findings calibrated?
+- Which OS-level sandbox backend should each platform use first, and when is a
+  platform considered unsupported?
+- How should promoted replay scenarios be reviewed and updated when the
+  repository changes?
 
 ## AI
 

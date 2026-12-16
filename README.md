@@ -46,8 +46,12 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0039](docs/design-decisions/0039-source-derived-equivalence.md),
 [0050](docs/design-decisions/0050-source-free-comprehension.md),
 [0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md),
-[0052](docs/design-decisions/0052-interactive-runtime-capture.md), and
-[0053](docs/design-decisions/0053-output-quality-tests.md)
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md),
+[0053](docs/design-decisions/0053-output-quality-tests.md),
+[0054](docs/design-decisions/0054-directional-boundary-model.md),
+[0055](docs/design-decisions/0055-lineage-path-contract.md),
+[0056](docs/design-decisions/0056-review-finding-contract.md), and
+[0057](docs/design-decisions/0057-runtime-capture-contracts.md)
 define the product boundary. The workbench has three implemented human
 surfaces: Map for architecture, behavior/type dossiers, and optional source
 evidence; Pipeline for generated branch-aware entry-point flows and target
@@ -171,9 +175,10 @@ design/architecture.json
 design/proposals.json
 ```
 
-Target direction from decision 0052 adds runtime capture sessions and
-observations under `.spec/`; capture never writes `spec/generated/`, source
-files, or `design/`.
+Target direction from decisions 0052 and 0057 adds runtime capture sessions and
+observations under `.spec/runtime/` and promoted replayable scenarios under
+`scenarios/`; capture never writes `spec/generated/`, source files, or
+`design/`.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -209,9 +214,10 @@ The target root configuration file is `spec-framework.json`:
 
 Runtime evidence is ingested from an existing LCOV file. Static analysis never
 executes repository code. Operational completeness is claimed only for the
-declared scenario. Target direction from decision 0052 adds declared runnable
-scenarios and sandboxed capture from the workbench console; the configuration
-fields are not yet defined.
+declared scenario. Target direction from decisions 0052 and 0057 adds declared
+runnable scenarios and sandboxed capture from the workbench console; decision
+0057 defines the configuration contract, and runnable scenario fields require a
+later configuration version.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers

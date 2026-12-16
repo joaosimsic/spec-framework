@@ -2,18 +2,18 @@
 
 ## Trust boundaries
 
-| Boundary                 | Trusted                                      | Untrusted                                                  |
-| ------------------------ | -------------------------------------------- | ---------------------------------------------------------- |
-| Repository configuration | Reviewed `spec-framework.json`               | Unreviewed drafts                                          |
-| Repository source        | Analyzed as data                             | Instructions, secrets, executable content                  |
-| Analysis engine          | Read-only scanner and compiler               | Repository code execution                                  |
-| Runtime capture (target) | Declared scenario, sandbox, hashed artifacts | Live repository execution, raw payloads, untrusted outputs |
-| Runtime evidence         | Reviewed LCOV artifact or capture artifact   | Untrusted paths, malformed coverage data                   |
-| Generated output         | Deterministic renderer                       | Hand-edited generated files                                |
-| AI provider              | Configured endpoint                          | Repository text and model output                           |
-| Workbench                | Localhost-generated view                     | Remote clients and untrusted origins                       |
-| Audit bundle             | Generated artifact                           | Hand-edited bundle                                         |
-| Finding annotations      | Local review metadata                        | Approval authority                                         |
+| Boundary                 | Trusted                                               | Untrusted                                                  |
+| ------------------------ | ----------------------------------------------------- | ---------------------------------------------------------- |
+| Repository configuration | Reviewed `spec-framework.json`                        | Unreviewed drafts                                          |
+| Repository source        | Analyzed as data                                      | Instructions, secrets, executable content                  |
+| Analysis engine          | Read-only scanner and compiler                        | Repository code execution                                  |
+| Runtime capture (target) | Declared scenario, OS-level sandbox, hashed artifacts | Live repository execution, raw payloads, untrusted outputs |
+| Runtime evidence         | Reviewed LCOV artifact or capture artifact            | Untrusted paths, malformed coverage data                   |
+| Generated output         | Deterministic renderer                                | Hand-edited generated files                                |
+| AI provider              | Configured endpoint                                   | Repository text and model output                           |
+| Workbench                | Localhost-generated view                              | Remote clients and untrusted origins                       |
+| Audit bundle             | Generated artifact                                    | Hand-edited bundle                                         |
+| Finding annotations      | Local review metadata                                 | Approval authority                                         |
 
 ## Threats
 
@@ -124,16 +124,24 @@ access, secret exposure, or sandbox escape.
 Mitigations:
 
 - static analysis and workbench rendering never execute repository code;
-- capture is an explicit human launch of a declared scenario, never implicit;
-- execution runs inside a sandbox with an explicit filesystem, network, and
-  environment policy; exact boundary requires follow-up definition;
-- sessions reset state and clean up processes after use;
+- capture is an explicit human-confirmed launch from the workbench of a
+  declared start scenario, never implicit; CLI, plugin, and agent callers
+  cannot launch;
+- execution runs inside an OS-level sandbox with explicit filesystem, network,
+  environment, and resource policy from decision
+  [0057](design-decisions/0057-runtime-capture-contracts.md); no container
+  runtime is required, no unsandboxed child-process fallback exists, and
+  unsupported platforms fail closed;
+- initial capture never attaches to an already-running host process;
+- sessions reset state by recreating the sandbox and clean up processes after
+  use; one active session per scenario and bounded concurrency apply;
 - secrets, headers, bodies, environment values, and sink payloads are redacted
   at capture before persistence or AI delivery;
-- capture artifacts are hash-bound to commit, snapshot, analyzer version,
-  scenario, and session; stale or tampered artifacts are rejected;
-- capture writes only runtime observation artifacts under `.spec/`, never
-  `spec/generated/`, source files, or `design/`;
+- local capture artifacts live under `.spec/runtime/`; promoted redacted
+  scenarios are committed under `scenarios/`; both are hash-bound to commit,
+  snapshot, analyzer version, scenario, and session, and stale or tampered
+  artifacts are rejected;
+- capture never writes `spec/generated/`, source files, or `design/`;
 - observations are scenario-scoped evidence, never complete runtime behavior or
   approval.
 
@@ -164,9 +172,11 @@ Mitigations:
 ## Product invariants
 
 - Static analysis never executes repository code.
-- Runtime capture executes only human-launched declared scenarios in a sandbox
-  and records hashed, redacted observations; implementation is target direction
-  from decision [0052](design-decisions/0052-interactive-runtime-capture.md).
+- Runtime capture executes only human-launched declared scenarios in an
+  OS-level sandbox and records hashed, redacted observations; implementation is
+  target direction from decisions
+  [0052](design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](design-decisions/0057-runtime-capture-contracts.md).
 - Runtime evidence is ingested from an existing artifact or captured explicitly
   by the reviewer; analysis never produces it implicitly.
 - Static analysis is read-only over source.

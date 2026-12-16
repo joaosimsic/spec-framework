@@ -59,10 +59,15 @@ Detailed phase gates live in
 ## Next direction (target) — review and lineage
 
 Status: target direction from decision
-[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
+lineage, and review finding contracts are defined by decisions
+[0054](design-decisions/0054-directional-boundary-model.md),
+[0055](design-decisions/0055-lineage-path-contract.md), and
+[0056](design-decisions/0056-review-finding-contract.md).
 
 - [ ] Directional source, system, and sink boundary model in the spec.
-- [ ] Bounded branch-aware source → processing/state → sink lineage paths.
+- [ ] Branch-aware source → processing/state → sink lineage paths with explicit
+      unresolved markers and no initial configured budgets.
 - [ ] Review diagnostics for duplicated/scattered behavior, boundary violations,
       inefficient logic, and inconsistent handling.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
@@ -72,11 +77,12 @@ Status: target direction from decision
 
 ## Next direction (target) — interactive runtime capture
 
-Status: target direction from decision
-[0052](design-decisions/0052-interactive-runtime-capture.md); implementation
+Status: target direction from decisions
+[0052](design-decisions/0052-interactive-runtime-capture.md) and
+[0057](design-decisions/0057-runtime-capture-contracts.md); implementation
 pending.
 
-- [ ] Define sandbox, capture artifact, observation schema, run configuration,
+- [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
 - [ ] Explicit human-launched sandboxed capture from the workbench Run surface.
 - [ ] HTTP request composer, CLI command runner, and queue/event injector on

@@ -19,7 +19,7 @@ evidence.json
 
 Target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-source-system-sink boundary catalogs, bounded lineage paths, and review
+source-system-sink boundary catalogs, branch-aware lineage paths, and review
 findings to the bundle when the spec model carries them. Target direction from
 decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 runtime capture session/observation summaries, artifact hashes, and

@@ -85,6 +85,11 @@ runtime behavior; unobserved behavior remains inferred or unknown.
 
 ## Finding model
 
+Current v5 shape; the target review finding contract is defined by decision
+[0056](../design-decisions/0056-review-finding-contract.md) and uses enum
+confidence, stable `FIND-` identities, separate AI hypotheses, and comparative
+snapshot fields.
+
 ```json
 {
   "rule_id": "ARC-001",

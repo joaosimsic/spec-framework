@@ -1,9 +1,12 @@
 # Source-system-sink data lineage
 
 Status: target direction from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md). Not yet
-implemented as a first-class spec model; current v5 output exposes data access
-and entry-point source/sink reachability through
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); the
+boundary and lineage contracts are defined by decisions
+[0054](../design-decisions/0054-directional-boundary-model.md) and
+[0055](../design-decisions/0055-lineage-path-contract.md). Not yet implemented
+as a first-class spec model; current v5 output exposes data access and
+entry-point source/sink reachability through
 [functional flows](functional-flows.md).
 
 ## Purpose
@@ -18,7 +21,7 @@ requiring the reviewer to read source:
 - which boundary crossings occur on the way?
 - where does it leave the system?
 - does any unexpected component access a source or sink directly?
-- which path or crossing is unresolved or cut off by a budget?
+- which path or crossing is unresolved?
 
 ## Boundary roles
 
@@ -35,8 +38,7 @@ edges are directed and carry evidence.
 
 ## Lineage model
 
-A lineage path is a bounded, deterministic, branch-aware path through one entry
-point:
+A lineage path is a deterministic, branch-aware path through one entry point:
 
 ```text
 Source boundary endpoint
@@ -55,10 +57,14 @@ A record carries:
 - branch conditions, case values, and loop context where statically visible;
 - state reads, writes, declarations, and mutations on the path;
 - evidence anchors, confidence, and unknowns;
-- actual depth, step, and path budget cutoffs as both limits and unknowns.
+- explicit unresolved call, branch, and target markers.
 
-Lineage paths are bounded. Budget cutoffs never hide missing paths; branching
-itself is not a traversal limit.
+The initial contract has no configured depth, step, or path budgets. Traversal
+terminates deterministically through cycle detection and repeated-state
+deduplication. If a later decision adds limits, every cutoff must be an
+explicit, configurable unknown; a silent cap is never allowed. Branching itself
+is not a traversal limit. Exact record shapes live in
+[0055](../design-decisions/0055-lineage-path-contract.md).
 
 ## Trace directions
 
@@ -90,13 +96,14 @@ become boundary facts or verdicts.
 
 - Source and sink boundary roles are separate from internal components.
 - Every crossing has a direction, evidence, and confidence.
-- Unresolved or truncated crossings stay visible as unknowns.
+- Unresolved crossings and any future limit cutoffs stay visible as unknowns.
 - Channel names are never substituted for resolved targets.
 - Secrets are redacted before persistence or delivery; raw source bodies are
   never emitted.
 - Static analysis never executes repository code and never claims complete
   runtime behavior.
 - Target direction from decision
-  [0052](../design-decisions/0052-interactive-runtime-capture.md): runtime
-  capture adds scenario-scoped observed evidence to lineage paths; unresolved,
-  truncated, and unobserved steps stay explicit unknowns, never completeness.
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](../design-decisions/0057-runtime-capture-contracts.md): runtime
+  capture adds scenario-scoped observed evidence to lineage paths; unresolved
+  and unobserved steps stay explicit unknowns, never completeness.

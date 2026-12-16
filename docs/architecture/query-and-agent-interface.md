@@ -57,7 +57,7 @@ them the substrate for source-free review of AI-generated code.
 - Raw function bodies and full files are never returned.
 - Behavior query output never claims runtime completeness.
 - Target review queries from decision 0051 expose source boundaries, sink
-  boundaries, bounded source → processing → sink lineage paths, and
+  boundaries, branch-aware source → processing → sink lineage paths, and
   evidence-bound review findings; these are not yet implemented in v5.
 - Target runtime-capture queries from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md) expose captured

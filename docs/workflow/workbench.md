@@ -3,8 +3,9 @@
 Status: implemented with the Map, Pipeline, and Review surfaces from decision
 records [0022](../design-decisions/0022-map-review-workbench.md) and
 [0030](../design-decisions/0030-workbench-pipeline-surface.md). Interactive
-runtime capture and a Run surface are target direction from decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md).
+runtime capture and a Run surface are target direction from decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md).
 
 ## Purpose
 
@@ -25,8 +26,10 @@ It reads:
 - `spec/generated/spec.gen.json`;
 - `spec/generated/analysis.gen.json`;
 - `design/architecture.json` and `design/proposals.json`;
-- target direction: runtime capture sessions and observations under `.spec/`
-  from decision [0052](../design-decisions/0052-interactive-runtime-capture.md);
+- target direction: runtime capture sessions and observations under
+  `.spec/runtime/` and promoted scenarios under `scenarios/` from decisions
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](../design-decisions/0057-runtime-capture-contracts.md);
 - Git metadata for staleness.
 
 It does not read:
@@ -62,16 +65,16 @@ plugin.
 
 ## Write boundary
 
-| Context                  | Allowed                                                      |
-| ------------------------ | ------------------------------------------------------------ |
-| Generated spec           | Read-only                                                    |
-| Generated analysis       | Read-only                                                    |
-| Snapshot database        | Analysis jobs only                                           |
-| Finding annotation       | Local `.spec/` review metadata                               |
-| `spec-framework.json`    | Read-only                                                    |
-| `spec/generated/`        | Never written by the workbench                               |
-| `design/`                | Written only through proposal decisions                      |
-| Runtime capture (target) | Written only by the explicit Run capture path under `.spec/` |
+| Context                  | Allowed                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Generated spec           | Read-only                                                                                                      |
+| Generated analysis       | Read-only                                                                                                      |
+| Snapshot database        | Analysis jobs only                                                                                             |
+| Finding annotation       | Local `.spec/` review metadata                                                                                 |
+| `spec-framework.json`    | Read-only                                                                                                      |
+| `spec/generated/`        | Never written by the workbench                                                                                 |
+| `design/`                | Written only through proposal decisions                                                                        |
+| Runtime capture (target) | Written only by the explicit Run capture path under `.spec/runtime/` and promoted scenarios under `scenarios/` |
 
 ## Surfaces
 
@@ -151,16 +154,21 @@ back to Map or to proposal review.
 
 ### Run (target)
 
-Target direction from decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md). The Run surface
-launches a declared target scenario in a sandbox and lets the reviewer drive
-the app through the console: HTTP request composer, CLI command runner, or
-queue/event injector. A session groups inputs that share state; each captured
-observation overlays observed calls, branches, state changes, and sink
-crossings on Map and Pipeline, with unresolved and unobserved steps explicit.
-Captured sessions can be promoted to replayable scenarios. The Run surface
-writes only runtime capture artifacts under `.spec/`, never generated output,
-source files, or `design/`.
+Target direction from decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md). The Run surface
+launches a human-confirmed declared start scenario in an OS-level sandbox (no
+container runtime required; fails closed when unavailable) and lets the
+reviewer drive the app through the console: HTTP request composer, CLI command
+runner, or queue/event injector. A session groups inputs that share fresh
+sandbox state; each captured observation overlays observed calls, branches,
+state changes, and sink crossings on Map and Pipeline, with unresolved and
+unobserved steps explicit. Captured sessions can be promoted by the reviewer to
+committed replayable scenarios under `scenarios/`. Launch is human workbench
+only; CLI, plugin, and agents are read-only over capture evidence. The Run
+surface writes only runtime capture artifacts under `.spec/runtime/` and
+promoted scenarios under `scenarios/`, never generated output, source files, or
+`design/`.
 
 ## API
 
@@ -205,6 +213,7 @@ promotion; see the [API contract](../api/architecture-intelligence-api.md).
 - Generated output cannot be edited through the API.
 - Design changes only through human proposal decisions.
 - Source is served only from the latest snapshot artifacts.
-- Target direction: Run launches only a declared scenario in a sandbox with
-  explicit human action, overlays observed evidence with unknowns visible, and
-  writes only runtime capture artifacts.
+- Target direction: Run launches only a declared start scenario in an OS-level
+  sandbox with explicit human confirmation, overlays observed evidence with
+  unknowns visible, and writes only runtime capture artifacts and explicitly
+  promoted scenarios.

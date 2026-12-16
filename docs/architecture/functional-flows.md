@@ -82,8 +82,11 @@ callable-level completeness for source-free comprehension.
 ### Source-system-sink lineage (target)
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
-extends entry-point flow evidence into directional data lineage. In the target
-model a lineage path is an ordered, bounded, branch-aware chain:
+extends entry-point flow evidence into directional data lineage, with contracts
+from decisions
+[0054](../design-decisions/0054-directional-boundary-model.md) and
+[0055](../design-decisions/0055-lineage-path-contract.md). In the target model
+a lineage path is an ordered, branch-aware chain:
 
 ```text
 source boundary crossing -> processing/state steps -> sink boundary crossing
@@ -93,9 +96,10 @@ Each crossing names its channel, resolved target or unresolved marker,
 direction, evidence, confidence, and unknowns. Processing steps reference
 behavior nodes and callee contracts, including declarations, conditions, case
 values, loops, calls, and state mutations. A store or channel can participate as
-both source and sink role. Branching creates paths; only real depth, step, or
-path budgets become limits and every cutoff is an explicit unknown. See
-[data lineage](data-lineage.md).
+both source and sink role. Branching creates paths; the initial contract has
+no configured depth, step, or path budgets and terminates through cycle
+detection and repeated-state deduplication. If limits are added later, every
+cutoff is an explicit unknown. See [data lineage](data-lineage.md).
 
 ### Behavior contracts
 

@@ -28,7 +28,7 @@ The description is produced by deterministic analysis:
 - generated type/value definitions for interfaces, aliases, classes, enums, and
   exported values;
 - branch-aware bounded flows and diagnostics generated from the analysis graph;
-- target direction: bounded source → system → sink data-lineage paths and
+- target direction: branch-aware source → system → sink data-lineage paths and
   directional boundary crossings with explicit unknowns;
 - target direction: review diagnostics for duplicated behavior, boundary
   violations, inefficient logic, and inconsistent handling;

@@ -52,8 +52,8 @@ bundle.
   drill-down. Target direction adds a directional source/sink boundary band and
   owned boundary context.
 - Pipeline: branch-aware generated flows with conditions, paths, and limits;
-  target direction adds bounded source → processing/state → sink lineage chains
-  with explicit unresolved/truncated crossings.
+  target direction adds branch-aware source → processing/state → sink lineage
+  chains with explicit unresolved crossings.
 - Review: pending proposals, gaps, and actionable review findings for
   duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
 - Target direction: Run surface drives declared scenarios through the console

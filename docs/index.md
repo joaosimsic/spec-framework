@@ -17,7 +17,12 @@ runtime capture from the workbench console as target direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
-remaining refinements — not integration or end-to-end tests.
+remaining refinements — not integration or end-to-end tests. Decision records
+[0054](design-decisions/0054-directional-boundary-model.md),
+[0055](design-decisions/0055-lineage-path-contract.md),
+[0056](design-decisions/0056-review-finding-contract.md), and
+[0057](design-decisions/0057-runtime-capture-contracts.md) define the boundary,
+lineage, review finding, and runtime capture contracts.
 
 ## Orientation
 
@@ -78,6 +83,10 @@ remaining refinements — not integration or end-to-end tests.
 | [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md) | Why does the tool review code, and how is data lineage modeled?                                     |
 | [Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)                   | How does explicit sandboxed runtime capture work from the workbench?                                |
 | [Output quality tests](design-decisions/0053-output-quality-tests.md)                                 | How does the app evaluate reviewer understanding, displayed information, and remaining refinements? |
+| [Directional boundary model](design-decisions/0054-directional-boundary-model.md)                     | What are source/sink endpoints and directed crossings?                                              |
+| [Lineage path contract](design-decisions/0055-lineage-path-contract.md)                               | How are source → processing/state → sink paths recorded?                                            |
+| [Review finding contract](design-decisions/0056-review-finding-contract.md)                           | How are review findings identified, calibrated, and compared?                                       |
+| [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                       | How are capture sandbox, artifacts, observations, and authority defined?                            |
 | [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                             | How can output and code be compared?                                                                |
 | [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                     | How is source truth bound to the matrix and review?                                                 |
 | [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                               | When does a stale interview report become valid again?                                              |
@@ -144,3 +153,7 @@ remaining refinements — not integration or end-to-end tests.
 - [0051 AI-generated code review and source-system-sink lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md)
 - [0052 Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)
 - [0053 Output quality tests](design-decisions/0053-output-quality-tests.md)
+- [0054 Directional boundary model contract](design-decisions/0054-directional-boundary-model.md)
+- [0055 Lineage path contract](design-decisions/0055-lineage-path-contract.md)
+- [0056 Review finding contract](design-decisions/0056-review-finding-contract.md)
+- [0057 Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)

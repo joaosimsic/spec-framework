@@ -7,7 +7,10 @@ Status: accepted. Amends
 evidence for lineage and review while static analysis remains execution-free.
 Amended by [0053](0053-output-quality-tests.md): output-quality tests are
 refactored from comprehension-only gates to product-quality evaluations of
-review, lineage, and runtime-capture output.
+review, lineage, and runtime-capture output. Contracts are defined by
+[0054](0054-directional-boundary-model.md),
+[0055](0055-lineage-path-contract.md), and
+[0056](0056-review-finding-contract.md).
 
 ## Context
 
@@ -73,14 +76,16 @@ or the codebase is correct, and generated output never grants approval.
 
 ### Data lineage
 
-Entry-point flows expose bounded, deterministic, branch-aware data-lineage
-paths from source boundary to processing to sink boundary. A lineage path
-records where information enters, which behavior and state steps process it,
-which conditions or case values affect the path, and where it leaves. Each
-endpoint and crossing carries channel, resolved target or explicit unresolved
-marker, confidence, evidence, and unknowns. Actual depth, step, and path
-budgets are limits, and every cutoff is an explicit unknown. Sandboxed runtime
-capture defined by
+Entry-point flows expose deterministic, branch-aware data-lineage paths from
+source boundary to processing to sink boundary. A lineage path records where
+information enters, which behavior and state steps process it, which conditions
+or case values affect the path, and where it leaves. Each endpoint and crossing
+carries channel, resolved target or explicit unresolved marker, confidence,
+evidence, and unknowns. Amended by
+[0055](0055-lineage-path-contract.md): the initial implementation has no
+configured depth, step, or path budgets and terminates through cycle detection
+and repeated-state deduplication; if limits are added later, every cutoff must
+be an explicit, configurable unknown. Sandboxed runtime capture defined by
 [0052](0052-interactive-runtime-capture.md) may add observed evidence to these
 paths without replacing the static model or claiming completeness.
 
@@ -132,7 +137,7 @@ Positive:
 Negative:
 
 - The generated model and spec schema grow to carry directional boundary roles
-  and bounded lineage paths.
+  and branch-aware lineage paths.
 - Existing generated specs, packets, reports, and snapshots become stale after
   the model advances.
 - Static analysis still cannot prove runtime behavior or detect every semantic

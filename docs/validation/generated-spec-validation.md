@@ -54,7 +54,8 @@ target direction and not yet satisfied by generated-spec v5:
   it, and where it leaves from generated output alone;
 - every source and sink boundary has a directional role, resolved target or
   explicit unresolved marker, evidence, and confidence;
-- every entry point has bounded lineage paths or an explicit cutoff unknown;
+- every entry point has lineage paths with explicit unresolved markers, and any
+  future limit cutoff is also explicit;
 - source-system-sink claims never confuse boundary roles with internal
   components;
 - review findings cite generated evidence, keep AI hypotheses separate, and

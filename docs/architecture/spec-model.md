@@ -286,7 +286,7 @@ and source-free flow paths are present.
 
 The target model from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-directional boundary roles and bounded lineage paths. It is not part of
+directional boundary roles and branch-aware lineage paths. It is not part of
 version 5.
 
 The target record model separates:
@@ -295,14 +295,17 @@ The target record model separates:
 - **system interior** — owned components, interfaces, behaviors, state, and
   control flow;
 - **sink boundaries** — external outputs/effects crossing out of the system;
-- **lineage paths** — bounded branch-aware source → processing/state → sink
-  chains with evidence, confidence, and explicit unknowns.
+- **lineage paths** — branch-aware source → processing/state → sink chains
+  with evidence, confidence, and explicit unresolved unknowns; no initial
+  configured budgets.
 
 Source and sink are roles on boundary endpoints, never internal components. A
-store or channel may be both. The next schema version will define exact record
-shapes and stable identity prefixes; see
+store or channel may be both. Exact record shapes and stable identity prefixes
+are defined by decisions
+[0054](../design-decisions/0054-directional-boundary-model.md) and
+[0055](../design-decisions/0055-lineage-path-contract.md) and summarized in
 [analysis schemas](analysis-schemas.md) and
-[data lineage](data-lineage.md).
+[data lineage](data-lineage.md); the next schema version implements them.
 
 ## Runtime capture (target)
 
@@ -313,8 +316,10 @@ that share state, and observations record inputs, calls, branches, state
 changes, data access, sink crossings, results, errors, and unresolved steps
 linked to static symbols and flows. Captures are hash-bound to commit,
 snapshot, analyzer version, scenario, and session, and are labeled
-scenario-scoped observed evidence. Exact record shapes, storage layout, and
-schema version are target direction.
+scenario-scoped observed evidence. Record shapes, storage layout, authority,
+and sandbox constraints are defined by decision
+[0057](../design-decisions/0057-runtime-capture-contracts.md); schema
+implementation is target direction.
 
 ## Contracts
 
@@ -337,7 +342,7 @@ interfaces, contracts, and conceptual components.
   details, callee IDs, behavior outlines, type/value definitions, and bounded
   branch-aware flow paths.
 - Next version (target) adds directional source-system-sink boundary roles and
-  bounded lineage paths from decision
+  branch-aware lineage paths from decision
   [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.

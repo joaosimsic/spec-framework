@@ -166,22 +166,22 @@ surfaces, and frozen packets; source-only readers verify answers and findings.
 | ------------------------------- | -------------------------------------------------------------------------------------------- |
 | Source-dependent review answers | Fair review questions whose answer requires source (`0` required)                            |
 | Source/sink classification      | Share of sampled boundaries classified with correct direction and target or explicit unknown |
-| Lineage path completeness       | Share of entry points with bounded source → processing → sink paths or explicit cutoffs      |
+| Lineage path completeness       | Share of entry points with source → processing → sink paths or explicit unresolved markers   |
 | Boundary-crossing correctness   | Share of sampled crossings with correct source/sink role and owner                           |
 | Duplicated-behavior detection   | Precision and recall on seeded duplicated or scattered behavior                              |
 | Boundary-defect detection       | Precision and recall on seeded bad, bypassed, or leaking boundaries                          |
 | Logic-quality detection         | Precision and recall on seeded inefficient, accidental, or inconsistent logic                |
 | Finding actionability           | Share of review findings a reviewer judges worth investigating                               |
 | Unsupported findings            | Review findings without generated evidence (must be 0)                                       |
-| Unknown calibration             | Share of declared unresolved crossings or cutoffs source also cannot determine               |
+| Unknown calibration             | Share of declared unresolved crossings source also cannot determine                          |
 
 Suggested target thresholds:
 
 - source-dependent review answers: 0;
 - source/sink classification and boundary-crossing correctness: 100% or
   explicitly unknown;
-- lineage path completeness: every entry point has bounded paths or an explicit
-  cutoff unknown;
+- lineage path completeness: every entry point has paths with explicit
+  unresolved markers, and any future limit cutoff is explicit;
 - unsupported findings: 0;
 - high-value recall on seeded defect classes with actionable precision;
 - repeated analysis produces identical lineage paths, findings, and packet

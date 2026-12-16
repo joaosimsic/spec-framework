@@ -48,14 +48,16 @@ from the repository.
 
 ## Runnable scenarios (target direction)
 
-Decision
-[0052](design-decisions/0052-interactive-runtime-capture.md) adds an explicit
-human-launched runtime capture path from the workbench Run surface. The
-configuration fields for declared start or attach commands, readiness checks,
-state reset, environment allowlist, and adapter kind are not yet defined; the
-current `runtime.scenarios` configuration supports LCOV ingestion only. Do not
-assume capture configuration is available until a later schema version defines
-it.
+Decisions
+[0052](design-decisions/0052-interactive-runtime-capture.md) and
+[0057](design-decisions/0057-runtime-capture-contracts.md) add an explicit
+human-launched runtime capture path from the workbench Run surface. Decision
+0057 defines the declarative scenario fields for start commands, readiness
+checks, state reset, environment allowlist, sandbox policy, and adapter kind,
+but the current `runtime.scenarios` configuration supports LCOV ingestion only.
+Do not assume runnable capture configuration is available until a later schema
+version implements it. Initial capture launches sandboxed start commands only;
+host-process attach and CLI/agent launch are not authorized.
 
 ## What is generated
 
@@ -65,8 +67,8 @@ it.
 - observed contracts;
 - verification records;
 - functional flows;
-- target direction: bounded source → processing → sink lineage and directional
-  boundary crossings;
+- target direction: branch-aware source → processing → sink lineage and
+  directional boundary crossings;
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
 - target direction: runtime capture sessions, observed observations, and

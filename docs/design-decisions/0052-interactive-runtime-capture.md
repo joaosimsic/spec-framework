@@ -5,7 +5,8 @@ Status: accepted target direction; implementation pending. Amends
 [0048](0048-runtime-evidence-ingestion.md), and
 [0051](0051-ai-generated-code-review-and-lineage.md). Output-quality
 evaluation of capture evidence is defined by
-[0053](0053-output-quality-tests.md).
+[0053](0053-output-quality-tests.md). Contract details are defined by
+[0057](0057-runtime-capture-contracts.md).
 
 ## Context
 
@@ -29,9 +30,11 @@ behavior interactively in the workbench, not only read static inferences.
 - Static analysis remains read-only and never executes repository code.
 - Runtime capture is a separate, explicit step launched by the human reviewer.
   The workbench never executes repository code implicitly or during rendering.
-- Capture runs only a declared target command or attaches to an explicitly
-  declared process, inside a sandbox. The exact sandbox implementation, policy,
-  and cleanup rules require follow-up definition before implementation.
+- Capture runs only a declared target command inside an OS-level sandbox. The
+  sandbox policy, cleanup rules, and authority are defined by
+  [0057](0057-runtime-capture-contracts.md); no container runtime is required,
+  and attaching to an already-running host process is deferred until a later
+  decision defines a safe contract.
 - Capturing appends runtime observation artifacts under `.spec/`; it never
   writes `spec/generated/`, source files, or `design/`.
 
@@ -72,11 +75,11 @@ and observation records without changing graph, lineage, or review layers.
 - Secrets and raw payloads are redacted at capture before persistence or AI
   delivery. Headers, bodies, environment values, and sink payloads follow the
   same redaction discipline as generated output.
-- Capture authority for CLI and agent callers requires follow-up definition.
-  Only the human workbench launch is decided here.
-- The sandbox boundary, capture artifact storage layout, observation schema,
-  run configuration fields, and static/runtime reconciliation fields require
-  follow-up definition; see the repository acquisition checklist.
+- Capture authority, the sandbox boundary, capture artifact storage layout,
+  observation schema, run configuration fields, and static/runtime
+  reconciliation fields are defined by
+  [0057](0057-runtime-capture-contracts.md). Only the human workbench launch
+  has authority; CLI, plugin, and agents remain read-only.
 
 ### Static and runtime reconciliation
 

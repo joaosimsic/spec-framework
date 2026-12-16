@@ -143,22 +143,27 @@ Patch writes local review metadata only. It never edits generated artifacts.
 
 ## Runtime capture endpoints (0052, not yet implemented)
 
-| Method | Endpoint                             | Purpose                                         |
-| ------ | ------------------------------------ | ----------------------------------------------- |
-| POST   | `/projects/:id/capture/sessions`     | Launch a declared scenario session in a sandbox |
-| GET    | `/projects/:id/capture/sessions`     | List capture sessions                           |
-| GET    | `/capture/sessions/:id`              | Session detail and observations                 |
-| POST   | `/capture/sessions/:id/inputs`       | Send a console input and record an observation  |
-| POST   | `/capture/sessions/:id/stop`         | Stop and clean up the session                   |
-| POST   | `/capture/sessions/:id/promote`      | Promote the session to a replayable scenario    |
-| GET    | `/projects/:id/capture/observations` | List captured observations                      |
+| Method | Endpoint                             | Purpose                                                                      |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------- |
+| POST   | `/projects/:id/capture/sessions`     | Human-confirmed launch of a declared scenario session in an OS-level sandbox |
+| GET    | `/projects/:id/capture/sessions`     | List capture sessions                                                        |
+| GET    | `/capture/sessions/:id`              | Session detail and observations                                              |
+| POST   | `/capture/sessions/:id/inputs`       | Send a console input and record an observation                               |
+| POST   | `/capture/sessions/:id/stop`         | Stop and clean up the session                                                |
+| POST   | `/capture/sessions/:id/promote`      | Promote the session to a replayable scenario                                 |
+| GET    | `/projects/:id/capture/observations` | List captured observations                                                   |
 
-Exact request and response shapes will be fixed with implementation. These
-routes must require explicit human launch, run only declared scenarios in a
-sandbox, redact payloads at capture, hash-bind artifacts to commit, snapshot,
-analyzer version, scenario, and session, reject stale or tampered artifacts,
-and write only runtime capture artifacts under `.spec/`. They never write
-`spec/generated/`, source files, or `design/`.
+Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md) define the
+sandbox, observation, authority, and artifact contracts; exact request and
+response shapes will be fixed with implementation. These routes require
+explicit human workbench confirmation and a launch token not exposed to CLI,
+plugin, or agent callers; they run only declared start scenarios in an OS-level
+sandbox (no container runtime required), redact payloads at capture, hash-bind
+artifacts to commit, snapshot, analyzer version, scenario, and session, reject
+stale or tampered artifacts, and write only runtime capture artifacts under
+`.spec/runtime/` and explicitly promoted scenarios under `scenarios/`. They
+never write `spec/generated/`, source files, or `design/`.
 
 ## Snapshots
 
@@ -206,6 +211,7 @@ No stack traces, secrets, or absolute paths.
 - CSRF for mutation endpoints;
 - repository root allowlist;
 - static analysis and workbench rendering are read-only and execute no code;
-- target direction: runtime capture is an explicit human-launched sandboxed
-  step from decision 0052;
+- target direction: runtime capture is an explicit human-confirmed, OS-level
+  sandboxed step from decisions 0052 and 0057; CLI, plugin, and agents are
+  read-only;
 - SSE scoped to the requesting session.

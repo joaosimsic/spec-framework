@@ -165,50 +165,44 @@ Contains the IR details:
 
 ## Runtime capture artifacts (target)
 
-Decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
-separate runtime capture artifacts. A session groups sequential inputs that
-share state, and observations record inputs, calls, branches, state changes,
-data access, sink crossings, results, errors, and unresolved steps linked to
-static symbols and flows. Artifacts are hash-bound to the repository commit,
-snapshot, analyzer version, scenario, and session. Secrets and raw payloads are
-redacted at capture. Exact record shapes, storage layout, and version fields
-will be defined with the next schema version.
+Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md) add separate
+runtime capture artifacts. A session groups sequential inputs that share state,
+and observations record inputs, calls, branches, state changes, data access,
+sink crossings, results, errors, and unresolved steps linked to static symbols
+and flows. Artifacts are hash-bound to the repository commit, snapshot,
+analyzer version, scenario, and session. Secrets and raw payloads are redacted
+at capture. Decision 0057 defines the observation schema, local `.spec/runtime/`
+layout, committed `scenarios/<scenario-id>/` promotion layout, enum evidence
+fields, and hash chain; the next schema version implements them.
 
 Current `runtime.scenarios` configuration supports LCOV ingestion only.
 Runnable scenario configuration for console capture is target direction and
-will require a later configuration version.
+will require a later configuration version; its fields are defined by decision 0057.
 
 ## Source-system-sink lineage (target)
 
-The target lineage model from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) is not
-part of generated-spec version 5. It adds directional boundary roles and
-bounded source → processing → sink paths with explicit evidence and unknowns.
+The target lineage model from decisions
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md),
+[0054](../design-decisions/0054-directional-boundary-model.md), and
+[0055](../design-decisions/0055-lineage-path-contract.md) is not part of
+generated-spec version 5. It adds directional boundary endpoints and crossings
+and branch-aware source → processing/state → sink paths with explicit evidence
+and unknowns.
 
-Conceptual shape (not a current v5 contract):
+Conceptual shape (not a current v5 contract; exact fields are defined by
+decisions 0054 and 0055):
 
 ```json
 {
-  "boundaries": [
-    {
-      "id": "BOUNDARY-...",
-      "role": "source",
-      "channel": "filesystem",
-      "target": "src/config.json",
-      "evidence": []
-    }
-  ],
-  "lineage": [
-    {
-      "id": "LINEAGE-...",
-      "entry_point_id": "ENTRY-...",
-      "steps": [],
-      "source_ids": [],
-      "sink_ids": [],
-      "unknowns": [],
-      "limits_reached": []
-    }
-  ]
+  "boundaries": {
+    "endpoints": [],
+    "crossings": []
+  },
+  "lineage": {
+    "nodes": [],
+    "paths": []
+  }
 }
 ```
 
@@ -219,8 +213,9 @@ Rules:
 - a channel or store may appear as both source and sink role;
 - crossings name a resolved target or an explicit unresolved marker, never raw
   secret or multiline expression text;
-- lineage paths are bounded and deterministic; every budget cutoff is an
-  unknown;
+- lineage paths are deterministic and branch-aware with no initial configured
+  budgets; unresolved calls, branches, and targets are explicit unknowns, and
+  any later limit cutoff is also an explicit unknown;
 - the next schema version will define stable identities and exact field names
   when implemented.
 
@@ -244,7 +239,11 @@ Rules:
 
 Rules:
 
-- `family` is `deterministic` or `ai_assisted`;
+- `family` is `deterministic` or `ai_assisted` in v5; decision
+  [0056](../design-decisions/0056-review-finding-contract.md) defines the target
+  review finding contract with `deterministic | ai_hypothesis`, enum confidence
+  (`observed | inferred | ambiguous | unknown`), stable `FIND-` identities, and
+  comparative snapshot fields;
 - AI findings include provider, model, prompt version, and input hashes;
 - finding status is local review metadata;
 - every affected element and evidence reference must exist;
@@ -277,9 +276,14 @@ Rules:
 - Version 5: complete behavior contracts, behavior outlines, type/value
   definitions, and branch-aware flow paths.
 - Next version (target): directional source-system-sink boundary endpoints and
-  bounded lineage paths from decision
-  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md);
-  runtime capture session/observation artifact fields from decision
-  [0052](../design-decisions/0052-interactive-runtime-capture.md).
+  branch-aware lineage paths from decisions
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md),
+  [0054](../design-decisions/0054-directional-boundary-model.md), and
+  [0055](../design-decisions/0055-lineage-path-contract.md); review finding
+  fields from decision
+  [0056](../design-decisions/0056-review-finding-contract.md); runtime capture
+  session/observation artifact fields from decisions
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](../design-decisions/0057-runtime-capture-contracts.md).
 - Readers reject unknown major versions.
 - Workbench refuses to render incompatible snapshots.

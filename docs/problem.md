@@ -136,7 +136,7 @@ The solution must:
 12. Reproduce output from the same commit, analyzer versions, and captured
     session set.
 13. Separate directional source boundaries, owned system processing, and sink
-    boundaries, and trace bounded source-system-sink lineage paths.
+    boundaries, and trace branch-aware source-system-sink lineage paths.
 14. Produce evidence-bound review findings for duplicated behavior, bad
     boundaries, inefficient logic, and inconsistent handling so an AI-generated
     codebase can be judged without reading its source.

@@ -24,7 +24,8 @@ Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md
 adds:
 
 - directional source, system, and sink boundary roles;
-- bounded branch-aware source → processing/state → sink lineage paths;
+- branch-aware source → processing/state → sink lineage paths with explicit
+  unresolved markers and no initial configured budgets;
 - evidence-bound review findings for duplicated/scattered behavior, boundary
   violations, inefficient logic, and inconsistent handling;
 - source-free review validation on AI-generated code fixtures;
@@ -208,10 +209,12 @@ Status: complete for validation and generated-product verification.
 
 ## Phase 11 — Runtime capture and Run surface (target)
 
-Status: target direction from decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md); not started.
+Status: target direction from decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md); contracts
+defined, implementation not started.
 
-- [ ] Define sandbox boundary, capture artifacts, observation schema, run
+- [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
 - [ ] Implement sandboxed runner and console adapters: HTTP request composer,
       CLI command runner, queue/event injector.

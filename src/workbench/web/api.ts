@@ -18,6 +18,7 @@ import type {
   WorkbenchFlow,
   WorkbenchProjectSummary,
   WorkbenchSession,
+  WorkbenchSnapshotComparison,
   WorkbenchSourceFile,
   WorkbenchSystemGraph,
   WorkbenchSystemImplementation,
@@ -114,6 +115,17 @@ export async function getProjectEntryPoints(
 ): Promise<ApiResult<WorkbenchEntryPoint[]>> {
   return requestV1<WorkbenchEntryPoint[]>(
     `/api/v1/projects/${encodeURIComponent(projectId)}/entry-points`,
+  )
+}
+
+export async function getSnapshotComparison(
+  projectId: string,
+  fromId: string,
+  toId: string,
+): Promise<ApiResult<WorkbenchSnapshotComparison>> {
+  const query = `?from=${encodeURIComponent(fromId)}&to=${encodeURIComponent(toId)}`
+  return requestV1<WorkbenchSnapshotComparison>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/compare${query}`,
   )
 }
 

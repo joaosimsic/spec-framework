@@ -267,6 +267,8 @@ export interface WorkbenchFinding extends GeneratedFinding {
   capture?: WorkbenchFindingCapture
 }
 
+export type { SnapshotComparison as WorkbenchSnapshotComparison } from "../analysis/comparison"
+
 export type {
   WorkbenchCaptureOverlay,
   WorkbenchCaptureOverlayContext,

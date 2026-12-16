@@ -175,7 +175,7 @@ export class AnalysisRuntime {
   compare(fromId: string, toId: string): SnapshotComparison | null {
     const from = this.snapshots.find(fromId)
     const to = this.snapshots.find(toId)
-    if (from === null || to === null) return null
+    if (from === null || to === null || from.projectId !== to.projectId) return null
 
     return SnapshotComparator.compare(this.snapshotData(from), this.snapshotData(to))
   }

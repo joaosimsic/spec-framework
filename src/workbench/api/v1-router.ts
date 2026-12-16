@@ -28,6 +28,7 @@ export class AnalysisApiRouter {
     if (path[0] === "elements") return this.elements(method, path)
     if (path[0] === "flows") return this.flows(method, path)
     if (path[0] === "findings") return this.findingsRoute(request, method, path)
+    if (path[0] === "snapshots") return this.snapshots(method, path)
     if (path[0] === "design") return new DesignApiRouter(this.runtime).handle(method, path)
 
     return fail(WorkbenchFailureFactory.notFound("unknown analysis endpoint"))
@@ -72,6 +73,9 @@ export class AnalysisApiRouter {
       }
 
       return ok(this.envelope(this.job(job), undefined, 202))
+    }
+    if (path.length === 3 && path[2] === "compare" && method === "GET") {
+      return this.compare(url, project.id)
     }
     if (path.length === 3 && path[2] === "analysis" && method === "GET") {
       const snapshots = this.runtime.snapshots
@@ -216,6 +220,45 @@ export class AnalysisApiRouter {
     }
 
     return ok(this.envelope(updatedFinding))
+  }
+
+  private compare(url: URL, projectId?: string): Result<Response, WorkbenchFailure> {
+    const fromId = url.searchParams.get("from")
+    const toId = url.searchParams.get("to")
+    if (fromId === null || fromId === "" || toId === null || toId === "") {
+      return fail(WorkbenchFailureFactory.badRequest("from and to snapshot ids are required"))
+    }
+    const from = this.runtime.snapshots.find(fromId)
+    const to = this.runtime.snapshots.find(toId)
+    if (
+      from === null ||
+      to === null ||
+      from.projectId !== to.projectId ||
+      (projectId !== undefined && (from.projectId !== projectId || to.projectId !== projectId))
+    ) {
+      return fail(this.missing("SNAPSHOT-NOT-FOUND", "snapshot not found"))
+    }
+    const comparison = this.runtime.compare(fromId, toId)
+    if (comparison === null) {
+      return fail(this.missing("SNAPSHOT-NOT-FOUND", "snapshot not found"))
+    }
+    return ok(this.envelope(comparison))
+  }
+
+  private snapshots(method: string, path: string[]): Result<Response, WorkbenchFailure> {
+    if (method !== "GET" || path.length !== 4 || path[2] !== "compare") {
+      return fail(WorkbenchFailureFactory.notFound("unknown snapshot endpoint"))
+    }
+    const fromId = path[1] ?? ""
+    const toId = path[3] ?? ""
+    if (fromId === "" || toId === "") {
+      return fail(this.missing("SNAPSHOT-NOT-FOUND", "snapshot not found"))
+    }
+    const comparison = this.runtime.compare(fromId, toId)
+    if (comparison === null) {
+      return fail(this.missing("SNAPSHOT-NOT-FOUND", "snapshot not found"))
+    }
+    return ok(this.envelope(comparison))
   }
 
   private flows(method: string, path: string[]): Result<Response, WorkbenchFailure> {

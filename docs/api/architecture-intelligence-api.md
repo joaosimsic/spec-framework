@@ -315,9 +315,17 @@ runtime artifacts under `.spec/runtime/` and explicitly promoted scenarios under
 
 | Method | Endpoint                          | Purpose               |
 | ------ | --------------------------------- | --------------------- |
-| GET    | `/projects/:id/snapshots`         | Snapshot history      |
+| GET    | `/projects/:id/analysis`          | Snapshot history      |
 | GET    | `/projects/:id/compare?from=&to=` | Compare two snapshots |
 | GET    | `/snapshots/:id/compare/:other`   | Compare two snapshots |
+
+Snapshot comparison endpoints from decision
+[0074](../design-decisions/0074-workbench-snapshot-comparison-api.md) return
+the full `SnapshotComparison`: elements, relationships, flows, findings
+(including comparative `new`, `persisted`, `changed`, and resolved entries
+with evidence deltas), boundary endpoints/crossings, lineage paths, entry
+points, and coverage deltas. Missing `from` or `to` returns 400; unknown,
+malformed, or cross-project snapshots return 404.
 
 ## AI
 

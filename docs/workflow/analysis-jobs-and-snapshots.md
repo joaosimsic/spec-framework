@@ -73,14 +73,17 @@ time is excluded from comparison.
 
 ## Comparison
 
-Compare two snapshots:
+Compare two snapshots through `spec snapshots compare`, the workbench
+comparison API from decision
+[0074](../design-decisions/0074-workbench-snapshot-comparison-api.md), and the
+Review comparison presentation:
 
 - added, removed, and changed elements;
 - added, removed, and changed relationships;
 - new, removed, and changed flows and bounded path alternatives;
-- added, removed, and changed source/sink boundary crossings and lineage paths
-  (target direction from decision 0051);
-- new, removed, and changed findings, including review findings;
+- added, removed, and changed source/sink boundary crossings and lineage paths;
+- new, removed, changed, persisted, and resolved findings, including review
+  findings and evidence deltas;
 - target direction: observed runtime divergence and newly confirmed or
   contradicted static paths from captured sessions;
 - coverage changes;

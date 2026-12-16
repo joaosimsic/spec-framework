@@ -7,6 +7,7 @@ import { RuntimeCaptureIdentity } from "./capture-hash"
 import { RuntimeCaptureScenarioValidator } from "./capture-scenario-validator"
 import type { RuntimeCaptureScenario } from "./capture-scenario"
 import {
+  type RuntimeCaptureBundle,
   type RuntimeCaptureCatalogEntry,
   type RuntimeCaptureInspection,
   type RuntimeCaptureLoaded,
@@ -29,6 +30,7 @@ interface CaptureProbe {
 
 export class RuntimeCaptureStore {
   private static readonly scenarios = new RuntimeCaptureScenarioValidator()
+  private queue: Promise<void> = Promise.resolve()
 
   constructor(private readonly root: string) {}
 
@@ -40,16 +42,59 @@ export class RuntimeCaptureStore {
     return join(this.root, "scenarios", scenarioId)
   }
 
-  async writeLocal(
+  writeLocal(draft: RuntimeCaptureSessionDraft): Promise<Result<RuntimeCaptureLoaded, string>> {
+    return this.serialize(() => this.writeLocalUnlocked(draft))
+  }
+
+  saveLocal(draft: RuntimeCaptureSessionDraft): Promise<Result<RuntimeCaptureLoaded, string>> {
+    return this.serialize(() => this.saveLocalUnlocked(draft))
+  }
+
+  private async writeLocalUnlocked(
     draft: RuntimeCaptureSessionDraft,
   ): Promise<Result<RuntimeCaptureLoaded, string>> {
     const bundle = RuntimeCaptureArtifacts.buildSession(draft)
     if (bundle[1] !== null) return fail(bundle[1])
-    const serialized = RuntimeCaptureArtifacts.serializeLocal(bundle[0])
     const directory = this.localDirectory(draft.scenario.id, draft.session_id)
     if (await RuntimeCaptureFileSystem.exists(join(directory, "manifest.json"))) {
       return fail("runtime capture session already exists")
     }
+    return this.persistLocal(draft, bundle[0])
+  }
+
+  private async saveLocalUnlocked(
+    draft: RuntimeCaptureSessionDraft,
+  ): Promise<Result<RuntimeCaptureLoaded, string>> {
+    const bundle = RuntimeCaptureArtifacts.buildSession(draft)
+    if (bundle[1] !== null) return fail(bundle[1])
+    const directory = this.localDirectory(draft.scenario.id, draft.session_id)
+    if (await RuntimeCaptureFileSystem.exists(join(directory, "manifest.json"))) {
+      const existing = await this.probeLocal(draft.scenario.id, draft.session_id, {
+        scenario: draft.scenario,
+      })
+      if (existing.loaded === null) {
+        return fail(existing.inspection.reasons[0] ?? "runtime capture session cannot be updated")
+      }
+      const binding = existing.loaded.session.binding
+      const scenarioHash = RuntimeCaptureArtifacts.scenarioHash(draft.scenario)
+      if (
+        binding.commit !== draft.snapshot.commit ||
+        binding.snapshot_id !== draft.snapshot.snapshot_id ||
+        binding.analyzer_version !== draft.snapshot.analyzer_version ||
+        binding.scenario_hash !== scenarioHash
+      ) {
+        return fail("runtime capture session binding cannot change")
+      }
+    }
+    return this.persistLocal(draft, bundle[0])
+  }
+
+  private async persistLocal(
+    draft: RuntimeCaptureSessionDraft,
+    bundle: RuntimeCaptureBundle,
+  ): Promise<Result<RuntimeCaptureLoaded, string>> {
+    const serialized = RuntimeCaptureArtifacts.serializeLocal(bundle)
+    const directory = this.localDirectory(draft.scenario.id, draft.session_id)
     const written = await RuntimeCaptureFileSystem.writeFiles(directory, serialized.files)
     if (written[1] !== null) return fail(written[1])
     return ok({
@@ -57,15 +102,23 @@ export class RuntimeCaptureStore {
       scenario_id: draft.scenario.id,
       session_id: draft.session_id,
       scenario: draft.scenario,
-      session: bundle[0].session,
-      observations: bundle[0].observations,
+      session: bundle.session,
+      observations: bundle.observations,
       manifest: serialized.manifest,
       integrity: "valid",
       staleness: "current",
     })
   }
 
-  async readLocal(
+  readLocal(
+    scenarioId: string,
+    sessionId: string,
+    options: RuntimeCaptureReadOptions = {},
+  ): Promise<Result<RuntimeCaptureLoaded, string>> {
+    return this.serialize(() => this.readLocalUnlocked(scenarioId, sessionId, options))
+  }
+
+  private async readLocalUnlocked(
     scenarioId: string,
     sessionId: string,
     options: RuntimeCaptureReadOptions = {},
@@ -78,25 +131,35 @@ export class RuntimeCaptureStore {
     return ok(probe.loaded)
   }
 
-  async deleteLocal(scenarioId: string, sessionId: string): Promise<Result<true, string>> {
-    const invalid = this.idError(scenarioId, sessionId)
-    if (invalid !== null) return fail(invalid)
-    const directory = this.localDirectory(scenarioId, sessionId)
-    if (!(await RuntimeCaptureFileSystem.exists(directory))) {
-      return fail("runtime capture session not found")
-    }
-    return RuntimeCaptureFileSystem.remove(directory)
+  deleteLocal(scenarioId: string, sessionId: string): Promise<Result<true, string>> {
+    return this.serialize(async () => {
+      const invalid = this.idError(scenarioId, sessionId)
+      if (invalid !== null) return fail(invalid)
+      const directory = this.localDirectory(scenarioId, sessionId)
+      if (!(await RuntimeCaptureFileSystem.exists(directory))) {
+        return fail("runtime capture session not found")
+      }
+      return RuntimeCaptureFileSystem.remove(directory)
+    })
   }
 
-  async listLocal(
+  listLocal(
     current?: RuntimeCaptureSnapshotRef,
   ): Promise<Result<RuntimeCaptureInspection[], string>> {
-    const catalog = await this.catalogLocal(current)
-    if (catalog[1] !== null) return fail(catalog[1])
-    return ok(catalog[0].map((entry) => entry.inspection))
+    return this.serialize(async () => {
+      const catalog = await this.catalogLocalUnlocked(current)
+      if (catalog[1] !== null) return fail(catalog[1])
+      return ok(catalog[0].map((entry) => entry.inspection))
+    })
   }
 
-  async catalogLocal(
+  catalogLocal(
+    current?: RuntimeCaptureSnapshotRef,
+  ): Promise<Result<RuntimeCaptureCatalogEntry[], string>> {
+    return this.serialize(() => this.catalogLocalUnlocked(current))
+  }
+
+  private async catalogLocalUnlocked(
     current?: RuntimeCaptureSnapshotRef,
   ): Promise<Result<RuntimeCaptureCatalogEntry[], string>> {
     const scenarioDirectories = await RuntimeCaptureFileSystem.directories(
@@ -114,7 +177,16 @@ export class RuntimeCaptureStore {
     )
   }
 
-  async promote(
+  promote(
+    scenarioId: string,
+    sessionId: string,
+    scenario: RuntimeCaptureScenario,
+    options: RuntimeCaptureReadOptions = {},
+  ): Promise<Result<RuntimeCaptureLoaded, string>> {
+    return this.serialize(() => this.promoteUnlocked(scenarioId, sessionId, scenario, options))
+  }
+
+  private async promoteUnlocked(
     scenarioId: string,
     sessionId: string,
     scenario: RuntimeCaptureScenario,
@@ -136,10 +208,17 @@ export class RuntimeCaptureStore {
       return fail("promoted runtime scenario already exists")
     const written = await RuntimeCaptureFileSystem.writeFiles(directory, serialized[0].files)
     if (written[1] !== null) return fail(written[1])
-    return this.readPromoted(scenarioId, options)
+    return this.readPromotedUnlocked(scenarioId, options)
   }
 
-  async readPromoted(
+  readPromoted(
+    scenarioId: string,
+    options: RuntimeCaptureReadOptions = {},
+  ): Promise<Result<RuntimeCaptureLoaded, string>> {
+    return this.serialize(() => this.readPromotedUnlocked(scenarioId, options))
+  }
+
+  private async readPromotedUnlocked(
     scenarioId: string,
     options: RuntimeCaptureReadOptions = {},
   ): Promise<Result<RuntimeCaptureLoaded, string>> {
@@ -152,22 +231,30 @@ export class RuntimeCaptureStore {
     return ok(probe.loaded)
   }
 
-  async replayPromoted(
+  replayPromoted(
     scenarioId: string,
     options: RuntimeCaptureReadOptions = {},
   ): Promise<Result<RuntimeCaptureLoaded, string>> {
-    return this.readPromoted(scenarioId, options)
+    return this.serialize(() => this.readPromotedUnlocked(scenarioId, options))
   }
 
-  async listPromoted(
+  listPromoted(
     current?: RuntimeCaptureSnapshotRef,
   ): Promise<Result<RuntimeCaptureInspection[], string>> {
-    const catalog = await this.catalogPromoted(current)
-    if (catalog[1] !== null) return fail(catalog[1])
-    return ok(catalog[0].map((entry) => entry.inspection))
+    return this.serialize(async () => {
+      const catalog = await this.catalogPromotedUnlocked(current)
+      if (catalog[1] !== null) return fail(catalog[1])
+      return ok(catalog[0].map((entry) => entry.inspection))
+    })
   }
 
-  async catalogPromoted(
+  catalogPromoted(
+    current?: RuntimeCaptureSnapshotRef,
+  ): Promise<Result<RuntimeCaptureCatalogEntry[], string>> {
+    return this.serialize(() => this.catalogPromotedUnlocked(current))
+  }
+
+  private async catalogPromotedUnlocked(
     current?: RuntimeCaptureSnapshotRef,
   ): Promise<Result<RuntimeCaptureCatalogEntry[], string>> {
     const scenarioDirectories = await RuntimeCaptureFileSystem.directories(
@@ -351,6 +438,17 @@ export class RuntimeCaptureStore {
       return "current"
     }
     return "stale"
+  }
+
+  private serialize<Value>(
+    operation: () => Promise<Result<Value, string>>,
+  ): Promise<Result<Value, string>> {
+    const run = this.queue.then(operation)
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
   }
 
   private idError(scenarioId: string, sessionId: string): string | null {

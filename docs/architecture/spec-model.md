@@ -12,9 +12,12 @@ records with comparative snapshots from decision
 [0056](../design-decisions/0056-review-finding-contract.md). Runtime capture
 records and fail-closed Linux sandbox launch with human-only workbench authority
 are separate artifacts from decisions
-[0057](../design-decisions/0057-runtime-capture-contracts.md) and
-[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md);
-interactive capture adapters remain target direction.
+[0057](../design-decisions/0057-runtime-capture-contracts.md),
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
+the CLI live adapter and artifact-backed session routes are implemented while
+HTTP/queue adapters and the Run surface remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -358,7 +361,7 @@ store or channel may be both. Lineage record shapes and stable identity
 prefixes are summarized in [analysis schemas](analysis-schemas.md) and
 [data lineage](data-lineage.md).
 
-## Runtime capture artifacts (implemented records; capture adapters target)
+## Runtime capture artifacts (implemented records; CLI adapter live)
 
 Decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) adds runtime
@@ -371,8 +374,11 @@ scenario-scoped observed evidence. Decision 0057 version 1 records, local and
 promoted artifact storage, hash chains, redaction helpers, validation, replay,
 and read-only CLI/query inspection are implemented. Decision 0058 adds
 fail-closed Linux bubblewrap launch and loopback-only human workbench launch
-authority; console input adapters, live observation capture, the Run surface,
-and reconciliation remain target direction.
+authority. Decision 0059 adds the CLI live input adapter, active-session
+artifact persistence and terminal statuses, redacted CLI observations, and
+artifact-backed workbench session list/detail routes; HTTP/queue adapters,
+callable-level static linkage, the Run surface, and reconciliation remain
+target direction.
 
 ## Contracts
 

@@ -265,6 +265,73 @@ describe("runtime capture records and artifacts", () => {
     expect((await store.writeLocal(draft))[1]).toContain("already exists")
   })
 
+  test("updates active session artifacts while preserving immutable binding", async () => {
+    const root = await mkdtemp(join(tmpdir(), "runtime-capture-save-"))
+    const store = new RuntimeCaptureStore(root)
+    const scenarioValue = scenario()
+    const sessionId = sessionIdFor("seed-update")
+    const initial = await store.writeLocal({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "active",
+      snapshot: snapshot(),
+      observations: [],
+    })
+    expect(initial[1]).toBeNull()
+    const firstInput = observationInput("cli", "CLI input", "run first")
+    const first = observation(scenarioValue.id, sessionId, 1, firstInput, {
+      result: { status: "unknown", summary: "delivered" },
+    })
+    const updated = await store.saveLocal({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "active",
+      snapshot: snapshot(),
+      observations: [first],
+    })
+    expect(updated[1]).toBeNull()
+    expect(updated[0]?.observations).toHaveLength(1)
+    expect(updated[0]?.manifest.hash_chain).toHaveLength(1)
+
+    const secondInput = observationInput("cli", "CLI input", "run second")
+    const second = observation(scenarioValue.id, sessionId, 2, secondInput, {
+      result: { status: "unknown", summary: "delivered" },
+    })
+    const stopped = await store.saveLocal({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "stopped",
+      snapshot: snapshot(),
+      observations: [first, second],
+    })
+    expect(stopped[1]).toBeNull()
+    expect(stopped[0]?.session.status).toBe("stopped")
+    expect(stopped[0]?.manifest.hash_chain).toHaveLength(2)
+    expect(stopped[0]?.session.binding.session_hash).not.toBe(
+      updated[0]?.session.binding.session_hash,
+    )
+
+    const mismatch = await store.saveLocal({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "stopped",
+      snapshot: snapshot({ commit: "other-commit" }),
+      observations: [first, second],
+    })
+    expect(mismatch[1]).toContain("binding cannot change")
+
+    const directory = join(root, ".spec", "runtime", scenarioValue.id, sessionId)
+    await writeFile(join(directory, "observations.ndjson"), "tampered\n")
+    const overwrite = await store.saveLocal({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "stopped",
+      snapshot: snapshot(),
+      observations: [first, second],
+    })
+    expect(overwrite[1]).not.toBeNull()
+  })
+
   test("rejects tampered or mismatched artifacts while keeping them visible as stale", async () => {
     const root = await mkdtemp(join(tmpdir(), "runtime-capture-tamper-"))
     const store = new RuntimeCaptureStore(root)

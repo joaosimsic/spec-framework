@@ -2,6 +2,7 @@ export { RuntimeCollector } from "./collector"
 export { RuntimeCaptureArtifacts, type RuntimeCaptureFiles } from "./capture-artifacts"
 export { RuntimeCaptureArtifactValidator } from "./capture-artifact-validator"
 export { RuntimeCaptureChain, type RuntimeCaptureChainResult } from "./capture-chain"
+export { RuntimeCaptureCliAdapter, type RuntimeCaptureCliRequest } from "./capture-cli-adapter"
 export { RuntimeCaptureCodec, type RuntimeCaptureDecodedPromoted } from "./capture-codec"
 export { RuntimeCaptureFileSystem } from "./capture-file-system"
 export { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
@@ -63,6 +64,7 @@ export { LinuxBubblewrapSandboxBackend } from "./linux-sandbox-backend"
 export { RuntimeSandboxExecutionController } from "./sandbox-execution"
 export { RuntimeSandboxPolicyChecker } from "./sandbox-policy"
 export { RuntimeSandboxReadiness } from "./sandbox-readiness"
+export { RuntimeSandboxOutputBuffer } from "./sandbox-output"
 export { RuntimeSandboxRunner } from "./sandbox-runner"
 export {
   RuntimeSandboxFailureFactory,
@@ -74,7 +76,10 @@ export {
   type RuntimeSandboxFailureCode,
   type RuntimeSandboxLaunchRequest,
   type RuntimeSandboxLimitSupport,
+  type RuntimeSandboxOutput,
+  type RuntimeSandboxOutputSlice,
   type RuntimeSandboxProcess,
+  type RuntimeSandboxTextWait,
 } from "./sandbox-types"
 export { RuntimeStore } from "./store"
 export type {

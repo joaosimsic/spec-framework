@@ -1,18 +1,24 @@
 # Architecture intelligence API
 
-Status: implemented for the current endpoints. Source-system-sink lineage,
-review-finding endpoints, and runtime capture endpoints are target direction
-from decisions
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
-[0052](../design-decisions/0052-interactive-runtime-capture.md) and are not yet
-implemented.
+Status: implemented for the current endpoints. Runtime capture launch, stop,
+CLI input, session listing, and session detail routes are implemented from
+decisions
+[0052](../design-decisions/0052-interactive-runtime-capture.md),
+[0057](../design-decisions/0057-runtime-capture-contracts.md),
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md).
+Source-system-sink lineage endpoints, dedicated review-finding endpoints, HTTP
+and queue capture inputs, and promotion remain target direction.
 
 Base path: `/api/v1`.
 
 The API is local-only by default. It follows the localhost, origin, and CSRF
 rules for mutation endpoints. Analysis and query endpoints are read-only over
-generated output. Target runtime-capture routes are explicit mutating,
-local-only human actions under decision 0052.
+generated output. Runtime-capture routes are explicit mutating, local-only
+human actions under decisions 0052, 0057, 0058, and 0059; launch, stop, and
+listing/detail are implemented, while HTTP/queue inputs and promotion remain
+target direction.
 
 ## Projects
 
@@ -141,22 +147,23 @@ Patch request:
 
 Patch writes local review metadata only. It never edits generated artifacts.
 
-## Runtime capture launch endpoints (0058 implemented; capture inputs target)
+## Runtime capture endpoints (0058, 0059 implemented; HTTP/queue and promotion target)
 
 These routes exist only on a loopback-bound workbench and require the normal
 same-origin, CSRF, and JSON checks. CLI, plugin, and agent callers have no
-launch route. All launch routes accept a JSON body with `confirmed: true`.
+launch or input route. Launch routes accept a JSON body with `confirmed: true`;
+CLI input submission uses only the loopback workbench and CSRF protection.
 
-| Method | Endpoint                             | Purpose                                                             |
-| ------ | ------------------------------------ | ------------------------------------------------------------------- |
-| POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry   |
-| POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox |
-| POST   | `/capture/sessions/:id/stop`         | Stop and clean up an active sandbox session                         |
-| GET    | `/projects/:id/capture/sessions`     | Target: list captured sessions from artifacts                       |
-| GET    | `/capture/sessions/:id`              | Target: session detail and observations                             |
-| POST   | `/capture/sessions/:id/inputs`       | Target: send a console input and record an observation              |
-| POST   | `/capture/sessions/:id/promote`      | Target: promote the session to a replayable scenario                |
-| GET    | `/projects/:id/capture/observations` | Target: list captured observations                                  |
+| Method | Endpoint                             | Purpose                                                                  |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------ |
+| POST   | `/projects/:id/capture/launch-token` | Issue a one-time scenario-scoped launch token with a short expiry        |
+| POST   | `/projects/:id/capture/sessions`     | Consume the token and launch a declared start scenario in a sandbox      |
+| GET    | `/projects/:id/capture/sessions`     | List local captured sessions from artifacts with integrity and staleness |
+| GET    | `/capture/sessions/:id`              | Session detail and observations; invalid artifacts omit payloads         |
+| POST   | `/capture/sessions/:id/inputs`       | Send one CLI input to the active sandbox and record an observation       |
+| POST   | `/capture/sessions/:id/stop`         | Stop, clean up, and finalize an active sandbox session                   |
+| POST   | `/capture/sessions/:id/promote`      | Target: promote the session to a replayable scenario                     |
+| GET    | `/projects/:id/capture/observations` | Target: list captured observations                                       |
 
 Launch token request:
 
@@ -174,14 +181,30 @@ Launch request:
 }
 ```
 
+CLI input request:
+
+```json
+{ "adapter": "cli", "input": "status" }
+```
+
+The CLI adapter sends a newline-terminated input to the active scenario's
+sandbox stdin and waits a bounded output window. The observation records a
+redacted summary and raw-input hash, unlinked steps with explicit unknown
+reasons, `result.status: "unknown"`, and no raw input or output. HTTP and queue
+inputs fail closed until implemented.
+
 Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md),
-[0057](../design-decisions/0057-runtime-capture-contracts.md), and
-[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-define the sandbox, observation, authority, and artifact contracts. Launch runs
-only declared start scenarios through the fail-closed OS-level backend; one
-active session per scenario and bounded concurrency apply. Unsupported policy
-fields fail closed. Capture inputs, observation persistence, promotion, and
-artifact-backed session listing remain target direction; capture writes only
+[0057](../design-decisions/0057-runtime-capture-contracts.md),
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+define the sandbox, observation, authority, and artifact contracts. Launch
+requires a current analysis snapshot, runs only declared start scenarios
+through the fail-closed OS-level backend, and applies one active session per
+scenario plus bounded concurrency. Active session artifacts persist under
+`.spec/runtime/<scenario>/<session>/` at launch, on every input, and at terminal
+status. Unsupported policy fields and adapters fail closed. Promotion and
+dedicated observation-list routes remain target direction; capture writes only
 runtime artifacts under `.spec/runtime/` and explicitly promoted scenarios under
 `scenarios/`, never `spec/generated/`, source files, or `design/`.
 
@@ -231,7 +254,8 @@ No stack traces, secrets, or absolute paths.
 - CSRF for mutation endpoints;
 - repository root allowlist;
 - static analysis and workbench rendering are read-only and execute no code;
-- target direction: runtime capture is an explicit human-confirmed, OS-level
-  sandboxed step from decisions 0052 and 0057; CLI, plugin, and agents are
-  read-only;
+- runtime capture is an explicit human-confirmed, OS-level sandboxed step from
+  decisions 0052, 0057, and 0058; local workbench routes accept CLI inputs and
+  expose artifact-backed session listing/detail, while CLI, plugin, and agents
+  remain read-only;
 - SSE scoped to the requesting session.

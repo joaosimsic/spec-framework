@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ok, type Result } from "../src/core/result"
-import type {
-  RuntimeSandboxBackend,
-  RuntimeSandboxCapabilities,
-  RuntimeSandboxFailure,
-  RuntimeSandboxLaunchRequest,
-  RuntimeSandboxProcess,
+import {
+  RuntimeCaptureStore,
+  RuntimeSandboxOutputBuffer,
+  type RuntimeSandboxBackend,
+  type RuntimeSandboxCapabilities,
+  type RuntimeSandboxFailure,
+  type RuntimeSandboxLaunchRequest,
+  type RuntimeSandboxProcess,
 } from "../src/runtime"
 import { WorkbenchCaptureLaunchAuthority } from "../src/workbench/capture-launch-authority"
 import { WorkbenchServer } from "../src/workbench"
@@ -17,27 +19,47 @@ import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
 
 class LaunchTestProcess implements RuntimeSandboxProcess {
   readonly pid = 5151
-  readonly stdout: ReadableStream<Uint8Array> | null
-  readonly stderr = null
+  readonly output: RuntimeSandboxOutputBuffer
   readonly exited: Promise<number>
   readonly signals: string[] = []
+  readonly writtenInputs: string[] = []
   cleanupCalls = 0
   private resolveExit: (exitCode: number) => void = () => undefined
+  private finished = false
+  private outputController: ReadableStreamDefaultController<Uint8Array> | null = null
 
   constructor() {
-    this.stdout = new ReadableStream<Uint8Array>({
+    const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
+        this.outputController = controller
         controller.enqueue(new TextEncoder().encode("READY\n"))
       },
     })
+    this.output = new RuntimeSandboxOutputBuffer(stream, null)
     this.exited = new Promise((resolve) => {
       this.resolveExit = resolve
     })
   }
 
+  finish(exitCode = 0): void {
+    if (this.finished) return
+    this.finished = true
+    this.resolveExit(exitCode)
+    this.outputController?.close()
+  }
+
+  async writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>> {
+    this.writtenInputs.push(value)
+    return ok(true)
+  }
+
+  async closeInput(): Promise<Result<true, RuntimeSandboxFailure>> {
+    return ok(true)
+  }
+
   async stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>> {
     this.signals.push(signal)
-    this.resolveExit(0)
+    this.finish(0)
     return ok(true)
   }
 
@@ -98,10 +120,27 @@ async function createRepository(): Promise<string> {
     join(root, "spec-framework.json"),
     JSON.stringify({
       version: 2,
-      runtime: { scenarios: [scenario("SCN-alpha"), scenario("SCN-beta")] },
+      runtime: {
+        scenarios: [scenario("SCN-alpha"), scenario("SCN-beta"), scenario("SCN-gamma")],
+      },
     }),
   )
   return root
+}
+
+async function pollSessionDetail(
+  origin: string,
+  sessionId: string,
+): Promise<{ session: { status: string } | null } | null> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const response = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}`)
+    if (response.status === 200) {
+      const body = (await response.json()) as { data: { session: { status: string } | null } }
+      if (body.data.session?.status !== "active") return body.data
+    }
+    await Bun.sleep(5)
+  }
+  return null
 }
 
 function headers(origin: string, token = "test-token"): Record<string, string> {
@@ -158,6 +197,11 @@ describe("workbench capture launch API", () => {
       captureBackend: backend,
       captureConcurrency: 1,
       launchEnvironment: { PUBLIC: "visible", SECRET: "hidden" },
+      captureSnapshot: () => ({
+        commit: "a1b2c3d",
+        snapshot_id: "SNAP-test",
+        analyzer_version: "2",
+      }),
     })
     const [handle, startError] = await server.start()
     expect(startError).toBeNull()
@@ -286,6 +330,243 @@ describe("workbench capture launch API", () => {
         { method: "POST", headers: headers(origin), body: "{}" },
       )
       expect(stopAgain.status).toBe(404)
+    } finally {
+      handle.close()
+    }
+  })
+
+  test("persists artifacts, accepts CLI inputs, lists sessions, and handles terminal states", async () => {
+    const root = await createRepository()
+    const backend = new LaunchTestBackend()
+    const snapshot = {
+      commit: "a1b2c3d",
+      snapshot_id: "SNAP-test",
+      analyzer_version: "2",
+    }
+    const server = new WorkbenchServer({
+      target: root,
+      port: 0,
+      token: "test-token",
+      assetDirectory: join(root, "missing"),
+      captureBackend: backend,
+      launchEnvironment: { PUBLIC: "visible", SECRET: "hidden" },
+      captureSnapshot: () => snapshot,
+    })
+    const [handle, startError] = await server.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+    const store = new RuntimeCaptureStore(root)
+    try {
+      const projectResponse = await fetch(`${origin}/api/v1/projects/current`)
+      const project = (await projectResponse.json()) as { data: { id: string } }
+      const launchPath = `${origin}/api/v1/projects/${project.data.id}/capture`
+
+      const launchSession = async (scenarioId: string) => {
+        const tokenResponse = await fetch(`${launchPath}/launch-token`, {
+          method: "POST",
+          headers: headers(origin),
+          body: JSON.stringify({ scenario_id: scenarioId, confirmed: true }),
+        })
+        const tokenBody = (await tokenResponse.json()) as { data: { token: string } }
+        const launched = await fetch(`${launchPath}/sessions`, {
+          method: "POST",
+          headers: headers(origin),
+          body: JSON.stringify({
+            scenario_id: scenarioId,
+            launch_token: tokenBody.data.token,
+            confirmed: true,
+          }),
+        })
+        return (await launched.json()) as { data: { id: string } }
+      }
+
+      const launched = await launchSession("SCN-alpha")
+      const sessionId = launched.data.id
+      const initial = await store.readLocal("SCN-alpha", sessionId, {
+        scenario: scenario("SCN-alpha") as never,
+        current: snapshot,
+      })
+      expect(initial[1]).toBeNull()
+      expect(initial[0]?.session.status).toBe("active")
+      expect(initial[0]?.observations).toHaveLength(0)
+      expect(initial[0]?.staleness).toBe("current")
+
+      const firstInput = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "cli", input: "status --token hunter2" }),
+      })
+      expect(firstInput.status).toBe(201)
+      const firstBody = (await firstInput.json()) as {
+        data: {
+          id: string
+          sequence: number
+          input: { adapter: string; summary: string; hash: string }
+          steps: Array<{ linked: boolean; ref: string | null; unknown_reason: string | null }>
+          result: { status: string }
+          redactions: string[]
+        }
+      }
+      expect(firstBody.data.id).toStartWith("OBS-")
+      expect(firstBody.data.sequence).toBe(1)
+      expect(firstBody.data.input.adapter).toBe("cli")
+      expect(firstBody.data.input.summary).toBe("CLI input")
+      expect(firstBody.data.steps[0]?.linked).toBe(false)
+      expect(firstBody.data.steps[0]?.ref).toBeNull()
+      expect(firstBody.data.steps[0]?.unknown_reason).not.toBeNull()
+      expect(firstBody.data.result.status).toBe("unknown")
+      expect(firstBody.data.redactions).toContain("cli-input")
+      expect(JSON.stringify(firstBody)).not.toContain("hunter2")
+
+      const secondInput = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "cli", input: "second" }),
+      })
+      expect(secondInput.status).toBe(201)
+      const secondBody = (await secondInput.json()) as { data: { sequence: number } }
+      expect(secondBody.data.sequence).toBe(2)
+      expect(backend.processes[0]?.writtenInputs).toEqual(["status --token hunter2\n", "second\n"])
+
+      const unsupported = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "http", input: "GET /" }),
+      })
+      expect(unsupported.status).toBe(400)
+
+      const directory = join(root, ".spec", "runtime", "SCN-alpha", sessionId)
+      const observationsText = await readFile(join(directory, "observations.ndjson"), "utf8")
+      const sessionText = await readFile(join(directory, "session.json"), "utf8")
+      expect(observationsText).not.toContain("hunter2")
+      expect(observationsText).not.toContain("status --token")
+      expect(sessionText).not.toContain("hunter2")
+      const persisted = await store.readLocal("SCN-alpha", sessionId, { current: snapshot })
+      expect(persisted[0]?.observations).toHaveLength(2)
+      expect(persisted[0]?.manifest.hash_chain).toHaveLength(2)
+
+      const listed = await fetch(`${launchPath}/sessions`)
+      expect(listed.status).toBe(200)
+      const listedBody = (await listed.json()) as {
+        data: Array<{
+          id: string
+          status: string
+          integrity: string
+          staleness: string
+          observation_count: number
+        }>
+      }
+      const listedSession = listedBody.data.find((entry) => entry.id === sessionId)
+      expect(listedSession).toMatchObject({
+        status: "active",
+        integrity: "valid",
+        staleness: "current",
+        observation_count: 2,
+      })
+
+      const detail = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}`)
+      expect(detail.status).toBe(200)
+      const detailBody = (await detail.json()) as {
+        data: {
+          integrity: string
+          session: { status: string }
+          observations: Array<{ sequence: number }>
+          manifest: { hash_chain: unknown[] }
+        }
+      }
+      expect(detailBody.data.integrity).toBe("valid")
+      expect(detailBody.data.session.status).toBe("active")
+      expect(detailBody.data.observations).toHaveLength(2)
+      expect(detailBody.data.manifest.hash_chain).toHaveLength(2)
+
+      const stopped = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/stop`, {
+        method: "POST",
+        headers: headers(origin),
+        body: "{}",
+      })
+      expect(stopped.status).toBe(200)
+      const stoppedArtifact = await store.readLocal("SCN-alpha", sessionId, { current: snapshot })
+      expect(stoppedArtifact[0]?.session.status).toBe("stopped")
+      expect(stoppedArtifact[0]?.observations).toHaveLength(2)
+
+      const afterStop = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}/inputs`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ adapter: "cli", input: "late" }),
+      })
+      expect(afterStop.status).toBe(404)
+
+      const beta = await launchSession("SCN-beta")
+      backend.processes[1]?.finish(0)
+      const betaDetail = await pollSessionDetail(origin, beta.data.id)
+      expect(betaDetail?.session?.status).toBe("completed")
+      const betaArtifact = await store.readLocal("SCN-beta", beta.data.id, { current: snapshot })
+      expect(betaArtifact[0]?.session.status).toBe("completed")
+
+      const gamma = await launchSession("SCN-gamma")
+      backend.processes[2]?.finish(1)
+      const gammaDetail = await pollSessionDetail(origin, gamma.data.id)
+      expect(gammaDetail?.session?.status).toBe("failed")
+
+      await writeFile(join(directory, "observations.ndjson"), "tampered\n")
+      const tamperedList = await fetch(`${launchPath}/sessions`)
+      const tamperedListBody = (await tamperedList.json()) as {
+        data: Array<{ id: string; integrity: string; observation_count: number; reasons: string[] }>
+      }
+      const tamperedEntry = tamperedListBody.data.find((entry) => entry.id === sessionId)
+      expect(tamperedEntry?.integrity).toBe("tampered")
+      expect(tamperedEntry?.observation_count).toBe(0)
+      expect(tamperedEntry?.reasons.length).toBeGreaterThan(0)
+      const tamperedDetail = await fetch(`${origin}/api/v1/capture/sessions/${sessionId}`)
+      const tamperedBody = (await tamperedDetail.json()) as {
+        data: { integrity: string; session: unknown; observations: unknown[]; manifest: unknown }
+      }
+      expect(tamperedBody.data.integrity).toBe("tampered")
+      expect(tamperedBody.data.session).toBeNull()
+      expect(tamperedBody.data.observations).toEqual([])
+      expect(tamperedBody.data.manifest).toBeNull()
+    } finally {
+      handle.close()
+    }
+  })
+
+  test("requires an analysis snapshot before launching capture", async () => {
+    const root = await createRepository()
+    const server = new WorkbenchServer({
+      target: root,
+      port: 0,
+      token: "test-token",
+      assetDirectory: join(root, "missing"),
+      captureBackend: new LaunchTestBackend(),
+    })
+    const [handle, startError] = await server.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+    try {
+      const projectResponse = await fetch(`${origin}/api/v1/projects/current`)
+      const project = (await projectResponse.json()) as { data: { id: string } }
+      const launchPath = `${origin}/api/v1/projects/${project.data.id}/capture`
+      const tokenResponse = await fetch(`${launchPath}/launch-token`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({ scenario_id: "SCN-alpha", confirmed: true }),
+      })
+      const tokenBody = (await tokenResponse.json()) as { data: { token: string } }
+      const launched = await fetch(`${launchPath}/sessions`, {
+        method: "POST",
+        headers: headers(origin),
+        body: JSON.stringify({
+          scenario_id: "SCN-alpha",
+          launch_token: tokenBody.data.token,
+          confirmed: true,
+        }),
+      })
+      expect(launched.status).toBe(409)
+      expect(((await launched.json()) as { error: { message: string } }).error.message).toContain(
+        "snapshot",
+      )
     } finally {
       handle.close()
     }

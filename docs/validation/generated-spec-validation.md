@@ -65,12 +65,15 @@ target direction and not yet satisfied by generated-spec v8:
 
 Decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md),
-[0057](../design-decisions/0057-runtime-capture-contracts.md), and
-[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+[0057](../design-decisions/0057-runtime-capture-contracts.md),
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
 define runtime-capture checks. Capture record validation, artifact hash
-binding, redaction schema, read-only replay, stale/tamper rejection, and
-fail-closed Linux sandbox launch with human-only workbench authority are
-implemented; live capture adapters remain target direction:
+binding, redaction schema, read-only replay, stale/tamper rejection,
+fail-closed Linux sandbox launch with human-only workbench authority, and the
+CLI live input adapter with session artifact persistence are implemented;
+HTTP/queue adapters remain target direction:
 
 - capture records include scenario/session bindings, observation schema,
   hash chain, exact artifact hashes, and leaf-only redacted fields;
@@ -84,8 +87,9 @@ implemented; live capture adapters remain target direction:
   human-launched capture runs only a declared scenario in a sandbox, stops and
   cleans up, resets session state, isolates filesystem/network/environment and
   limits, and fails closed on unsupported policy or unavailable backend;
-- target direction: capture-time redaction through console adapters before
-  persistence or AI delivery.
+- CLI input and observed output summaries are redacted at capture before
+  persistence; HTTP/queue input, header, body, environment, and sink-payload
+  redaction remains target direction.
 
 Date: 2026-11-13
 

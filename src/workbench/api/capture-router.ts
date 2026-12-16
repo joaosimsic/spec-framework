@@ -1,4 +1,5 @@
 import { attempt, attemptAsync, fail, ok, type Result } from "../../core/result"
+import { RUNTIME_CAPTURE_ADAPTERS, type RuntimeCaptureAdapterKind } from "../../runtime"
 import type { AnalysisRuntime } from "../analysis-runtime"
 import type { CaptureLaunchFailure } from "../capture-launch-types"
 import type { WorkbenchRuntimeCaptureLaunch } from "../runtime-capture-launch"
@@ -19,53 +20,50 @@ export class CaptureApiRouter {
   ): Promise<Result<Response | null, WorkbenchFailure>> {
     const path = segments.slice(2)
     const projectCapture = path[0] === "projects" && path[2] === "capture"
-    const sessionStop = path[0] === "capture" && path[1] === "sessions"
-    if (!projectCapture && !sessionStop) return ok(null)
+    const sessionRoute = path[0] === "capture" && path[1] === "sessions"
+    if (!projectCapture && !sessionRoute) return ok(null)
     if (this.capture === null) {
       return fail(
         WorkbenchFailureFactory.forbidden("runtime capture launch requires a local workbench"),
       )
     }
-    if (sessionStop) return this.stop(request, path)
-    return this.project(request, path)
+    if (projectCapture) return this.project(request, path)
+    return this.session(request, path)
   }
 
   private async project(
     request: Request,
     path: string[],
   ): Promise<Result<Response | null, WorkbenchFailure>> {
-    if (request.method !== "POST" || path.length !== 4) {
-      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
-    }
     const project = this.runtime.currentProject()
     if (project === null || project.id !== path[1]) {
       return fail(WorkbenchFailureFactory.notFound("project not found"))
     }
-    const body = await this.body(request)
-    if (body[1] !== null) return fail(body[1])
-    if (!this.isRecord(body[0])) {
-      return fail(WorkbenchFailureFactory.badRequest("body must be an object"))
+    if (path.length !== 4) {
+      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
-    const scenarioId = body[0]["scenario_id"]
+    if (path[3] === "sessions" && request.method === "GET") return this.sessions()
+    if (request.method !== "POST") {
+      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
+    }
+    const parsed = await this.body(request)
+    if (parsed[1] !== null) return fail(parsed[1])
+    const scenarioId = parsed[0]["scenario_id"]
     if (typeof scenarioId !== "string" || scenarioId.trim() === "") {
       return fail(WorkbenchFailureFactory.badRequest("scenario_id must be a non-empty string"))
     }
-    if (body[0]["confirmed"] !== true) {
+    if (parsed[0]["confirmed"] !== true) {
       return fail(WorkbenchFailureFactory.badRequest("explicit confirmation is required"))
     }
     const capture = this.capture
-    if (capture === null) {
-      return fail(
-        WorkbenchFailureFactory.forbidden("runtime capture launch requires a local workbench"),
-      )
-    }
+    if (capture === null) return this.notLocal()
     if (path[3] === "launch-token") {
       const issued = await capture.issueToken(scenarioId)
       if (issued[1] !== null) return fail(this.failure(issued[1]))
       return ok(this.envelope(issued[0]))
     }
     if (path[3] === "sessions") {
-      const token = body[0]["launch_token"]
+      const token = parsed[0]["launch_token"]
       if (typeof token !== "string" || token.length < 32) {
         return fail(WorkbenchFailureFactory.badRequest("launch_token is required"))
       }
@@ -76,34 +74,83 @@ export class CaptureApiRouter {
     return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
   }
 
-  private async stop(
+  private async sessions(): Promise<Result<Response | null, WorkbenchFailure>> {
+    const capture = this.capture
+    if (capture === null) return this.notLocal()
+    const sessions = await capture.listSessions()
+    if (sessions[1] !== null) return fail(this.failure(sessions[1]))
+    return ok(this.envelope(sessions[0]))
+  }
+
+  private async session(
     request: Request,
     path: string[],
   ): Promise<Result<Response | null, WorkbenchFailure>> {
-    if (request.method !== "POST" || path.length !== 4 || path[3] !== "stop") {
-      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
-    }
     const sessionId = path[2]
     if (sessionId === undefined) {
-      return fail(WorkbenchFailureFactory.notFound("capture session not found"))
+      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
-    const body = await this.body(request)
-    if (body[1] !== null) return fail(body[1])
-    if (!this.isRecord(body[0])) {
-      return fail(WorkbenchFailureFactory.badRequest("body must be an object"))
+    if (path.length === 3 && request.method === "GET") return this.sessionDetail(sessionId)
+    if (path.length !== 4 || request.method !== "POST") {
+      return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
+    }
+    if (path[3] === "stop") return this.stop(request, sessionId)
+    if (path[3] === "inputs") return this.input(request, sessionId)
+    return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
+  }
+
+  private async sessionDetail(
+    sessionId: string,
+  ): Promise<Result<Response | null, WorkbenchFailure>> {
+    const capture = this.capture
+    if (capture === null) return this.notLocal()
+    const detail = await capture.readSession(sessionId)
+    if (detail[1] !== null) return fail(this.failure(detail[1]))
+    return ok(this.envelope(detail[0]))
+  }
+
+  private async input(
+    request: Request,
+    sessionId: string,
+  ): Promise<Result<Response | null, WorkbenchFailure>> {
+    const parsed = await this.body(request)
+    if (parsed[1] !== null) return fail(parsed[1])
+    const adapter = parsed[0]["adapter"]
+    if (
+      typeof adapter !== "string" ||
+      !(RUNTIME_CAPTURE_ADAPTERS as readonly unknown[]).includes(adapter)
+    ) {
+      return fail(WorkbenchFailureFactory.badRequest("adapter is invalid"))
+    }
+    const input = parsed[0]["input"]
+    if (typeof input !== "string") {
+      return fail(WorkbenchFailureFactory.badRequest("input must be a string"))
     }
     const capture = this.capture
-    if (capture === null) {
-      return fail(
-        WorkbenchFailureFactory.forbidden("runtime capture launch requires a local workbench"),
-      )
-    }
+    if (capture === null) return this.notLocal()
+    const observation = await capture.sendInput(
+      sessionId,
+      adapter as RuntimeCaptureAdapterKind,
+      input,
+    )
+    if (observation[1] !== null) return fail(this.failure(observation[1]))
+    return ok(this.envelope(observation[0], 201))
+  }
+
+  private async stop(
+    request: Request,
+    sessionId: string,
+  ): Promise<Result<Response | null, WorkbenchFailure>> {
+    const body = await this.body(request)
+    if (body[1] !== null) return fail(body[1])
+    const capture = this.capture
+    if (capture === null) return this.notLocal()
     const stopped = await capture.stop(sessionId)
     if (stopped[1] !== null) return fail(this.failure(stopped[1]))
     return ok(this.envelope(stopped[0]))
   }
 
-  private async body(request: Request): Promise<Result<unknown, WorkbenchFailure>> {
+  private async body(request: Request): Promise<Result<Record<string, unknown>, WorkbenchFailure>> {
     const [text, textError] = await attemptAsync(() => request.text())
     if (textError !== null || text === null) {
       return fail(WorkbenchFailureFactory.badRequest(textError ?? "cannot read request body"))
@@ -113,6 +160,9 @@ export class CaptureApiRouter {
     }
     const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
     if (parseError !== null) return fail(WorkbenchFailureFactory.badRequest("invalid JSON body"))
+    if (!this.isRecord(parsed)) {
+      return fail(WorkbenchFailureFactory.badRequest("body must be an object"))
+    }
     return ok(parsed)
   }
 
@@ -133,6 +183,12 @@ export class CaptureApiRouter {
         return exhaustive
       }
     }
+  }
+
+  private notLocal(): Result<never, WorkbenchFailure> {
+    return fail(
+      WorkbenchFailureFactory.forbidden("runtime capture launch requires a local workbench"),
+    )
   }
 
   private envelope(data: unknown, status = 200): Response {

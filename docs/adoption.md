@@ -60,10 +60,12 @@ record layer validates and replays redacted observations. The Linux bubblewrap
 backend launches declared start scenarios fail-closed with log readiness,
 filesystem/network/environment isolation, resource limits, cleanup, and
 loopback-only human launch tokens; unsupported network allowlists and TCP/HTTP
-readiness fail closed. Console adapters, live observation capture, and the
-workbench Run surface remain target direction. Initial capture launches
-sandboxed start commands only; host-process attach and CLI/agent launch are not
-authorized.
+readiness fail closed. The CLI input adapter, active-session artifact
+persistence, terminal statuses, and artifact-backed workbench session
+list/detail routes are implemented from decision 0059; HTTP/queue adapters,
+callable-level static linkage, and the workbench Run surface remain target
+direction. Initial capture launches sandboxed start commands only; host-process
+attach and CLI/agent launch are not authorized.
 
 ## What is generated
 
@@ -77,10 +79,11 @@ authorized.
   directional boundary crossings;
 - deterministic findings and target review findings for duplicated behavior,
   bad boundaries, inefficient logic, and inconsistencies;
-- runtime capture artifact records, read-only query/replay surfaces, and
-  fail-closed Linux sandbox launch from decisions 0052, 0057, and 0058;
-  console adapters and static/runtime divergence findings remain target
-  direction;
+- runtime capture artifact records, read-only query/replay surfaces,
+  fail-closed Linux sandbox launch, and the CLI live input adapter with
+  active-session artifact persistence from decisions 0052, 0057, 0058, and
+  0059; HTTP/queue adapters and static/runtime divergence findings remain
+  target direction;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.
@@ -99,17 +102,17 @@ Expand analysis roots or add external checks when useful.
 
 ## Support matrix
 
-| Capability                             | Supported now | Fallback                                            |
-| -------------------------------------- | ------------- | --------------------------------------------------- |
-| TypeScript/JavaScript analysis         | yes           | none                                                |
-| Generated architecture                 | yes           | package/directory grouping                          |
-| Static flows                           | yes           | bounded unresolved findings                         |
-| Source-system-sink lineage/review      | target        | static data access + flows                          |
-| Interactive runtime capture            | partial       | LCOV ingestion and fail-closed Linux sandbox launch |
-| Deterministic diagnostics              | yes           | unknown classification                              |
-| AI hypotheses                          | optional      | none                                                |
-| Rust discovery                         | legacy only   | not part of generated spec                          |
-| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source                              |
+| Capability                             | Supported now | Fallback                                                         |
+| -------------------------------------- | ------------- | ---------------------------------------------------------------- |
+| TypeScript/JavaScript analysis         | yes           | none                                                             |
+| Generated architecture                 | yes           | package/directory grouping                                       |
+| Static flows                           | yes           | bounded unresolved findings                                      |
+| Source-system-sink lineage/review      | target        | static data access + flows                                       |
+| Interactive runtime capture            | partial       | LCOV ingestion, fail-closed Linux launch, CLI live input capture |
+| Deterministic diagnostics              | yes           | unknown classification                                           |
+| AI hypotheses                          | optional      | none                                                             |
+| Rust discovery                         | legacy only   | not part of generated spec                                       |
+| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source                                           |
 
 ## Migration from curated specs
 

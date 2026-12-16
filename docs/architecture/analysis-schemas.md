@@ -12,7 +12,10 @@ artifacts are separate version 1 artifacts implemented from decision
 [0057](../design-decisions/0057-runtime-capture-contracts.md); fail-closed
 Linux sandbox launch is implemented from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
-while capture adapters remain target direction.
+and the CLI live capture adapter with session artifact persistence is
+implemented from decision
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
+HTTP/queue adapters remain target direction.
 
 ## Input configuration
 
@@ -270,8 +273,12 @@ Rules:
   launch declared start scenarios fail-closed with log readiness, read-only or
   ephemeral copy filesystem, deny-all network, environment allowlist, resource
   limits, and cleanup; unsupported network allowlists and TCP/HTTP readiness
-  fail closed, while console adapters, live observation capture, workbench Run,
-  and reconciliation remain target direction.
+  fail closed. Decision
+  [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+  adds the CLI live input adapter, active-session artifact updates, terminal
+  status finalization, redacted input/output observations, and artifact-backed
+  workbench session list/detail routes; HTTP/queue adapters, callable-level
+  static linkage, workbench Run, and reconciliation remain target direction.
 
 ## Directional boundaries (implemented since v6)
 

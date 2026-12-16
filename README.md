@@ -8,9 +8,15 @@ case is reviewing and judging AI-generated codebases: rather than relying on
 unreadable generated source, you inspect a deterministic, evidence-bound model
 to find duplicated or scattered behavior, bad boundaries, inefficient or
 accidental logic, and inconsistent handling of state, errors, types, data, and
-configuration. Interactive runtime capture from the workbench is target
-direction from decision
-[0052](docs/design-decisions/0052-interactive-runtime-capture.md).
+configuration. Interactive runtime capture from the workbench is partially
+implemented: fail-closed Linux sandbox launch, the CLI live input adapter,
+active-session artifacts, and local read routes exist from decisions
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md),
+[0057](docs/design-decisions/0057-runtime-capture-contracts.md),
+[0058](docs/design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](docs/design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
+the Run surface and HTTP/queue adapters remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -84,10 +90,11 @@ reachable through the CLI and plugin.
   source → system → sink lineage that shows where information enters, how it
   is processed, and where it leaves, with unresolved paths and cycle markers
   explicit.
-- Target direction: explicit human-launched runtime capture from the workbench
-  console. Sessions and observations are hash-bound to the snapshot, redacted
-  at capture, and overlaid on the static model; unobserved behavior stays
-  inferred or unknown.
+- Partial: explicit human-launched runtime capture from the local workbench
+  routes with a fail-closed Linux sandbox and CLI stdin adapter. Sessions and
+  observations are hash-bound to the snapshot and redacted at capture; HTTP and
+  queue adapters, the Run surface, and static-model overlays remain target
+  direction, and unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics for duplicated
   behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
@@ -180,10 +187,11 @@ design/architecture.json
 design/proposals.json
 ```
 
-Target direction from decisions 0052 and 0057 adds runtime capture sessions and
+Decisions 0052, 0057, 0058, and 0059 add runtime capture sessions and
 observations under `.spec/runtime/` and promoted replayable scenarios under
 `scenarios/`; capture never writes `spec/generated/`, source files, or
-`design/`.
+`design/`. CLI live inputs and local artifact-backed session routes are
+implemented; HTTP/queue inputs and promotion UI remain target direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
@@ -217,12 +225,12 @@ The target root configuration file is `spec-framework.json`:
 }
 ```
 
-Runtime evidence is ingested from an existing LCOV file. Static analysis never
-executes repository code. Operational completeness is claimed only for the
-declared scenario. Target direction from decisions 0052 and 0057 adds declared
-runnable scenarios and sandboxed capture from the workbench console; decision
-0057 defines the configuration contract, and runnable scenario fields require a
-later configuration version.
+Runtime evidence is ingested from an existing LCOV file or captured explicitly
+through a declared runnable scenario. Static analysis never executes repository
+code. Operational completeness is claimed only for the declared scenario.
+Configuration version 2 supports declared runnable scenarios; the local
+workbench can launch/stop sandboxed scenarios and send CLI inputs, while
+HTTP/queue adapters and the Run surface remain target direction.
 
 AI provider configuration lives outside the repository, normally at
 `$XDG_CONFIG_HOME/spec-framework/ai.json` or `$SPEC_AI_CONFIG`. Remote providers
@@ -468,9 +476,10 @@ bun run build:workbench
 - Explicit analysis roots and canonical path containment.
 - Static analysis is read-only; repository code is never executed during
   analysis or rendering.
-- Target direction: runtime capture executes only human-launched declared
-  scenarios in a sandbox, redacts at capture, and writes only runtime capture
-  artifacts under `.spec/`.
+- Runtime capture executes only human-launched declared scenarios in a
+  fail-closed OS-level sandbox, redacts CLI inputs/outputs at capture, and
+  writes only runtime capture artifacts under `.spec/`; HTTP/queue capture
+  adapters and the Run surface remain target direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

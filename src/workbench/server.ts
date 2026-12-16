@@ -8,7 +8,9 @@ import { AnalysisRuntime } from "./analysis-runtime"
 import { WorkbenchStaticAssets } from "./static-assets"
 import {
   LinuxBubblewrapSandboxBackend,
+  RuntimeCaptureStore,
   RuntimeSandboxRunner,
+  type RuntimeCaptureSnapshotRef,
   type RuntimeSandboxBackend,
 } from "../runtime"
 import { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
@@ -30,6 +32,7 @@ export interface WorkbenchServerOptions {
   captureBackend?: RuntimeSandboxBackend
   captureConcurrency?: number
   launchEnvironment?: Record<string, string | undefined>
+  captureSnapshot?: () => RuntimeCaptureSnapshotRef | null
 }
 
 export interface WorkbenchServerHandle {
@@ -95,7 +98,7 @@ export class WorkbenchServer {
       allowedOrigins: this.options.allowedOrigins,
       token: this.token,
     })
-    this.capture = this.isLoopback(this.host) ? this.captureRuntime() : null
+    this.capture = this.isLoopback(this.host) ? this.captureRuntime(analysis) : null
     this.router = new WorkbenchRouter({
       security: this.security,
       assetReady: this.assetReady,
@@ -119,15 +122,30 @@ export class WorkbenchServer {
     this.analysis = null
   }
 
-  private captureRuntime(): WorkbenchRuntimeCaptureLaunch {
+  private captureRuntime(analysis: AnalysisRuntime): WorkbenchRuntimeCaptureLaunch {
     const backend = this.options.captureBackend ?? new LinuxBubblewrapSandboxBackend()
     const authority = new WorkbenchCaptureLaunchAuthority({
       maxConcurrentSessions: this.options.captureConcurrency,
     })
+    const snapshot =
+      this.options.captureSnapshot ??
+      (() => {
+        const project = analysis.currentProject()
+        if (project === null) return null
+        const latest = analysis.latest(project)
+        if (latest === null) return null
+        return {
+          commit: latest.commit,
+          snapshot_id: latest.id,
+          analyzer_version: latest.analyzerVersion,
+        }
+      })
     return new WorkbenchRuntimeCaptureLaunch(
       this.options.target,
       new RuntimeSandboxRunner(backend),
       authority,
+      new RuntimeCaptureStore(this.options.target),
+      snapshot,
       { environment: this.options.launchEnvironment },
     )
   }

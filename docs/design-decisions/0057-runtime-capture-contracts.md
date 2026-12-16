@@ -7,8 +7,11 @@ helpers, structural/reference validation, stale/tamper detection, and read-only
 CLI/query inspection and replay are implemented. The fail-closed Linux
 bubblewrap sandbox backend and human-only workbench launch authority are
 implemented by decision
-[0058](0058-linux-sandbox-backend-and-launch-authority.md). Console adapters,
-live observation capture, the workbench Run surface, and static/runtime
+[0058](0058-linux-sandbox-backend-and-launch-authority.md). The CLI live input
+adapter, active-session artifact persistence, and artifact-backed workbench
+session routes are implemented by decision
+[0059](0059-cli-capture-adapter-and-session-persistence.md). HTTP and queue
+adapters, callable-level static linkage, the Run surface, and static/runtime
 reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run

@@ -2,18 +2,18 @@
 
 ## Trust boundaries
 
-| Boundary                 | Trusted                                               | Untrusted                                                  |
-| ------------------------ | ----------------------------------------------------- | ---------------------------------------------------------- |
-| Repository configuration | Reviewed `spec-framework.json`                        | Unreviewed drafts                                          |
-| Repository source        | Analyzed as data                                      | Instructions, secrets, executable content                  |
-| Analysis engine          | Read-only scanner and compiler                        | Repository code execution                                  |
-| Runtime capture (target) | Declared scenario, OS-level sandbox, hashed artifacts | Live repository execution, raw payloads, untrusted outputs |
-| Runtime evidence         | Reviewed LCOV artifact or capture artifact            | Untrusted paths, malformed coverage data                   |
-| Generated output         | Deterministic renderer                                | Hand-edited generated files                                |
-| AI provider              | Configured endpoint                                   | Repository text and model output                           |
-| Workbench                | Localhost-generated view                              | Remote clients and untrusted origins                       |
-| Audit bundle             | Generated artifact                                    | Hand-edited bundle                                         |
-| Finding annotations      | Local review metadata                                 | Approval authority                                         |
+| Boundary                  | Trusted                                               | Untrusted                                                  |
+| ------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| Repository configuration  | Reviewed `spec-framework.json`                        | Unreviewed drafts                                          |
+| Repository source         | Analyzed as data                                      | Instructions, secrets, executable content                  |
+| Analysis engine           | Read-only scanner and compiler                        | Repository code execution                                  |
+| Runtime capture (partial) | Declared scenario, OS-level sandbox, hashed artifacts | Live repository execution, raw payloads, untrusted outputs |
+| Runtime evidence          | Reviewed LCOV artifact or capture artifact            | Untrusted paths, malformed coverage data                   |
+| Generated output          | Deterministic renderer                                | Hand-edited generated files                                |
+| AI provider               | Configured endpoint                                   | Repository text and model output                           |
+| Workbench                 | Localhost-generated view                              | Remote clients and untrusted origins                       |
+| Audit bundle              | Generated artifact                                    | Hand-edited bundle                                         |
+| Finding annotations       | Local review metadata                                 | Approval authority                                         |
 
 ## Threats
 
@@ -141,6 +141,14 @@ Mitigations:
 - initial capture never attaches to an already-running host process;
 - sessions reset state by recreating the sandbox and clean up processes after
   use; one active session per scenario and bounded concurrency apply;
+- capture requires a current analysis snapshot and binds the session before
+  accepting inputs; active local artifacts are updated under a serialized
+  store, preserve the immutable binding, and reach explicit terminal status;
+- the CLI adapter pipes declared stdin inputs into the sandbox, keeps raw input
+  in sandbox memory, persists only a redacted summary, raw-input hash, and
+  explicit unknown steps, and records observed output only as unattributed
+  character counts; raw output is never persisted; HTTP and queue inputs fail
+  closed until implemented;
 - secrets, headers, bodies, environment values, and sink payloads are redacted
   at capture before persistence or AI delivery;
 - local capture artifacts live under `.spec/runtime/`; promoted redacted

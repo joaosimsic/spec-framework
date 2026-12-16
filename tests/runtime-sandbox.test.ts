@@ -6,6 +6,7 @@ import { fail, ok, type Result } from "../src/core/result"
 import {
   LinuxBubblewrapSandboxBackend,
   RuntimeSandboxFailureFactory,
+  RuntimeSandboxOutputBuffer,
   RuntimeSandboxRunner,
   type RuntimeCaptureScenario,
   type RuntimeSandboxBackend,
@@ -18,40 +19,43 @@ import { LinuxSandboxWorkspace } from "../src/runtime/linux-sandbox-workspace"
 
 class FakeSandboxProcess implements RuntimeSandboxProcess {
   readonly pid = 4242
-  readonly stdout: ReadableStream<Uint8Array> | null
-  readonly stderr = null
+  readonly output: RuntimeSandboxOutputBuffer
   readonly exited: Promise<number>
   readonly signals: string[] = []
+  readonly writtenInputs: string[] = []
   cleanupCalls = 0
   private resolveExit: (exitCode: number) => void = () => undefined
   private closed = false
+  private outputController: ReadableStreamDefaultController<Uint8Array> | null = null
 
   constructor(
     output: string,
     private readonly ignoreSignals: string[] = [],
   ) {
-    let closeOutput: () => void = () => undefined
-    this.stdout = new ReadableStream<Uint8Array>({
+    const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
+        this.outputController = controller
         if (output !== "") controller.enqueue(new TextEncoder().encode(output))
-        closeOutput = () => {
-          if (this.closed) return
-          this.closed = true
-          controller.close()
-        }
       },
     })
+    this.output = new RuntimeSandboxOutputBuffer(stream, null)
     this.exited = new Promise((resolve) => {
       this.resolveExit = resolve
     })
-    this.closeOutput = () => closeOutput()
   }
-
-  private readonly closeOutput: () => void
 
   finish(exitCode = 0): void {
     this.resolveExit(exitCode)
     this.closeOutput()
+  }
+
+  async writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>> {
+    this.writtenInputs.push(value)
+    return ok(true)
+  }
+
+  async closeInput(): Promise<Result<true, RuntimeSandboxFailure>> {
+    return ok(true)
   }
 
   async stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>> {
@@ -63,6 +67,12 @@ class FakeSandboxProcess implements RuntimeSandboxProcess {
   async cleanup(): Promise<Result<true, RuntimeSandboxFailure>> {
     this.cleanupCalls += 1
     return ok(true)
+  }
+
+  private closeOutput(): void {
+    if (this.closed) return
+    this.closed = true
+    this.outputController?.close()
   }
 }
 
@@ -260,6 +270,29 @@ describe("linux bubblewrap sandbox", () => {
     expect(completion[1]).toBeNull()
     expect(completion[0]?.exitCode).toBe(0)
     expect(await Bun.file(join(root, "blocked")).exists()).toBe(false)
+  })
+
+  test("streams CLI input into the sandbox and observes output", async () => {
+    const backend = new LinuxBubblewrapSandboxBackend()
+    const probe = await backend.probe()
+    if (probe[1] !== null) return
+    const root = await mkdtemp(join(tmpdir(), "runtime-sandbox-stdin-"))
+    const runner = new RuntimeSandboxRunner(backend)
+    const started = await runner.start({
+      scenario: scenario({
+        args: ["-c", "echo READY; read line; echo GOT:$line; sleep 5"],
+        readiness: { kind: "log", target: "READY", timeout_ms: 3000 },
+      }),
+      repositoryRoot: root,
+      environment: {},
+    })
+    expect(started[1]).toBeNull()
+    if (started[0] === null) return
+    const written = await started[0].writeInput("ping\n")
+    expect(written[1]).toBeNull()
+    expect(await started[0].output.waitForText("GOT:ping", 3000)).toBe("matched")
+    const stopped = await started[0].stop()
+    expect(stopped[1]).toBeNull()
   })
 
   test("copies repositories into ephemeral workspaces and cleans them up", async () => {

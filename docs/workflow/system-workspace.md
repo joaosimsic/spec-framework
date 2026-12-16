@@ -1,10 +1,13 @@
 # System workspace
 
 Status: implemented as the Map, Pipeline, and Review surfaces of the workbench.
-Fail-closed Linux sandbox launch and loopback-only launch authority from
-decision
+Fail-closed Linux sandbox launch, loopback-only launch authority, the CLI live
+input adapter, active-session artifact persistence, and artifact-backed session
+routes from decisions
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-are implemented; the Run surface for interactive runtime capture is target
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+are implemented; the Run surface UI and HTTP/queue adapters remain target
 direction from decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
@@ -42,10 +45,11 @@ Generated documents workbench views are retired.
 
 - **Rail**: Map, Pipeline, Review; target direction adds Run.
 - **Navigator**: project search, architecture tree, repository files, or the
-  Review queue; target direction adds capture session controls.
+  Review queue; local capture session list/detail routes exist, while UI
+  controls remain target direction.
 - **Workspace**: top bar plus map, node split, source reader, pipeline, or
-  review reader; target direction adds the Run console and observed trace
-  overlay.
+  review reader; target direction adds the Run console, CLI input controls,
+  and observed trace overlay.
 
 The map is the primary surface. The node dossier and source reader preserve the
 same selection as the tree and the graph.
@@ -101,21 +105,22 @@ pinned map keeps the selected element and its neighborhood in view.
 - workspace-changed warning when the snapshot is stale;
 - source unavailable without hiding the map;
 - no pending review items;
-- target direction: capture not launched, launch or sandbox failure, session
-  running or stopped, and stale or tampered capture artifacts.
+- capture routes expose launch/sandbox failure, active/stopped/completed/failed
+  sessions, and stale/tampered artifacts; target direction adds Run surface
+  presentation for these states.
 
 ## Write boundary
 
-| Context                  | Allowed                                             |
-| ------------------------ | --------------------------------------------------- |
-| Generated graph          | Read-only                                           |
-| Generated spec           | Read-only                                           |
-| Findings status          | Local annotation in `.spec/`                        |
-| `spec/generated/`        | Never written by the workbench                      |
-| `spec-framework.json`    | Read-only                                           |
-| Snapshot database        | Analysis jobs only                                  |
-| `design/`                | Proposal decisions only                             |
-| Runtime capture (target) | Written only by explicit Run capture under `.spec/` |
+| Context                   | Allowed                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Generated graph           | Read-only                                                                                                     |
+| Generated spec            | Read-only                                                                                                     |
+| Findings status           | Local annotation in `.spec/`                                                                                  |
+| `spec/generated/`         | Never written by the workbench                                                                                |
+| `spec-framework.json`     | Read-only                                                                                                     |
+| Snapshot database         | Analysis jobs only                                                                                            |
+| `design/`                 | Proposal decisions only                                                                                       |
+| Runtime capture (partial) | Written only by explicit human-launched capture under `.spec/runtime/`; promoted scenarios under `scenarios/` |
 
 ## Accessibility
 

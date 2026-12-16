@@ -6,11 +6,15 @@ Status: derive, design, and compare are implemented and validated on real
 repositories. The review direction and source-system-sink lineage are target
 direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
-Interactive runtime capture from the workbench is target direction from
-decision
-[0052](design-decisions/0052-interactive-runtime-capture.md); capture records
-and artifacts are implemented from decision
-[0057](design-decisions/0057-runtime-capture-contracts.md). Output-quality
+Interactive runtime capture from the workbench is partially implemented from
+decisions
+[0052](design-decisions/0052-interactive-runtime-capture.md),
+[0057](design-decisions/0057-runtime-capture-contracts.md),
+[0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
+and
+[0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md):
+capture launch, CLI inputs, active-session artifacts, and read routes exist;
+the Run surface and HTTP/queue adapters remain target direction. Output-quality
 evaluation of what reviewers can understand and judge from output is target
 direction from decision
 [0053](design-decisions/0053-output-quality-tests.md).
@@ -49,9 +53,10 @@ The product consists of:
 - static flows and deterministic diagnostics;
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
-- runtime capture session/observation records, hash-bound artifacts, and
-  read-only replay under `.spec/runtime/` and `scenarios/`; target direction:
-  sandboxed launch and divergence findings;
+- runtime capture session/observation records, hash-bound artifacts, read-only
+  replay under `.spec/runtime/` and `scenarios/`, fail-closed Linux launch, and
+  CLI live input capture; target direction: HTTP/queue adapters, Run surface,
+  and divergence findings;
 - the human workbench: Map, Pipeline, Review, and target Run;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
@@ -93,15 +98,20 @@ Status: contracts from decisions
 record/artifact layer, and the fail-closed Linux sandbox runner with local
 human-only launch authority from decision
 [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-are implemented; interactive input capture, the Run surface, network
-allowlists, and reconciliation remain target direction.
+and the CLI live input adapter with active-session artifact persistence and
+read routes from decision
+[0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+are implemented; HTTP/queue input capture, the Run surface, network allowlists,
+and reconciliation remain target direction.
 
 - [x] Define sandbox, capture artifact, observation schema, run configuration,
       authority, and input-adapter contracts.
 - [x] Implement fail-closed Linux sandbox launch, one-time scenario launch
       tokens, local-only workbench authority, limits, cleanup, and state reset.
-- [ ] Add network allowlist enforcement, TCP/HTTP readiness, and console input
-      adapters.
+- [x] Add the CLI input adapter, active-session artifact persistence, terminal
+      status updates, and artifact-backed workbench read routes.
+- [ ] Add network allowlist enforcement, TCP/HTTP readiness, and HTTP/queue
+      input adapters.
 - [ ] Explicit human-driven capture inputs from the workbench Run surface.
 - [ ] HTTP request composer, CLI command runner, and queue/event injector on
       one session/observation contract.

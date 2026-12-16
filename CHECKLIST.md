@@ -91,13 +91,19 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       concurrency limits.
 - [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
       sandboxes.
-- [ ] Implement console input adapters on one session and observation contract: - [ ] HTTP request composer - [ ] CLI command runner - [ ] queue or event injector
+- [x] Implement the CLI command runner adapter on the session/observation
+      contract: newline-terminated stdin input, bounded output observation,
+      explicit unlinked/unknown steps, and capture-time input/output redaction.
+- [ ] Implement HTTP request composer and queue/event injector adapters on the
+      same session and observation contract.
 - [ ] Capture observed calls, branches, state changes, data access, sink
       crossings, results and errors, timings, and unresolved steps; link them
       to static symbols, components, and flows.
-- [ ] Redact at capture: headers, bodies, environment values, sink payloads; raw
-      values stay only in the live app.
-- [ ] Persist local capture artifacts under `.spec/runtime/` with commit,
+- [x] Redact CLI inputs and observed output summaries at capture before
+      persistence; raw values stay only in the live app.
+- [ ] Redact HTTP/queue headers, bodies, environment values, and sink payloads at
+      capture before persistence.
+- [x] Persist local capture artifacts under `.spec/runtime/` with commit,
       snapshot, analyzer, scenario, and session hash binding; detect stale and
       tampered artifacts; define explicit deletion.
 - [ ] Promote a captured session to a named replayable scenario committed

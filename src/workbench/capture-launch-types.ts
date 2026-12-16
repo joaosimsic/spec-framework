@@ -1,3 +1,13 @@
+import type {
+  RuntimeCaptureIntegrity,
+  RuntimeCaptureManifest,
+  RuntimeCaptureSession,
+  RuntimeCaptureStaleness,
+  RuntimeObservation,
+  RuntimeSandboxFailure,
+  RuntimeSessionStatus,
+} from "../runtime"
+
 export type CaptureLaunchFailureKind =
   "not_found" | "invalid" | "forbidden" | "conflict" | "unavailable"
 
@@ -26,6 +36,16 @@ export class CaptureLaunchFailureFactory {
   static unavailable(message: string): CaptureLaunchFailure {
     return { kind: "unavailable", message }
   }
+
+  static fromSandbox(failure: RuntimeSandboxFailure): CaptureLaunchFailure {
+    if (failure.code === "unavailable") {
+      return CaptureLaunchFailureFactory.unavailable(failure.message)
+    }
+    if (failure.code === "invalid") {
+      return CaptureLaunchFailureFactory.invalid(failure.message)
+    }
+    return CaptureLaunchFailureFactory.conflict(failure.message)
+  }
 }
 
 export interface CaptureLaunchGrant {
@@ -37,8 +57,29 @@ export interface CaptureLaunchGrant {
 export interface CaptureLaunchReceipt {
   id: string
   scenario_id: string
-  status: "active" | "stopped"
+  status: RuntimeSessionStatus
   backend: string
   started_at: string
   stopped_at: string | null
+}
+
+export interface CaptureSessionSummary {
+  id: string
+  scenario_id: string
+  status: RuntimeSessionStatus | null
+  integrity: RuntimeCaptureIntegrity
+  staleness: RuntimeCaptureStaleness
+  observation_count: number
+  reasons: string[]
+}
+
+export interface CaptureSessionDetail {
+  id: string
+  scenario_id: string
+  integrity: RuntimeCaptureIntegrity
+  staleness: RuntimeCaptureStaleness
+  reasons: string[]
+  session: RuntimeCaptureSession | null
+  observations: RuntimeObservation[]
+  manifest: RuntimeCaptureManifest | null
 }

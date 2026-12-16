@@ -1,0 +1,199 @@
+import { fail, ok, type Result } from "../core/result"
+import {
+  RuntimeCaptureCliAdapter,
+  RuntimeCaptureStore,
+  type RuntimeCaptureAdapterKind,
+  type RuntimeCaptureScenario,
+  type RuntimeCaptureSnapshotRef,
+  type RuntimeObservation,
+  type RuntimeSandboxExecution,
+  type RuntimeSandboxExit,
+  type RuntimeSandboxFailure,
+  type RuntimeSessionStatus,
+} from "../runtime"
+import {
+  CaptureLaunchFailureFactory,
+  type CaptureLaunchFailure,
+  type CaptureLaunchReceipt,
+} from "./capture-launch-types"
+
+export interface WorkbenchCaptureSessionOptions {
+  scenario: RuntimeCaptureScenario
+  snapshot: RuntimeCaptureSnapshotRef
+  sessionId: string
+  execution: RuntimeSandboxExecution
+  store: RuntimeCaptureStore
+  now: () => number
+}
+
+export class WorkbenchCaptureSession {
+  private readonly observations: RuntimeObservation[] = []
+  private readonly cliAdapter = new RuntimeCaptureCliAdapter()
+  private sequence = 1
+  private stopRequested = false
+  private terminal: CaptureLaunchReceipt | null = null
+  private queue: Promise<void> = Promise.resolve()
+  private currentReceipt: CaptureLaunchReceipt
+
+  private constructor(private readonly options: WorkbenchCaptureSessionOptions) {
+    this.currentReceipt = {
+      id: options.sessionId,
+      scenario_id: options.scenario.id,
+      status: "active",
+      backend: options.execution.backend,
+      started_at: new Date(options.now()).toISOString(),
+      stopped_at: null,
+    }
+  }
+
+  static async create(
+    options: WorkbenchCaptureSessionOptions,
+  ): Promise<Result<WorkbenchCaptureSession, CaptureLaunchFailure>> {
+    const session = new WorkbenchCaptureSession(options)
+    const saved = await session.persist("active", session.observations)
+    if (saved[1] !== null) return fail(saved[1])
+    return ok(session)
+  }
+
+  get receipt(): CaptureLaunchReceipt {
+    return this.currentReceipt
+  }
+
+  recordInput(
+    adapter: RuntimeCaptureAdapterKind,
+    input: string,
+  ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
+    return this.serialize(() => this.performInput(adapter, input))
+  }
+
+  stop(): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
+    this.stopRequested = true
+    return this.serialize(() => this.performStop())
+  }
+
+  handleExit(
+    completion: Result<RuntimeSandboxExit, RuntimeSandboxFailure>,
+  ): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
+    return this.serialize(async () => {
+      if (this.terminal !== null) return ok(this.terminal)
+      const status = this.exitStatus(completion)
+      return this.finalize(status)
+    })
+  }
+
+  private async performInput(
+    adapter: RuntimeCaptureAdapterKind,
+    input: string,
+  ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
+    if (this.stopRequested || this.terminal !== null) {
+      return fail(CaptureLaunchFailureFactory.conflict("capture session is not active"))
+    }
+    if (!this.options.scenario.adapters.includes(adapter)) {
+      return fail(
+        CaptureLaunchFailureFactory.invalid(`scenario does not declare ${adapter} adapter`),
+      )
+    }
+    const generated = await this.generateObservation(adapter, input)
+    if (generated[1] !== null) return fail(generated[1])
+    const observations = [...this.observations, generated[0]]
+    const persisted = await this.persist("active", observations)
+    if (persisted[1] !== null) return fail(persisted[1])
+    this.observations.push(generated[0])
+    this.sequence += 1
+    return ok(generated[0])
+  }
+
+  private async generateObservation(
+    adapter: RuntimeCaptureAdapterKind,
+    input: string,
+  ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
+    switch (adapter) {
+      case "cli": {
+        const sent = await this.cliAdapter.send({
+          scenarioId: this.options.scenario.id,
+          sessionId: this.options.sessionId,
+          sequence: this.sequence,
+          input,
+          execution: this.options.execution,
+        })
+        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
+        return ok(sent[0])
+      }
+      case "http":
+      case "queue":
+        return fail(
+          CaptureLaunchFailureFactory.invalid(
+            `capture adapter ${adapter} is not supported for live input`,
+          ),
+        )
+      default: {
+        const exhaustive: never = adapter
+        return fail(CaptureLaunchFailureFactory.invalid(exhaustive))
+      }
+    }
+  }
+
+  private async performStop(): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
+    if (this.terminal !== null) return ok(this.terminal)
+    const stopped = await this.options.execution.stop()
+    const status: RuntimeSessionStatus = stopped[1] === null ? "stopped" : "failed"
+    const finalized = await this.finalize(status)
+    if (stopped[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(stopped[1]))
+    return finalized
+  }
+
+  private async finalize(
+    status: RuntimeSessionStatus,
+  ): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {
+    if (this.terminal !== null) return ok(this.terminal)
+    const persisted = await this.persist(status, this.observations)
+    if (persisted[1] !== null) return fail(persisted[1])
+    this.terminal = {
+      ...this.currentReceipt,
+      status,
+      stopped_at: new Date(this.options.now()).toISOString(),
+    }
+    this.currentReceipt = this.terminal
+    return ok(this.terminal)
+  }
+
+  private async persist(
+    status: RuntimeSessionStatus,
+    observations: RuntimeObservation[],
+  ): Promise<Result<true, CaptureLaunchFailure>> {
+    const saved = await this.options.store.saveLocal({
+      scenario: this.options.scenario,
+      session_id: this.options.sessionId,
+      status,
+      snapshot: this.options.snapshot,
+      observations,
+    })
+    if (saved[1] !== null) {
+      return fail(
+        CaptureLaunchFailureFactory.unavailable(
+          `capture artifacts could not be saved: ${saved[1]}`,
+        ),
+      )
+    }
+    return ok(true)
+  }
+
+  private exitStatus(
+    completion: Result<RuntimeSandboxExit, RuntimeSandboxFailure>,
+  ): RuntimeSessionStatus {
+    if (this.stopRequested) return "stopped"
+    if (completion[1] !== null) return "failed"
+    return completion[0]?.exitCode === 0 ? "completed" : "failed"
+  }
+
+  private serialize<Value>(
+    operation: () => Promise<Result<Value, CaptureLaunchFailure>>,
+  ): Promise<Result<Value, CaptureLaunchFailure>> {
+    const run = this.queue.then(operation)
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+}

@@ -3,6 +3,7 @@ import type { RuntimeCaptureScenario } from "./capture-scenario"
 import type {
   RuntimeSandboxExit,
   RuntimeSandboxFailure,
+  RuntimeSandboxOutput,
   RuntimeSandboxProcess,
 } from "./sandbox-types"
 
@@ -33,6 +34,18 @@ export class RuntimeSandboxExecutionController {
 
   get pid(): number {
     return this.process.pid
+  }
+
+  get output(): RuntimeSandboxOutput {
+    return this.process.output
+  }
+
+  writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>> {
+    return this.process.writeInput(value)
+  }
+
+  closeInput(): Promise<Result<true, RuntimeSandboxFailure>> {
+    return this.process.closeInput()
   }
 
   set backend(value: string) {

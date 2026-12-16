@@ -44,23 +44,23 @@ adds:
 
 ## Locked decisions
 
-| Concern           | Decision                                                                     |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Product boundary  | Generated spec product; no curated spec inputs in the workbench              |
-| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                           |
-| Persistence       | Local SQLite plus generated JSON artifacts                                   |
-| Inputs            | Source repository plus root `spec-framework.json`                            |
-| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                      |
-| Approval          | Retired; generated output never claims approval                              |
-| AI                | Evidence-bound; hypotheses only; never a verdict                             |
-| Languages         | TypeScript/JavaScript first; adapter contract for later languages            |
-| Graph UX          | Phased force-directed graph with labels                                      |
-| Workbench landing | Generated Map overview                                                       |
-| Drill-down        | System to subsystem or component to file to function or class                |
-| Mapping           | Generated from structure and ownership                                       |
-| Entry points      | Heuristics plus root configuration overrides                                 |
-| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                    |
-| Runtime capture   | Explicit human-launched sandboxed console capture is target direction (0052) |
+| Concern           | Decision                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Product boundary  | Generated spec product; no curated spec inputs in the workbench                                                         |
+| Stack             | Bun/TypeScript; React/Vite workbench; `bun:sqlite`                                                                      |
+| Persistence       | Local SQLite plus generated JSON artifacts                                                                              |
+| Inputs            | Source repository plus root `spec-framework.json`                                                                       |
+| Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                 |
+| Approval          | Retired; generated output never claims approval                                                                         |
+| AI                | Evidence-bound; hypotheses only; never a verdict                                                                        |
+| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                       |
+| Graph UX          | Phased force-directed graph with labels                                                                                 |
+| Workbench landing | Generated Map overview                                                                                                  |
+| Drill-down        | System to subsystem or component to file to function or class                                                           |
+| Mapping           | Generated from structure and ownership                                                                                  |
+| Entry points      | Heuristics plus root configuration overrides                                                                            |
+| Flow analysis     | Static call and IO paths; LCOV runtime evidence ingestion                                                               |
+| Runtime capture   | Explicit human-launched sandbox and CLI capture implemented (0052, 0057, 0058, 0059); HTTP/queue and Run surface target |
 
 ## Phase 0 — Product contract
 
@@ -221,8 +221,11 @@ Status: contracts from decisions
 record/artifact layer, and the fail-closed Linux sandbox runner with local
 human-only launch authority from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-are implemented; console adapters, network allowlists, the Run surface, and
-reconciliation remain target direction.
+and the CLI live input adapter with active-session artifact persistence and
+artifact-backed session routes from decision
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+are implemented; HTTP/queue adapters, callable-level static linkage, network
+allowlists, the Run surface, and reconciliation remain target direction.
 
 - [x] Define sandbox boundary, capture artifacts, observation schema, run
       configuration, authority, and input-adapter contracts.
@@ -231,13 +234,16 @@ reconciliation remain target direction.
       concurrency limits; unsupported policy fields fail closed.
 - [ ] Add network allowlist enforcement and TCP/HTTP readiness for isolated
       sandboxes.
-- [ ] Implement console adapters: HTTP request composer, CLI command runner,
-      queue/event injector.
+- [x] Implement the CLI command runner adapter with bounded stdin/stdout
+      observation, explicit unlinked/unknown steps, and capture-time redaction.
+- [ ] Implement HTTP request composer and queue/event injector adapters on the
+      same session/observation contract.
 - [x] Capture sessions and observations bound to commit, snapshot, and hashes.
 - [x] Capture artifact storage under `.spec/runtime/` and `scenarios/`, exact
       artifact hashes, observation hash chain, redaction schema, and
       stale/tamper validation.
-- [ ] Capture-time redaction through sandbox adapters and Run enforcement.
+- [x] Capture-time redaction for CLI inputs and observed output summaries.
+- [ ] Capture-time redaction for HTTP/queue adapters and Run enforcement.
 - [ ] Static/runtime reconciliation and divergence diagnostics.
 - [ ] Workbench Run surface and observed overlay in Map and Pipeline.
 - [x] Promoted scenario validation and deterministic replay without a live

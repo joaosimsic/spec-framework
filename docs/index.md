@@ -13,7 +13,13 @@ opening source files. Decision record
 the review purpose and explicit source → system → sink data lineage. Decision
 record
 [0052](design-decisions/0052-interactive-runtime-capture.md) defines interactive
-runtime capture from the workbench console as target direction. Decision record
+runtime capture from the workbench console; decisions
+[0057](design-decisions/0057-runtime-capture-contracts.md),
+[0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md), and
+[0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+implement capture contracts, launch authority, CLI live input, and session
+artifacts, while the Run surface and HTTP/queue adapters remain target
+direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and

@@ -2,9 +2,12 @@
 
 Status: accepted. Implements the sandbox and authority boundary from decisions
 [0052](0052-interactive-runtime-capture.md) and
-[0057](0057-runtime-capture-contracts.md) for declared start scenarios. Console
-adapters, live observation capture, the Run surface, and reconciliation remain
-target direction.
+[0057](0057-runtime-capture-contracts.md) for declared start scenarios. The
+CLI input adapter, session artifact persistence, and artifact-backed workbench
+session routes are implemented by decision
+[0059](0059-cli-capture-adapter-and-session-persistence.md). HTTP and queue
+adapters, callable-level static linkage, the Run surface, and reconciliation
+remain target direction.
 
 ## Context
 

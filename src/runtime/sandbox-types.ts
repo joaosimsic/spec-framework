@@ -60,11 +60,28 @@ export interface RuntimeSandboxExit {
   exitCode: number
 }
 
+export type RuntimeSandboxTextWait = "matched" | "ended" | "timeout"
+
+export interface RuntimeSandboxOutputSlice {
+  cursor: number
+  stdoutCharacters: number
+  stderrCharacters: number
+  truncated: boolean
+}
+
+export interface RuntimeSandboxOutput {
+  mark(): number
+  since(cursor: number): RuntimeSandboxOutputSlice
+  waitForText(target: string, timeoutMs: number): Promise<RuntimeSandboxTextWait>
+  waitForOutput(cursor: number, timeoutMs: number): Promise<RuntimeSandboxOutputSlice>
+}
+
 export interface RuntimeSandboxProcess {
   pid: number
-  stdout: ReadableStream<Uint8Array> | null
-  stderr: ReadableStream<Uint8Array> | null
+  output: RuntimeSandboxOutput
   exited: Promise<number>
+  writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>>
+  closeInput(): Promise<Result<true, RuntimeSandboxFailure>>
   stop(signal: string): Promise<Result<true, RuntimeSandboxFailure>>
   cleanup(): Promise<Result<true, RuntimeSandboxFailure>>
 }
@@ -80,6 +97,9 @@ export interface RuntimeSandboxExecution {
   scenarioId: string
   backend: string
   pid: number
+  output: RuntimeSandboxOutput
+  writeInput(value: string): Promise<Result<true, RuntimeSandboxFailure>>
+  closeInput(): Promise<Result<true, RuntimeSandboxFailure>>
   stop(): Promise<Result<true, RuntimeSandboxFailure>>
   wait(): Promise<Result<RuntimeSandboxExit, RuntimeSandboxFailure>>
 }

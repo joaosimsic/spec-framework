@@ -5,7 +5,10 @@ records [0022](../design-decisions/0022-map-review-workbench.md) and
 [0030](../design-decisions/0030-workbench-pipeline-surface.md). Fail-closed
 Linux sandbox launch and human-only launch authorization from decision
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
-are implemented through local workbench routes; interactive input adapters and
+and the CLI live input adapter with artifact-backed session listing/detail from
+decision
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)
+are implemented through local workbench routes; HTTP/queue input adapters and
 the Run surface are target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
@@ -29,10 +32,11 @@ It reads:
 - `spec/generated/spec.gen.json`;
 - `spec/generated/analysis.gen.json`;
 - `design/architecture.json` and `design/proposals.json`;
-- target direction: runtime capture sessions and observations under
-  `.spec/runtime/` and promoted scenarios under `scenarios/` from decisions
-  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-  [0057](../design-decisions/0057-runtime-capture-contracts.md);
+- runtime capture sessions and observations under `.spec/runtime/` and
+  promoted scenarios under `scenarios/` from decisions
+  [0052](../design-decisions/0052-interactive-runtime-capture.md),
+  [0057](../design-decisions/0057-runtime-capture-contracts.md), and
+  [0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md);
 - Git metadata for staleness.
 
 It does not read:
@@ -68,16 +72,16 @@ plugin.
 
 ## Write boundary
 
-| Context               | Allowed                                                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Generated spec        | Read-only                                                                                                                                                                                    |
-| Generated analysis    | Read-only                                                                                                                                                                                    |
-| Snapshot database     | Analysis jobs only                                                                                                                                                                           |
-| Finding annotation    | Local `.spec/` review metadata                                                                                                                                                               |
-| `spec-framework.json` | Read-only                                                                                                                                                                                    |
-| `spec/generated/`     | Never written by the workbench                                                                                                                                                               |
-| `design/`             | Written only through proposal decisions                                                                                                                                                      |
-| Runtime capture       | Launch/stop requires a loopback workbench, explicit confirmation, and a one-time scenario token; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
+| Context               | Allowed                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated spec        | Read-only                                                                                                                                                                                                                                               |
+| Generated analysis    | Read-only                                                                                                                                                                                                                                               |
+| Snapshot database     | Analysis jobs only                                                                                                                                                                                                                                      |
+| Finding annotation    | Local `.spec/` review metadata                                                                                                                                                                                                                          |
+| `spec-framework.json` | Read-only                                                                                                                                                                                                                                               |
+| `spec/generated/`     | Never written by the workbench                                                                                                                                                                                                                          |
+| `design/`             | Written only through proposal decisions                                                                                                                                                                                                                 |
+| Runtime capture       | Launch/input/stop require a loopback workbench; launch/stop need explicit confirmation and one-time launch tokens; CLI inputs append redacted observations; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
 
 ## Surfaces
 
@@ -159,11 +163,18 @@ back to Map or to proposal review.
 
 Target direction from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md). The Run surface
-launches a human-confirmed declared start scenario in an OS-level sandbox (no
-container runtime required; fails closed when unavailable) and lets the
-reviewer drive the app through the console: HTTP request composer, CLI command
-runner, or queue/event injector. A session groups inputs that share fresh
+[0057](../design-decisions/0057-runtime-capture-contracts.md). Local workbench
+routes now launch and stop a human-confirmed declared start scenario in an
+OS-level sandbox, accept CLI inputs, and list/show artifact-backed sessions, as
+implemented by decisions
+[0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
+and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md).
+The Run surface UI and HTTP/queue console adapters remain target direction. The
+Run surface launches a human-confirmed declared start scenario in an OS-level
+sandbox (no container runtime required; fails closed when unavailable) and lets
+the reviewer drive the app through the console: HTTP request composer, CLI
+command runner, or queue/event injector. A session groups inputs that share fresh
 sandbox state; each captured observation overlays observed calls, branches,
 state changes, and sink crossings on Map and Pipeline, with unresolved and
 unobserved steps explicit. Captured sessions can be promoted by the reviewer to
@@ -188,9 +199,11 @@ The workbench uses `/api/v1`.
 
 Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
-`/api/v1/projects/:id/entry-points`. Target direction from decision 0052 adds
-capture routes for sessions, console inputs, observations, cleanup, and replay
-promotion; see the [API contract](../api/architecture-intelligence-api.md).
+`/api/v1/projects/:id/entry-points`. Local-only runtime capture routes now
+provide launch tokens, sandbox session launch/stop, CLI input submission, and
+artifact-backed session list/detail under decisions 0057, 0058, and 0059;
+promotion and a dedicated observation-list route remain target direction. See
+the [API contract](../api/architecture-intelligence-api.md).
 
 ## Failure states
 
@@ -200,9 +213,10 @@ promotion; see the [API contract](../api/architecture-intelligence-api.md).
 - Analysis failure: show the job error and retry.
 - Invalid proposal: keep the proposal pending and show the validation error.
 - Source unavailable: show the source error with a retry.
-- Target direction: capture launch, sandbox, or cleanup failure shows the
-  process error and keeps the last captured evidence; stale or tampered capture
-  artifacts are rejected and shown as stale.
+- Capture routes expose launch/sandbox/cleanup failures with process errors;
+  stale or tampered capture artifacts remain visible with integrity reasons and
+  without payloads. Target direction adds Run surface presentation for these
+  states.
 
 ## Acceptance
 

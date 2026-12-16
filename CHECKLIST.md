@@ -89,7 +89,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Show lineage and review evidence in Map, Pipeline, and Review.
 - [x] Expose lineage and review through query, API, and read-only plugin tools
       without source reads.
-- [ ] Expose lineage and review through review packets without source reads.
+- [x] Expose lineage and review through review packets without source reads.
 - [ ] Validate with seeded AI-generated-code fixtures: defect detection,
       evidence quality, precision, and overclaim failures.
 

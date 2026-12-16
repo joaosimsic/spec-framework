@@ -100,6 +100,10 @@ them the substrate for source-free review of AI-generated code.
   evidence, enum confidence, and explicit unknowns; name filters match source,
   scenario, session, rule, category, and title. Tampered, stale, active, and
   snapshot-mismatched captures contribute no findings.
+- Review packets include written `boundaries.json` and `lineage.json` plus
+  presented directional-boundary and source-to-sink lineage sections from
+  decision
+  [0077](../design-decisions/0077-review-packet-boundary-lineage.md).
 - Broader static/runtime divergence views from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md) with dead
   behavior, resolved unknowns, and deeper internal trace overlays remain target

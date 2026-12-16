@@ -7,7 +7,10 @@ import {
   type GeneratedBehaviorContract,
 } from "../spec/types"
 import type { RuntimeEvidence } from "../runtime/types"
+import type { GeneratedBoundaries } from "../spec/boundaries"
+import type { GeneratedLineage } from "../spec/lineage"
 import { ComponentDossiers } from "./component-dossiers"
+import { PacketReviewEvidence } from "./packet-review-evidence"
 import type {
   Flow,
   FlowSource,
@@ -85,6 +88,8 @@ interface LoadedPacket {
   architecture: ArchitectureData
   implementation: ImplementationData | null
   runtime: RuntimeEvidence | null
+  boundaries: GeneratedBoundaries | null
+  lineage: GeneratedLineage | null
   delta: unknown | null
   viewText: string | null
 }
@@ -105,6 +110,8 @@ export class PacketPresenter {
       data.flows,
       data.architecture,
       data.implementation,
+      data.boundaries,
+      data.lineage,
       data.delta,
       data.viewText,
     )
@@ -137,6 +144,8 @@ export class PacketPresenter {
         data.architecture,
         data.implementation,
         data.runtime,
+        data.boundaries,
+        data.lineage,
         data.delta,
         data.viewText,
       ),
@@ -153,6 +162,8 @@ export class PacketPresenter {
     const behaviors = await this.readOptional(join(packet.directory, "behaviors.json"))
     const types = await this.readOptional(join(packet.directory, "types.json"))
     const runtime = await this.readOptional(join(packet.directory, "runtime.json"))
+    const boundaries = await this.readOptional(join(packet.directory, "boundaries.json"))
+    const lineage = await this.readOptional(join(packet.directory, "lineage.json"))
     const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
     if (flows[1] !== null || flows[0] === null) {
       return fail(flows[1] ?? "flows are unavailable")
@@ -188,6 +199,8 @@ export class PacketPresenter {
       architecture: architectureData,
       implementation: implementationData,
       runtime: this.runtime(runtime),
+      boundaries: PacketReviewEvidence.boundaries(boundaries),
+      lineage: PacketReviewEvidence.lineage(lineage),
       delta,
       viewText,
     })
@@ -208,6 +221,8 @@ export class PacketPresenter {
     flows: Flow[],
     architecture: ArchitectureData,
     implementation: ImplementationData | null,
+    boundaries: GeneratedBoundaries | null,
+    lineage: GeneratedLineage | null,
     delta: unknown | null,
     viewText: string | null,
   ): PresentedPacketSection[] {
@@ -253,6 +268,26 @@ export class PacketPresenter {
         true,
       ),
       this.presentedSection("relations", "Relations", this.relationLines(graph), true),
+      ...(boundaries === null
+        ? []
+        : [
+            this.presentedSection(
+              "directional-boundaries",
+              "Directional Boundaries",
+              PacketReviewEvidence.boundaryLines(boundaries),
+              true,
+            ),
+          ]),
+      ...(lineage === null
+        ? []
+        : [
+            this.presentedSection(
+              "lineage",
+              "Source-to-Sink Lineage",
+              PacketReviewEvidence.lineageLines(lineage),
+              true,
+            ),
+          ]),
       this.presentedSection(
         "findings",
         "Findings",
@@ -292,6 +327,8 @@ export class PacketPresenter {
     architecture: ArchitectureData,
     implementation: ImplementationData | null,
     runtime: RuntimeEvidence | null,
+    boundaries: GeneratedBoundaries | null,
+    lineage: GeneratedLineage | null,
     delta: unknown | null,
     viewText: string | null,
   ): PresentedPacketSection[] {
@@ -354,6 +391,26 @@ export class PacketPresenter {
         true,
       ),
       this.presentedSection("boundaries", "Boundaries", this.boundaryLines(graph, byId), true),
+      ...(boundaries === null
+        ? []
+        : [
+            this.presentedSection(
+              "directional-boundaries",
+              "Directional Boundaries",
+              PacketReviewEvidence.boundaryLines(boundaries),
+              true,
+            ),
+          ]),
+      ...(lineage === null
+        ? []
+        : [
+            this.presentedSection(
+              "lineage",
+              "Source-to-Sink Lineage",
+              PacketReviewEvidence.lineageLines(lineage),
+              true,
+            ),
+          ]),
       this.presentedSection(
         "directory",
         "Component Directory",

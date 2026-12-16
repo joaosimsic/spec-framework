@@ -4,8 +4,9 @@ Status: accepted. Adds dedicated query sections, workbench API endpoints, and
 read-only plugin tools for directional boundaries and branch-aware lineage over
 the generated spec records from decisions
 [0054](0054-directional-boundary-model.md) and
-[0055](0055-lineage-path-contract.md). Packet inclusion and Review/Map
-presentation of full lineage remain target direction.
+[0055](0055-lineage-path-contract.md). Decision
+[0077](0077-review-packet-boundary-lineage.md) adds packet inclusion; Review/Map
+presentation of full lineage remains target direction.
 
 ## Context
 
@@ -67,7 +68,5 @@ Positive:
 
 Negative:
 
-- Review packets do not yet include dedicated boundary/lineage files or
-  presented sections.
 - Map and Pipeline still lack full boundary and lineage views beyond the
   capture entry-surface overlay.

@@ -72,8 +72,10 @@ Boundary and lineage read tools from decision
 generated boundary endpoints/crossings and branch-aware lineage nodes/paths
 with name, channel, role, entry-point, and status filters. Generated findings
 from deterministic review detectors are available through `spec_findings` and
-`spec_runtime_findings`; remaining review categories and packet presentation
-remain target direction from decision
+`spec_runtime_findings`. Review and interview packets include directional
+boundary and lineage sections from decision
+[0077](../design-decisions/0077-review-packet-boundary-lineage.md); remaining
+review categories remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 `spec_design_propose` writes a pending proposal with a title and rationale

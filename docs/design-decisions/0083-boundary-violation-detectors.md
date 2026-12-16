@@ -9,9 +9,11 @@ from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md),
 [0055](0055-lineage-path-contract.md), and
-[0056](0056-review-finding-contract.md). Unconfigured unexpected lineage,
-broader inefficiency, consistency drift, and remaining ownership findings
-remain target direction.
+[0056](0056-review-finding-contract.md). Unnecessary indirection, repeated
+conditions, and redundant branches are implemented by decision
+[0084](0084-inefficiency-indirection-detectors.md); unconfigured unexpected
+lineage, remaining broader inefficiency, consistency drift, and remaining
+ownership findings remain target direction.
 
 ## Context
 

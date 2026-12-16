@@ -1242,6 +1242,304 @@ describe("deterministic review signals", () => {
     expect(finding.explanation).toContain("ingest")
   })
 
+  test("reports direct pass-through wrappers as unnecessary indirection", () => {
+    const anchor = {
+      filePath: "src/a.ts",
+      startLine: 8,
+      startColumn: 1,
+      endLine: 8,
+      endColumn: 5,
+    }
+    const helperId = "SYM-src/a.ts#helper"
+    const wrapperId = "SYM-src/a.ts#wrapper"
+    const wrapper = behavior(wrapperId, {
+      parameters: [
+        { name: "value", type: "string", optional: false, rest: false, defaultValue: null },
+      ],
+      returns: [{ text: "helper(value)", anchor, fingerprint: "return", redacted: false }],
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        {
+          id: "n1",
+          kind: "return",
+          text: { text: "helper(value)", anchor, fingerprint: "return", redacted: false },
+          anchor,
+        },
+        { id: "n2", kind: "exit", text: null, anchor },
+      ],
+      edges: [{ sourceId: "n0", targetId: "n1", label: null }],
+      evidence: [anchor],
+    })
+    const helperElement = element(helperId, "src/a.ts", "helper", 1)
+    const wrapperElement = {
+      ...element(wrapperId, "src/a.ts", "wrapper", 8),
+      calls: [
+        {
+          target: helperId,
+          name: "helper",
+          state: "resolved" as const,
+          confidence: "observed" as const,
+          provenance: "test",
+        },
+      ],
+    }
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({ elements: [helperElement, wrapperElement], behaviors: [wrapper] })
+      .filter((finding) => finding.rule_id === "REV-013")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]!
+    expect(finding.category).toBe("logic_inefficiency")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-013-")
+    expect(finding.scope.symbol_id).toBe(wrapperId)
+    expect(finding.affected_ids).toEqual([wrapper.id])
+    expect(finding.evidence).toEqual([
+      {
+        ref: wrapper.id,
+        anchor: { file: "src/a.ts", line: 8 },
+        note: "direct pass-through call to helper",
+      },
+    ])
+    expect(finding.explanation).toContain("wrapper")
+    expect(finding.explanation).toContain("helper")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Static pass-through structure does not prove the wrapper is unnecessary; interface conformance, dependency inversion, framework hooks, or instrumentation may require it.",
+    ])
+    const transformed = {
+      ...wrapper,
+      returns: [{ text: "helper(value.trim())", anchor, fingerprint: "return", redacted: false }],
+      nodes: [
+        wrapper.nodes[0]!,
+        {
+          id: "n1",
+          kind: "return" as const,
+          text: {
+            text: "helper(value.trim())",
+            anchor,
+            fingerprint: "return",
+            redacted: false,
+          },
+          anchor,
+        },
+        wrapper.nodes[2]!,
+      ],
+    }
+    expect(
+      engine
+        .run({ elements: [helperElement, wrapperElement], behaviors: [transformed] })
+        .filter((item) => item.rule_id === "REV-013"),
+    ).toEqual([])
+    const testWrapper = { ...wrapper, id: "BEH-test-wrapper", tests: ["src/a.test.ts"] }
+    expect(
+      engine
+        .run({ elements: [helperElement, wrapperElement], behaviors: [testWrapper] })
+        .filter((item) => item.rule_id === "REV-013"),
+    ).toEqual([])
+  })
+
+  test("reports repeated control conditions within one callable", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 3, startColumn: 1, endLine: 3, endColumn: 5 }
+    const conditionNode = (
+      id: string,
+      kind: "if" | "loop",
+      text: string,
+      line: number,
+    ): IrBehaviorContract["nodes"][number] => ({
+      id,
+      kind,
+      text: {
+        text,
+        anchor: { ...anchor, startLine: line, endLine: line },
+        fingerprint: text,
+        redacted: false,
+      },
+      anchor: { ...anchor, startLine: line, endLine: line },
+    })
+    const elementAnchor = {
+      filePath: "src/a.ts",
+      startLine: 1,
+      startColumn: 1,
+      endLine: 9,
+      endColumn: 2,
+    }
+    const repeated = behavior("SYM-src/a.ts#decide", {
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor: elementAnchor },
+        conditionNode("n1", "if", "value > 10", 3),
+        conditionNode("n2", "if", "value > 10", 6),
+        { id: "n3", kind: "exit", text: null, anchor: elementAnchor },
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n2", targetId: "n3", label: null },
+      ],
+      evidence: [elementAnchor],
+    })
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({
+        elements: [element("SYM-src/a.ts#decide", "src/a.ts", "decide", 1)],
+        behaviors: [repeated],
+      })
+      .filter((finding) => finding.rule_id === "REV-014")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]!
+    expect(finding.category).toBe("logic_inefficiency")
+    expect(finding.id).toStartWith("FIND-REV-014-")
+    expect(finding.scope.symbol_id).toBe("SYM-src/a.ts#decide")
+    expect(finding.affected_ids).toEqual([repeated.id])
+    expect(finding.evidence.map((item) => item.anchor?.line)).toEqual([3, 6])
+    expect(finding.evidence.every((item) => item.ref === repeated.id)).toBe(true)
+    expect(finding.explanation).toContain("decide")
+    expect(finding.explanation).toContain("value > 10")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Repeated static conditions do not prove redundant runtime evaluation; state mutation, retries, or separate branches may justify rechecking.",
+    ])
+    const distinct = {
+      ...repeated,
+      nodes: [
+        repeated.nodes[0]!,
+        repeated.nodes[1]!,
+        conditionNode("n2", "if", "value < 0", 6),
+        repeated.nodes[3]!,
+      ],
+    }
+    expect(
+      engine
+        .run({
+          elements: [element("SYM-src/a.ts#decide", "src/a.ts", "decide", 1)],
+          behaviors: [distinct],
+        })
+        .filter((item) => item.rule_id === "REV-014"),
+    ).toEqual([])
+    const testCondition = { ...repeated, id: "BEH-test-decide", tests: ["src/a.test.ts"] }
+    expect(
+      engine
+        .run({
+          elements: [element("SYM-src/a.ts#decide", "src/a.ts", "decide", 1)],
+          behaviors: [testCondition],
+        })
+        .filter((item) => item.rule_id === "REV-014"),
+    ).toEqual([])
+  })
+
+  test("reports conditionals whose immediate branches produce identical outcomes", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 3, startColumn: 1, endLine: 3, endColumn: 5 }
+    const returnNode = (
+      id: string,
+      text: string,
+      line: number,
+    ): IrBehaviorContract["nodes"][number] => ({
+      id,
+      kind: "return",
+      text: {
+        text,
+        anchor: { ...anchor, startLine: line, endLine: line },
+        fingerprint: text,
+        redacted: false,
+      },
+      anchor: { ...anchor, startLine: line, endLine: line },
+    })
+    const elementAnchor = {
+      filePath: "src/a.ts",
+      startLine: 1,
+      startColumn: 1,
+      endLine: 9,
+      endColumn: 2,
+    }
+    const redundant = behavior("SYM-src/a.ts#status", {
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor: elementAnchor },
+        {
+          id: "n1",
+          kind: "if",
+          text: {
+            text: "value > 10",
+            anchor,
+            fingerprint: "condition",
+            redacted: false,
+          },
+          anchor,
+        },
+        returnNode("n2", "high", 4),
+        returnNode("n3", "high", 6),
+        { id: "n4", kind: "exit", text: null, anchor: elementAnchor },
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n1", targetId: "n2", label: "true" },
+        { sourceId: "n1", targetId: "n3", label: "false" },
+      ],
+      evidence: [elementAnchor],
+    })
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({
+        elements: [element("SYM-src/a.ts#status", "src/a.ts", "status", 1)],
+        behaviors: [redundant],
+      })
+      .filter((finding) => finding.rule_id === "REV-015")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]!
+    expect(finding.category).toBe("logic_inefficiency")
+    expect(finding.id).toStartWith("FIND-REV-015-")
+    expect(finding.scope.symbol_id).toBe("SYM-src/a.ts#status")
+    expect(finding.affected_ids).toEqual([redundant.id])
+    expect(finding.evidence.map((item) => item.anchor?.line)).toEqual([3, 4, 6])
+    expect(finding.evidence.every((item) => item.ref === redundant.id)).toBe(true)
+    expect(finding.explanation).toContain("status")
+    expect(finding.explanation).toContain("high")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Static equality of immediate branch outcomes does not prove the condition or outcome expressions are free of side effects.",
+    ])
+    const distinct = {
+      ...redundant,
+      nodes: [
+        redundant.nodes[0]!,
+        redundant.nodes[1]!,
+        redundant.nodes[2]!,
+        returnNode("n3", "low", 6),
+        redundant.nodes[4]!,
+      ],
+    }
+    expect(
+      engine
+        .run({
+          elements: [element("SYM-src/a.ts#status", "src/a.ts", "status", 1)],
+          behaviors: [distinct],
+        })
+        .filter((item) => item.rule_id === "REV-015"),
+    ).toEqual([])
+    const nonTerminal = {
+      ...redundant,
+      nodes: [
+        redundant.nodes[0]!,
+        redundant.nodes[1]!,
+        { id: "n-other", kind: "statement" as const, text: null, anchor: elementAnchor },
+        redundant.nodes[2]!,
+        redundant.nodes[3]!,
+        redundant.nodes[4]!,
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n1", targetId: "n-other", label: "true" },
+        { sourceId: "n1", targetId: "n3", label: "false" },
+      ],
+    }
+    expect(
+      engine
+        .run({
+          elements: [element("SYM-src/a.ts#status", "src/a.ts", "status", 1)],
+          behaviors: [nonTerminal],
+        })
+        .filter((item) => item.rule_id === "REV-015"),
+    ).toEqual([])
+  })
+
   test("groups unresolved lineage paths per entry point", () => {
     const lineage: IrLineage = {
       nodes: [],
@@ -1521,6 +1819,64 @@ describe("review signal fixture output", () => {
     expect(lineage?.affected_ids.every((id) => id.startsWith("LIN-"))).toBe(true)
     expect(lineage?.unknowns.length).toBeGreaterThan(0)
 
+    const indirection = review.find((finding) => finding.rule_id === "REV-013")
+    expect(indirection).toBeDefined()
+    expect(indirection?.category).toBe("logic_inefficiency")
+    expect(indirection?.scope.symbol_id).toBe("SYM-src/inefficiency.ts#passThroughLabel")
+    const passThroughBehavior = spec.behaviors.find(
+      (item) => item.symbol_id === "SYM-src/inefficiency.ts#passThroughLabel",
+    )
+    expect(passThroughBehavior).toBeDefined()
+    if (passThroughBehavior === undefined) throw new Error("pass-through behavior unavailable")
+    expect(indirection?.affected_ids).toEqual([passThroughBehavior.id])
+    expect(indirection?.evidence[0]?.anchor?.file).toBe("src/inefficiency.ts")
+    expect(indirection?.explanation).toContain("normalizeLabel")
+    expect(indirection?.confidence).toBe("inferred")
+    expect(indirection?.unknowns).toContain(
+      "Static pass-through structure does not prove the wrapper is unnecessary; interface conformance, dependency inversion, framework hooks, or instrumentation may require it.",
+    )
+
+    const repeatedCondition = review.find((finding) => finding.rule_id === "REV-014")
+    expect(repeatedCondition).toBeDefined()
+    expect(repeatedCondition?.category).toBe("logic_inefficiency")
+    expect(repeatedCondition?.scope.symbol_id).toBe("SYM-src/inefficiency.ts#selectStatus")
+    const selectStatusBehavior = spec.behaviors.find(
+      (item) => item.symbol_id === "SYM-src/inefficiency.ts#selectStatus",
+    )
+    expect(selectStatusBehavior).toBeDefined()
+    if (selectStatusBehavior === undefined) throw new Error("select-status behavior unavailable")
+    expect(repeatedCondition?.affected_ids).toEqual([selectStatusBehavior.id])
+    expect(repeatedCondition?.evidence.map((item) => item.anchor?.line)).toEqual([10, 13])
+    expect(
+      repeatedCondition?.evidence.every((item) => item.anchor?.file === "src/inefficiency.ts"),
+    ).toBe(true)
+    expect(repeatedCondition?.explanation).toContain("value > 10")
+    expect(repeatedCondition?.confidence).toBe("inferred")
+    expect(repeatedCondition?.unknowns).toEqual([
+      "Repeated static conditions do not prove redundant runtime evaluation; state mutation, retries, or separate branches may justify rechecking.",
+    ])
+
+    const redundantBranch = review.find((finding) => finding.rule_id === "REV-015")
+    expect(redundantBranch).toBeDefined()
+    expect(redundantBranch?.category).toBe("logic_inefficiency")
+    expect(redundantBranch?.scope.symbol_id).toBe("SYM-src/inefficiency.ts#constantStatus")
+    const constantStatusBehavior = spec.behaviors.find(
+      (item) => item.symbol_id === "SYM-src/inefficiency.ts#constantStatus",
+    )
+    expect(constantStatusBehavior).toBeDefined()
+    if (constantStatusBehavior === undefined)
+      throw new Error("constant-status behavior unavailable")
+    expect(redundantBranch?.affected_ids).toEqual([constantStatusBehavior.id])
+    expect(
+      redundantBranch?.evidence.every((item) => item.anchor?.file === "src/inefficiency.ts"),
+    ).toBe(true)
+    expect(redundantBranch?.explanation).toContain("constantStatus")
+    expect(redundantBranch?.explanation).toContain("high")
+    expect(redundantBranch?.confidence).toBe("inferred")
+    expect(redundantBranch?.unknowns).toEqual([
+      "Static equality of immediate branch outcomes does not prove the condition or outcome expressions are free of side effects.",
+    ])
+
     for (const finding of review) {
       expect(finding.family).toBe("deterministic")
       expect(finding.id).toStartWith(`FIND-${finding.rule_id}-`)
@@ -1530,10 +1886,12 @@ describe("review signal fixture output", () => {
     }
 
     const source = await readFile(join(fixture, "src", "orders.ts"), "utf8")
+    const inefficiencySource = await readFile(join(fixture, "src", "inefficiency.ts"), "utf8")
     const shiftedRoot = await mkdtemp(join(tmpdir(), "review-signals-stability-"))
     const copy = join(shiftedRoot, "review-signals")
     await cp(fixture, copy, { recursive: true })
     await writeFile(join(copy, "src", "orders.ts"), `\n\n${source}`)
+    await writeFile(join(copy, "src", "inefficiency.ts"), `\n\n${inefficiencySource}`)
     const shifted = await generateSpec(copy)
     expect(
       shifted.findings
@@ -1582,6 +1940,9 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-010-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-011-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-012-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-013-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-014-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-015-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

@@ -94,6 +94,9 @@ The model supports deterministic review signals for:
   boundary ownership (`REV-009`), mixed boundary responsibility (`REV-010`),
   single-owner boundary bypasses (`REV-011`), and direct cross-component
   boundary leaks (`REV-012`);
+- logic inefficiency patterns inside callables: unnecessary indirection
+  (`REV-013`), repeated conditions (`REV-014`), and redundant branches
+  (`REV-015`);
 - target direction: unconfigured unexpected source-to-sink reachability and
   long or cross-callable processing paths.
 

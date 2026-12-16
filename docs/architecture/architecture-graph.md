@@ -22,8 +22,11 @@ repeated boundary work from decision
 `REV-009` shared boundary ownership from decision
 [0081](../design-decisions/0081-shared-boundary-ownership-detector.md), and
 `REV-010`–`REV-012` mixed, bypassed, and leaked boundary detectors from decision
-[0083](../design-decisions/0083-boundary-violation-detectors.md); remaining
-review signal categories remain target direction from decision
+[0083](../design-decisions/0083-boundary-violation-detectors.md), and
+`REV-013`–`REV-015` unnecessary indirection, repeated conditions, and redundant
+branches from decision
+[0084](../design-decisions/0084-inefficiency-indirection-detectors.md);
+remaining review signal categories remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 The architecture graph is generated from one analysis snapshot. It separates the

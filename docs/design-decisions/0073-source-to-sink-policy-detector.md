@@ -7,9 +7,11 @@ boundary endpoints from decisions
 [0055](0055-lineage-path-contract.md), and
 [0056](0056-review-finding-contract.md). Boundary bypasses beyond explicit
 channel policy are implemented by decision
-[0083](0083-boundary-violation-detectors.md); unconfigured unexpected lineage,
-inefficient logic, consistency drift, and remaining ownership remain target
-direction.
+[0083](0083-boundary-violation-detectors.md); unnecessary indirection,
+repeated conditions, and redundant branches are implemented by decision
+[0084](0084-inefficiency-indirection-detectors.md); unconfigured unexpected
+lineage, remaining inefficient logic, consistency drift, and remaining
+ownership remain target direction.
 
 ## Context
 

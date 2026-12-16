@@ -40,9 +40,12 @@ adds:
   configured unexpected source-to-sink paths, repeated boundary work, shared
   boundary ownership, mixed boundary responsibility, single-owner boundary
   bypasses, and direct cross-component boundary leaks (`REV-001`–`REV-003`,
-  `REV-005`–`REV-012`); remaining review signal categories for unconfigured
-  unexpected lineage, broader inefficiency, and inconsistent handling remain
-  target direction;
+  `REV-005`–`REV-012`), plus unnecessary indirection, repeated conditions, and
+  redundant branches (`REV-013`–`REV-015` from decision
+  [0084](../design-decisions/0084-inefficiency-indirection-detectors.md));
+  remaining review signal categories for unconfigured unexpected lineage,
+  cross-callable repeated work, complex control flow, and inconsistent handling
+  remain target direction;
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;

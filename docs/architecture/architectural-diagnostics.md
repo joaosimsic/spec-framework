@@ -53,6 +53,9 @@ Both appear in the findings panel. They never share an evidence class.
 | REV-010 | Mixed boundary responsibility   | One owner crossing both source and sink boundaries   | Deterministic |
 | REV-011 | Bypassed boundary               | Single-owner complete source-to-sink lineage path    | Deterministic |
 | REV-012 | Leaked boundary flow            | Direct cross-component source-to-sink flow           | Deterministic |
+| REV-013 | Unnecessary indirection         | Direct pass-through call wrapper                     | Deterministic |
+| REV-014 | Repeated condition              | Repeated control condition in one callable           | Deterministic |
+| REV-015 | Redundant branch                | Conditional with identical immediate branch outcomes | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -80,14 +83,18 @@ repeated boundary work as `REV-008`, and decision
 shared boundary ownership as `REV-009`, and decision
 [0083](../design-decisions/0083-boundary-violation-detectors.md) implements
 policy-free mixed boundary responsibility (`REV-010`), single-owner boundary
-bypasses (`REV-011`), and direct cross-component boundary leaks (`REV-012`).
-Remaining candidate families are target:
+bypasses (`REV-011`), and direct cross-component boundary leaks (`REV-012`),
+and decision
+[0084](../design-decisions/0084-inefficiency-indirection-detectors.md)
+implements unnecessary indirection (`REV-013`), repeated conditions
+(`REV-014`), and redundant branches (`REV-015`). Remaining candidate families
+are target:
 
-| Family                            | Detection                                                                   |
-| --------------------------------- | --------------------------------------------------------------------------- |
-| Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership or design      |
-| Logic inefficiency (broader)      | Cross-callable repeated work, unnecessary indirection, complex control flow |
-| Consistency drift                 | Divergent error, state, type, configuration, or data handling for peers     |
+| Family                            | Detection                                                           |
+| --------------------------------- | ------------------------------------------------------------------- |
+| Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership/design |
+| Logic inefficiency (remaining)    | Cross-callable repeated work and complex control flow               |
+| Consistency drift                 | Divergent error, state, type, configuration, or data handling peers |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic

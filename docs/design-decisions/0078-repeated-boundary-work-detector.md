@@ -3,8 +3,10 @@
 Status: accepted. Implements `REV-008` (`logic_inefficiency`, title “Repeated
 boundary work”) over behavior contracts from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md) and
-[0066](0066-review-signal-detectors.md). Broader inefficient or accidental
-logic, unnecessary indirection, consistency drift, and ownership findings remain
+[0066](0066-review-signal-detectors.md). Unnecessary indirection, repeated
+conditions, and redundant branches are implemented by decision
+[0084](0084-inefficiency-indirection-detectors.md); cross-callable repeated
+work, complex control flow, consistency drift, and ownership findings remain
 target direction.
 
 ## Context
@@ -50,5 +52,6 @@ Negative:
 
 - Different local variable names in otherwise identical declarations can
   prevent matches.
-- Repeated work across multiple callables or components and broader
-  inefficiency/indirection rules remain later direction.
+- Repeated work across multiple callables or components remains later
+  direction; broader indirection and accidental-logic rules are implemented by
+  decision [0084](0084-inefficiency-indirection-detectors.md).

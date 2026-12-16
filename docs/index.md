@@ -105,6 +105,7 @@ lineage, review finding, and runtime capture contracts.
 | [Review finding contract](design-decisions/0056-review-finding-contract.md)                             | How are review findings identified, calibrated, and compared?                                       |
 | [Evidence labels and counts](design-decisions/0082-evidence-labels.md)                                  | How are observed, static-inferred, unknown, and AI hypothesis labels normalized and counted?        |
 | [Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md) | How are policy-free mixed, bypassed, and leaked boundaries detected?                                |
+| [Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)   | How are pass-through wrappers, repeated conditions, and redundant branches detected?                |
 | [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                         | How are capture sandbox, artifacts, observations, and authority defined?                            |
 | [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                               | How can output and code be compared?                                                                |
 | [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                       | How is source truth bound to the matrix and review?                                                 |
@@ -202,3 +203,4 @@ lineage, review finding, and runtime capture contracts.
 - [0081 Shared boundary ownership detector](design-decisions/0081-shared-boundary-ownership-detector.md)
 - [0082 Evidence labels and counts](design-decisions/0082-evidence-labels.md)
 - [0083 Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md)
+- [0084 Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)

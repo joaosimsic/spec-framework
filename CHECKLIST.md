@@ -78,7 +78,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       rules (`REV-010`–`REV-012`).
 - [x] Detect configured unexpected source-to-sink paths (`REV-007`).
 - [x] Detect repeated boundary work within one callable (`REV-008`).
-- [ ] Detect broader inefficient or accidental logic and unnecessary
+- [x] Detect broader inefficient or accidental logic and unnecessary
       indirection.
 - [ ] Detect inconsistent handling of errors, state, types, configuration, data.
 - [x] Detect unresolved boundary access and unresolved/truncated lineage paths

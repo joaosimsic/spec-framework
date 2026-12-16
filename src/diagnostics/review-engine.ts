@@ -18,6 +18,9 @@ import { BypassedBoundarySignal } from "./review-boundary-bypass"
 import { LeakedBoundarySignal } from "./review-boundary-leak"
 import { MixedBoundarySignal } from "./review-boundary-mixing"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
+import { IndirectionSignal } from "./review-indirection"
+import { RedundantBranchSignal } from "./review-redundant-branch"
+import { RepeatedConditionSignal } from "./review-repeated-condition"
 import { RepeatedWorkSignal } from "./review-repeated-work"
 import { SharedBoundarySignal } from "./review-shared-boundary"
 import { SourceSinkPolicySignal } from "./review-source-sink-policy"
@@ -91,6 +94,18 @@ export class ReviewSignalEngine {
       }),
       ...this.unresolvedLineage(input),
       ...new RepeatedWorkSignal().run({
+        elements: input.elements,
+        behaviors: input.behaviors,
+      }),
+      ...new IndirectionSignal().run({
+        elements: input.elements,
+        behaviors: input.behaviors,
+      }),
+      ...new RepeatedConditionSignal().run({
+        elements: input.elements,
+        behaviors: input.behaviors,
+      }),
+      ...new RedundantBranchSignal().run({
         elements: input.elements,
         behaviors: input.behaviors,
       }),

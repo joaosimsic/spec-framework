@@ -117,6 +117,23 @@ describe("review read surfaces", () => {
     const leakFindings = JSON.parse(leakQuery.output) as Array<{ rule_id: string }>
     expect(leakFindings.some((finding) => finding.rule_id === "REV-012")).toBe(true)
 
+    const [indirectionQuery, indirectionQueryError] = await new GeneratedQuery(target).run({
+      section: "review-findings",
+      name: "Unnecessary indirection",
+      json: true,
+    })
+    expect(indirectionQueryError).toBeNull()
+    if (indirectionQuery === null) return
+    const indirectionFindings = JSON.parse(indirectionQuery.output) as Array<{
+      rule_id: string
+      category: string
+    }>
+    expect(
+      indirectionFindings.some(
+        (finding) => finding.rule_id === "REV-013" && finding.category === "logic_inefficiency",
+      ),
+    ).toBe(true)
+
     const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
       section: "boundary-endpoints",
       name: "environment",

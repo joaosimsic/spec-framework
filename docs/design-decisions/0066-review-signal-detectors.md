@@ -12,7 +12,10 @@ work as `REV-008`, and decision
 [0081](0081-shared-boundary-ownership-detector.md), which adds shared boundary
 ownership as `REV-009`, and decision
 [0083](0083-boundary-violation-detectors.md), which adds mixed, bypassed, and
-leaked boundary detectors `REV-010`–`REV-012`. Implements the first
+leaked boundary detectors `REV-010`–`REV-012`, and decision
+[0084](0084-inefficiency-indirection-detectors.md), which adds unnecessary
+indirection, repeated conditions, and redundant branches as `REV-013`–`REV-015`.
+Implements the first
 deterministic review-oriented rule family over behavior contracts, directional
 boundary crossings, and lineage paths from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),

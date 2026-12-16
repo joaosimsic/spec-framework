@@ -39,6 +39,10 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
+The canonical writer applies `GeneratedSpecOrder` and key-sorted JSON
+serialization before writing, storing, and exporting specs so the same records
+produce identical bytes regardless of input order.
+
 ## Version 8 shape
 
 ```json

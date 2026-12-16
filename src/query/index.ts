@@ -1,3 +1,4 @@
+import { CanonicalJson } from "../core/canonical-json"
 import { fail, ok, type Result } from "../core/result"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
 import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
@@ -35,7 +36,7 @@ export class GeneratedQuery {
     const interpretations = project === null ? null : runtime.latestInterpretation(project)
     if (spec === null) {
       runtime.close()
-      return ok({ output: JSON.stringify({ error: "no generated spec" }, null, 2), code: 1 })
+      return ok({ output: CanonicalJson.indent({ error: "no generated spec" }), code: 1 })
     }
     if (options.section !== undefined) {
       const section = await this.section(
@@ -51,15 +52,13 @@ export class GeneratedQuery {
       if (section[0] === null) return fail(`unknown generated section: ${options.section}`)
 
       return ok({
-        output: options.json
-          ? JSON.stringify(section[0], null, 2)
-          : JSON.stringify(section[0], null, 2),
+        output: CanonicalJson.indent(section[0]),
         code: 0,
       })
     }
     const elements = this.elements(spec, options)
     runtime.close()
-    if (options.json) return ok({ output: JSON.stringify(elements, null, 2), code: 0 })
+    if (options.json) return ok({ output: CanonicalJson.indent(elements), code: 0 })
 
     return ok({ output: elements.map((element) => this.line(element)).join("\n"), code: 0 })
   }

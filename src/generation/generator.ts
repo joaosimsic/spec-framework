@@ -13,11 +13,15 @@ import type {
 import type { ConceptualArchitecture } from "../architecture"
 import type { SpecFrameworkConfig } from "../config"
 import type { ProjectRecord, SnapshotRecord } from "../persistence"
-import { GENERATED_SPEC_VERSION, type GeneratedHypothesis, type GeneratedSpec } from "../spec"
+import {
+  GENERATED_SPEC_VERSION,
+  GeneratedSpecOrder,
+  type GeneratedHypothesis,
+  type GeneratedSpec,
+} from "../spec"
 import { GeneratedBoundaryFactory } from "./boundaries"
 import { GeneratedFindingFactory } from "./findings"
 import { GeneratedLineageFactory } from "./lineage"
-import { GeneratedSpecOrder } from "./canonical"
 import { GeneratedRecordFactory } from "./records"
 
 export interface GeneratedSpecInput {

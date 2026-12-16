@@ -7,14 +7,19 @@ import { TypeScriptAdapter } from "../src/analysis/adapters/typescript"
 import { RepositoryScanner } from "../src/analysis/scanner"
 import { SnapshotComparator, type SnapshotData } from "../src/analysis/comparison"
 import { ConceptualArchitectureBuilder } from "../src/architecture"
+import { GeneratedBundleWriter } from "../src/bundle"
 import { SpecFrameworkConfigLoader } from "../src/config"
+import { CanonicalJson } from "../src/core/canonical-json"
 import { FlowAnalyzer } from "../src/flows/analyzer"
 import { GeneratedSpecBuilder } from "../src/generation"
+import { AnalysisArtifactExporter } from "../src/persistence"
+import type { AnnotationRecord } from "../src/persistence"
 import type { ProjectRecord, SnapshotRecord } from "../src/persistence"
 import {
   GENERATED_SPEC_VERSION,
   GeneratedSpecIdentity,
   GeneratedSpecValidator,
+  GeneratedSpecWriter,
   type GeneratedBoundaries,
   type GeneratedFinding,
   type GeneratedFindingEvidence,
@@ -384,6 +389,230 @@ describe("review findings contract", () => {
     expect(comparison.boundaries.crossings.changed).toEqual([])
     expect(comparison.lineage.paths.changed).toEqual(["LIN-1"])
     expect(JSON.stringify(base)).toBe(before)
+  })
+
+  test("writes and exports new records canonically for the same fixture snapshot", async () => {
+    const spec = await generateSpec(fixture, "lineage-basic")
+    expect(spec.boundaries.endpoints.length).toBeGreaterThan(0)
+    expect(spec.lineage.paths.length).toBeGreaterThan(0)
+    expect(spec.findings.length).toBeGreaterThan(0)
+    const shuffledSpec = structuredClone(spec)
+    shuffledSpec.boundaries.endpoints.reverse()
+    shuffledSpec.boundaries.crossings.reverse()
+    for (const endpoint of shuffledSpec.boundaries.endpoints) {
+      endpoint.roles.reverse()
+      endpoint.evidence.reverse()
+      endpoint.unknowns.reverse()
+    }
+    for (const crossing of shuffledSpec.boundaries.crossings) {
+      crossing.evidence.reverse()
+      crossing.unknowns.reverse()
+    }
+    shuffledSpec.lineage.nodes.reverse()
+    shuffledSpec.lineage.paths.reverse()
+    for (const node of shuffledSpec.lineage.nodes) {
+      node.evidence.reverse()
+      node.unknowns.reverse()
+    }
+    for (const path of shuffledSpec.lineage.paths) {
+      path.unknowns.reverse()
+      path.evidence.reverse()
+    }
+    shuffledSpec.findings.reverse()
+    for (const finding of shuffledSpec.findings) {
+      finding.affected_ids.reverse()
+      finding.evidence.reverse()
+      finding.unknowns.reverse()
+    }
+
+    const writerRoot = await mkdtemp(join(tmpdir(), "canonical-writer-"))
+    const shuffledRoot = await mkdtemp(join(tmpdir(), "canonical-writer-shuffled-"))
+    const [originalPath, originalError] = await new GeneratedSpecWriter(writerRoot).write(spec)
+    const [shuffledPath, shuffledError] = await new GeneratedSpecWriter(shuffledRoot).write(
+      shuffledSpec,
+    )
+    expect(originalError).toBeNull()
+    expect(shuffledError).toBeNull()
+    if (originalPath === null || shuffledPath === null) return
+    const originalText = await readFile(originalPath, "utf8")
+    const shuffledText = await readFile(shuffledPath, "utf8")
+    expect(shuffledText).toBe(originalText)
+    expect(originalText).toBe(CanonicalJson.document(JSON.parse(originalText)))
+    const canonical = JSON.parse(originalText) as GeneratedSpec
+    expect(canonical.boundaries.endpoints.map((endpoint) => endpoint.id)).toEqual(
+      [...canonical.boundaries.endpoints.map((endpoint) => endpoint.id)].sort(),
+    )
+    expect(canonical.lineage.paths.map((path) => path.id)).toEqual(
+      [...canonical.lineage.paths.map((path) => path.id)].sort(),
+    )
+    expect(canonical.findings.map((finding) => finding.id)).toEqual(
+      [...canonical.findings.map((finding) => finding.id)].sort(),
+    )
+
+    const bundleRoot = await mkdtemp(join(tmpdir(), "canonical-bundle-"))
+    const shuffledBundleRoot = await mkdtemp(join(tmpdir(), "canonical-bundle-shuffled-"))
+    const [bundle, bundleError] = await new GeneratedBundleWriter().write(bundleRoot, spec)
+    const [shuffledBundle, shuffledBundleError] = await new GeneratedBundleWriter().write(
+      shuffledBundleRoot,
+      shuffledSpec,
+    )
+    expect(bundleError).toBeNull()
+    expect(shuffledBundleError).toBeNull()
+    if (bundle === null || shuffledBundle === null) return
+    for (const name of [
+      "spec.gen.json",
+      "boundaries.json",
+      "lineage.json",
+      "flows.json",
+      "findings.json",
+      "evidence.json",
+      "manifest.json",
+    ]) {
+      expect(await readFile(join(shuffledBundle.path, name), "utf8")).toBe(
+        await readFile(join(bundle.path, name), "utf8"),
+      )
+    }
+
+    const { snapshot: ir } = await analyze(fixture)
+    const flows = new FlowAnalyzer().analyze(ir.elements, ir.relationships, ir.entryPoints)
+    const snapshotRecord: SnapshotRecord = {
+      id: "SNAP-export",
+      projectId: "PROJ-1",
+      runId: "RUN-1",
+      commit: "abc",
+      dirty: false,
+      analyzer: "typescript",
+      analyzerVersion: "2",
+      schemaVersion: 3,
+      ruleVersion: "1",
+      promptVersion: "1",
+      modelVersion: "none",
+      fingerprint: "fixture",
+      nodeCount: ir.elements.length,
+      edgeCount: ir.relationships.length,
+      flowCount: flows.length,
+      findingCount: ir.findings.length,
+      mapping: null,
+      coverage: {
+        mapped: [],
+        partial: [],
+        unmapped: [],
+        unassigned: [],
+        stale: [],
+        ambiguous: [],
+        entry_points_without_sinks: [],
+        behavior_without_implementation: [],
+        external_systems: [],
+      },
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }
+    const annotations: AnnotationRecord[] = [
+      {
+        id: "ANN-2",
+        projectId: "PROJ-1",
+        snapshotId: "SNAP-export",
+        targetKind: "finding",
+        targetId: "FIND-2",
+        status: "open",
+        rationale: "second",
+        author: "test",
+        createdAt: "2026-01-02T00:00:00.000Z",
+      },
+      {
+        id: "ANN-1",
+        projectId: "PROJ-1",
+        snapshotId: "SNAP-export",
+        targetKind: "finding",
+        targetId: "FIND-1",
+        status: "open",
+        rationale: "first",
+        author: "test",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]
+    const shuffledBoundaries = structuredClone(ir.boundaries)
+    shuffledBoundaries.endpoints.reverse()
+    shuffledBoundaries.crossings.reverse()
+    for (const endpoint of shuffledBoundaries.endpoints) {
+      endpoint.roles.reverse()
+      endpoint.evidence.reverse()
+      endpoint.unknowns.reverse()
+    }
+    for (const crossing of shuffledBoundaries.crossings) {
+      crossing.evidence.reverse()
+      crossing.unknowns.reverse()
+    }
+    const shuffledLineage = structuredClone(ir.lineage)
+    shuffledLineage.nodes.reverse()
+    shuffledLineage.paths.reverse()
+    for (const node of shuffledLineage.nodes) {
+      node.evidence.reverse()
+      node.unknowns.reverse()
+    }
+    for (const path of shuffledLineage.paths) {
+      path.unknowns.reverse()
+      path.evidence.reverse()
+    }
+    const shuffledFindings = structuredClone(ir.findings).reverse()
+    for (const finding of shuffledFindings) {
+      finding.affected_ids.reverse()
+      finding.evidence.reverse()
+      finding.unknowns.reverse()
+    }
+    const exportRoot = await mkdtemp(join(tmpdir(), "canonical-export-"))
+    const shuffledExportRoot = await mkdtemp(join(tmpdir(), "canonical-export-shuffled-"))
+    const [exportPath, exportError] = await AnalysisArtifactExporter.write(exportRoot, {
+      snapshot: snapshotRecord,
+      artifacts: [],
+      nodes: ir.elements,
+      edges: ir.relationships,
+      flows,
+      callables: ir.callables,
+      behaviors: ir.behaviors,
+      findings: ir.findings,
+      boundaries: ir.boundaries,
+      lineage: ir.lineage,
+      annotations,
+    })
+    const [shuffledExportPath, shuffledExportError] = await AnalysisArtifactExporter.write(
+      shuffledExportRoot,
+      {
+        snapshot: snapshotRecord,
+        artifacts: [],
+        nodes: [...ir.elements].reverse(),
+        edges: [...ir.relationships].reverse(),
+        flows: [...flows].reverse(),
+        callables: [...ir.callables].reverse(),
+        behaviors: [...ir.behaviors].reverse(),
+        findings: shuffledFindings,
+        boundaries: shuffledBoundaries,
+        lineage: shuffledLineage,
+        annotations: [...annotations].reverse(),
+      },
+    )
+    expect(exportError).toBeNull()
+    expect(shuffledExportError).toBeNull()
+    if (exportPath === null || shuffledExportPath === null) return
+    const exportText = await readFile(exportPath, "utf8")
+    const shuffledExportText = await readFile(shuffledExportPath, "utf8")
+    expect(shuffledExportText).toBe(exportText)
+    expect(exportText).toBe(CanonicalJson.document(JSON.parse(exportText)))
+    const exported = JSON.parse(exportText) as {
+      findings: GeneratedSpec["findings"]
+      boundaries: GeneratedSpec["boundaries"]
+      lineage: GeneratedSpec["lineage"]
+      annotations: AnnotationRecord[]
+    }
+    expect(exported.findings.map((finding) => finding.id)).toEqual(
+      [...exported.findings.map((finding) => finding.id)].sort(),
+    )
+    expect(exported.boundaries.endpoints.map((endpoint) => endpoint.id)).toEqual(
+      [...exported.boundaries.endpoints.map((endpoint) => endpoint.id)].sort(),
+    )
+    expect(exported.lineage.paths.map((path) => path.id)).toEqual(
+      [...exported.lineage.paths.map((path) => path.id)].sort(),
+    )
+    expect(exported.annotations.map((annotation) => annotation.id)).toEqual(["ANN-1", "ANN-2"])
   })
 
   test("keeps local human annotations when findings are replaced", async () => {

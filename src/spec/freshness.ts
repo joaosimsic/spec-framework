@@ -1,3 +1,4 @@
+import { GeneratedSpecOrder } from "./canonical"
 import { GENERATED_SPEC_VERSION, type GeneratedSpec } from "./types"
 import { GeneratedSpecValidator } from "./validator"
 
@@ -34,7 +35,7 @@ export class GeneratedSpecFreshness {
       return this.failure("invalid", referenceError)
     }
 
-    return { state: "current", spec: validated, reason: null }
+    return { state: "current", spec: GeneratedSpecOrder.apply(validated), reason: null }
   }
 
   private missing(): GeneratedSpecInspection {

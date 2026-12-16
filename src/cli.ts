@@ -3,6 +3,7 @@ import pkg from "../package.json"
 import { GeneratedBundleWriter } from "./bundle"
 import { GeneratedCheck, VerificationRunRecorder } from "./checks"
 import { SpecFrameworkConfigLoader } from "./config"
+import { CanonicalJson } from "./core/canonical-json"
 import { attemptAsync } from "./core/result"
 import { InterpretationRunner } from "./interpretations"
 import { EquivalenceReportWriter, EquivalenceSourceReader } from "./equivalence"
@@ -86,7 +87,7 @@ async function commandDoctor(args: string[]): Promise<number> {
     },
   ]
   if (hasFlag(args, "--json")) {
-    console.log(JSON.stringify({ checks }, null, 2))
+    console.log(CanonicalJson.indent({ checks }))
   } else {
     for (const check of checks) console.log(`${check.available ? "ok" : "missing"}  ${check.name}`)
   }
@@ -130,11 +131,11 @@ async function commandAnalyze(args: string[]): Promise<number> {
   const spec = current.snapshotId === null ? null : runtime.generatedSpecs.find(current.snapshotId)
   if (json)
     console.log(
-      JSON.stringify(
-        { job: current, snapshot: current.snapshotId, spec: spec?.snapshot ?? null },
-        null,
-        2,
-      ),
+      CanonicalJson.indent({
+        job: current,
+        snapshot: current.snapshotId,
+        spec: spec?.snapshot ?? null,
+      }),
     )
   else if (current.state === "succeeded") {
     console.log(`analysis complete: ${current.snapshotId ?? "no snapshot"}`)
@@ -170,7 +171,7 @@ async function commandGenerate(args: string[]): Promise<number> {
     console.error(`generate: ${writeError ?? "write failed"}`)
     return 1
   }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify({ path }, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent({ path }))
   else console.log(`generated ${path}`)
 
   return 0
@@ -201,7 +202,7 @@ async function commandGenerated(args: string[]): Promise<number> {
     console.error(`generated: unknown section ${positional[1]}`)
     return 1
   }
-  console.log(JSON.stringify(value, null, 2))
+  console.log(CanonicalJson.indent(value))
 
   return 0
 }
@@ -211,10 +212,13 @@ function section(spec: GeneratedSpec, name: string): unknown {
     project: spec.project,
     snapshot: spec.snapshot,
     architecture: spec.architecture,
+    boundaries: spec.boundaries,
+    lineage: spec.lineage,
     implementation: spec.implementation,
     mappings: spec.mappings,
     hypotheses: spec.hypotheses,
     requirements: spec.requirements,
+    behaviors: spec.behaviors,
     contracts: spec.contracts,
     verification: spec.verification,
     flows: spec.flows,
@@ -270,7 +274,7 @@ async function commandProjects(args: string[]): Promise<number> {
   }
   const projects = runtime.projects.list()
   runtime.close()
-  if (hasFlag(args, "--json")) console.log(JSON.stringify(projects, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent(projects))
   else
     for (const project of projects)
       console.log(`${project.id}  ${project.name}  ${project.repositoryPath}`)
@@ -308,7 +312,7 @@ async function commandSnapshots(args: string[]): Promise<number> {
       console.error("snapshots: comparison unavailable")
       return 1
     }
-    console.log(JSON.stringify(comparison, null, 2))
+    console.log(CanonicalJson.indent(comparison))
     return 0
   }
   if (action === "show") {
@@ -319,12 +323,12 @@ async function commandSnapshots(args: string[]): Promise<number> {
       console.error("snapshots: snapshot not found")
       return 1
     }
-    console.log(JSON.stringify(snapshot, null, 2))
+    console.log(CanonicalJson.indent(snapshot))
     return 0
   }
   const snapshots = runtime.snapshots.list(project.id)
   runtime.close()
-  if (hasFlag(args, "--json")) console.log(JSON.stringify(snapshots, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent(snapshots))
   else
     for (const snapshot of snapshots)
       console.log(`${snapshot.id}  ${snapshot.commit.slice(0, 8)}  ${snapshot.nodeCount} nodes`)
@@ -354,7 +358,7 @@ async function commandExport(args: string[]): Promise<number> {
     return 1
   }
   if (hasFlag(args, "--json"))
-    console.log(JSON.stringify({ path, snapshot_id: spec.snapshot.id }, null, 2))
+    console.log(CanonicalJson.indent({ path, snapshot_id: spec.snapshot.id }))
   else console.log(`exported ${path}`)
 
   return 0
@@ -408,7 +412,7 @@ async function commandEquivalence(args: string[]): Promise<number> {
     console.error(`equivalence: ${writeError ?? "write failed"}`)
     return 1
   }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify({ path }, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent({ path }))
   else console.log(`equivalence report ${path}`)
 
   return 0
@@ -467,7 +471,7 @@ async function commandRuntimeList(args: string[]): Promise<number> {
     return 1
   }
   if (hasFlag(args, "--json")) {
-    console.log(JSON.stringify({ local, promoted }, null, 2))
+    console.log(CanonicalJson.indent({ local, promoted }))
     return 0
   }
   for (const entry of [...local, ...promoted]) {
@@ -499,7 +503,7 @@ async function commandRuntimeShow(args: string[]): Promise<number> {
     return 1
   }
   if (hasFlag(args, "--json")) {
-    console.log(JSON.stringify(loaded, null, 2))
+    console.log(CanonicalJson.indent(loaded))
     return 0
   }
   console.log(
@@ -560,7 +564,7 @@ async function commandRuntimeValidate(args: string[]): Promise<number> {
     }
   }
   const result = { errors: issues, warnings, local: local ?? [], promoted: promoted ?? [] }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify(result, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent(result))
   else {
     for (const issue of issues) console.error(`error: ${issue}`)
     for (const warning of warnings) console.warn(`warning: ${warning}`)
@@ -586,7 +590,7 @@ async function commandRuntimeReplay(args: string[]): Promise<number> {
     return 1
   }
   if (hasFlag(args, "--json")) {
-    console.log(JSON.stringify(loaded, null, 2))
+    console.log(CanonicalJson.indent(loaded))
     return 0
   }
   console.log(
@@ -642,7 +646,7 @@ async function commandRuntimeCollect(args: string[]): Promise<number> {
     return 1
   }
   if (hasFlag(args, "--json")) {
-    console.log(JSON.stringify({ path, scenario: scenarioId, metrics: evidence.metrics }, null, 2))
+    console.log(CanonicalJson.indent({ path, scenario: scenarioId, metrics: evidence.metrics }))
     return 0
   }
   console.log(
@@ -706,7 +710,7 @@ async function commandCheck(args: string[]): Promise<number> {
     console.error(`check: ${verificationError ?? "verification run was not saved"}`)
     return 1
   }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify({ ...result, verification }, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent({ ...result, verification }))
   else
     console.log(
       [
@@ -773,7 +777,7 @@ async function commandInterpret(args: string[]): Promise<number> {
     console.error(`interpret: ${error ?? "interpretation failed"}`)
     return 1
   }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify(result, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent(result))
   else
     console.log(
       [
@@ -815,7 +819,7 @@ async function commandBundle(args: string[]): Promise<number> {
     console.error(`bundle: ${error ?? "bundle failed"}`)
     return 1
   }
-  if (hasFlag(args, "--json")) console.log(JSON.stringify(result, null, 2))
+  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent(result))
   else console.log(`bundle ${result.path}`)
 
   return 0

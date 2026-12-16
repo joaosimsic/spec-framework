@@ -1,14 +1,14 @@
 import type { IrFinding, IrFlow } from "../analysis/ir"
+import type { GeneratedBoundaries } from "./boundaries"
+import type { GeneratedLineage } from "./lineage"
 import type {
   GeneratedArchitecture,
-  GeneratedBoundaries,
   GeneratedConceptualElement,
   GeneratedCoverage,
   GeneratedDataAccess,
   GeneratedImplementation,
-  GeneratedLineage,
   GeneratedSpec,
-} from "../spec"
+} from "./types"
 
 export class GeneratedSpecOrder {
   static apply(spec: GeneratedSpec): GeneratedSpec {
@@ -45,10 +45,14 @@ export class GeneratedSpecOrder {
         evidence: this.strings(record.evidence),
       })),
       flows: this.byId(spec.flows).map((flow) => this.flow(flow)),
-      findings: this.byId(spec.findings).map((finding) => this.finding(finding)),
+      findings: this.findings(spec.findings),
       evidence: this.byId(spec.evidence),
       unknowns: this.byId(spec.unknowns),
     }
+  }
+
+  static findings(values: IrFinding[]): IrFinding[] {
+    return this.byId(values).map((finding) => this.finding(finding))
   }
 
   private static architecture(architecture: GeneratedArchitecture): GeneratedArchitecture {
@@ -227,6 +231,7 @@ export class GeneratedSpecOrder {
         .sort((left, right) => left.id.localeCompare(right.id))
         .map((node) => ({
           ...node,
+          anchor: { ...node.anchor },
           text: node.text === null ? null : this.expression(node.text),
         })),
       edges: [...behavior.edges].sort(
@@ -279,8 +284,8 @@ export class GeneratedSpecOrder {
                 }))
                 .sort((left, right) =>
                   this.compare(
-                    `${left.change}\u0000${left.evidence.ref ?? ""}\u0000${left.evidence.anchor?.file ?? ""}\u0000${left.evidence.note}`,
-                    `${right.change}\u0000${right.evidence.ref ?? ""}\u0000${right.evidence.anchor?.file ?? ""}\u0000${right.evidence.note}`,
+                    `${left.change}\u0000${left.evidence.ref ?? ""}\u0000${left.evidence.anchor?.file ?? ""}\u0000${String(left.evidence.anchor?.line ?? 0).padStart(8, "0")}\u0000${left.evidence.note}`,
+                    `${right.change}\u0000${right.evidence.ref ?? ""}\u0000${right.evidence.anchor?.file ?? ""}\u0000${String(right.evidence.anchor?.line ?? 0).padStart(8, "0")}\u0000${right.evidence.note}`,
                   ),
                 ),
             },

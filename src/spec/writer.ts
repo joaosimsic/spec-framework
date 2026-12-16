@@ -1,6 +1,8 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
+import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
+import { GeneratedSpecOrder } from "./canonical"
 import type { GeneratedSpec } from "./types"
 import { GeneratedSpecValidator } from "./validator"
 
@@ -17,11 +19,12 @@ export class GeneratedSpecWriter {
     const [, referenceError] = this.validator.checkReferences(validated)
     if (referenceError !== null) return fail(referenceError)
 
+    const canonical = GeneratedSpecOrder.apply(validated)
     const directory = join(this.root, "spec", "generated")
     const path = join(directory, "spec.gen.json")
     const [written, writeError] = await attemptAsync(async () => {
       await mkdir(directory, { recursive: true })
-      await Bun.write(path, `${JSON.stringify(validated, null, 2)}\n`)
+      await Bun.write(path, CanonicalJson.document(canonical))
       return path
     })
     if (writeError !== null || written === null) {

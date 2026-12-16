@@ -3,9 +3,11 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { SpecFrameworkConfigLoader } from "../src/config"
+import { CanonicalJson } from "../src/core/canonical-json"
 import {
   RuntimeCaptureArtifactValidator,
   RuntimeCaptureArtifacts,
+  RuntimeCaptureCodec,
   RuntimeCaptureHash,
   RuntimeCaptureIdentity,
   RuntimeCaptureRedactor,
@@ -207,6 +209,79 @@ describe("runtime capture records and artifacts", () => {
     expect(
       RuntimeCaptureIdentity.observation("SCN-checkout-smoke", sessionId, 1, first.hash),
     ).not.toBe(RuntimeCaptureIdentity.observation("SCN-checkout-smoke", sessionId, 1, second.hash))
+  })
+
+  test("serializes capture artifacts canonically and independently of record order", () => {
+    const scenarioValue = scenario()
+    const reversedScenario = Object.fromEntries(
+      Object.entries(scenarioValue).reverse(),
+    ) as unknown as RuntimeCaptureScenario
+    const sessionId = sessionIdFor("canonical-seed")
+    const firstInput = observationInput("http", "POST /checkout", "first-body")
+    const secondInput = observationInput("cli", "checkout --token secret", "second-body")
+    const first = observation("SCN-checkout-smoke", sessionId, 1, firstInput)
+    const second = observation("SCN-checkout-smoke", sessionId, 2, secondInput)
+    const snapshotValue = snapshot()
+    const reversedSnapshot = Object.fromEntries(
+      Object.entries(snapshotValue).reverse(),
+    ) as unknown as RuntimeCaptureSnapshotRef
+    const [bundle, bundleError] = RuntimeCaptureArtifacts.buildSession({
+      scenario: scenarioValue,
+      session_id: sessionId,
+      status: "completed",
+      snapshot: snapshotValue,
+      observations: [first, second],
+    })
+    expect(bundleError).toBeNull()
+    if (bundle === null) return
+    const [reorderedBundle, reorderedError] = RuntimeCaptureArtifacts.buildSession({
+      scenario: reversedScenario,
+      session_id: sessionId,
+      status: "completed",
+      snapshot: reversedSnapshot,
+      observations: [second, first],
+    })
+    expect(reorderedError).toBeNull()
+    if (reorderedBundle === null) return
+
+    const serialized = RuntimeCaptureArtifacts.serializeLocal(bundle)
+    const shuffled = {
+      session: reorderedBundle.session,
+      observations: [...reorderedBundle.observations].reverse(),
+      manifest: {
+        ...reorderedBundle.manifest,
+        hash_chain: [...reorderedBundle.manifest.hash_chain].reverse(),
+      },
+    }
+    const serializedShuffled = RuntimeCaptureArtifacts.serializeLocal(shuffled)
+    expect(serializedShuffled.files).toEqual(serialized.files)
+    expect(serializedShuffled.manifest).toEqual(serialized.manifest)
+    expect(serialized.files["session.json"]).toBe(
+      CanonicalJson.document(JSON.parse(serialized.files["session.json"] ?? "")),
+    )
+    expect(serialized.files["manifest.json"]).toBe(
+      CanonicalJson.document(JSON.parse(serialized.files["manifest.json"] ?? "")),
+    )
+    expect(serialized.files["observations.ndjson"]?.trim().split("\n")).toHaveLength(2)
+
+    const [promoted, promoteError] = RuntimeCaptureArtifacts.serializePromoted(
+      scenarioValue,
+      bundle,
+    )
+    const [reorderedPromoted, reorderedPromoteError] = RuntimeCaptureArtifacts.serializePromoted(
+      reversedScenario,
+      reorderedBundle,
+    )
+    expect(promoteError).toBeNull()
+    expect(reorderedPromoteError).toBeNull()
+    if (promoted === null || reorderedPromoted === null) return
+    expect(reorderedPromoted.files).toEqual(promoted.files)
+    expect(reorderedPromoted.manifest).toEqual(promoted.manifest)
+
+    const [decoded, decodeError] = RuntimeCaptureCodec.decodeLocal(serialized.files, scenarioValue)
+    expect(decodeError).toBeNull()
+    expect(decoded?.observations.map((item) => item.sequence)).toEqual([1, 2])
+    expect(decoded?.session.observations).toEqual([first.id, second.id])
   })
 
   test("writes local artifacts with hashes, hash chain, immutable binding, and no raw secrets", async () => {

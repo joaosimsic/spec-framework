@@ -1,20 +1,33 @@
 import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import type {
+  IrBehaviorContract,
+  IrBoundaries,
+  IrCallable,
+  IrElement,
+  IrFinding,
+  IrFlow,
+  IrLineage,
+  IrRelationship,
+} from "../analysis"
+import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, type Result, ok, fail } from "../core/result"
+import { AnalysisExportOrder } from "./analysis-export-order"
+import type { AnnotationRecord } from "./repositories/annotation-repository"
 import type { CodeArtifactRecord, SnapshotRecord } from "./types"
 
 export interface AnalysisExportInput {
   snapshot: SnapshotRecord
   artifacts: CodeArtifactRecord[]
-  nodes: unknown[]
-  edges: unknown[]
-  flows: unknown[]
-  callables: unknown[]
-  behaviors: unknown[]
-  findings: unknown[]
-  boundaries: unknown
-  lineage: unknown
-  annotations?: unknown[]
+  nodes: IrElement[]
+  edges: IrRelationship[]
+  flows: IrFlow[]
+  callables: IrCallable[]
+  behaviors: IrBehaviorContract[]
+  findings: IrFinding[]
+  boundaries: IrBoundaries
+  lineage: IrLineage
+  annotations?: AnnotationRecord[]
 }
 
 export const ANALYSIS_EXPORT_VERSION = 6
@@ -41,20 +54,20 @@ export class AnalysisArtifactExporter {
           line_count: artifact.lineCount,
         }))
         .sort((left, right) => left.path.localeCompare(right.path)),
-      nodes: input.nodes,
-      edges: input.edges,
-      flows: input.flows,
-      behaviors: input.behaviors,
-      callables: input.callables,
-      findings: input.findings,
-      boundaries: input.boundaries,
-      lineage: input.lineage,
-      annotations: input.annotations ?? [],
-      coverage: input.snapshot.coverage,
+      nodes: AnalysisExportOrder.elements(input.nodes),
+      edges: AnalysisExportOrder.edges(input.edges),
+      flows: AnalysisExportOrder.flows(input.flows),
+      behaviors: AnalysisExportOrder.behaviors(input.behaviors),
+      callables: AnalysisExportOrder.callables(input.callables),
+      findings: AnalysisExportOrder.findings(input.findings),
+      boundaries: AnalysisExportOrder.boundaries(input.boundaries),
+      lineage: AnalysisExportOrder.lineage(input.lineage),
+      annotations: AnalysisExportOrder.annotations(input.annotations ?? []),
+      coverage: AnalysisExportOrder.coverage(input.snapshot.coverage),
     }
     const [written, writeError] = await attemptAsync(async () => {
       await mkdir(dirname(path), { recursive: true })
-      await Bun.write(path, `${JSON.stringify(payload, null, 2)}\n`)
+      await Bun.write(path, CanonicalJson.document(payload))
       return path
     })
     if (writeError !== null || written === null) {

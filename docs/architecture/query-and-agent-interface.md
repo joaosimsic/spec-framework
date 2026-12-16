@@ -41,7 +41,9 @@ spec generated show <section> [--json]
 ## Query rules
 
 - Default output uses labels and plain-language confidence.
-- `--json` exposes stable generated identity.
+- `--json` exposes stable generated identity and canonical key-sorted JSON;
+  boundary, lineage, finding, and runtime capture records follow their
+  canonical record order.
 - No query returns absolute filesystem paths.
 - No query exposes secrets.
 - Query returns conceptual architecture separately from implementation.

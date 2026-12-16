@@ -104,6 +104,7 @@ export type {
   GeneratedVerificationRecord,
   GeneratedVerificationResult,
 } from "./records"
+export { GeneratedSpecOrder } from "./canonical"
 export { GeneratedSpecFreshness } from "./freshness"
 export type { GeneratedSpecInspection, GeneratedSpecState } from "./freshness"
 export { GeneratedSpecIdentity } from "./identity"

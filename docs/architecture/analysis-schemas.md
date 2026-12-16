@@ -122,7 +122,10 @@ Path: `spec/generated/spec.gen.json`.
 
 Rules:
 
-- generated output is sorted;
+- generated output is sorted and serialized by the canonical JSON writer;
+  boundaries, lineage paths, and findings are ordered by identity, nested
+  evidence and unknown lists are sorted, and the same record order is used by
+  the spec writer, repository, audit bundle, and query surfaces;
 - no absolute paths;
 - conceptual elements contain no file or directory nodes;
 - implementation elements contain no conceptual labels;
@@ -177,7 +180,12 @@ Contains the IR details (export version 6):
 - an independent callable census, including anonymous callbacks and
   production/test/fixture scope;
 - findings and evidence;
+- directional boundaries, lineage nodes and paths, and review findings with
+  deterministic record and evidence ordering;
 - coverage.
+
+The analysis export applies the same canonical ordering and key-sorted JSON
+serialization to its records as the generated spec writer.
 
 ## Flow
 
@@ -273,6 +281,10 @@ Rules:
 - manifests record commit, snapshot ID, analyzer version, scenario ID, session
   ID, schema version, exact artifact hashes, and the sequential observation hash
   chain; `session_hash` binds the chain;
+- local and promoted capture artifacts serialize session/scenario records,
+  observations in sequence order, artifact hashes, and hash-chain entries in
+  canonical order with key-sorted JSON, so repeated serialization of the same
+  records is byte-identical;
 - artifact integrity (hashes and chain) is validated separately from
   current-snapshot staleness; tampered or missing artifacts are rejected and
   remain visible in catalog/query listings with explicit reasons;

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
 import { mkdir, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
+import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
-import type { GeneratedSpec } from "../spec"
+import { GeneratedSpecOrder, type GeneratedSpec } from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
 
 export interface GeneratedBundleOptions {
@@ -23,9 +24,10 @@ export class GeneratedBundleWriter {
     spec: GeneratedSpec,
     options: GeneratedBundleOptions = {},
   ): Promise<Result<GeneratedBundleResult, string>> {
+    const canonical = GeneratedSpecOrder.apply(spec)
     const destination =
       options.output ??
-      join(root, "spec", "audit", `audit-${spec.snapshot.commit.slice(0, 8) || "working"}`)
+      join(root, "spec", "audit", `audit-${canonical.snapshot.commit.slice(0, 8) || "working"}`)
     const [ready, readyError] = await attemptAsync(async () => {
       if (options.force) await rm(destination, { recursive: true, force: true })
       await mkdir(destination, { recursive: true })
@@ -34,39 +36,43 @@ export class GeneratedBundleWriter {
     if (readyError !== null || ready === null)
       return fail(readyError ?? "cannot create bundle directory")
 
-    const json = `${JSON.stringify(spec, null, 2)}\n`
-    const lines = this.lines(spec, options.verification ?? null, options.interpretations ?? null)
+    const json = CanonicalJson.document(canonical)
+    const lines = this.lines(
+      canonical,
+      options.verification ?? null,
+      options.interpretations ?? null,
+    )
     const html = this.html(lines)
     const files: Array<[string, string | Uint8Array]> = [
       ["spec.gen.json", json],
       ["index.html", html],
-      ["boundaries.json", `${JSON.stringify(spec.boundaries, null, 2)}\n`],
-      ["lineage.json", `${JSON.stringify(spec.lineage, null, 2)}\n`],
-      ["flows.json", `${JSON.stringify(spec.flows, null, 2)}\n`],
-      ["findings.json", `${JSON.stringify(spec.findings, null, 2)}\n`],
-      ["evidence.json", `${JSON.stringify(spec.evidence, null, 2)}\n`],
+      ["boundaries.json", CanonicalJson.document(canonical.boundaries)],
+      ["lineage.json", CanonicalJson.document(canonical.lineage)],
+      ["flows.json", CanonicalJson.document(canonical.flows)],
+      ["findings.json", CanonicalJson.document(canonical.findings)],
+      ["evidence.json", CanonicalJson.document(canonical.evidence)],
       ...(options.verification === undefined || options.verification === null
         ? []
-        : ([
-            ["verification.json", `${JSON.stringify(options.verification, null, 2)}\n`],
-          ] satisfies Array<[string, string | Uint8Array]>)),
+        : ([["verification.json", CanonicalJson.document(options.verification)]] satisfies Array<
+            [string, string | Uint8Array]
+          >)),
       ...(options.interpretations === undefined || options.interpretations === null
         ? []
         : ([
-            ["interpretations.json", `${JSON.stringify(options.interpretations, null, 2)}\n`],
+            ["interpretations.json", CanonicalJson.document(options.interpretations)],
           ] satisfies Array<[string, string | Uint8Array]>)),
     ]
     const manifest = {
       version: 1,
-      snapshot_id: spec.snapshot.id,
-      commit: spec.snapshot.commit,
-      dirty: spec.snapshot.dirty,
-      schema_version: spec.snapshot.schema_version,
-      analyzer: spec.snapshot.analyzer,
-      analyzer_version: spec.snapshot.analyzer_version,
+      snapshot_id: canonical.snapshot.id,
+      commit: canonical.snapshot.commit,
+      dirty: canonical.snapshot.dirty,
+      schema_version: canonical.snapshot.schema_version,
+      analyzer: canonical.snapshot.analyzer,
+      analyzer_version: canonical.snapshot.analyzer_version,
       generated: Object.fromEntries(files.map(([name, content]) => [name, this.hash(content)])),
     }
-    files.push(["manifest.json", `${JSON.stringify(manifest, null, 2)}\n`])
+    files.push(["manifest.json", CanonicalJson.document(manifest)])
 
     for (const [name, content] of files) {
       const [, writeError] = await attemptAsync(() => Bun.write(join(destination, name), content))

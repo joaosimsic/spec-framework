@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
+import { CanonicalJson } from "../../core/canonical-json"
 import { attempt, type Result, fail, ok } from "../../core/result"
-import { GeneratedSpecValidator, type GeneratedSpec } from "../../spec"
+import { GeneratedSpecOrder, GeneratedSpecValidator, type GeneratedSpec } from "../../spec"
 import type { AnalysisDatabase } from "../db"
 
 interface GeneratedSpecRow {
@@ -24,7 +25,8 @@ export class GeneratedSpecRepository {
     const [, referenceError] = this.validator.checkReferences(validated)
     if (referenceError !== null) return fail(referenceError)
 
-    const json = JSON.stringify(validated)
+    const canonical = GeneratedSpecOrder.apply(validated)
+    const json = CanonicalJson.compact(canonical)
     const [saved, saveError] = attempt(() => {
       this.database.connection
         .query(
@@ -34,13 +36,13 @@ export class GeneratedSpecRepository {
         )
         .run(
           snapshotId,
-          validated.version,
+          canonical.version,
           createHash("sha256").update(json).digest("hex"),
           json,
           new Date().toISOString(),
         )
 
-      return validated
+      return canonical
     })
     if (saveError !== null || saved === null)
       return fail(saveError ?? "generated spec was not saved")

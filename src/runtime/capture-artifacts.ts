@@ -1,4 +1,6 @@
+import { CanonicalJson } from "../core/canonical-json"
 import { fail, ok, type Result } from "../core/result"
+import { RuntimeCaptureArtifactOrder } from "./capture-artifact-order"
 import { RuntimeCaptureArtifactValidator } from "./capture-artifact-validator"
 import { RuntimeCaptureChain } from "./capture-chain"
 import { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
@@ -9,6 +11,7 @@ import {
   RUNTIME_SESSION_STATUSES,
   type RuntimeCaptureBundle,
   type RuntimeCaptureManifest,
+  type RuntimeCaptureSession,
   type RuntimeCaptureSessionDraft,
   type RuntimeObservation,
 } from "./capture-types"
@@ -37,10 +40,10 @@ export class RuntimeCaptureArtifacts {
     }
     const observations = this.observations(draft.observations)
     if (observations[1] !== null) return fail(observations[1])
-    const ordered = [...observations[0]].sort((left, right) => left.sequence - right.sequence)
+    const ordered = RuntimeCaptureArtifactOrder.observations(observations[0])
     const scenarioHash = this.scenarioHash(scenario[0])
     const chain = RuntimeCaptureChain.build(scenario[0].id, scenarioHash, draft.session_id, ordered)
-    const session = {
+    const session: RuntimeCaptureSession = {
       id: draft.session_id,
       scenario_id: scenario[0].id,
       binding: {
@@ -77,24 +80,25 @@ export class RuntimeCaptureArtifacts {
   }
 
   static serializeLocal(bundle: RuntimeCaptureBundle): RuntimeCaptureFiles {
-    const sessionContent = `${JSON.stringify(
-      { version: RUNTIME_CAPTURE_SCHEMA_VERSION, session: bundle.session },
-      null,
-      2,
-    )}\n`
-    const observationsContent = this.observationsContent(bundle.observations)
+    const observations = RuntimeCaptureArtifactOrder.observations(bundle.observations)
+    const session = RuntimeCaptureArtifactOrder.session(bundle.session, observations)
+    const sessionContent = CanonicalJson.document({
+      version: RUNTIME_CAPTURE_SCHEMA_VERSION,
+      session,
+    })
+    const observationsContent = RuntimeCaptureArtifactOrder.observationsContent(observations)
     const artifacts = RuntimeCaptureChain.artifactHashes({
       "session.json": sessionContent,
       "observations.ndjson": observationsContent,
     })
-    const manifest: RuntimeCaptureManifest = { ...bundle.manifest, artifacts }
+    const manifest = RuntimeCaptureArtifactOrder.manifest(bundle.manifest, artifacts)
 
     return {
       manifest,
       files: {
         "session.json": sessionContent,
         "observations.ndjson": observationsContent,
-        "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`,
+        "manifest.json": CanonicalJson.document(manifest),
       },
     }
   }
@@ -108,28 +112,26 @@ export class RuntimeCaptureArtifacts {
     if (this.scenarioHash(validated[0]) !== bundle.manifest.scenario_hash) {
       return fail("runtime capture scenario does not match its captured scenario hash")
     }
-    const scenarioContent = `${JSON.stringify(
-      {
-        version: RUNTIME_CAPTURE_SCHEMA_VERSION,
-        scenario: validated[0],
-        session: bundle.session,
-      },
-      null,
-      2,
-    )}\n`
-    const observationsContent = this.observationsContent(bundle.observations)
+    const observations = RuntimeCaptureArtifactOrder.observations(bundle.observations)
+    const session = RuntimeCaptureArtifactOrder.session(bundle.session, observations)
+    const scenarioContent = CanonicalJson.document({
+      version: RUNTIME_CAPTURE_SCHEMA_VERSION,
+      scenario: validated[0],
+      session,
+    })
+    const observationsContent = RuntimeCaptureArtifactOrder.observationsContent(observations)
     const artifacts = RuntimeCaptureChain.artifactHashes({
       "scenario.json": scenarioContent,
       "observations.ndjson": observationsContent,
     })
-    const manifest: RuntimeCaptureManifest = { ...bundle.manifest, artifacts }
+    const manifest = RuntimeCaptureArtifactOrder.manifest(bundle.manifest, artifacts)
 
     return ok({
       manifest,
       files: {
         "scenario.json": scenarioContent,
         "observations.ndjson": observationsContent,
-        "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`,
+        "manifest.json": CanonicalJson.document(manifest),
       },
     })
   }
@@ -143,12 +145,5 @@ export class RuntimeCaptureArtifacts {
     }
 
     return ok(validated)
-  }
-
-  private static observationsContent(observations: RuntimeObservation[]): string {
-    return [...observations]
-      .sort((left, right) => left.sequence - right.sequence)
-      .map((observation) => `${RuntimeCaptureHash.canonicalJson(observation)}\n`)
-      .join("")
   }
 }

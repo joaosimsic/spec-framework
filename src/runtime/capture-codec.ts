@@ -149,7 +149,7 @@ export class RuntimeCaptureCodec {
       observations.push(validated[0])
     }
 
-    return ok(observations)
+    return ok([...observations].sort((left, right) => left.sequence - right.sequence))
   }
 
   private static artifactError(

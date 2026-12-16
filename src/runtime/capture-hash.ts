@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { CanonicalJson } from "../core/canonical-json"
 
 const SHORT_HASH_LENGTH = 16
 
@@ -8,7 +9,7 @@ export class RuntimeCaptureHash {
   }
 
   static canonicalJson(value: unknown): string {
-    return JSON.stringify(this.canonical(value))
+    return CanonicalJson.compact(value)
   }
 
   static objectHash(value: unknown): string {
@@ -17,17 +18,6 @@ export class RuntimeCaptureHash {
 
   static isSha256(value: string): boolean {
     return /^sha256:[a-f0-9]{64}$/.test(value)
-  }
-
-  private static canonical(value: unknown): unknown {
-    if (Array.isArray(value)) return value.map((item) => this.canonical(item))
-    if (typeof value !== "object" || value === null) return value
-    const record = value as Record<string, unknown>
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .map((key) => [key, this.canonical(record[key])]),
-    )
   }
 }
 

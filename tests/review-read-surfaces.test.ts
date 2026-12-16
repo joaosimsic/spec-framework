@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { cp, mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { CanonicalJson } from "../src/core/canonical-json"
 import { SpecPluginService } from "../src/plugin"
 import { GeneratedQuery } from "../src/query"
 import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
@@ -99,6 +100,7 @@ describe("review read surfaces", () => {
     if (findingsQuery === null) return
     const findings = JSON.parse(findingsQuery.output) as Array<{ rule_id: string }>
     expect(findings.some((finding) => finding.rule_id === "REV-005")).toBe(true)
+    expect(findingsQuery.output).toBe(CanonicalJson.indent(findings))
 
     const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
       section: "boundary-endpoints",
@@ -110,6 +112,7 @@ describe("review read surfaces", () => {
     const endpoints = JSON.parse(endpointQuery.output) as Array<{ channel: string }>
     expect(endpoints.length).toBeGreaterThan(0)
     expect(endpoints.every((endpoint) => endpoint.channel === "environment")).toBe(true)
+    expect(endpointQuery.output).toBe(CanonicalJson.indent(endpoints))
 
     const [lineageQuery, lineageQueryError] = await new GeneratedQuery(target).run({
       section: "lineage-paths",
@@ -121,5 +124,6 @@ describe("review read surfaces", () => {
     const paths = JSON.parse(lineageQuery.output) as Array<{ entry_point_id: string }>
     expect(paths.length).toBeGreaterThan(0)
     expect(paths.every((path) => path.entry_point_id.includes("relay"))).toBe(true)
+    expect(lineageQuery.output).toBe(CanonicalJson.indent(paths))
   }, 20000)
 })

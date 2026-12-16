@@ -37,7 +37,9 @@ dead-behavior/resolved-unknown findings remain target.
 ## Rules
 
 - Deterministic for the same snapshot and renderer version unless a derived
-  verification run is included.
+  verification run is included; `spec.gen.json`, standalone boundaries, lineage,
+  flows, findings, and evidence files use canonical record ordering and
+  key-sorted JSON serialization.
 - No approval lock.
 - No proposal change report.
 - No hand-edited content.

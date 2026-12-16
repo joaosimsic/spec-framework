@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import type {
   ProjectRecord,
@@ -45,7 +46,7 @@ export class VerificationRunRecorder {
       id: runId,
       projectId: input.project.id,
       snapshotId: input.snapshot.id,
-      specHash: createHash("sha256").update(JSON.stringify(input.spec)).digest("hex"),
+      specHash: createHash("sha256").update(CanonicalJson.compact(input.spec)).digest("hex"),
       runnerVersion: `bun-${Bun.version}`,
       result,
       errors: input.check.errors,

@@ -22,10 +22,13 @@ HTTP request composer from decision
 from decision
 [0064](../design-decisions/0064-workbench-run-surface.md), and the queue/event
 adapter from decision
-[0065](../design-decisions/0065-queue-event-capture-adapter.md); the CLI, HTTP,
-and queue/event adapters, network broker/readiness, artifact-backed session
-routes, and Run surface are implemented while broker-native queue transports
-and static trace overlays remain target direction.
+[0065](../design-decisions/0065-queue-event-capture-adapter.md), and
+entry-surface static linkage from decision
+[0067](../design-decisions/0067-capture-static-linkage.md); the CLI, HTTP, and
+queue/event adapters, network broker/readiness, artifact-backed session routes,
+Run surface, and entry-surface static linkage are implemented while
+broker-native queue transports, internal callable linkage, and static trace
+overlays remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -376,7 +379,10 @@ Decision
 capture records separate from the static spec: sessions group sequential inputs
 that share state, and observations record inputs, calls, branches, state
 changes, data access, sink crossings, results, errors, and unresolved steps
-linked to static symbols and flows. Captures are hash-bound to commit,
+linked to static symbols and flows. Decision 0067 links captured HTTP, CLI, and
+queue inputs to uniquely matched static entry-point symbols and derives entry
+point, component, flow, lineage, and boundary context while keeping internal
+execution unknown. Captures are hash-bound to commit,
 snapshot, analyzer version, scenario, and session, and are labeled
 scenario-scoped observed evidence. Decision 0057 version 1 records, local and
 promoted artifact storage, hash chains, redaction helpers, validation, replay,
@@ -389,9 +395,11 @@ pasta/nftables network broker for allowlisted TCP endpoints and implements TCP
 and HTTP readiness probes with loopback port forwarding. Decision 0061 adds the
 HTTP request composer over the same session and observation contract. Decision
 0064 adds the Run surface and declared scenario listing. Decision 0065 adds the
-queue/event adapter over sandbox stdin; broker-native queue transports,
-callable-level static linkage, static trace overlays, and reconciliation remain
-target direction.
+queue/event adapter over sandbox stdin. Decision 0067 links uniquely matched
+HTTP, CLI, and queue inputs to static entry-point symbols and derives entry
+point, component, flow, lineage, and boundary context; broker-native queue
+transports, internal callable-level linkage, static trace overlays, and
+reconciliation remain target direction.
 
 ## Contracts
 

@@ -112,3 +112,11 @@ export type {
   RuntimeScenarioConfig,
   RuntimeScenarioEvidence,
 } from "./types"
+export { RuntimeCaptureStaticIndex } from "./capture-static-index"
+export type {
+  RuntimeCaptureLinkRequest,
+  RuntimeCaptureLinkResolution,
+  RuntimeCaptureLinkedObservation,
+  RuntimeCaptureObservationLink,
+  RuntimeCaptureStaticIndexInput,
+} from "./capture-static-types"

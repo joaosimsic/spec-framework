@@ -6,8 +6,10 @@ observation contract from decision
 decision
 [0059](0059-cli-capture-adapter-and-session-persistence.md), the sandbox
 stdin channel, and the Run surface from decision
-[0064](0064-workbench-run-surface.md). External broker-native transports,
-callable-level static linkage, static trace overlays, and static/runtime
+[0064](0064-workbench-run-surface.md), and entry-surface static linkage is
+implemented by decision
+[0067](0067-capture-static-linkage.md). External broker-native transports,
+internal callable-level linkage, static trace overlays, and static/runtime
 reconciliation remain target direction.
 
 ## Context
@@ -58,9 +60,11 @@ clients, and unsandboxed host access before a transport contract exists.
 - Each queue input produces one `basis: "observed"` observation with
   `input.adapter: "queue"`, summary `Event <topic>` with sensitive topic
   patterns redacted, and a canonical input hash of the envelope fields.
-- Steps are unlinked with explicit unknown reasons: delivery to sandbox input
-  is not linked to a static callable and worker handling is not observable.
-  Result status stays `unknown`.
+- Delivery steps are unlinked with explicit unknown reasons when no unique
+  static event handler matches the topic; decision
+  [0067](0067-capture-static-linkage.md) links delivery to the matched handler
+  symbol when the match is unique. Worker handling stays unobservable and
+  result status stays `unknown`.
 - Redaction markers record omitted fields: `queue-event-headers` when headers
   are present and `queue-event-body` when a body is present. Raw topic payloads,
   headers, bodies, event envelopes, and output are never persisted.

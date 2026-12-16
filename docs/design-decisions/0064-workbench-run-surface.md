@@ -8,10 +8,12 @@ human-confirmed workbench Run surface for decisions
 [0061](0061-http-capture-adapter.md), and
 [0062](0062-workbench-promotion-action.md). The queue/event adapter is
 implemented by decision
-[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
+[0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
+is implemented by decision
+[0067](0067-capture-static-linkage.md); broker-native queue transports,
 captured trace overlays in Map and Pipeline, observation evidence in Review,
-callable-level static linkage, and static/runtime reconciliation remain target
-direction.
+internal callable-level linkage, and static/runtime reconciliation remain
+target direction.
 
 ## Context
 
@@ -53,7 +55,9 @@ capture.
   only for verified non-active sessions; duplicate, tampered, stale, missing,
   and API errors are surfaced with their reasons.
 - Observations are labeled as observed in the captured run. Each shows input
-  summary, result, bounded steps, explicit unlinked/unknown markers, and
+  summary, result, bounded steps, explicit linked/unlinked and unknown markers,
+  linked static labels when decision
+  [0067](0067-capture-static-linkage.md) matches a static entry surface, and
   redaction markers; raw inputs, headers, bodies, queries, and responses are
   never displayed or persisted.
 - The surface refreshes after every action, offers manual refresh, and polls
@@ -76,8 +80,10 @@ Positive:
 
 Negative:
 
-- Observations remain unlinked to static callables and are not yet overlaid on
-  Map/Pipeline or surfaced as Review evidence.
+- Observations link to static entry surfaces from decision
+  [0067](0067-capture-static-linkage.md), but internal callables remain
+  unlinked and observations are not yet overlaid on Map/Pipeline or surfaced as
+  Review evidence.
 - Queue/event inputs are delivered by decision
   [0065](0065-queue-event-capture-adapter.md) as JSON envelopes on sandbox
   stdin; broker-native queue transports remain target direction.

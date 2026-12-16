@@ -1,6 +1,8 @@
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureIdentity,
+  type RuntimeCaptureLoaded,
+  type RuntimeCaptureObservationLink,
   type RuntimeCaptureSnapshotRef,
   type RuntimeCaptureStore,
 } from "../runtime"
@@ -17,6 +19,7 @@ export class WorkbenchCapturePromotion {
     private readonly scenarios: WorkbenchCaptureScenarios,
     private readonly snapshot: () => RuntimeCaptureSnapshotRef | null,
     private readonly isActive: (sessionId: string) => boolean,
+    private readonly links: (loaded: RuntimeCaptureLoaded) => RuntimeCaptureObservationLink[],
   ) {}
 
   async promote(sessionId: string): Promise<Result<CaptureSessionDetail, CaptureLaunchFailure>> {
@@ -54,6 +57,7 @@ export class WorkbenchCapturePromotion {
       session: loaded.session,
       observations: loaded.observations,
       manifest: loaded.manifest,
+      links: this.links(loaded),
     })
   }
 

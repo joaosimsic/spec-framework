@@ -17,10 +17,12 @@ request composer from decision
 from decision
 [0064](../design-decisions/0064-workbench-run-surface.md), and the queue/event
 adapter from decision
-[0065](../design-decisions/0065-queue-event-capture-adapter.md), are
-implemented through the local workbench; broker-native queue transports and
-static trace overlays remain target direction from decisions
-[0052](../design-decisions/0052-interactive-runtime-capture.md) and
+[0065](../design-decisions/0065-queue-event-capture-adapter.md), and
+entry-surface static linkage from decision
+[0067](../design-decisions/0067-capture-static-linkage.md), are implemented
+through the local workbench; broker-native queue transports, internal
+callable linkage, and static trace overlays remain target direction from
+decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
 ## Purpose
@@ -189,9 +191,11 @@ OS-level sandbox (no container runtime required; fails closed when unavailable)
 and lets the reviewer drive the app through the console with CLI input, HTTP
 requests, or queue events delivered as JSON envelopes on sandbox stdin;
 broker-native queue transports remain target direction. A session groups
-inputs that share fresh sandbox state; captured observations show explicit
-unknowns and redaction markers, while overlay of observed calls, branches, state
-changes, and sink crossings on Map and Pipeline remains target direction.
+inputs that share fresh sandbox state; captured observations show linked static
+entry labels and context when uniquely matched, explicit unlinked/unknown
+markers, and redaction markers, while internal callable evidence and overlay of
+observed calls, branches, state changes, and sink crossings on Map and Pipeline
+remain target direction.
 Captured sessions can be promoted by the reviewer to committed replayable
 scenarios under `scenarios/`. Launch is human workbench only; CLI, plugin, and
 agents are read-only over capture evidence. The Run surface writes only runtime

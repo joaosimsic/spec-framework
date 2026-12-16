@@ -2,9 +2,12 @@ import { randomUUID } from "node:crypto"
 import { fail, ok, type Result } from "../core/result"
 import {
   RuntimeCaptureIdentity,
+  RuntimeCaptureStaticIndex,
   RuntimeCaptureStore,
   RuntimeSandboxRunner,
   type RuntimeCaptureInput,
+  type RuntimeCaptureLoaded,
+  type RuntimeCaptureObservationLink,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
 } from "../runtime"
@@ -26,6 +29,7 @@ export interface WorkbenchRuntimeCaptureLaunchOptions {
   environment?: Record<string, string | undefined>
   now?: () => number
   seed?: () => string
+  staticIndex?: (snapshot: RuntimeCaptureSnapshotRef) => RuntimeCaptureStaticIndex | null
 }
 
 export class WorkbenchRuntimeCaptureLaunch {
@@ -35,6 +39,8 @@ export class WorkbenchRuntimeCaptureLaunch {
   private readonly seed: () => string
   private readonly scenarios: WorkbenchCaptureScenarios
   private readonly promotion: WorkbenchCapturePromotion
+  private readonly staticIndexResolver:
+    ((snapshot: RuntimeCaptureSnapshotRef) => RuntimeCaptureStaticIndex | null) | null
 
   constructor(
     private readonly repositoryRoot: string,
@@ -47,12 +53,14 @@ export class WorkbenchRuntimeCaptureLaunch {
     this.environment = options.environment ?? process.env
     this.now = options.now ?? (() => Date.now())
     this.seed = options.seed ?? (() => randomUUID())
+    this.staticIndexResolver = options.staticIndex ?? null
     this.scenarios = new WorkbenchCaptureScenarios(repositoryRoot)
     this.promotion = new WorkbenchCapturePromotion(
       store,
       this.scenarios,
       () => this.snapshot(),
       (sessionId) => this.active.has(sessionId),
+      (loaded) => this.linksForLoaded(loaded),
     )
   }
 
@@ -108,6 +116,7 @@ export class WorkbenchRuntimeCaptureLaunch {
       execution,
       store: this.store,
       now: this.now,
+      staticIndex: this.staticIndexFor(snapshot),
     })
     if (created[1] !== null) {
       await execution.stop()
@@ -185,7 +194,7 @@ export class WorkbenchRuntimeCaptureLaunch {
       reasons: entry.inspection.reasons,
     }
     if (entry.inspection.integrity !== "valid") {
-      return ok({ ...base, session: null, observations: [], manifest: null })
+      return ok({ ...base, session: null, observations: [], manifest: null, links: [] })
     }
     const scenario = await this.scenarios.optional(entry.inspection.scenario_id)
     const loaded = await this.store.readLocal(entry.inspection.scenario_id, sessionId, {
@@ -201,6 +210,7 @@ export class WorkbenchRuntimeCaptureLaunch {
       session: loaded[0].session,
       observations: loaded[0].observations,
       manifest: loaded[0].manifest,
+      links: this.linksForLoaded(loaded[0]),
     })
   }
 
@@ -220,5 +230,22 @@ export class WorkbenchRuntimeCaptureLaunch {
 
   private currentSnapshot(): RuntimeCaptureSnapshotRef | undefined {
     return this.snapshot() ?? undefined
+  }
+
+  private staticIndexFor(snapshot: RuntimeCaptureSnapshotRef): RuntimeCaptureStaticIndex | null {
+    const index = this.staticIndexResolver?.(snapshot) ?? null
+    if (index === null || !index.matchesSnapshot(snapshot.snapshot_id)) return null
+    return index
+  }
+
+  private linksForLoaded(loaded: RuntimeCaptureLoaded): RuntimeCaptureObservationLink[] {
+    const binding = loaded.session.binding
+    const index = this.staticIndexFor({
+      commit: binding.commit,
+      snapshot_id: binding.snapshot_id,
+      analyzer_version: binding.analyzer_version,
+    })
+    if (index === null) return []
+    return index.observationLinks(loaded.observations)
   }
 }

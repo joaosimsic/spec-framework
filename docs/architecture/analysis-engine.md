@@ -9,7 +9,11 @@ branch-aware source-system-sink lineage paths from decisions
 records from decision
 [0056](../design-decisions/0056-review-finding-contract.md). Review signal
 detection over new categories remains target direction; interactive runtime
-capture and static/runtime reconciliation are target direction from
+capture is partially implemented, entry-surface static linkage is implemented
+by decision
+[0067](../design-decisions/0067-capture-static-linkage.md), and internal
+callable/trace overlays and static/runtime reconciliation remain target
+direction from
 [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose

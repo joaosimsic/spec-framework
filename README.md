@@ -21,8 +21,11 @@ artifacts, and local read routes exist from decisions
 [0064](docs/design-decisions/0064-workbench-run-surface.md), and
 [0065](docs/design-decisions/0065-queue-event-capture-adapter.md);
 the workbench Run surface, declared scenario listing, CLI/HTTP/queue console,
-and promotion controls are implemented; broker-native queue transports and
-static trace overlays remain target direction.
+and promotion controls are implemented, and captured inputs link to uniquely
+matched static entry surfaces and components from decision
+[0067](docs/design-decisions/0067-capture-static-linkage.md); broker-native
+queue transports, internal callable linkage, static trace overlays, and
+reconciliation remain target direction.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -45,9 +48,10 @@ static trace overlays remain target direction.
   design does not have.
 - **Capture (partial)**: launch a declared scenario from the workbench Run
   console, drive HTTP, CLI, or queue/event inputs, inspect redacted
-  observations, and promote replays. Callable-level linkage, observed trace
-  overlays on Map and Pipeline, divergence findings, and broker-native queue
-  transports remain target direction.
+  observations linked to matched static entry surfaces, and promote replays.
+  Internal callable linkage, observed trace overlays on Map and Pipeline,
+  divergence findings, and broker-native queue transports remain target
+  direction.
 
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
@@ -100,9 +104,12 @@ reachable through the CLI and plugin.
   routes with a fail-closed Linux sandbox, allowlisted TCP networking, TCP/HTTP
   readiness, a CLI stdin adapter, an HTTP request composer, and a queue/event
   stdin envelope adapter, driven from the workbench Run surface. Sessions and
-  observations are hash-bound to the snapshot and redacted at capture;
-  broker-native transports, static-model overlays, and reconciliation remain
-  target direction, and unobserved behavior stays inferred or unknown.
+  observations are hash-bound to the snapshot and redacted at capture, and
+  HTTP, CLI, and queue inputs link to uniquely matched static entry surfaces,
+  symbols, components, flows, lineage paths, and boundary crossings. Broker-
+  native transports, internal callable linkage, static-model overlays, and
+  reconciliation remain target direction, and unobserved behavior stays
+  inferred or unknown.
 - Runs deterministic architectural and review diagnostics, including duplicated
   behavior, unresolved boundary access, and unresolved lineage paths; other
   review categories remain target direction.
@@ -491,8 +498,10 @@ bun run build:workbench
   analysis or rendering.
 - Runtime capture executes only human-launched declared scenarios in a
   fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
-  and writes only runtime capture artifacts under `.spec/`; broker-native queue
-  transports and static trace overlays remain target direction.
+  and writes only runtime capture artifacts under `.spec/`; observations link
+  only to uniquely matched static entry surfaces, while broker-native queue
+  transports, internal callable linkage, and static trace overlays remain
+  target direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
 - LLM tools never write the target design; every change waits for human review.

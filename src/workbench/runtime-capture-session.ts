@@ -3,8 +3,12 @@ import {
   RuntimeCaptureCliAdapter,
   RuntimeCaptureHttpAdapter,
   RuntimeCaptureQueueAdapter,
+  RuntimeCaptureStaticIndex,
   RuntimeCaptureStore,
+  RuntimeHttpRequest,
+  RuntimeQueueEvent,
   type RuntimeCaptureInput,
+  type RuntimeCaptureLinkRequest,
   type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
@@ -26,6 +30,7 @@ export interface WorkbenchCaptureSessionOptions {
   execution: RuntimeSandboxExecution
   store: RuntimeCaptureStore
   now: () => number
+  staticIndex?: RuntimeCaptureStaticIndex | null
 }
 
 export class WorkbenchCaptureSession {
@@ -97,12 +102,51 @@ export class WorkbenchCaptureSession {
     }
     const generated = await this.generateObservation(input)
     if (generated[1] !== null) return fail(generated[1])
-    const observations = [...this.observations, generated[0]]
+    const observation = this.linkObservation(generated[0], input)
+    const observations = [...this.observations, observation]
     const persisted = await this.persist("active", observations)
     if (persisted[1] !== null) return fail(persisted[1])
-    this.observations.push(generated[0])
+    this.observations.push(observation)
     this.sequence += 1
-    return ok(generated[0])
+    return ok(observation)
+  }
+
+  private linkObservation(
+    observation: RuntimeObservation,
+    input: RuntimeCaptureInput,
+  ): RuntimeObservation {
+    const index = this.options.staticIndex ?? null
+    if (index === null || !index.matchesSnapshot(this.options.snapshot.snapshot_id)) {
+      return observation
+    }
+    const request = this.linkRequest(input)
+    if (request === null) return observation
+    return index.linkObservation(observation, request).observation
+  }
+
+  private linkRequest(input: RuntimeCaptureInput): RuntimeCaptureLinkRequest | null {
+    switch (input.adapter) {
+      case "http": {
+        const parsed = RuntimeHttpRequest.parse(input.request)
+        if (parsed[1] !== null || parsed[0] === null) return null
+        return { adapter: "http", method: parsed[0].method, path: parsed[0].url.pathname }
+      }
+      case "queue": {
+        const parsed = RuntimeQueueEvent.parse(input.event)
+        if (parsed[1] !== null || parsed[0] === null) return null
+        return { adapter: "queue", topic: parsed[0].topic }
+      }
+      case "cli":
+        return {
+          adapter: "cli",
+          command: this.options.scenario.command,
+          args: this.options.scenario.args,
+        }
+      default: {
+        const exhaustive: never = input
+        return exhaustive
+      }
+    }
   }
 
   private async generateObservation(

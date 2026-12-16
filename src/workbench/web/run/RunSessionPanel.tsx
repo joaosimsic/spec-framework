@@ -45,6 +45,7 @@ export function RunSessionPanel({
   const staleness = detail?.staleness ?? summary.staleness
   const reasons = detail?.reasons ?? summary.reasons
   const observations = detail !== null && detail.integrity === "valid" ? detail.observations : []
+  const staticLinks = detail !== null && detail.integrity === "valid" ? detail.links : []
   const stopState = RunModel.stopState(status)
   const promoteState = RunModel.promoteState(status, integrity)
   const integrityTone = RunModel.integrityTone(integrity)
@@ -265,6 +266,12 @@ export function RunSessionPanel({
                     : observation.result.status === "error"
                       ? "danger"
                       : "warning"
+                const observationLinks = staticLinks.filter(
+                  (link) => link.observation_id === observation.id,
+                )
+                const labels = [
+                  ...new Set(observationLinks.flatMap((link) => RunModel.linkLabels(link))),
+                ]
                 return (
                   <li key={observation.id}>
                     <article
@@ -282,6 +289,12 @@ export function RunSessionPanel({
                         </span>
                       </header>
                       <p className="run-observation-result">{observation.result.summary}</p>
+                      {labels.length === 0 ? null : (
+                        <div className="run-marker-block">
+                          <h3 className="card-label">Linked static evidence</h3>
+                          <p className="run-marker-inline">{labels.join(" · ")}</p>
+                        </div>
+                      )}
                       <ol className="run-steps">
                         {observation.steps.map((step, index) => (
                           <li key={`${observation.id}-${index}`} className="run-step">
@@ -340,6 +353,23 @@ export function RunSessionPanel({
                             <dt>Basis</dt>
                             <dd>Observed in captured run</dd>
                           </div>
+                          {observationLinks.map((link) => (
+                            <div key={`${observation.id}-${link.ref}`}>
+                              <dt>Static link</dt>
+                              <dd>
+                                <code>{link.ref}</code>
+                                {link.flow_ids.length === 0 ? null : (
+                                  <> · flows {link.flow_ids.join(", ")}</>
+                                )}
+                                {link.lineage_path_ids.length === 0 ? null : (
+                                  <> · lineage {link.lineage_path_ids.join(", ")}</>
+                                )}
+                                {link.boundary_crossing_ids.length === 0 ? null : (
+                                  <> · boundaries {link.boundary_crossing_ids.join(", ")}</>
+                                )}
+                              </dd>
+                            </div>
+                          ))}
                         </dl>
                       </details>
                     </article>

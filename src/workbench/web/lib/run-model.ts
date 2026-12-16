@@ -1,6 +1,7 @@
 import { fail, ok, type Result } from "../../../core/result"
 import type {
   WorkbenchCaptureInput,
+  WorkbenchCaptureObservationLink,
   WorkbenchCaptureScenario,
   WorkbenchCaptureSessionSummary,
 } from "../../types"
@@ -234,6 +235,10 @@ export class RunModel {
   static networkLabel(scenario: WorkbenchCaptureScenario): string {
     const allowlist = scenario.sandbox.network_allowlist
     return allowlist.length === 0 ? "Loopback only" : allowlist.join(", ")
+  }
+
+  static linkLabels(link: WorkbenchCaptureObservationLink): string[] {
+    return [...new Set([...link.entry_point_labels, ...link.component_labels])]
   }
 
   static stepKindLabel(kind: string): string {

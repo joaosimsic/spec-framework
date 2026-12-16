@@ -8,11 +8,13 @@ import { AnalysisRuntime } from "./analysis-runtime"
 import { WorkbenchStaticAssets } from "./static-assets"
 import {
   LinuxBubblewrapSandboxBackend,
+  RuntimeCaptureStaticIndex,
   RuntimeCaptureStore,
   RuntimeSandboxRunner,
   type RuntimeCaptureSnapshotRef,
   type RuntimeSandboxBackend,
 } from "../runtime"
+import { GENERATED_SPEC_VERSION } from "../spec"
 import { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
 import { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
 
@@ -33,6 +35,7 @@ export interface WorkbenchServerOptions {
   captureConcurrency?: number
   launchEnvironment?: Record<string, string | undefined>
   captureSnapshot?: () => RuntimeCaptureSnapshotRef | null
+  captureStaticIndex?: (snapshot: RuntimeCaptureSnapshotRef) => RuntimeCaptureStaticIndex | null
 }
 
 export interface WorkbenchServerHandle {
@@ -140,13 +143,32 @@ export class WorkbenchServer {
           analyzer_version: latest.analyzerVersion,
         }
       })
+    const staticIndex =
+      this.options.captureStaticIndex ??
+      ((captureSnapshot: RuntimeCaptureSnapshotRef) => {
+        const project = analysis.currentProject()
+        if (project === null) return null
+        const spec = analysis.generatedSpecs.find(captureSnapshot.snapshot_id)
+        if (
+          spec === null ||
+          spec.snapshot.id !== captureSnapshot.snapshot_id ||
+          spec.version !== GENERATED_SPEC_VERSION
+        ) {
+          return null
+        }
+        return RuntimeCaptureStaticIndex.build({
+          snapshot_id: captureSnapshot.snapshot_id,
+          entry_points: analysis.entryPoints.list(captureSnapshot.snapshot_id),
+          spec,
+        })
+      })
     return new WorkbenchRuntimeCaptureLaunch(
       this.options.target,
       new RuntimeSandboxRunner(backend),
       authority,
       new RuntimeCaptureStore(this.options.target),
       snapshot,
-      { environment: this.options.launchEnvironment },
+      { environment: this.options.launchEnvironment, staticIndex },
     )
   }
 

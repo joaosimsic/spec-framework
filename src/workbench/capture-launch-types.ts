@@ -1,6 +1,7 @@
 import type {
   RuntimeCaptureIntegrity,
   RuntimeCaptureManifest,
+  RuntimeCaptureObservationLink,
   RuntimeCaptureScenario,
   RuntimeCaptureSession,
   RuntimeCaptureStaleness,
@@ -85,4 +86,5 @@ export interface CaptureSessionDetail {
   session: RuntimeCaptureSession | null
   observations: RuntimeObservation[]
   manifest: RuntimeCaptureManifest | null
+  links: RuntimeCaptureObservationLink[]
 }

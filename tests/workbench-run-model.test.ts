@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { RunModel } from "../src/workbench/web/lib/run-model"
 import type {
+  WorkbenchCaptureObservationLink,
   WorkbenchCaptureScenario,
   WorkbenchCaptureSessionSummary,
 } from "../src/workbench/types"
@@ -247,6 +248,18 @@ describe("run surface model", () => {
       ),
     ).toBe("api.example.test:443")
     expect(RunModel.adapterLabel("cli")).toBe("CLI")
+    const link: WorkbenchCaptureObservationLink = {
+      observation_id: "OBS-1",
+      ref: "SYM-1",
+      entry_point_ids: ["ENTRY-1"],
+      entry_point_labels: ["GET /orders"],
+      component_ids: ["CMP-1"],
+      component_labels: ["Orders", "GET /orders"],
+      flow_ids: [],
+      lineage_path_ids: [],
+      boundary_crossing_ids: [],
+    }
+    expect(RunModel.linkLabels(link)).toEqual(["GET /orders", "Orders"])
     expect(RunModel.stepKindLabel("sink_crossing")).toBe("Sink crossing")
     expect(RunModel.stepKindLabel("weird")).toBe("Unknown")
     expect(RunModel.resultLabel("ok")).toBe("Succeeded")

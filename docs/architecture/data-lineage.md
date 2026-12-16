@@ -7,9 +7,12 @@ branch-aware lineage nodes and paths from decision
 generated spec v7+ and analysis IR v7+. Snapshot comparison covers lineage
 endpoint, crossing, and path changes from decision
 [0056](../design-decisions/0056-review-finding-contract.md). Review queries,
-workbench lineage presentation, and runtime overlays remain target direction;
-current v8 output also exposes data access and entry-point source/sink
-reachability through [functional flows](functional-flows.md).
+workbench lineage presentation and runtime overlays remain target direction;
+captured inputs link to matched static entry-point symbols and lineage path IDs
+from decision
+[0067](../design-decisions/0067-capture-static-linkage.md); current v8 output
+also exposes data access and entry-point source/sink reachability through
+[functional flows](functional-flows.md).
 
 ## Purpose
 

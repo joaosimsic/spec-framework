@@ -10,8 +10,10 @@ forwarding and network allowlist policy from decision
 implemented by decision
 [0064](0064-workbench-run-surface.md), and the queue/event injector is
 implemented by decision
-[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
-callable-level static linkage, static trace overlays, and static/runtime
+[0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
+is implemented by decision
+[0067](0067-capture-static-linkage.md); broker-native queue transports,
+internal callable-level linkage, static trace overlays, and static/runtime
 reconciliation remain target direction.
 
 ## Context
@@ -64,10 +66,13 @@ inside the sandbox without exposing arbitrary host services.
 - Response observations record only the numeric status. `2xx` and `3xx` results
   are `ok`; other statuses and transport failures are `error`. Failure
   summaries never include raw transport errors, server headers, or bodies.
-- Steps are unlinked with explicit unknown reasons until callable-level static
-  linkage exists. Redaction markers record omitted response bodies and, when
-  present, request headers, request bodies, and query strings. Raw headers,
-  bodies, query values, and response payloads are never persisted.
+- Steps are unlinked with explicit unknown reasons when no unique static HTTP
+  route matches; decision [0067](0067-capture-static-linkage.md) links matching
+  call/result/error steps to the matched route entry symbol while preserving
+  the explicit unknown that internal callable execution was not observed.
+  Redaction markers record omitted response bodies and, when present, request
+  headers, request bodies, and query strings. Raw headers, bodies, query
+  values, and response payloads are never persisted.
 
 ## Consequences
 

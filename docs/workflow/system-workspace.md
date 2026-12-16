@@ -12,9 +12,11 @@ the HTTP request composer from decision
 from decision
 [0064](../design-decisions/0064-workbench-run-surface.md), and the queue/event
 adapter from decision
-[0065](../design-decisions/0065-queue-event-capture-adapter.md) are
-implemented; broker-native queue transports and observed trace overlay remain
-target direction from decision
+[0065](../design-decisions/0065-queue-event-capture-adapter.md), and
+entry-surface static linkage from decision
+[0067](../design-decisions/0067-capture-static-linkage.md) are implemented;
+broker-native queue transports, internal callable linkage, and observed trace
+overlay remain target direction from decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose

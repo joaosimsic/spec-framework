@@ -188,7 +188,7 @@ Contains the IR details:
 }
 ```
 
-## Runtime capture artifacts (implemented records; execution target)
+## Runtime capture artifacts (implemented records; capture partial)
 
 Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
 [0057](../design-decisions/0057-runtime-capture-contracts.md) define separate
@@ -292,8 +292,12 @@ Rules:
   [0065](../design-decisions/0065-queue-event-capture-adapter.md) adds the
   queue/event adapter with canonical newline-delimited JSON envelopes on
   sandbox stdin, topic/header/body validation, and capture-time redaction;
-  broker-native queue transports, callable-level static linkage, static trace
-  overlays, and reconciliation remain target direction.
+  broker-native queue transports, static trace overlays, and reconciliation
+  remain target direction; entry-surface observation static linkage is
+  implemented by decision
+  [0067](../design-decisions/0067-capture-static-linkage.md), with linked steps
+  using the matched entry-point node symbol and a scope unknown that internal
+  callable execution was not observed.
 
 ## Directional boundaries (implemented since v6)
 

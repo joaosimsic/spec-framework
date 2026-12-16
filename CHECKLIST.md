@@ -112,8 +112,13 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       observation contract over newline-delimited JSON envelopes on sandbox
       stdin, with validation, redaction, and Run console controls.
 - [ ] Capture observed calls, branches, state changes, data access, sink
-      crossings, results and errors, timings, and unresolved steps; link them
-      to static symbols, components, and flows.
+      crossings, results and errors, timings, and unresolved steps beyond
+      entry-surface delivery; link internal observations to static symbols,
+      components, and flows.
+- [x] Link captured HTTP, CLI, and queue input observations to uniquely matched
+      static entry surfaces, symbols, components, flows, lineage paths, and
+      boundary crossings; keep unmatched or ambiguous inputs explicitly
+      unlinked with reasons.
 - [x] Redact CLI inputs and observed output summaries at capture before
       persistence; raw values stay only in the live app.
 - [x] Redact HTTP headers, query strings, bodies, and response payloads at

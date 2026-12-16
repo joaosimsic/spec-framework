@@ -155,8 +155,9 @@ Mitigations:
   store, preserve the immutable binding, and reach explicit terminal status;
 - the CLI adapter pipes declared stdin inputs into the sandbox, keeps raw input
   in sandbox memory, persists only a redacted summary, raw-input hash, and
-  explicit unknown steps, and records observed output only as unattributed
-  character counts; raw output is never persisted;
+  explicit unknown steps (linked to a uniquely matched static CLI entry symbol
+  when available), and records observed output only as unattributed character
+  counts; raw output is never persisted;
 - HTTP capture inputs use bounded method/URL/header/body validation, reach only
   loopback targets matching tcp/http readiness ports or allowlisted TCP targets,
   send through the resolved sandbox endpoint, discard response headers and
@@ -164,9 +165,11 @@ Mitigations:
   numeric status, and redaction markers;
 - queue event inputs validate topic, header, and body bounds, write one
   canonical JSON event line to sandbox stdin, keep raw fields in sandbox
-  memory, and persist only the topic summary, canonical hash, unlinked unknown
-  steps, and `queue-event-headers`/`queue-event-body` redaction markers;
-  broker-native transports are not connected by the workbench;
+  memory, and persist only the topic summary, canonical hash, delivery step
+  linked only to a uniquely matched static handler symbol or explicitly
+  unlinked, worker-unknown markers, and
+  `queue-event-headers`/`queue-event-body` redaction markers; broker-native
+  transports are not connected by the workbench;
 - secrets, headers, bodies, environment values, and sink payloads are redacted
   at capture before persistence or AI delivery;
 - local capture artifacts live under `.spec/runtime/`; promoted redacted

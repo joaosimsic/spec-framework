@@ -11,8 +11,10 @@ composer is implemented by decision
 decision
 [0064](0064-workbench-run-surface.md), and the queue/event adapter is
 implemented by decision
-[0065](0065-queue-event-capture-adapter.md); broker-native queue transports,
-callable-level static linkage, static trace overlays, and static/runtime
+[0065](0065-queue-event-capture-adapter.md), and entry-surface static linkage
+is implemented by decision
+[0067](0067-capture-static-linkage.md); broker-native queue transports,
+internal callable-level linkage, static trace overlays, and static/runtime
 reconciliation remain target direction.
 
 ## Context
@@ -55,8 +57,11 @@ only controlled stdin/stdout wiring inside the existing sandbox boundary.
   retained only in sandbox memory; the observation carries a redacted fixed
   summary, raw-input hash, `cli-input` redaction marker, and explicit
   `unknown_reason` because sandbox stdin and output are not yet linked to
-  static callables. Observed output is recorded only as stdout/stderr character
-  counts and an explicit unknown; raw output is never persisted.
+  static callables, unless decision
+  [0067](0067-capture-static-linkage.md) uniquely matches the declared scenario
+  command to a static CLI entry point. Observed output is recorded only as
+  stdout/stderr character counts and an explicit unknown; raw output is never
+  persisted.
 - The observation result status is `unknown`: delivery is observed, but a
   callable-level outcome is not observable. Sandbox output from one input may
   be asynchronous and is not attributed to a specific callable.

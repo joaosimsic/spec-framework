@@ -219,23 +219,35 @@ Queue event input request:
 
 The CLI adapter sends a newline-terminated input to the active scenario's
 sandbox stdin and waits a bounded output window. The observation records a
-redacted summary and raw-input hash, unlinked steps with explicit unknown
-reasons, `result.status: "unknown"`, and no raw input or output.
+redacted summary and raw-input hash, `result.status: "unknown"`, no raw input
+or output, and either a delivery step linked to a uniquely matched static CLI
+entry symbol or an explicit unlinked reason from decision
+[0067](../design-decisions/0067-capture-static-linkage.md).
 
 The HTTP adapter validates method, URL, header, and body bounds, requires
 loopback targets to match the scenario's tcp/http readiness port, and requires
 non-loopback targets to be listed in `sandbox.network_allowlist`. It sends
 through the resolved sandbox endpoint and records only `METHOD /pathname`,
-a canonical request hash, and the numeric response status as unlinked observed
-steps with explicit unknowns. Raw query strings, headers, request bodies,
-response headers, and response bodies are never persisted.
+a canonical request hash, and the numeric response status as observed steps
+that link to the uniquely matched static HTTP route symbol or carry explicit
+unknowns when unmatched or ambiguous. Raw query strings, headers, request
+bodies, response headers, and response bodies are never persisted.
 
 The queue adapter validates topic, header, and body bounds, serializes one
 canonical newline-delimited JSON envelope (`kind: "queue.event"`, `version: 1`)
 to the sandbox worker's stdin, and records only `Event <topic>`, the canonical
-input hash, unlinked unknown steps, `result.status: "unknown"`, and redaction
-markers for omitted headers and body. Raw events, headers, and bodies are never
-persisted. External broker-native transports remain target direction.
+input hash, `result.status: "unknown"`, delivery paired with a uniquely
+matched static event-handler symbol or an explicit unlinked reason, worker
+unknowns, and redaction markers for omitted headers and body. Raw events,
+headers, and bodies are never persisted. External broker-native transports
+remain target direction.
+
+Capture session detail and promotion detail include `links` entries derived
+from the bound snapshot: one per observation and linked static ref with entry
+point IDs and labels, mapped component/subsystem IDs and labels, flow IDs,
+lineage path IDs, and boundary crossing IDs. A linked step only claims static
+entry-surface linkage; internal callable execution remains an explicit
+unknown.
 
 Promotion request:
 
@@ -254,7 +266,9 @@ Decisions [0052](../design-decisions/0052-interactive-runtime-capture.md),
 and
 [0061](../design-decisions/0061-http-capture-adapter.md)
 define the sandbox, observation, authority, artifact, and HTTP adapter
-contracts. Launch
+contracts; decision
+[0067](../design-decisions/0067-capture-static-linkage.md) defines entry-surface
+static linkage and derived capture link context. Launch
 requires a current analysis snapshot, runs only declared start scenarios
 through the fail-closed OS-level backend, and applies one active session per
 scenario plus bounded concurrency. Active session artifacts persist under

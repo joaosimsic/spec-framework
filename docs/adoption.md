@@ -66,9 +66,10 @@ persistence, terminal statuses, and artifact-backed workbench session
 list/detail routes are implemented from decision 0059, and the HTTP request
 composer is implemented from decision 0061, and the workbench Run surface with
 declared scenario listing and promotion controls is implemented from decision
-0064, and the queue/event stdin envelope adapter from decision 0065;
-broker-native queue transports, callable-level static linkage, and static trace
-overlays remain target direction. Initial capture launches sandboxed start
+0064, and the queue/event stdin envelope adapter from decision 0065, and
+entry-surface observation static linkage from decision 0067; broker-native queue
+transports, internal callable-level linkage, and static trace overlays remain
+target direction. Initial capture launches sandboxed start
 commands only; host-process
 attach and CLI/agent launch are not authorized.
 

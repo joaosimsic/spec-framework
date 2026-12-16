@@ -22,8 +22,10 @@ are implemented by decision
 implemented by decision
 [0064](0064-workbench-run-surface.md), and the queue/event adapter is
 implemented by decision
-[0065](0065-queue-event-capture-adapter.md). Broker-native queue transports,
-callable-level static linkage, static trace overlays, and static/runtime
+[0065](0065-queue-event-capture-adapter.md), and entry-surface observation
+static linkage is implemented by decision
+[0067](0067-capture-static-linkage.md). Broker-native queue transports,
+internal callable-level linkage, static trace overlays, and static/runtime
 reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
 capture artifact storage and hash binding, observation schema, run

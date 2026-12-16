@@ -219,8 +219,10 @@ covers configured boundary ownership violations from decision
 covers configured unexpected source-to-sink paths from decision
 [0073](../design-decisions/0073-source-to-sink-policy-detector.md), and
 `REV-008` covers repeated boundary work in one callable from decision
-[0078](../design-decisions/0078-repeated-boundary-work-detector.md); remaining
-review signal categories remain target direction. See
+[0078](../design-decisions/0078-repeated-boundary-work-detector.md), and
+`REV-009` covers shared boundary ownership from decision
+[0081](../design-decisions/0081-shared-boundary-ownership-detector.md);
+remaining review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

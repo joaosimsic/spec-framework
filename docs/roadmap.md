@@ -109,9 +109,10 @@ lineage, and review finding contracts are defined by decisions
 - [x] Configured boundary ownership violations (`REV-006`).
 - [x] Configured unexpected source-to-sink paths (`REV-007`).
 - [x] Repeated boundary work within one callable (`REV-008`).
+- [x] Shared boundary ownership across derived components (`REV-009`).
 - [ ] Remaining review diagnostics for boundary bypasses, unconfigured
       unexpected lineage, broader inefficiency, consistency drift, and
-      ownership.
+      remaining ownership cases.
 - [x] Source/sink boundary and lineage presentation in Pipeline.
 - [x] Directional boundary and lineage evidence in Map node dossiers.
 - [ ] Map-wide directional boundary geometry and lineage path highlighting.

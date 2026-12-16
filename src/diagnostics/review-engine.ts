@@ -16,6 +16,7 @@ import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
 import type { BoundaryOwnershipRule, SourceSinkPolicyRule } from "./config"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
 import { RepeatedWorkSignal } from "./review-repeated-work"
+import { SharedBoundarySignal } from "./review-shared-boundary"
 import { SourceSinkPolicySignal } from "./review-source-sink-policy"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
@@ -89,6 +90,12 @@ export class ReviewSignalEngine {
       ...new RepeatedWorkSignal().run({
         elements: input.elements,
         behaviors: input.behaviors,
+      }),
+      ...new SharedBoundarySignal().run({
+        elements: input.elements,
+        boundaries: input.boundaries,
+        components: input.components,
+        mappings: input.mappings,
       }),
     ]
     return [...new Map(findings.map((finding) => [finding.id, finding])).values()].sort(

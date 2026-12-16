@@ -37,10 +37,10 @@ adds:
 - implemented deterministic review signal detectors for duplicated behavior,
   unresolved boundary access, unresolved lineage paths, and scattered behavior
   across derived components, configured boundary ownership violations,
-  configured unexpected source-to-sink paths, and repeated boundary work
-  (`REV-001`–`REV-003`, `REV-005`–`REV-008`); remaining review signal
-  categories for unconfigured boundary violations, broader inefficiency, and
-  inconsistent handling remain target direction;
+  configured unexpected source-to-sink paths, repeated boundary work, and
+  shared boundary ownership (`REV-001`–`REV-003`, `REV-005`–`REV-009`);
+  remaining review signal categories for unconfigured boundary violations,
+  broader inefficiency, and inconsistent handling remain target direction;
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;

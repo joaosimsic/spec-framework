@@ -400,6 +400,108 @@ describe("deterministic review signals", () => {
     expect(reordered.explanation).toContain("Billing, Orders")
   })
 
+  test("reports shared boundary ownership across distinct components", () => {
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        {
+          id: "BND-env",
+          kind: "configuration",
+          channel: "environment",
+          target: { status: "resolved", identity: "SHARED", reason: null },
+          roles: ["source"],
+          label: "environment SHARED",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          expressionFingerprint: "process.env.SHARED",
+        },
+      ],
+      crossings: [
+        {
+          id: "CROSS-a",
+          endpointId: "BND-env",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/a.ts#readA", symbolId: "SYM-src/a.ts#readA" },
+          operation: "read",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "process.env.SHARED",
+          provenance: "analysis:src/a.ts:12",
+          line: 12,
+          expressionFingerprint: "process.env.SHARED",
+        },
+        {
+          id: "CROSS-b",
+          endpointId: "BND-env",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/b.ts#readB", symbolId: "SYM-src/b.ts#readB" },
+          operation: "read",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "process.env.SHARED",
+          provenance: "analysis:src/b.ts:9",
+          line: 9,
+          expressionFingerprint: "process.env.SHARED",
+        },
+      ],
+    }
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [
+        element("SYM-src/a.ts#readA", "src/a.ts", "readA", 10),
+        element("SYM-src/b.ts#readB", "src/b.ts", "readB", 8),
+      ],
+      boundaries,
+      components: [component("CMP-A", "Orders"), component("CMP-B", "Billing")],
+      mappings: [mapping("SYM-src/a.ts#readA", "CMP-A"), mapping("SYM-src/b.ts#readB", "CMP-B")],
+    })
+    const shared = findings.filter((finding) => finding.rule_id === "REV-009")
+    expect(shared).toHaveLength(1)
+    const finding = shared[0]!
+    expect(finding.category).toBe("boundary_violation")
+    expect(finding.id).toStartWith("FIND-REV-009-")
+    expect(finding.scope.component_id).toBeNull()
+    expect(finding.affected_ids).toEqual(["CROSS-a", "CROSS-b"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "CROSS-a",
+        anchor: { file: "src/a.ts", line: 12 },
+        note: "resolved environment source crossing owned by Orders",
+      },
+      {
+        ref: "CROSS-b",
+        anchor: { file: "src/b.ts", line: 9 },
+        note: "resolved environment source crossing owned by Billing",
+      },
+    ])
+    expect(finding.explanation).toContain("Billing, Orders")
+    expect(finding.explanation).toContain("environment SHARED")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Shared boundary access is derived from component mappings and may be intentional through a shared interface or capability.",
+    )
+    const sameOwner = engine
+      .run({
+        elements: [
+          element("SYM-src/a.ts#readA", "src/a.ts", "readA", 10),
+          element("SYM-src/b.ts#readB", "src/b.ts", "readB", 8),
+        ],
+        boundaries,
+        components: [component("CMP-A", "Orders")],
+        mappings: [mapping("SYM-src/a.ts#readA", "CMP-A"), mapping("SYM-src/b.ts#readB", "CMP-A")],
+      })
+      .filter((item) => item.rule_id === "REV-009")
+    expect(sameOwner).toEqual([])
+  })
+
   test("reports repeated boundary work within one callable with access evidence", () => {
     const anchor = { filePath: "src/a.ts", startLine: 1, startColumn: 1, endLine: 1, endColumn: 5 }
     const repeated = behavior("SYM-src/a.ts#repeat", {
@@ -916,6 +1018,15 @@ describe("review signal fixture output", () => {
     expect(unexpected?.explanation).toContain("filesystem")
     expect(unexpected?.confidence).toBe("inferred")
 
+    const sharedBoundary = review.find((finding) => finding.rule_id === "REV-009")
+    expect(sharedBoundary).toBeDefined()
+    expect(sharedBoundary?.category).toBe("boundary_violation")
+    expect(sharedBoundary?.scope.component_id).toBeNull()
+    expect(sharedBoundary?.affected_ids.length).toBeGreaterThanOrEqual(2)
+    expect(sharedBoundary?.explanation).toContain("Environment INGEST_TARGET")
+    expect(sharedBoundary?.evidence.every((item) => item.anchor?.file !== undefined)).toBe(true)
+    expect(sharedBoundary?.confidence).toBe("inferred")
+
     const repeated = review.find((finding) => finding.rule_id === "REV-008")
     expect(repeated).toBeDefined()
     expect(repeated?.category).toBe("logic_inefficiency")
@@ -992,6 +1103,7 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-006-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-007-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-008-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-009-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

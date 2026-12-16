@@ -7,7 +7,9 @@ and generated spec v8; the first deterministic review detectors are implemented
 by decision
 [0066](0066-review-signal-detectors.md) with scattered-behavior `REV-005`
 added by decision
-[0071](0071-scattered-behavior-detector.md), and the first runtime divergence
+[0071](0071-scattered-behavior-detector.md) and configured boundary ownership
+violations `REV-006` by decision
+[0072](0072-boundary-ownership-policy.md), and the first runtime divergence
 rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), with local annotations for
 recomputed runtime findings added by decision

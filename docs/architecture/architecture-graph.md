@@ -12,8 +12,10 @@ records from decision
 review signal detectors `REV-001`–`REV-003` are implemented from decision
 [0066](../design-decisions/0066-review-signal-detectors.md), with `REV-005`
 scattered behavior from decision
-[0071](../design-decisions/0071-scattered-behavior-detector.md); remaining
-review signal categories remain target direction from decision
+[0071](../design-decisions/0071-scattered-behavior-detector.md) and `REV-006`
+configured boundary ownership violations from decision
+[0072](../design-decisions/0072-boundary-ownership-policy.md); remaining review
+signal categories remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 The architecture graph is generated from one analysis snapshot. It separates the

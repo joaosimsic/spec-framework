@@ -14,6 +14,7 @@ import type {
 } from "../src/analysis"
 import { ConceptualArchitectureBuilder } from "../src/architecture"
 import { SpecFrameworkConfigLoader } from "../src/config"
+import { DiagnosticsConfigFactory } from "../src/diagnostics/config"
 import { DiagnosticsEngine } from "../src/diagnostics/engine"
 import { ReviewSignalEngine } from "../src/diagnostics/review-engine"
 import { FlowAnalyzer } from "../src/flows/analyzer"
@@ -258,6 +259,87 @@ describe("deterministic review signals", () => {
     const unscoped = engine.run({ behaviors: [alpha, beta] })[0]!
     expect(unscoped.scope.component_id).toBeNull()
     expect(unscoped.id).not.toBe(finding.id)
+  })
+
+  test("reports configured boundary ownership violations with crossing evidence", () => {
+    const anchor = { file: "src/io.ts", line: 12 }
+    const ownership = component("CMP-INGEST", "Ingest")
+    const boundaries: IrBoundaries = {
+      endpoints: [
+        {
+          id: "BND-env",
+          kind: "configuration",
+          channel: "environment",
+          target: { status: "resolved", identity: "TARGET", reason: null },
+          roles: ["source"],
+          label: "environment TARGET",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          expressionFingerprint: "process.env.TARGET",
+        },
+      ],
+      crossings: [
+        {
+          id: "CROSS-env",
+          endpointId: "BND-env",
+          role: "source",
+          direction: "in",
+          owner: { implementationId: "SYM-src/io.ts#ingest", symbolId: "SYM-src/io.ts#ingest" },
+          operation: "read",
+          resolution: "resolved",
+          basis: "static-inferred",
+          evidence: ["anchor"],
+          confidence: "inferred",
+          unknowns: [],
+          source: "process.env.TARGET",
+          provenance: "analysis:src/io.ts:12",
+          line: 12,
+          expressionFingerprint: "process.env.TARGET",
+        },
+      ],
+    }
+    const engine = new ReviewSignalEngine()
+    const findings = engine.run({
+      elements: [element("SYM-src/io.ts#ingest", "src/io.ts", "ingest", 10)],
+      boundaries,
+      components: [ownership],
+      mappings: [
+        mapping("SYM-src/io.ts#ingest", "CMP-INGEST"),
+        mapping("SYM-src/io.ts#ingest", "DATA-ENV"),
+      ],
+      boundaryOwnership: [{ component: "Ingest", channel: "environment", role: "source" }],
+    })
+    const violations = findings.filter((finding) => finding.rule_id === "REV-006")
+    expect(violations).toHaveLength(1)
+    const finding = violations[0]!
+    expect(finding.category).toBe("boundary_violation")
+    expect(finding.id).toStartWith("FIND-REV-006-")
+    expect(finding.scope.component_id).toBe("CMP-INGEST")
+    expect(finding.affected_ids).toEqual(["CROSS-env"])
+    expect(finding.evidence).toEqual([
+      {
+        ref: "CROSS-env",
+        anchor,
+        note: "resolved environment source crossing forbidden for Ingest",
+      },
+    ])
+    expect(finding.explanation).toContain("Ingest")
+    expect(finding.recommendation).toContain("boundary access")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Configured boundary ownership is review policy, not proof of runtime behavior.",
+    ])
+    const noMatch = engine
+      .run({
+        elements: [element("SYM-src/io.ts#ingest", "src/io.ts", "ingest", 10)],
+        boundaries,
+        components: [ownership],
+        mappings: [mapping("SYM-src/io.ts#ingest", "CMP-INGEST")],
+        boundaryOwnership: [{ component: "CMP-INGEST", channel: "database", role: "sink" }],
+      })
+      .filter((item) => item.rule_id === "REV-006")
+    expect(noMatch).toEqual([])
   })
 
   test("detects scattered behavior across distinct components without duplicating it", () => {
@@ -518,6 +600,7 @@ async function generateSpec(root: string): Promise<GeneratedSpec> {
     behaviors: ir.behaviors,
     boundaries: ir.boundaries,
     lineage: ir.lineage,
+    config: DiagnosticsConfigFactory.fromRecord(config.diagnostics),
   })
   const project: ProjectRecord = {
     id: "PROJ-1",
@@ -596,6 +679,17 @@ describe("review signal fixture output", () => {
     expect(boundary?.affected_ids.every((id) => id.startsWith("CROSS-"))).toBe(true)
     expect(boundary?.evidence.every((item) => item.anchor?.file === "src/io.ts")).toBe(true)
 
+    const boundaryViolation = review.find((finding) => finding.rule_id === "REV-006")
+    expect(boundaryViolation).toBeDefined()
+    expect(boundaryViolation?.category).toBe("boundary_violation")
+    expect(boundaryViolation?.scope.component_id).toStartWith("CMP-")
+    expect(boundaryViolation?.affected_ids.every((id) => id.startsWith("CROSS-"))).toBe(true)
+    expect(boundaryViolation?.affected_ids).toHaveLength(1)
+    expect(boundaryViolation?.evidence[0]?.anchor?.file).toBe("src/io.ts")
+    expect(boundaryViolation?.explanation).toContain("Ingest")
+    expect(boundaryViolation?.explanation).toContain("environment")
+    expect(boundaryViolation?.confidence).toBe("inferred")
+
     const lineage = review.find((finding) => finding.rule_id === "REV-003")
     expect(lineage).toBeDefined()
     expect(lineage?.category).toBe("unknown_boundary")
@@ -657,6 +751,7 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-002-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-003-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-005-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-006-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

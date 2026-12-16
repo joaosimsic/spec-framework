@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "project": { "name": "review-signals" },
+  "diagnostics": {
+    "REV-006": {
+      "forbid": [{ "component": "Ingest", "channel": "environment", "role": "source" }]
+    }
+  }
+}

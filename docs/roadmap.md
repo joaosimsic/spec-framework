@@ -106,7 +106,8 @@ lineage, and review finding contracts are defined by decisions
 - [x] First deterministic review detectors: duplicated behavior, unresolved
       boundary access, and unresolved lineage paths (`REV-001`–`REV-003`).
 - [x] Scattered behavior across derived components (`REV-005`).
-- [ ] Remaining review diagnostics for boundary violations, unexpected lineage,
+- [x] Configured boundary ownership violations (`REV-006`).
+- [ ] Remaining review diagnostics for boundary bypasses, unexpected lineage,
       inefficient logic, consistency drift, and ownership.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.

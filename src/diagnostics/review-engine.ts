@@ -13,6 +13,8 @@ import {
 } from "../analysis"
 import { IrIdentity } from "../analysis/ir"
 import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
+import type { BoundaryOwnershipRule } from "./config"
+import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
   "call",
@@ -42,6 +44,7 @@ export interface ReviewSignalInput {
   lineage?: IrLineage
   components?: GeneratedConceptualElement[]
   mappings?: GeneratedMapping[]
+  boundaryOwnership?: BoundaryOwnershipRule[]
 }
 
 interface UnresolvedBoundaryGroup {
@@ -65,6 +68,13 @@ export class ReviewSignalEngine {
     const findings = [
       ...this.duplicatedBehavior(input),
       ...this.unresolvedBoundaries(input),
+      ...new BoundaryOwnershipSignal().run({
+        elements: input.elements,
+        boundaries: input.boundaries,
+        components: input.components,
+        mappings: input.mappings,
+        rules: input.boundaryOwnership,
+      }),
       ...this.unresolvedLineage(input),
     ]
     return [...new Map(findings.map((finding) => [finding.id, finding])).values()].sort(

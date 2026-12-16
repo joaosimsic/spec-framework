@@ -122,8 +122,9 @@ reachable through the CLI and plugin.
   reconciliation, and static-model overlays remain target direction, and
   unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics, including duplicated
-  behavior, unresolved boundary access, and unresolved lineage paths; other
-  review categories remain target direction.
+  or scattered behavior, unresolved boundary access, unresolved lineage paths,
+  and configured boundary ownership violations; other review categories remain
+  target direction.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human
   acceptance.
@@ -245,7 +246,10 @@ The target root configuration file is `spec-framework.json`:
   },
   "diagnostics": {
     "ARC-002": { "threshold": 12 },
-    "ARC-003": { "threshold": 12 }
+    "ARC-003": { "threshold": 12 },
+    "REV-006": {
+      "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
+    }
   },
   "runtime": {
     "scenarios": [{ "id": "tests", "coverage": "coverage/lcov.info" }]

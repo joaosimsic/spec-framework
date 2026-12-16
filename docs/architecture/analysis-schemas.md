@@ -41,6 +41,9 @@ Path: `spec-framework.json`.
     "ARC-004": { "max_symbols": 40, "max_lines": 800 },
     "ARC-008": {
       "boundaries": [{ "from": "src/adapters/**", "forbid": ["src/workbench/**"] }]
+    },
+    "REV-006": {
+      "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
     }
   },
   "checks": [],

@@ -84,8 +84,10 @@ attach and CLI/agent launch are not authorized.
 - functional flows;
 - target direction: branch-aware source → processing → sink lineage and
   directional boundary crossings;
-- deterministic findings and target review findings for duplicated or
-  scattered behavior, bad boundaries, inefficient logic, and inconsistencies;
+- deterministic findings for duplicated or scattered behavior, unresolved
+  boundary access, unresolved lineage, and configured boundary ownership
+  violations; target review findings for unconfigured bad boundaries,
+  inefficient logic, and inconsistencies;
 - runtime capture artifact records, read-only query/replay surfaces,
   fail-closed Linux sandbox launch, allowlisted TCP networking and TCP/HTTP
   readiness, the CLI live input adapter with active-session artifact

@@ -213,8 +213,10 @@ review detectors cover duplicated behavior, unresolved boundary access, and
 unresolved lineage paths from decision
 [0066](../design-decisions/0066-review-signal-detectors.md), and `REV-005`
 covers scattered behavior across derived components from decision
-[0071](../design-decisions/0071-scattered-behavior-detector.md); remaining
-review signal categories remain target direction. See
+[0071](../design-decisions/0071-scattered-behavior-detector.md), and `REV-006`
+covers configured boundary ownership violations from decision
+[0072](../design-decisions/0072-boundary-ownership-policy.md); remaining review
+signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

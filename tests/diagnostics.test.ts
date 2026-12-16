@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { DiagnosticsEngine } from "../src/diagnostics/engine"
-import { DEFAULT_DIAGNOSTICS } from "../src/diagnostics/config"
+import { DEFAULT_DIAGNOSTICS, DiagnosticsConfigFactory } from "../src/diagnostics/config"
 import type { IrElement, IrRelationship } from "../src/analysis/ir"
 import type {
   GeneratedArchitecture,
@@ -127,6 +127,24 @@ function component(
 }
 
 describe("architectural diagnostics", () => {
+  test("parses boundary ownership policy and ignores invalid entries", () => {
+    const config = DiagnosticsConfigFactory.fromRecord({
+      "REV-006": {
+        forbid: [
+          { component: " Orders ", channel: " database ", role: "sink" },
+          { component: "", channel: "database", role: "sink" },
+          { component: "Orders", channel: "database", role: "read" },
+          { component: "Orders", channel: 3, role: "source" },
+          "invalid",
+        ],
+      },
+    })
+    expect(config.boundaryOwnership).toEqual([
+      { component: "Orders", channel: "database", role: "sink" },
+    ])
+    expect(DiagnosticsConfigFactory.fromRecord({}).boundaryOwnership).toEqual([])
+  })
+
   test("detects a circular component dependency", () => {
     const components = [
       component("CMP-ORDERS", { label: "Orders" }),

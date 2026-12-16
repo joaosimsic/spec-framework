@@ -28,24 +28,25 @@ Both appear in the findings panel. They never share an evidence class.
 
 ## Rule catalog
 
-| ID      | Rule                            | Detection                                  | Family        |
-| ------- | ------------------------------- | ------------------------------------------ | ------------- |
-| ARC-001 | Circular component dependency   | Conceptual component call-cycle detection  | Deterministic |
-| ARC-002 | High fan-in                     | Incoming capability relationship threshold | Deterministic |
-| ARC-003 | High fan-out                    | Outgoing capability relationship threshold | Deterministic |
-| ARC-004 | Large component                 | Runtime symbol/type declaration budget     | Deterministic |
-| ARC-005 | Multiple responsibilities       | Responsibility classification              | AI-assisted   |
-| ARC-006 | Duplicate functionality         | Similarity and semantic comparison         | AI-assisted   |
-| ARC-007 | Unused code                     | Reference and reachability analysis        | Deterministic |
-| ARC-008 | Dependency direction violation  | Configured boundary rules                  | Deterministic |
-| ARC-009 | Excessive abstraction           | Indirection versus variation               | AI-assisted   |
-| ARC-010 | Leaky abstraction               | Implementation details crossing boundaries | AI-assisted   |
-| ARC-011 | Missing test coverage           | Test-to-code mapping                       | Deterministic |
-| ARC-012 | Unclear architectural ownership | Unmapped or ambiguous mapping              | Deterministic |
-| REV-001 | Duplicated behavior             | Normalized nontrivial behavior contracts   | Deterministic |
-| REV-002 | Unresolved boundary access      | Unresolved/ambiguous boundary crossings    | Deterministic |
-| REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths         | Deterministic |
-| REV-005 | Scattered behavior              | Same normalized behavior across components | Deterministic |
+| ID      | Rule                            | Detection                                     | Family        |
+| ------- | ------------------------------- | --------------------------------------------- | ------------- |
+| ARC-001 | Circular component dependency   | Conceptual component call-cycle detection     | Deterministic |
+| ARC-002 | High fan-in                     | Incoming capability relationship threshold    | Deterministic |
+| ARC-003 | High fan-out                    | Outgoing capability relationship threshold    | Deterministic |
+| ARC-004 | Large component                 | Runtime symbol/type declaration budget        | Deterministic |
+| ARC-005 | Multiple responsibilities       | Responsibility classification                 | AI-assisted   |
+| ARC-006 | Duplicate functionality         | Similarity and semantic comparison            | AI-assisted   |
+| ARC-007 | Unused code                     | Reference and reachability analysis           | Deterministic |
+| ARC-008 | Dependency direction violation  | Configured boundary rules                     | Deterministic |
+| ARC-009 | Excessive abstraction           | Indirection versus variation                  | AI-assisted   |
+| ARC-010 | Leaky abstraction               | Implementation details crossing boundaries    | AI-assisted   |
+| ARC-011 | Missing test coverage           | Test-to-code mapping                          | Deterministic |
+| ARC-012 | Unclear architectural ownership | Unmapped or ambiguous mapping                 | Deterministic |
+| REV-001 | Duplicated behavior             | Normalized nontrivial behavior contracts      | Deterministic |
+| REV-002 | Unresolved boundary access      | Unresolved/ambiguous boundary crossings       | Deterministic |
+| REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths            | Deterministic |
+| REV-005 | Scattered behavior              | Same normalized behavior across components    | Deterministic |
+| REV-006 | Boundary ownership violation    | Configured owner/channel/role boundary policy | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -61,16 +62,19 @@ Decision [0066](../design-decisions/0066-review-signal-detectors.md) implements
 `REV-001` duplicated behavior, `REV-002` unresolved boundary access, and
 `REV-003` unresolved lineage path; decision
 [0071](../design-decisions/0071-scattered-behavior-detector.md) splits
-cross-component behavior matches into `REV-005` scattered behavior. Remaining
-candidate families are target:
+cross-component behavior matches into `REV-005` scattered behavior, and
+decision
+[0072](../design-decisions/0072-boundary-ownership-policy.md) implements
+configured boundary ownership violations as `REV-006`. Remaining candidate
+families are target:
 
-| Family             | Detection                                                                   |
-| ------------------ | --------------------------------------------------------------------------- |
-| Boundary violation | Source/sink crossing from an owner that should not access that boundary     |
-| Boundary bypass    | Source-to-sink path skipping an expected interface or capability            |
-| Unexpected lineage | Source→processing→sink path contradicting intended ownership or design      |
-| Logic inefficiency | Repeated work, unnecessary indirection, complex control flow, bounded loops |
-| Consistency drift  | Divergent error, state, type, configuration, or data handling for peers     |
+| Family                            | Detection                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| Boundary violation (unconfigured) | Source/sink crossing from an owner without an explicit ownership rule       |
+| Boundary bypass                   | Source-to-sink path skipping an expected interface or capability            |
+| Unexpected lineage                | Source→processing→sink path contradicting intended ownership or design      |
+| Logic inefficiency                | Repeated work, unnecessary indirection, complex control flow, bounded loops |
+| Consistency drift                 | Divergent error, state, type, configuration, or data handling for peers     |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic
@@ -158,10 +162,16 @@ Rules are configured in `spec-framework.json`:
     "ARC-004": { "max_symbols": 40, "max_lines": 800 },
     "ARC-008": {
       "boundaries": [{ "from": "src/adapters/**", "forbid": ["src/workbench/**"] }]
+    },
+    "REV-006": {
+      "forbid": [{ "component": "Orders", "channel": "database", "role": "sink" }]
     }
   }
 }
 ```
+
+`REV-006.forbid` entries match a derived component ID or label, a boundary
+channel, and a `source` or `sink` role. Invalid entries are ignored.
 
 Invalid configuration fails closed with a diagnostic. No shell, no environment
 expansion, no remote rule execution.

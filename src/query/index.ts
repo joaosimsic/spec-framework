@@ -100,6 +100,66 @@ export class GeneratedQuery {
     }
     const matches = (value: string): boolean =>
       name === undefined || name.trim() === "" || value.toLowerCase().includes(name.toLowerCase())
+    if (section === "findings" || section === "review-findings") {
+      return ok(
+        spec.findings.filter(
+          (finding) =>
+            matches(finding.id) ||
+            matches(finding.rule_id) ||
+            matches(finding.category) ||
+            matches(finding.title) ||
+            matches(finding.explanation) ||
+            matches(finding.recommendation),
+        ),
+      )
+    }
+    if (section === "boundary-endpoints") {
+      return ok(
+        spec.boundaries.endpoints.filter(
+          (endpoint) =>
+            matches(endpoint.id) ||
+            matches(endpoint.kind) ||
+            matches(endpoint.channel) ||
+            matches(endpoint.label) ||
+            matches(endpoint.target.identity ?? ""),
+        ),
+      )
+    }
+    if (section === "boundary-crossings") {
+      return ok(
+        spec.boundaries.crossings.filter(
+          (crossing) =>
+            matches(crossing.id) ||
+            matches(crossing.role) ||
+            matches(crossing.operation) ||
+            matches(crossing.owner.component_id ?? "") ||
+            matches(crossing.owner.symbol_id ?? ""),
+        ),
+      )
+    }
+    if (section === "lineage-paths") {
+      return ok(
+        spec.lineage.paths.filter(
+          (path) =>
+            matches(path.id) ||
+            matches(path.entry_point_id) ||
+            matches(path.status) ||
+            matches(path.source_crossing_id) ||
+            matches(path.sink_crossing_id ?? ""),
+        ),
+      )
+    }
+    if (section === "lineage-nodes") {
+      return ok(
+        spec.lineage.nodes.filter(
+          (node) =>
+            matches(node.id) ||
+            matches(node.kind) ||
+            matches(node.label) ||
+            matches(node.ref ?? ""),
+        ),
+      )
+    }
     if (section === "behavior-outlines") {
       return ok(
         spec.behaviors

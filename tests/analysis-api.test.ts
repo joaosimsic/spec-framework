@@ -96,6 +96,24 @@ describe("analysis API", () => {
       expect(generatedBody.data.behaviors[0]?.nodes.length).toBeGreaterThan(0)
       expect(JSON.stringify(generatedBody.data)).not.toContain('"approved"')
 
+      const boundariesResponse = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/boundaries`,
+      )
+      expect(boundariesResponse.status).toBe(200)
+      const boundariesBody = (await boundariesResponse.json()) as {
+        data: { endpoints: unknown[]; crossings: unknown[] }
+      }
+      expect(Array.isArray(boundariesBody.data.endpoints)).toBe(true)
+      expect(Array.isArray(boundariesBody.data.crossings)).toBe(true)
+
+      const lineageResponse = await fetch(`${origin}/api/v1/projects/${registered.data.id}/lineage`)
+      expect(lineageResponse.status).toBe(200)
+      const lineageBody = (await lineageResponse.json()) as {
+        data: { nodes: unknown[]; paths: unknown[] }
+      }
+      expect(Array.isArray(lineageBody.data.nodes)).toBe(true)
+      expect(Array.isArray(lineageBody.data.paths)).toBe(true)
+
       const behaviors = await fetch(`${origin}/api/v1/projects/${registered.data.id}/behaviors`)
       const behaviorsBody = (await behaviors.json()) as {
         data: Array<{ symbol_id: string; nodes: Array<{ anchor: { file: string } }> }>

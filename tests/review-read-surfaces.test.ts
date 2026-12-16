@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
+import { cp, mkdtemp } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { SpecPluginService } from "../src/plugin"
+import { GeneratedQuery } from "../src/query"
+import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
+import { pluginAgents } from "../plugin/opencode/src/agents"
+import { specTools } from "../plugin/opencode/src/tools"
+import { allows, contentOf } from "./plugin-test-helpers"
+
+const fixture = join(import.meta.dir, "fixtures", "repositories", "review-signals")
+
+describe("review read surfaces", () => {
+  test("filters boundaries, lineage, and review findings through query, plugin, and tools", async () => {
+    const target = await mkdtemp(join(tmpdir(), "review-read-surfaces-"))
+    await cp(fixture, target, { recursive: true })
+    execFileSync("git", ["init"], { cwd: target, stdio: "ignore" })
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: target })
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: target })
+    execFileSync("git", ["add", "."], { cwd: target })
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: target, stdio: "ignore" })
+    const [runtime, runtimeError] = await AnalysisRuntime.create(target)
+    expect(runtimeError).toBeNull()
+    if (runtime === null) return
+    const project = runtime.currentProject()
+    if (project === null) throw new Error("project unavailable")
+    const [job] = runtime.jobs.start(project)
+    if (job === null) throw new Error("job unavailable")
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const current = runtime.jobs.get(job.id)
+      if (current !== null && ["succeeded", "failed", "cancelled"].includes(current.state)) break
+      await Bun.sleep(50)
+    }
+    const plugin = new SpecPluginService(target, { runtime })
+
+    const [boundaries, boundaryError] = await plugin.boundaries({
+      channel: "environment",
+      role: "source",
+    })
+    expect(boundaryError).toBeNull()
+    expect(boundaries?.endpoints.length).toBeGreaterThan(0)
+    expect(
+      boundaries?.endpoints.every(
+        (endpoint) => endpoint.channel === "environment" && endpoint.roles.includes("source"),
+      ),
+    ).toBe(true)
+    expect(boundaries?.crossings.length).toBeGreaterThan(0)
+    expect(boundaries?.crossings.every((crossing) => crossing.role === "source")).toBe(true)
+
+    const [lineage, lineageError] = await plugin.lineage({
+      entry_point: "SYM-src/relay.ts#relay",
+      status: "complete",
+    })
+    expect(lineageError).toBeNull()
+    expect(lineage?.paths.length).toBeGreaterThan(0)
+    expect(
+      lineage?.paths.every(
+        (path) =>
+          path.status === "complete" && path.entry_point_id.includes("SYM-src/relay.ts#relay"),
+      ),
+    ).toBe(true)
+    expect(lineage?.nodes.length).toBeGreaterThan(0)
+
+    const tools = specTools({
+      service: () => plugin,
+      refinement: (() => null) as never,
+      interview: (() => null) as never,
+      interviewGate: (() => null) as never,
+      workbench: {} as never,
+    })
+    expect(tools["spec_boundaries"]).toBeDefined()
+    expect(tools["spec_lineage"]).toBeDefined()
+    const boundaryResult = await tools["spec_boundaries"]?.execute(
+      { channel: "environment" },
+      { sessionID: "session", directory: target },
+    )
+    expect(contentOf(boundaryResult)).toContain("environment")
+    const lineageResult = await tools["spec_lineage"]?.execute(
+      { entry_point: "relay", status: "complete" },
+      { sessionID: "session", directory: target },
+    )
+    expect(contentOf(lineageResult)).toContain("complete")
+
+    const agents = pluginAgents()
+    expect(allows(agents["spec-reviewer"], "spec_boundaries")).toBe(true)
+    expect(allows(agents["spec-reviewer"], "spec_lineage")).toBe(true)
+    expect(allows(agents["spec-equivalence"], "spec_boundaries")).toBe(false)
+    expect(allows(agents["spec-equivalence"], "spec_lineage")).toBe(false)
+    runtime.close()
+
+    const [findingsQuery, findingsError] = await new GeneratedQuery(target).run({
+      section: "review-findings",
+      name: "scattered",
+      json: true,
+    })
+    expect(findingsError).toBeNull()
+    if (findingsQuery === null) return
+    const findings = JSON.parse(findingsQuery.output) as Array<{ rule_id: string }>
+    expect(findings.some((finding) => finding.rule_id === "REV-005")).toBe(true)
+
+    const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
+      section: "boundary-endpoints",
+      name: "environment",
+      json: true,
+    })
+    expect(endpointError).toBeNull()
+    if (endpointQuery === null) return
+    const endpoints = JSON.parse(endpointQuery.output) as Array<{ channel: string }>
+    expect(endpoints.length).toBeGreaterThan(0)
+    expect(endpoints.every((endpoint) => endpoint.channel === "environment")).toBe(true)
+
+    const [lineageQuery, lineageQueryError] = await new GeneratedQuery(target).run({
+      section: "lineage-paths",
+      name: "relay",
+      json: true,
+    })
+    expect(lineageQueryError).toBeNull()
+    if (lineageQuery === null) return
+    const paths = JSON.parse(lineageQuery.output) as Array<{ entry_point_id: string }>
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.every((path) => path.entry_point_id.includes("relay"))).toBe(true)
+  }, 20000)
+})

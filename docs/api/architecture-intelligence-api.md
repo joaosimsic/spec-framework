@@ -117,18 +117,17 @@ writes `design/architecture.json` only after schema validation.
 | GET    | `/flows/:id`                 | Flow details      |
 | GET    | `/flows/:id/trace-to-origin` | Reverse trace     |
 
-## Target lineage and static-review endpoints (0051, not yet implemented)
+## Boundary and lineage endpoints (0076 implemented)
 
-| Method | Endpoint                        | Purpose                                          |
-| ------ | ------------------------------- | ------------------------------------------------ |
-| GET    | `/projects/:id/sources`         | Directional source boundary catalog              |
-| GET    | `/projects/:id/sinks`           | Directional sink boundary catalog                |
-| GET    | `/projects/:id/lineage`         | Bounded source → processing → sink lineage paths |
-| GET    | `/lineage/:id`                  | Lineage path detail and unknowns                 |
-| GET    | `/projects/:id/review-findings` | Evidence-bound quality review findings           |
+| Method | Endpoint                   | Purpose                                         |
+| ------ | -------------------------- | ----------------------------------------------- |
+| GET    | `/projects/:id/boundaries` | Directional boundary endpoints and crossings    |
+| GET    | `/projects/:id/lineage`    | Branch-aware source → processing → sink lineage |
 
-These endpoints must preserve direction, evidence, confidence, and explicit
-unknowns, and must never expose secrets or raw source bodies.
+These endpoints preserve direction, evidence, confidence, and explicit unknowns
+and never expose secrets or raw source bodies. Dedicated `/sources`, `/sinks`,
+`/lineage/:id`, and `/review-findings` endpoints remain target direction;
+current review findings use `/projects/:id/findings` and `/findings/:id`.
 
 ## Findings
 

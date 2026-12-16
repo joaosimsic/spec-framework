@@ -45,6 +45,8 @@ the validator) decides what is well-formed; the human decides what is real.
 | `spec_behavior`         | Behavior outlines and type/value definitions             |
 | `spec_flows`            | Entry points and branch-aware static flow paths          |
 | `spec_findings`         | Deterministic and AI-assisted findings                   |
+| `spec_boundaries`       | Directional boundary endpoints/crossings by filter       |
+| `spec_lineage`          | Branch-aware lineage nodes/paths by filter               |
 | `spec_snapshots`        | Snapshot history                                         |
 | `spec_runtime_list`     | Redacted local and promoted capture session summaries    |
 | `spec_runtime_show`     | One redacted capture session, observations, and manifest |
@@ -65,12 +67,14 @@ architecture, state, type, error, data, and flow questions without opening
 source. They are the substrate for reviewing AI-generated code. Source-reading
 tools remain limited to independent evidence and equivalence roles.
 
-Target review direction from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-source/sink boundary catalogs, branch-aware source → processing → sink lineage
-queries, and review findings for duplicated behavior, bad boundaries,
-inefficient logic, and inconsistencies. These review tools are not yet
-implemented; do not present them as current plugin capabilities.
+Boundary and lineage read tools from decision
+[0076](../design-decisions/0076-boundary-lineage-read-surfaces.md) read
+generated boundary endpoints/crossings and branch-aware lineage nodes/paths
+with name, channel, role, entry-point, and status filters. Generated findings
+from deterministic review detectors are available through `spec_findings` and
+`spec_runtime_findings`; remaining review categories and packet presentation
+remain target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,

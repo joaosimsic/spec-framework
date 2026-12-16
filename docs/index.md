@@ -192,3 +192,4 @@ lineage, review finding, and runtime capture contracts.
 - [0073 Source-to-sink policy detector](design-decisions/0073-source-to-sink-policy-detector.md)
 - [0074 Workbench snapshot comparison API](design-decisions/0074-workbench-snapshot-comparison-api.md)
 - [0075 Review snapshot comparison view](design-decisions/0075-review-snapshot-comparison-view.md)
+- [0076 Boundary and lineage read surfaces](design-decisions/0076-boundary-lineage-read-surfaces.md)

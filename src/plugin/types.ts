@@ -35,6 +35,20 @@ export interface PluginQueryView {
   elements: GeneratedConceptualElement[]
 }
 
+export interface PluginBoundariesView {
+  snapshot_id: string
+  commit: string
+  endpoints: GeneratedSpec["boundaries"]["endpoints"]
+  crossings: GeneratedSpec["boundaries"]["crossings"]
+}
+
+export interface PluginLineageView {
+  snapshot_id: string
+  commit: string
+  nodes: GeneratedSpec["lineage"]["nodes"]
+  paths: GeneratedSpec["lineage"]["paths"]
+}
+
 export interface PluginRuntimeCaptureSummary {
   source: RuntimeCaptureSource
   scenario_id: string

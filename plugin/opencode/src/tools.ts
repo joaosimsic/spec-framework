@@ -105,6 +105,53 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_boundaries: defineTool({
+      description:
+        "List generated directional boundary endpoints and crossings by name, channel, or role.",
+      input: {
+        name: z.string().optional().describe("Endpoint, crossing, owner, or target name"),
+        channel: z
+          .enum([
+            "database",
+            "filesystem",
+            "http",
+            "https",
+            "environment",
+            "queue",
+            "cli",
+            "stdin",
+            "stdout",
+            "stderr",
+            "process",
+            "library",
+            "unknown",
+          ])
+          .optional()
+          .describe("Boundary channel"),
+        role: z.enum(["source", "sink"]).optional().describe("Boundary role"),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).boundaries(args)
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
+    spec_lineage: defineTool({
+      description:
+        "List generated branch-aware lineage nodes and paths by name, entry point, or status.",
+      input: {
+        name: z.string().optional().describe("Path, node, crossing, or status name"),
+        entry_point: z.string().optional().describe("Entry point id fragment"),
+        status: z.enum(["complete", "unresolved", "truncated"]).optional(),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).lineage(args)
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_snapshots: defineTool({
       description: "List generated analysis snapshots.",
       input: {},

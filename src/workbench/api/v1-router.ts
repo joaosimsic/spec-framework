@@ -140,6 +140,17 @@ export class AnalysisApiRouter {
 
       return ok(this.envelope(this.runtime.findingsView(snapshot)))
     }
+    if (
+      path.length === 3 &&
+      (path[2] === "boundaries" || path[2] === "lineage") &&
+      method === "GET"
+    ) {
+      const spec = this.runtime.spec(project)
+      if (spec === null) {
+        return fail(this.missing("ANALYSIS-NOT-FOUND", "generated spec unavailable"))
+      }
+      return ok(this.envelope(path[2] === "boundaries" ? spec.boundaries : spec.lineage))
+    }
     if (path.length === 3 && path[2] === "flows" && method === "GET") {
       const snapshot = this.runtime.snapshots.latest(project.id)
       if (snapshot === null) return fail(this.missing("ANALYSIS-NOT-FOUND", "analysis unavailable"))

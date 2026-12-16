@@ -12,19 +12,24 @@ import { RuntimeStore } from "../runtime"
 import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
 import {
   GeneratedSpecValidator,
+  type GeneratedBoundaryChannel,
+  type GeneratedBoundaryRole,
   type GeneratedConceptualElement,
+  type GeneratedLineagePathStatus,
   type GeneratedSpec,
 } from "../spec"
 import type {
   DesignOperation,
   DesignProposal,
   PluginAnalyzeView,
+  PluginBoundariesView,
   PluginCheckView,
   PluginContextView,
   PluginDesignGapView,
   PluginDesignProposeView,
   PluginDesignView,
   PluginFailure,
+  PluginLineageView,
   PluginQueryView,
   PluginRuntimeCaptureDetailView,
   PluginRuntimeCaptureListView,
@@ -176,6 +181,114 @@ export class SpecPluginService {
       return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
 
     return ok(spec.findings)
+  }
+
+  async boundaries(
+    input: { name?: string; channel?: GeneratedBoundaryChannel; role?: GeneratedBoundaryRole } = {},
+  ): Promise<Result<PluginBoundariesView, PluginFailure>> {
+    const [spec, specError] = await this.spec()
+    if (specError !== null || spec === null)
+      return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
+    const query = (input.name ?? "").trim().toLowerCase()
+    const matches = (...values: Array<string | null | undefined>): boolean =>
+      query === "" || values.some((value) => value?.toLowerCase().includes(query) ?? false)
+    const endpointById = new Map(
+      spec.boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint] as const),
+    )
+    const crossings = spec.boundaries.crossings.filter((crossing) => {
+      const endpoint = endpointById.get(crossing.endpoint_id)
+      if (endpoint === undefined) return false
+      if (input.channel !== undefined && endpoint.channel !== input.channel) return false
+      if (input.role !== undefined && crossing.role !== input.role) return false
+      return matches(
+        crossing.id,
+        crossing.endpoint_id,
+        crossing.operation,
+        crossing.owner.component_id ?? "",
+        crossing.owner.symbol_id ?? "",
+        endpoint.id,
+        endpoint.kind,
+        endpoint.channel,
+        endpoint.label,
+        endpoint.target.identity,
+      )
+    })
+    const crossingEndpointIds = new Set(crossings.map((crossing) => crossing.endpoint_id))
+    const endpoints = spec.boundaries.endpoints.filter((endpoint) => {
+      if (input.channel !== undefined && endpoint.channel !== input.channel) return false
+      if (input.role !== undefined && !endpoint.roles.includes(input.role)) return false
+      if (query === "") return true
+      return (
+        crossingEndpointIds.has(endpoint.id) ||
+        matches(
+          endpoint.id,
+          endpoint.kind,
+          endpoint.channel,
+          endpoint.label,
+          endpoint.target.identity,
+        )
+      )
+    })
+
+    return ok({
+      snapshot_id: spec.snapshot.id,
+      commit: spec.snapshot.commit,
+      endpoints,
+      crossings,
+    })
+  }
+
+  async lineage(
+    input: { name?: string; entry_point?: string; status?: GeneratedLineagePathStatus } = {},
+  ): Promise<Result<PluginLineageView, PluginFailure>> {
+    const [spec, specError] = await this.spec()
+    if (specError !== null || spec === null)
+      return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
+    const query = (input.name ?? "").trim().toLowerCase()
+    const entryPoint = (input.entry_point ?? "").trim().toLowerCase()
+    const matches = (...values: Array<string | null | undefined>): boolean =>
+      query === "" || values.some((value) => value?.toLowerCase().includes(query) ?? false)
+    const nodeById = new Map(spec.lineage.nodes.map((node) => [node.id, node] as const))
+    const pathMatches = (path: GeneratedSpec["lineage"]["paths"][number]): boolean => {
+      if (input.status !== undefined && path.status !== input.status) return false
+      if (
+        entryPoint !== "" &&
+        !path.entry_point_id.toLowerCase().includes(entryPoint) &&
+        !path.id.toLowerCase().includes(entryPoint)
+      ) {
+        return false
+      }
+      if (query === "") return true
+      const nodeValues = path.steps.flatMap((step) => {
+        const node = nodeById.get(step.node_id)
+        return node === undefined ? [] : [node.id, node.label, node.kind, node.ref]
+      })
+      return matches(
+        path.id,
+        path.entry_point_id,
+        path.source_crossing_id,
+        path.sink_crossing_id,
+        path.status,
+        ...nodeValues,
+      )
+    }
+    const paths = spec.lineage.paths.filter(pathMatches)
+    const filtered = query !== "" || entryPoint !== "" || input.status !== undefined
+    const pathNodeIds = new Set(paths.flatMap((path) => path.steps.map((step) => step.node_id)))
+    const nodes = filtered
+      ? spec.lineage.nodes.filter(
+          (node) =>
+            pathNodeIds.has(node.id) ||
+            (query !== "" && matches(node.id, node.kind, node.label, node.ref)),
+        )
+      : spec.lineage.nodes
+
+    return ok({
+      snapshot_id: spec.snapshot.id,
+      commit: spec.snapshot.commit,
+      nodes,
+      paths,
+    })
   }
 
   async snapshots(): Promise<Result<unknown[], PluginFailure>> {

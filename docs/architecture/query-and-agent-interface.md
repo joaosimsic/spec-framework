@@ -13,9 +13,13 @@ spec query --section behavior-outlines [--name <symbol>] [--json]
 spec query --section types [--name <name>] [--json]
 # directional boundary and lineage queries (0051/0054/0055):
 spec query --section boundaries [--json]
+spec query --section boundary-endpoints [--name <text>] [--json]
+spec query --section boundary-crossings [--name <text>] [--json]
 spec query --section lineage [--json]
+spec query --section lineage-paths [--name <text>] [--json]
+spec query --section lineage-nodes [--name <text>] [--json]
 # review findings (0056):
-spec query --section review-findings [--json]
+spec query --section review-findings [--name <text>] [--json]
 # runtime capture records (0057):
 spec query --section runtime-captures [--name <text>] [--json]
 spec query --section runtime-sessions [--json]
@@ -69,11 +73,16 @@ them the substrate for source-free review of AI-generated code.
 - Raw function bodies and full files are never returned.
 - Behavior query output never claims runtime completeness.
 - Directional boundary records from decision 0054 are exposed through the
-  `boundaries` query section. Branch-aware lineage nodes and paths from
-  decision [0055](../design-decisions/0055-lineage-path-contract.md) are
-  exposed through the `lineage` query section.
+  full `boundaries` section and filtered `boundary-endpoints` and
+  `boundary-crossings` sections from decision
+  [0076](../design-decisions/0076-boundary-lineage-read-surfaces.md).
+  Branch-aware lineage nodes and paths from decision
+  [0055](../design-decisions/0055-lineage-path-contract.md) are exposed through
+  the full `lineage` section and filtered `lineage-paths` and `lineage-nodes`
+  sections.
 - Review finding records from decision 0056 are exposed through the `findings`
-  and `review-findings` query sections.
+  and `review-findings` query sections; name filters match ID, rule, category,
+  title, explanation, or recommendation.
 - Target review queries from decision 0051 add dedicated source and sink
   sections; these are not yet implemented in v8.
 - Runtime capture artifact queries from decision
@@ -104,9 +113,10 @@ Agents may:
 - read generated architecture, flows, findings, contracts, verification,
   behavior contracts, behavior outlines, and type/value definitions;
 - answer comprehension and review questions without source reads;
-- inspect source-system-sink lineage, captured runtime observations, and
-  review findings when available, including read-only
-  `spec_runtime_findings`, citing their evidence and unknowns;
+- inspect source-system-sink lineage, boundaries, captured runtime
+  observations, and review findings when available, including read-only
+  `spec_boundaries`, `spec_lineage`, and `spec_runtime_findings`, citing their
+  evidence and unknowns;
 - page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
   review rows when acting as the independent source-review role;
 - ask evidence-bound questions;

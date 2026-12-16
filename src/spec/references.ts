@@ -94,8 +94,135 @@ export class GeneratedSpecReferences {
     if (findingError !== undefined) {
       return fail(`finding ${findingError.id} references a missing identity`)
     }
+    const boundaryError = this.boundaryError(spec, conceptual, implementation, evidence)
+    if (boundaryError !== null) return fail(boundaryError)
+    const lineageError = this.lineageError(spec, implementation, evidence)
+    if (lineageError !== null) return fail(lineageError)
 
     return ok(spec)
+  }
+
+  private lineageError(
+    spec: GeneratedSpec,
+    implementation: Set<string>,
+    evidence: Set<string>,
+  ): string | null {
+    const crossings = new Map(spec.boundaries.crossings.map((crossing) => [crossing.id, crossing]))
+    const nodes = new Map(spec.lineage.nodes.map((node) => [node.id, node]))
+    const entryPoints = new Set([
+      ...spec.requirements.flatMap((record) =>
+        record.entry_point === null ? [] : [record.entry_point],
+      ),
+      ...spec.flows.map((flow) => flow.entryPointId),
+    ])
+    const knownRefs = new Set([
+      ...spec.boundaries.endpoints.map((endpoint) => endpoint.id),
+      ...spec.boundaries.crossings.map((crossing) => crossing.id),
+      ...spec.behaviors.map((behavior) => behavior.id),
+      ...spec.behaviors.flatMap((behavior) => behavior.nodes.map((node) => node.id)),
+      ...implementation,
+      ...entryPoints,
+    ])
+    for (const node of spec.lineage.nodes) {
+      if (node.ref !== null && !knownRefs.has(node.ref)) {
+        return `lineage node ${node.id} references missing identity ${node.ref}`
+      }
+      if (node.evidence.some((reference) => !evidence.has(reference))) {
+        return `lineage node ${node.id} references missing evidence`
+      }
+    }
+    for (const path of spec.lineage.paths) {
+      if (!entryPoints.has(path.entry_point_id)) {
+        return `lineage path ${path.id} references missing entry point ${path.entry_point_id}`
+      }
+      const source = crossings.get(path.source_crossing_id)
+      if (source === undefined || source.role !== "source") {
+        return `lineage path ${path.id} references missing source crossing`
+      }
+      if (path.sink_crossing_id !== null) {
+        const sink = crossings.get(path.sink_crossing_id)
+        if (sink === undefined || sink.role !== "sink") {
+          return `lineage path ${path.id} references missing sink crossing`
+        }
+      }
+      for (const step of path.steps) {
+        if (!nodes.has(step.node_id)) {
+          return `lineage path ${path.id} references missing node ${step.node_id}`
+        }
+        if (step.state?.ref !== null && step.state?.ref !== undefined) {
+          if (!implementation.has(step.state.ref)) {
+            return `lineage path ${path.id} references missing state identity`
+          }
+        }
+      }
+      for (const unknown of path.unknowns) {
+        if (unknown.node_id !== null && !nodes.has(unknown.node_id)) {
+          return `lineage path ${path.id} references missing unknown node`
+        }
+      }
+      if (
+        path.evidence.some((reference) => !knownRefs.has(reference) && !evidence.has(reference))
+      ) {
+        return `lineage path ${path.id} references missing evidence`
+      }
+    }
+
+    return null
+  }
+
+  private boundaryError(
+    spec: GeneratedSpec,
+    conceptual: Set<string>,
+    implementation: Set<string>,
+    evidence: Set<string>,
+  ): string | null {
+    const endpoints = new Map(spec.boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint]))
+    const known = new Set([
+      ...conceptual,
+      ...implementation,
+      ...evidence,
+      ...endpoints.keys(),
+      ...spec.boundaries.crossings.map((crossing) => crossing.id),
+      ...spec.requirements.flatMap((record) =>
+        record.entry_point === null ? [] : [record.entry_point],
+      ),
+      ...spec.flows.map((flow) => flow.entryPointId),
+    ])
+    for (const endpoint of spec.boundaries.endpoints) {
+      if (endpoint.evidence.some((reference) => !this.referenceExists(reference, known))) {
+        return `boundary endpoint ${endpoint.id} references missing evidence`
+      }
+    }
+    for (const crossing of spec.boundaries.crossings) {
+      const endpoint = endpoints.get(crossing.endpoint_id)
+      if (endpoint === undefined) {
+        return `boundary crossing ${crossing.id} references missing endpoint ${crossing.endpoint_id}`
+      }
+      if (!endpoint.roles.includes(crossing.role)) {
+        return `boundary crossing ${crossing.id} role is missing on endpoint ${endpoint.id}`
+      }
+      if (crossing.owner.component_id !== null && !conceptual.has(crossing.owner.component_id)) {
+        return `boundary crossing ${crossing.id} references missing component ${crossing.owner.component_id}`
+      }
+      if (crossing.owner.symbol_id !== null && !implementation.has(crossing.owner.symbol_id)) {
+        return `boundary crossing ${crossing.id} references missing symbol ${crossing.owner.symbol_id}`
+      }
+      if (crossing.owner.interface_id !== null && !conceptual.has(crossing.owner.interface_id)) {
+        return `boundary crossing ${crossing.id} references missing interface ${crossing.owner.interface_id}`
+      }
+      if (crossing.evidence.some((reference) => !this.referenceExists(reference, known))) {
+        return `boundary crossing ${crossing.id} references missing evidence`
+      }
+    }
+
+    return null
+  }
+
+  private referenceExists(reference: string, known: Set<string>): boolean {
+    if (known.has(reference)) return true
+    const anchor = reference.split("#")[0] ?? ""
+
+    return known.has(anchor)
   }
 }
 

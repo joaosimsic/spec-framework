@@ -40,6 +40,8 @@ export class GeneratedBundleWriter {
     const files: Array<[string, string | Uint8Array]> = [
       ["spec.gen.json", json],
       ["index.html", html],
+      ["boundaries.json", `${JSON.stringify(spec.boundaries, null, 2)}\n`],
+      ["lineage.json", `${JSON.stringify(spec.lineage, null, 2)}\n`],
       ["flows.json", `${JSON.stringify(spec.flows, null, 2)}\n`],
       ["findings.json", `${JSON.stringify(spec.findings, null, 2)}\n`],
       ["evidence.json", `${JSON.stringify(spec.evidence, null, 2)}\n`],
@@ -102,6 +104,22 @@ export class GeneratedBundleWriter {
       "",
       "Implementation mappings",
       ...spec.mappings.map((mapping) => `${mapping.conceptual_id} -> ${mapping.implementation_id}`),
+      "",
+      "Boundaries",
+      ...spec.boundaries.endpoints.map(
+        (endpoint) =>
+          `${endpoint.kind} ${endpoint.label} (${endpoint.roles.join(", ")}, ${endpoint.target.status})`,
+      ),
+      ...spec.boundaries.crossings.map(
+        (crossing) =>
+          `${crossing.role} ${crossing.operation} ${crossing.endpoint_id} from ${crossing.owner.component_id ?? "unowned"}`,
+      ),
+      "",
+      "Lineage",
+      ...spec.lineage.paths.map(
+        (path) =>
+          `${path.entry_point_id}: ${path.source_crossing_id} -> ${path.sink_crossing_id ?? "no sink"} (${path.status}, ${path.steps.length} steps)`,
+      ),
       "",
       "AI hypotheses",
       ...spec.hypotheses.map((hypothesis) => `${hypothesis.conceptual_id}: ${hypothesis.text}`),

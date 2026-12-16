@@ -1,11 +1,14 @@
 # Analysis engine
 
-Status: implemented for the current IR, B2 line-level behavior extraction, and
-v5 type/value definitions. Directional source-system-sink lineage extraction is
-target direction from
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md);
-interactive runtime capture and static/runtime reconciliation are target
-direction from [0052](../design-decisions/0052-interactive-runtime-capture.md).
+Status: implemented for the current IR v7, B2 line-level behavior extraction,
+type/value definitions, directional boundary endpoints and crossings from
+decision [0054](../design-decisions/0054-directional-boundary-model.md), and
+branch-aware source-system-sink lineage paths from decisions
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+[0055](../design-decisions/0055-lineage-path-contract.md). Review finding
+extraction remains target direction; interactive runtime capture and
+static/runtime reconciliation are target direction from
+[0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 
@@ -175,10 +178,11 @@ a separate artifact: ingested from a declared scenario (decision 0048) or
 captured interactively in a sandbox (decision 0052, target direction), and is
 not part of static extraction.
 
-## Source-system-sink lineage extraction (target)
+## Source-system-sink lineage extraction
 
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-directional lineage over the behavior and flow model so a reviewer can see
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+[0055](../design-decisions/0055-lineage-path-contract.md) define directional
+lineage over the behavior and flow model so a reviewer can see
 where information enters, how the owned system processes it, and where it
 leaves.
 
@@ -187,16 +191,18 @@ leaves.
   unresolved marker, evidence, and confidence.
 - Keep source and sink roles as boundary endpoints separate from internal
   components; a store or channel can play both roles when read and written.
-- Compose bounded, branch-aware lineage paths from source crossings through
-  processing steps (calls, declarations, conditions, state mutations, and
-  callable contracts) to sink crossings.
-- Record path limits and cutoffs as both limits and explicit unknowns.
+- Compose branch-aware lineage paths from source crossings through processing
+  steps (calls, declarations, conditions, state mutations, and callable
+  contracts) to sink crossings, with no initial configured budgets.
+- Record unresolved calls, branches, and targets as explicit unknowns; any
+  future cutoffs must also be explicit unknowns.
 - Emit review signals for duplicated or scattered processing, boundary bypasses,
   direct boundary access from the wrong owner, and unexpected source-to-sink
   reachability.
 
-This extraction is not yet part of v5 output. See
-[data lineage](data-lineage.md).
+Boundary endpoint, crossing, and lineage node and path extraction are part of
+generated-spec v7 output. Review signal extraction is not yet part of v7
+output. See [data lineage](data-lineage.md).
 
 ## Uncertainty
 

@@ -21,8 +21,8 @@ direction from decision
   without opening source files. Source paths remain evidence metadata; secrets
   stay redacted and unknowns stay explicit. Decision
   [0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md)
-  extends this into explicit source → system → sink data lineage and
-  review-oriented findings.
+  extends this into explicit directional boundaries, branch-aware source →
+  system → sink data lineage, and review-oriented findings.
 - **Design**: author a target architecture in `design/architecture.json` from
   an LLM discussion without depending on the LLM's probabilistic output. The
   plugin drafts typed proposals; you accept or reject them in the workbench.
@@ -54,9 +54,9 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md)
 define the product boundary. The workbench has three implemented human
 surfaces: Map for architecture, behavior/type dossiers, and optional source
-evidence; Pipeline for generated branch-aware entry-point flows and target
-source→system→sink lineage; and Review for proposals, gaps, and actionable
-findings. Target direction from decision 0052 adds a Run surface for explicit
+evidence; Pipeline for generated branch-aware entry-point flows, with target
+source→system→sink lineage presentation; and Review for proposals, gaps, and
+actionable findings. Target direction from decision 0052 adds a Run surface for explicit
 sandboxed runtime capture. Evidence classes, provenance strings, and analyzer
 bookkeeping stay behind explicit drill-down. Machine-facing data stays
 reachable through the CLI and plugin.
@@ -80,9 +80,10 @@ reachable through the CLI and plugin.
   normalized contracts, never raw source bodies.
 - Serves behavior, type, and flow comprehension through query tools and
   workbench dossiers without requiring source reads.
-- Target direction: explicit source → system → sink data lineage that shows
-  where information enters, how it is processed, and where it leaves, with
-  unresolved or truncated paths explicit.
+- Generates directional boundary endpoints and crossings plus branch-aware
+  source → system → sink lineage that shows where information enters, how it
+  is processed, and where it leaves, with unresolved paths and cycle markers
+  explicit.
 - Target direction: explicit human-launched runtime capture from the workbench
   console. Sessions and observations are hash-bound to the snapshot, redacted
   at capture, and overlaid on the static model; unobserved behavior stays

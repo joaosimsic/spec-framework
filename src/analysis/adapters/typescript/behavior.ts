@@ -439,7 +439,7 @@ class BehaviorGraph {
   }
 
   statement(statement: ts.Statement, incoming: string[], label: string | null = null): string[] {
-    if (ts.isBlock(statement)) return this.statements(statement.statements, incoming)
+    if (ts.isBlock(statement)) return this.statements(statement.statements, incoming, label)
     if (ts.isVariableStatement(statement)) {
       let current = incoming
       for (const declaration of statement.declarationList.declarations) {

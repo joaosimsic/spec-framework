@@ -1,11 +1,14 @@
 # Generated spec model
 
-Status: version 5 implemented with behavior-derived conceptual architecture,
+Status: version 7 implemented with behavior-derived conceptual architecture,
 relationship code evidence, complete B2 behavior contracts, type/value
-definitions, and source-free comprehension surfaces. Directional
-source-system-sink boundary roles and lineage paths are target direction from
-decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
-and will advance the spec version when implemented.
+definitions, source-free comprehension surfaces, directional boundary
+endpoints and crossings from decisions
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+[0054](../design-decisions/0054-directional-boundary-model.md), and
+branch-aware lineage paths from decision
+[0055](../design-decisions/0055-lineage-path-contract.md). Review findings and
+runtime capture records remain target direction.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -16,11 +19,11 @@ Canonical path:
 spec/generated/spec.gen.json
 ```
 
-## Version 5 shape
+## Version 7 shape
 
 ```json
 {
-  "version": 5,
+  "version": 7,
   "snapshot": {},
   "project": {},
   "architecture": {
@@ -32,6 +35,14 @@ spec/generated/spec.gen.json
     "external_systems": [],
     "relationships": [],
     "coverage": {}
+  },
+  "boundaries": {
+    "endpoints": [],
+    "crossings": []
+  },
+  "lineage": {
+    "nodes": [],
+    "paths": []
   },
   "implementation": {
     "files": [],
@@ -279,17 +290,34 @@ Type/value definitions are generated contract records with kinds
 class shapes, and exported values. Generated flows include `paths`: bounded
 deterministic paths per entry point, alongside the primary deepest chain.
 
-The generated spec version is 5 when behavior records, type/value definitions,
-and source-free flow paths are present.
+The generated spec version is 7 when behavior records, type/value definitions,
+source-free flow paths, directional boundary endpoints and crossings, and
+branch-aware lineage paths are present.
 
-## Source-system-sink lineage (target)
+## Directional boundaries
 
-The target model from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-directional boundary roles and branch-aware lineage paths. It is not part of
-version 5.
+Generated spec contains a separate `boundaries` section with `BND-` endpoints
+and `CROSS-` crossings. Endpoints carry kind, channel, resolved or explicitly
+unresolved target, aggregated source/sink roles, evidence, confidence, and
+unknowns. Crossings carry direction, internal owner component and symbol,
+operation, resolution, static-inferred or observed basis, evidence, confidence,
+and unknowns. Boundary endpoints and crossings are not conceptual architecture
+elements; unresolved targets stay visible and identities exclude line numbers
+and timestamps. Record shapes are defined by decision
+[0054](../design-decisions/0054-directional-boundary-model.md) and summarized in
+[analysis schemas](analysis-schemas.md).
 
-The target record model separates:
+## Source-system-sink lineage
+
+Generated spec v7 contains a separate `lineage` section with `LN-` nodes and
+`LIN-` paths from decision
+[0055](../design-decisions/0055-lineage-path-contract.md). Paths start at source
+crossings and end at sink crossings or explicit unresolved unknowns, carry
+ordered processing, branch, loop, and state steps, and use cycle detection and
+repeated-state deduplication with no initial configured budgets. One lineage
+graph supports both trace directions; reverse paths are not duplicated.
+
+The record model separates:
 
 - **source boundaries** — external inputs/origins crossing into the system;
 - **system interior** — owned components, interfaces, behaviors, state, and
@@ -300,12 +328,9 @@ The target record model separates:
   configured budgets.
 
 Source and sink are roles on boundary endpoints, never internal components. A
-store or channel may be both. Exact record shapes and stable identity prefixes
-are defined by decisions
-[0054](../design-decisions/0054-directional-boundary-model.md) and
-[0055](../design-decisions/0055-lineage-path-contract.md) and summarized in
-[analysis schemas](analysis-schemas.md) and
-[data lineage](data-lineage.md); the next schema version implements them.
+store or channel may be both. Lineage record shapes and stable identity
+prefixes are summarized in [analysis schemas](analysis-schemas.md) and
+[data lineage](data-lineage.md).
 
 ## Runtime capture (target)
 
@@ -341,9 +366,12 @@ interfaces, contracts, and conceptual components.
 - Version 5 adds complete statement/declaration semantics, switch/loop/catch
   details, callee IDs, behavior outlines, type/value definitions, and bounded
   branch-aware flow paths.
-- Next version (target) adds directional source-system-sink boundary roles and
-  branch-aware lineage paths from decision
-  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
+- Version 6 adds directional source-system-sink boundary endpoints and
+  crossings from decisions 0051 and 0054.
+- Version 7 adds branch-aware lineage nodes and paths from decisions
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and 0055.
+- Next version (target) adds review findings from decision 0056 and runtime
+  capture fields from decisions 0052 and 0057.
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

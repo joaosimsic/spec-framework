@@ -48,7 +48,7 @@ The product consists of:
 - evidence-bound AI hypotheses;
 - SQLite snapshots and `spec/generated/spec.gen.json`;
 - target direction: runtime capture sessions, observations, and divergence
-  findings under `.spec/`;
+  findings under `.spec/runtime/` with promoted scenarios under `scenarios/`;
 - the human workbench: Map, Pipeline, Review, and target Run;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
@@ -58,16 +58,20 @@ Detailed phase gates live in
 
 ## Next direction (target) — review and lineage
 
-Status: target direction from decision
+Status: directional boundaries and branch-aware lineage paths are implemented;
+review finding records and review diagnostics remain target direction from
+decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md); boundary,
 lineage, and review finding contracts are defined by decisions
 [0054](design-decisions/0054-directional-boundary-model.md),
 [0055](design-decisions/0055-lineage-path-contract.md), and
 [0056](design-decisions/0056-review-finding-contract.md).
 
-- [ ] Directional source, system, and sink boundary model in the spec.
-- [ ] Branch-aware source → processing/state → sink lineage paths with explicit
-      unresolved markers and no initial configured budgets.
+- [x] Directional source, system, and sink boundary endpoints and crossings in
+      analysis IR and generated spec v6.
+- [x] Branch-aware source → processing/state → sink lineage paths with explicit
+      unresolved markers and no initial configured budgets in analysis IR and
+      generated spec v7.
 - [ ] Review diagnostics for duplicated/scattered behavior, boundary violations,
       inefficient logic, and inconsistent handling.
 - [ ] Source/sink boundary and lineage presentation in Map and Pipeline.

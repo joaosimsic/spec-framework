@@ -1,17 +1,21 @@
 import { IrIdentity } from "../analysis/ir"
 import type {
   IrBehaviorContract,
+  IrBoundaries,
   IrCallable,
   IrElement,
   IrEntryPoint,
   IrFinding,
   IrFlow,
+  IrLineage,
   IrRelationship,
-} from "../analysis/ir"
+} from "../analysis"
 import type { ConceptualArchitecture } from "../architecture"
 import type { SpecFrameworkConfig } from "../config"
 import type { ProjectRecord, SnapshotRecord } from "../persistence"
 import { GENERATED_SPEC_VERSION, type GeneratedHypothesis, type GeneratedSpec } from "../spec"
+import { GeneratedBoundaryFactory } from "./boundaries"
+import { GeneratedLineageFactory } from "./lineage"
 import { GeneratedSpecOrder } from "./canonical"
 import { GeneratedRecordFactory } from "./records"
 
@@ -28,6 +32,8 @@ export interface GeneratedSpecInput {
   callables: IrCallable[]
   behaviors: IrBehaviorContract[]
   findings: IrFinding[]
+  boundaries: IrBoundaries
+  lineage: IrLineage
   architecture: ConceptualArchitecture
   hypotheses?: GeneratedHypothesis[]
 }
@@ -64,11 +70,20 @@ export class GeneratedSpecBuilder {
     const findings = input.findings.filter((finding) =>
       finding.affectedElements.every((id) => implementationIds.has(id) || conceptualIds.has(id)),
     )
+    const boundaries = GeneratedBoundaryFactory.build(input.boundaries, input.architecture)
+    const lineage = GeneratedLineageFactory.build(
+      input.lineage,
+      input.boundaries,
+      input.architecture,
+      input.behaviors,
+    )
     const evidence = this.dedupe([
       ...behavior.evidence,
       ...behaviors.evidence,
       ...contracts.evidence,
       ...verification.evidence,
+      ...boundaries.evidence,
+      ...lineage.evidence,
     ])
 
     return GeneratedSpecOrder.apply({
@@ -89,6 +104,8 @@ export class GeneratedSpecBuilder {
         language: this.language(input.elements),
       },
       architecture,
+      boundaries: boundaries.boundaries,
+      lineage: lineage.lineage,
       implementation,
       mappings: input.architecture.mappings,
       hypotheses: input.hypotheses ?? [],

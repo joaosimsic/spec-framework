@@ -23,7 +23,7 @@ refinement feedback loop.
 
 Decision record [0050](../design-decisions/0050-source-free-comprehension.md)
 makes source-free comprehension the enabling validation target. Current
-generated-spec v5 output must pass:
+generated-spec v7 output must pass:
 
 - matrix A/B2 threshold checks plus construct-level branch-path, state-mutation,
   error-path, type/config, call-chain, and flow-path recall;
@@ -45,7 +45,7 @@ Decision record
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
 the gate toward reviewing AI-generated codebases. These checks are quality
 dimensions for the refactored output-quality evaluation from decision 0053,
-target direction and not yet satisfied by generated-spec v5:
+target direction and not yet satisfied by generated-spec v7:
 
 - output-only reviewers identify seeded duplicated/scattered behavior, bad or
   bypassed boundaries, inefficient/accidental logic, and inconsistent handling

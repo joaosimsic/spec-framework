@@ -42,6 +42,8 @@ describe("analysis IR", () => {
       findings: [],
       callables: [],
       behaviors: [],
+      boundaries: { endpoints: [], crossings: [] },
+      lineage: { nodes: [], paths: [] },
     }
     const [validated, validationError] = IrValidator.validate(snapshot)
     expect(validated).toBeNull()

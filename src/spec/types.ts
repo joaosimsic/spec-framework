@@ -1,4 +1,6 @@
 import type { IrFinding, IrFlow } from "../analysis/ir"
+import type { GeneratedBoundaries } from "./boundaries"
+import type { GeneratedLineage } from "./lineage"
 import type {
   GeneratedBehaviorRecord,
   GeneratedContractRecord,
@@ -8,7 +10,7 @@ import type {
   GeneratedVerificationRecord,
 } from "./records"
 
-export const GENERATED_SPEC_VERSION = 5
+export const GENERATED_SPEC_VERSION = 7
 
 export type GeneratedLabelRole =
   | "SYSTEM"
@@ -230,6 +232,8 @@ export interface GeneratedSpec {
   snapshot: GeneratedSpecSnapshot
   project: GeneratedSpecProject
   architecture: GeneratedArchitecture
+  boundaries: GeneratedBoundaries
+  lineage: GeneratedLineage
   implementation: GeneratedImplementation
   mappings: GeneratedMapping[]
   hypotheses: GeneratedHypothesis[]

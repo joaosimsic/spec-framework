@@ -58,6 +58,8 @@ function spec(): GeneratedSpec {
         external_systems: [],
       },
     },
+    boundaries: { endpoints: [], crossings: [] },
+    lineage: { nodes: [], paths: [] },
     implementation: { files: [], symbols: [] },
     mappings: [],
     hypotheses: [],
@@ -77,7 +79,7 @@ describe("generated spec", () => {
     const validator = new GeneratedSpecValidator()
     const [validated, validationError] = validator.check(spec())
     expect(validationError).toBeNull()
-    expect(validated?.version).toBe(5)
+    expect(validated?.version).toBe(7)
 
     const invalid = spec()
     invalid.requirements.push({
@@ -164,6 +166,8 @@ describe("generated spec", () => {
     const [result, error] = await new GeneratedBundleWriter().write(target, spec())
     expect(error).toBeNull()
     expect(result?.files.some((file) => file.endsWith("spec.gen.json"))).toBe(true)
+    expect(result?.files.some((file) => file.endsWith("boundaries.json"))).toBe(true)
+    expect(result?.files.some((file) => file.endsWith("lineage.json"))).toBe(true)
     expect(await Bun.file(join(result?.path ?? "", "manifest.json")).exists()).toBe(true)
   })
 

@@ -32,9 +32,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 ## 1. Shared spec and evidence model
 
-- [ ] Extend the spec schema and analysis IR with directional
+- [x] Extend the spec schema and analysis IR with directional
       source/system/sink roles and evidence-bound boundary crossings.
-- [ ] Add branch-aware source → processing/state → sink lineage paths with
+- [x] Add branch-aware source → processing/state → sink lineage paths with
       explicit unresolved markers and no initial configured budgets.
 - [ ] Add review finding records and comparative snapshot fields.
 - [ ] Add runtime capture session and observation records bound to commit,
@@ -66,9 +66,9 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 ## 3. Review and lineage — target direction from decision 0051
 
-- [ ] Generate directional source/system/sink boundaries and crossings from the
+- [x] Generate directional source/system/sink boundaries and crossings from the
       static IR.
-- [ ] Generate branch-aware source → processing/state → sink lineage paths
+- [x] Generate branch-aware source → processing/state → sink lineage paths
       with explicit unresolved markers and no initial configured budgets; any
       future limit cutoff must be an explicit unknown.
 - [ ] Detect review defects with evidence and confidence: - [ ] duplicated or scattered behavior - [ ] wrong, mixed, bypassed, or leaked boundaries - [ ] boundary access from the wrong owner - [ ] unexpected source-to-sink paths - [ ] inefficient or accidental logic, unnecessary indirection, repeated work - [ ] inconsistent handling of errors, state, types, configuration, data - [ ] hidden dynamic behavior, unresolved access, truncation - [ ] poorly organized behavior or ownership

@@ -1,9 +1,10 @@
 # Architecture intelligence roadmap
 
-Status: generated spec v5 implemented with behavior-derived conceptual
+Status: generated spec v7 implemented with behavior-derived conceptual
 architecture, relationship code evidence, complete behavior contracts,
-type/value definitions, and branch-aware flows. Review diagnostics and
-directional source-system-sink lineage are target direction from decision
+type/value definitions, branch-aware flows, directional boundary endpoints and
+crossings, and branch-aware source-system-sink lineage paths. Review
+diagnostics and review finding records remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Product question
@@ -18,18 +19,19 @@ generated conceptual element links to files and symbols. Every flow links to
 the behavior it produces. Target source-system-sink lineage answers where
 information comes from, how it is processed, and where it leaves.
 
-## Target direction — source-system-sink lineage and review
+## Source-system-sink lineage and review
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds:
 
-- directional source, system, and sink boundary roles;
-- branch-aware source → processing/state → sink lineage paths with explicit
-  unresolved markers and no initial configured budgets;
-- evidence-bound review findings for duplicated/scattered behavior, boundary
-  violations, inefficient logic, and inconsistent handling;
-- source-free review validation on AI-generated code fixtures;
-- query, packet, workbench, and API surfaces for lineage and review findings;
+- implemented directional source, system, and sink boundary roles;
+- implemented branch-aware source → processing/state → sink lineage paths with
+  explicit unresolved markers and no initial configured budgets;
+- target direction: evidence-bound review findings for duplicated/scattered
+  behavior, boundary violations, inefficient logic, and inconsistent handling;
+- target direction: source-free review validation on AI-generated code fixtures;
+- target direction: query, packet, workbench, and API surfaces for lineage and
+  review findings (generated query sections and bundle records exist);
 - target direction from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
   human-launched sandboxed runtime capture from the workbench console, sessions

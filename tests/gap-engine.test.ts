@@ -110,6 +110,8 @@ function spec(): GeneratedSpec {
         external_systems: [],
       },
     },
+    boundaries: { endpoints: [], crossings: [] },
+    lineage: { nodes: [], paths: [] },
     implementation: { files: [], symbols: [] },
     mappings: [],
     hypotheses: [],

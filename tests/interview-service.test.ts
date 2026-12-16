@@ -244,6 +244,8 @@ function fixtureSpec(): GeneratedSpec {
         external_systems: [],
       },
     },
+    boundaries: { endpoints: [], crossings: [] },
+    lineage: { nodes: [], paths: [] },
     implementation: {
       files: [{ id: "FILE-fixture", path: "src/math.ts", language: "typescript" }],
       symbols: [

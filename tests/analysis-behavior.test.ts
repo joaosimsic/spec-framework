@@ -187,7 +187,7 @@ describe("behavior extraction", () => {
     expect(callNode?.calleeId).toContain("#decide")
   })
 
-  test("carries behavior contracts into generated spec v5", async () => {
+  test("carries behavior contracts into generated spec v7", async () => {
     const root = await createRepository()
     const [scan, scanError] = await new RepositoryScanner().scan(root)
     expect(scanError).toBeNull()
@@ -258,10 +258,12 @@ describe("behavior extraction", () => {
       callables: ir.callables,
       behaviors: ir.behaviors,
       findings: ir.findings,
+      boundaries: ir.boundaries,
+      lineage: ir.lineage,
       architecture,
       hypotheses: [],
     })
-    expect(spec.version).toBe(5)
+    expect(spec.version).toBe(7)
     expect(spec.behaviors).toHaveLength(ir.behaviors.length)
     const check = spec.behaviors.find((behavior) => behavior.symbol_id.endsWith("#check"))
     expect(check?.nodes.some((node) => node.kind === "if")).toBe(true)

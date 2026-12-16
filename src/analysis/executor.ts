@@ -79,6 +79,8 @@ export class TypeScriptAnalysisExecutor implements AnalysisExecutor {
       callables: ir.callables,
       behaviors: ir.behaviors,
       findings: ir.findings,
+      boundaries: ir.boundaries,
+      lineage: ir.lineage,
       mapping: null,
       coverage: {
         mapped: [],

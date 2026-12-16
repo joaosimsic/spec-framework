@@ -1,4 +1,6 @@
 import { fail, ok, type Result } from "../../../core/result"
+import { BoundaryAnalyzer } from "../../boundary-analyzer"
+import { LineageAnalyzer } from "../../lineage-analyzer"
 import { IR_VERSION, type IrSnapshot } from "../../ir"
 import { IrValidator } from "../../ir-validator"
 import type { ScannedFile } from "../../types"
@@ -28,6 +30,8 @@ export class TypeScriptAdapter {
         findings: [],
         callables: [],
         behaviors: [],
+        boundaries: { endpoints: [], crossings: [] },
+        lineage: { nodes: [], paths: [] },
       })
     }
 
@@ -68,14 +72,26 @@ export class TypeScriptAdapter {
       entryPoints,
     ).extract()
 
+    const sortedElements = elements.sort((left, right) => left.id.localeCompare(right.id))
+    const boundaries = BoundaryAnalyzer.analyze(sortedElements)
+    const lineage = LineageAnalyzer.analyze(
+      sortedElements,
+      edges.relationships,
+      entryPoints,
+      behaviors,
+      boundaries,
+    )
+
     return IrValidator.validate({
       version: IR_VERSION,
-      elements: elements.sort((left, right) => left.id.localeCompare(right.id)),
+      elements: sortedElements,
       relationships: edges.relationships,
       entryPoints,
       findings: edges.findings,
       callables,
       behaviors,
+      boundaries,
+      lineage,
     })
   }
 }

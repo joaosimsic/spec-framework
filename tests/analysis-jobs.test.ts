@@ -50,6 +50,8 @@ class FakeExecutor implements AnalysisExecutor {
       callables: [],
       behaviors: [],
       findings: [],
+      boundaries: { endpoints: [], crossings: [] },
+      lineage: { nodes: [], paths: [] },
       mapping: null,
       coverage: {
         mapped: [],

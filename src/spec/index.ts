@@ -28,6 +28,52 @@ export type {
   GeneratedSpecSnapshot,
   GeneratedSourceAnchor,
 } from "./types"
+export {
+  GENERATED_BOUNDARY_BASES,
+  GENERATED_BOUNDARY_CHANNELS,
+  GENERATED_BOUNDARY_DIRECTIONS,
+  GENERATED_BOUNDARY_ENDPOINT_KINDS,
+  GENERATED_BOUNDARY_OPERATIONS,
+  GENERATED_BOUNDARY_RESOLUTIONS,
+  GENERATED_BOUNDARY_ROLES,
+  GENERATED_BOUNDARY_TARGET_REASONS,
+  GENERATED_BOUNDARY_TARGET_STATUSES,
+} from "./boundaries"
+export type {
+  GeneratedBoundaries,
+  GeneratedBoundaryBasis,
+  GeneratedBoundaryChannel,
+  GeneratedBoundaryCrossing,
+  GeneratedBoundaryDirection,
+  GeneratedBoundaryEndpoint,
+  GeneratedBoundaryEndpointKind,
+  GeneratedBoundaryOperation,
+  GeneratedBoundaryOwner,
+  GeneratedBoundaryResolution,
+  GeneratedBoundaryRole,
+  GeneratedBoundaryTarget,
+  GeneratedBoundaryTargetReason,
+  GeneratedBoundaryTargetStatus,
+} from "./boundaries"
+export {
+  GENERATED_LINEAGE_NODE_KINDS,
+  GENERATED_LINEAGE_PATH_STATUSES,
+  GENERATED_LINEAGE_STATE_OPERATIONS,
+  GENERATED_LINEAGE_UNKNOWN_KINDS,
+} from "./lineage"
+export type {
+  GeneratedLineage,
+  GeneratedLineageBranch,
+  GeneratedLineageNode,
+  GeneratedLineageNodeKind,
+  GeneratedLineagePath,
+  GeneratedLineagePathStatus,
+  GeneratedLineageState,
+  GeneratedLineageStateOperation,
+  GeneratedLineageStep,
+  GeneratedLineageUnknown,
+  GeneratedLineageUnknownKind,
+} from "./lineage"
 export type {
   GeneratedBehaviorRecord,
   GeneratedContractKind,

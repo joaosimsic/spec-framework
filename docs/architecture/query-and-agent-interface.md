@@ -11,10 +11,12 @@ spec query --section mappings [--json]
 spec query --section behaviors [--name <symbol>] [--json]
 spec query --section behavior-outlines [--name <symbol>] [--json]
 spec query --section types [--name <name>] [--json]
-# target source-system-sink queries (0051):
+# directional boundary and lineage queries (0051/0054/0055):
+spec query --section boundaries [--json]
+spec query --section lineage [--json]
+# target review queries (0051/0056):
 # spec query --section sources [--json]
 # spec query --section sinks [--json]
-# spec query --section lineage [--name <entry>] [--json]
 # spec query --section review-findings [--json]
 spec snapshots list [--json]
 spec snapshots show <id> [--json]
@@ -56,14 +58,17 @@ them the substrate for source-free review of AI-generated code.
   value, but source reading is never required for comprehension.
 - Raw function bodies and full files are never returned.
 - Behavior query output never claims runtime completeness.
-- Target review queries from decision 0051 expose source boundaries, sink
-  boundaries, branch-aware source → processing → sink lineage paths, and
-  evidence-bound review findings; these are not yet implemented in v5.
+- Directional boundary records from decision 0054 are exposed through the
+  `boundaries` query section. Branch-aware lineage nodes and paths from
+  decision [0055](../design-decisions/0055-lineage-path-contract.md) are
+  exposed through the `lineage` query section.
+- Target review queries from decision 0051 add dedicated source, sink, and
+  evidence-bound review finding sections; these are not yet implemented in v7.
 - Target runtime-capture queries from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md) expose captured
   sessions, scenario-scoped observations, and static/runtime divergence with
   observed, inferred, and unknown labels distinct; these are not yet
-  implemented in v5.
+  implemented in v7.
 
 ## Agent access
 
@@ -73,7 +78,7 @@ Agents may:
 - read generated architecture, flows, findings, contracts, verification,
   behavior contracts, behavior outlines, and type/value definitions;
 - answer comprehension and review questions without source reads;
-- inspect target source-system-sink lineage, captured runtime observations, and
+- inspect source-system-sink lineage, captured runtime observations, and
   review findings when available, citing their evidence and unknowns;
 - page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
   review rows when acting as the independent source-review role;

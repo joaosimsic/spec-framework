@@ -1,0 +1,10 @@
+{
+  "name": "boundary-basic",
+  "private": true,
+  "bin": {
+    "boundary": "./bin/main.ts"
+  },
+  "exports": {
+    ".": "./src/io.ts"
+  }
+}

@@ -1,4 +1,6 @@
 import { fail, ok, type Result } from "../core/result"
+import { GeneratedBoundaryValidator } from "./boundary-validator"
+import { GeneratedLineageValidator } from "./lineage-validator"
 import { GeneratedSpecReferences } from "./references"
 import {
   GENERATED_SPEC_VERSION,
@@ -17,6 +19,8 @@ const CONCEPTUAL_TYPES = new Set([
 
 export class GeneratedSpecValidator {
   private readonly references = new GeneratedSpecReferences()
+  private readonly boundaries = new GeneratedBoundaryValidator()
+  private readonly lineage = new GeneratedLineageValidator()
 
   check(value: unknown): Result<GeneratedSpec, string> {
     if (!this.isRecord(value)) return fail("generated spec must be an object")
@@ -86,6 +90,10 @@ export class GeneratedSpecValidator {
     if (!Array.isArray(spec.implementation.symbols)) {
       return fail("generated spec has no implementation symbols")
     }
+    const boundaries = this.boundaries.structure(spec.boundaries)
+    if (boundaries[1] !== null) return fail(boundaries[1])
+    const lineage = this.lineage.structure(spec.lineage)
+    if (lineage[1] !== null) return fail(lineage[1])
 
     return ok(true)
   }
@@ -118,6 +126,10 @@ export class GeneratedSpecValidator {
       ...spec.behaviors.flatMap((record) => record.nodes.map((node) => node.id)),
       ...spec.contracts.map((record) => record.id),
       ...spec.verification.map((record) => record.id),
+      ...spec.boundaries.endpoints.map((endpoint) => endpoint.id),
+      ...spec.boundaries.crossings.map((crossing) => crossing.id),
+      ...spec.lineage.nodes.map((node) => node.id),
+      ...spec.lineage.paths.map((path) => path.id),
       ...spec.evidence.map((item) => item.id),
       ...spec.unknowns.map((unknown) => unknown.id),
     ]

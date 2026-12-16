@@ -106,6 +106,8 @@ export class GeneratedQuery {
       project: spec.project,
       snapshot: spec.snapshot,
       architecture: spec.architecture,
+      boundaries: spec.boundaries,
+      lineage: spec.lineage,
       implementation: spec.implementation,
       mappings: spec.mappings,
       hypotheses: spec.hypotheses,

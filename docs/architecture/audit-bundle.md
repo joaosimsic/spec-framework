@@ -10,6 +10,8 @@ manifest.json
 spec.gen.json
 index.html
 spec.pdf
+boundaries.json
+lineage.json
 flows.json
 findings.json
 verification.json
@@ -17,10 +19,11 @@ interpretations.json
 evidence.json
 ```
 
-Target direction from decision
+Generated-spec v7 includes the directional boundary catalog in
+`boundaries.json`, branch-aware lineage nodes and paths in `lineage.json`, and
+both in `spec.gen.json`. Target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-source-system-sink boundary catalogs, branch-aware lineage paths, and review
-findings to the bundle when the spec model carries them. Target direction from
+review findings to the bundle when the spec model carries them. Target direction from
 decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 runtime capture session/observation summaries, artifact hashes, and
 static/runtime divergence findings when present, clearly labeled
@@ -58,7 +61,7 @@ Reviewers use the bundle to inspect:
 - observed behavior records and behavior outlines;
 - observed contracts and type/value definitions;
 - verification and evidence;
-- flows, source-system-sink lineage (target), limits, and unknowns;
+- flows, source-system-sink lineage, limits, and unknowns;
 - diagnostics, review findings, and AI hypotheses.
 
 The bundle is evidence for judgment. It is not an approval record.

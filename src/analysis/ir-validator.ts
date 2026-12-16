@@ -87,6 +87,83 @@ export class IrValidator {
       }
     }
 
+    const boundaries = snapshot.boundaries
+    if (boundaries === undefined || !Array.isArray(boundaries.endpoints)) {
+      return fail("IR boundaries are missing")
+    }
+    if (!Array.isArray(boundaries.crossings)) {
+      return fail("IR boundary crossings are missing")
+    }
+    const boundaryEndpointIds = new Set<string>()
+    for (const endpoint of boundaries.endpoints) {
+      if (endpoint.id === "") return fail("IR boundary endpoint id is empty")
+      if (boundaryEndpointIds.has(endpoint.id)) {
+        return fail(`duplicate IR boundary endpoint '${endpoint.id}'`)
+      }
+      boundaryEndpointIds.add(endpoint.id)
+    }
+    const crossingIds = new Set<string>()
+    for (const crossing of boundaries.crossings) {
+      if (crossing.id === "") return fail("IR boundary crossing id is empty")
+      if (crossingIds.has(crossing.id)) {
+        return fail(`duplicate IR boundary crossing '${crossing.id}'`)
+      }
+      crossingIds.add(crossing.id)
+      if (!boundaryEndpointIds.has(crossing.endpointId)) {
+        return fail(`IR boundary crossing endpoint does not exist: ${crossing.endpointId}`)
+      }
+      if (!elementIds.has(crossing.owner.implementationId)) {
+        return fail(`IR boundary crossing owner does not exist: ${crossing.owner.implementationId}`)
+      }
+      if (
+        (crossing.role === "source" && crossing.direction !== "in") ||
+        (crossing.role === "sink" && crossing.direction !== "out")
+      ) {
+        return fail(`IR boundary crossing direction does not match role: ${crossing.id}`)
+      }
+    }
+
+    const lineage = snapshot.lineage
+    if (lineage === undefined || !Array.isArray(lineage.nodes) || !Array.isArray(lineage.paths)) {
+      return fail("IR lineage is missing")
+    }
+    const lineageNodes = new Set<string>()
+    for (const node of lineage.nodes) {
+      if (node.id === "") return fail("IR lineage node id is empty")
+      if (lineageNodes.has(node.id)) return fail(`duplicate IR lineage node '${node.id}'`)
+      lineageNodes.add(node.id)
+    }
+    const lineageEntryPointIds = new Set(snapshot.entryPoints.map((entry) => entry.id))
+    const pathIds = new Set<string>()
+    for (const path of lineage.paths) {
+      if (path.id === "") return fail("IR lineage path id is empty")
+      if (pathIds.has(path.id)) return fail(`duplicate IR lineage path '${path.id}'`)
+      pathIds.add(path.id)
+      if (!lineageEntryPointIds.has(path.entry_point_id)) {
+        return fail(`IR lineage path entry point does not exist: ${path.entry_point_id}`)
+      }
+      if (!crossingIds.has(path.source_crossing_id)) {
+        return fail(`IR lineage path source crossing does not exist: ${path.source_crossing_id}`)
+      }
+      if (path.sink_crossing_id !== null && !crossingIds.has(path.sink_crossing_id)) {
+        return fail(`IR lineage path sink crossing does not exist: ${path.sink_crossing_id}`)
+      }
+      for (const step of path.steps) {
+        if (!lineageNodes.has(step.node_id)) {
+          return fail(`IR lineage path step references a missing node: ${step.node_id}`)
+        }
+      }
+      if (
+        path.status === "complete" &&
+        (path.sink_crossing_id === null || path.unknowns.length > 0)
+      ) {
+        return fail(`IR lineage path claims complete with unresolved evidence: ${path.id}`)
+      }
+      if (path.sink_crossing_id === null && path.unknowns.length === 0) {
+        return fail(`IR lineage path without sink has no explicit unknown: ${path.id}`)
+      }
+    }
+
     return ok(snapshot)
   }
 }

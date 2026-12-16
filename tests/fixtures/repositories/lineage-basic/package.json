@@ -1,0 +1,10 @@
+{
+  "name": "lineage-basic",
+  "private": true,
+  "bin": {
+    "lineage": "./bin/main.ts"
+  },
+  "exports": {
+    ".": "./src/pipeline.ts"
+  }
+}

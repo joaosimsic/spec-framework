@@ -1,4 +1,13 @@
-export const IR_VERSION = 5
+import { createHash } from "node:crypto"
+import type {
+  IrBoundaries,
+  IrBoundaryResolution,
+  IrBoundaryRole,
+  IrBoundaryTarget,
+} from "./boundary-types"
+import type { IrLineage } from "./lineage-types"
+
+export const IR_VERSION = 7
 
 export type IrElementType =
   | "module"
@@ -280,6 +289,8 @@ export interface IrSnapshot {
   findings: IrFinding[]
   callables: IrCallable[]
   behaviors: IrBehaviorContract[]
+  boundaries: IrBoundaries
+  lineage: IrLineage
 }
 
 export class IrIdentity {
@@ -301,5 +312,59 @@ export class IrIdentity {
 
   static finding(ruleId: string, source: string, target: string): string {
     return `FIND-${ruleId}-${source}-${target}`
+  }
+
+  static boundaryEndpoint(
+    kind: string,
+    channel: string,
+    target: IrBoundaryTarget,
+    fingerprint: string | null,
+  ): string {
+    const material =
+      target.status === "resolved" && target.identity !== null
+        ? [kind, channel, target.status, target.identity]
+        : [kind, channel, target.status, target.reason ?? "unknown-source", fingerprint ?? ""]
+
+    return `BND-${this.shortHash(material.join("\u0000"))}`
+  }
+
+  static boundaryCrossing(
+    endpointId: string,
+    role: IrBoundaryRole,
+    ownerId: string,
+    symbolId: string | null,
+    operation: string,
+    fingerprint: string,
+  ): string {
+    return `CROSS-${this.shortHash(
+      [endpointId, role, ownerId, symbolId ?? "", operation, fingerprint].join("\u0000"),
+    )}`
+  }
+
+  static boundaryResolution(target: IrBoundaryTarget): IrBoundaryResolution {
+    if (target.status === "resolved") return "resolved"
+    if (target.status === "ambiguous") return "ambiguous"
+
+    return "unresolved"
+  }
+
+  static lineageNode(kind: string, ref: string | null, label: string): string {
+    const material = [kind, ref ?? "", ref === null ? label : ""].join("\u0000")
+    return `LN-${this.shortHash(material)}`
+  }
+
+  static lineagePath(
+    entryPointId: string,
+    sourceCrossingId: string,
+    sinkCrossingId: string | null,
+    nodeRefs: string[],
+  ): string {
+    return `LIN-${this.shortHash(
+      [entryPointId, sourceCrossingId, sinkCrossingId ?? "", ...nodeRefs].join("\u0000"),
+    )}`
+  }
+
+  private static shortHash(value: string): string {
+    return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16)
   }
 }

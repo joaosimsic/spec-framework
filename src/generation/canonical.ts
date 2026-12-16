@@ -1,10 +1,12 @@
 import type { IrFinding, IrFlow } from "../analysis/ir"
 import type {
   GeneratedArchitecture,
+  GeneratedBoundaries,
   GeneratedConceptualElement,
   GeneratedCoverage,
   GeneratedDataAccess,
   GeneratedImplementation,
+  GeneratedLineage,
   GeneratedSpec,
 } from "../spec"
 
@@ -13,6 +15,8 @@ export class GeneratedSpecOrder {
     return {
       ...spec,
       architecture: this.architecture(spec.architecture),
+      boundaries: this.boundaries(spec.boundaries),
+      lineage: this.lineage(spec.lineage),
       implementation: this.implementation(spec.implementation),
       mappings: this.byId(spec.mappings),
       hypotheses: this.byId(spec.hypotheses).map((hypothesis) => ({
@@ -72,6 +76,56 @@ export class GeneratedSpecOrder {
         ),
       ),
     }))
+  }
+
+  private static boundaries(boundaries: GeneratedBoundaries): GeneratedBoundaries {
+    return {
+      endpoints: this.byId(boundaries.endpoints).map((endpoint) => ({
+        ...endpoint,
+        target: { ...endpoint.target },
+        roles: this.roles(endpoint.roles),
+        evidence: this.strings(endpoint.evidence),
+        unknowns: this.strings(endpoint.unknowns),
+      })),
+      crossings: this.byId(boundaries.crossings).map((crossing) => ({
+        ...crossing,
+        owner: { ...crossing.owner },
+        evidence: this.strings(crossing.evidence),
+        unknowns: this.strings(crossing.unknowns),
+      })),
+    }
+  }
+
+  private static roles(
+    values: GeneratedBoundaries["endpoints"][number]["roles"],
+  ): GeneratedBoundaries["endpoints"][number]["roles"] {
+    const unique = new Set(values)
+    return (["source", "sink"] as const).filter((role) => unique.has(role))
+  }
+
+  private static lineage(lineage: GeneratedLineage): GeneratedLineage {
+    return {
+      nodes: this.byId(lineage.nodes).map((node) => ({
+        ...node,
+        evidence: this.strings(node.evidence),
+        unknowns: this.strings(node.unknowns),
+      })),
+      paths: this.byId(lineage.paths).map((path) => ({
+        ...path,
+        steps: path.steps.map((step) => ({
+          ...step,
+          branch: { ...step.branch },
+          state: step.state === null ? null : { ...step.state },
+        })),
+        unknowns: [...path.unknowns].sort((left, right) =>
+          this.compare(
+            `${left.kind}\u0000${left.node_id ?? ""}\u0000${left.detail}`,
+            `${right.kind}\u0000${right.node_id ?? ""}\u0000${right.detail}`,
+          ),
+        ),
+        evidence: this.strings(path.evidence),
+      })),
+    }
   }
 
   private static coverage(coverage: GeneratedCoverage): GeneratedCoverage {

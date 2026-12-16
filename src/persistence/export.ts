@@ -12,10 +12,12 @@ export interface AnalysisExportInput {
   callables: unknown[]
   behaviors: unknown[]
   findings: unknown[]
+  boundaries: unknown
+  lineage: unknown
   annotations?: unknown[]
 }
 
-export const ANALYSIS_EXPORT_VERSION = 3
+export const ANALYSIS_EXPORT_VERSION = 5
 
 export class AnalysisArtifactExporter {
   static async write(target: string, input: AnalysisExportInput): Promise<Result<string, string>> {
@@ -45,6 +47,8 @@ export class AnalysisArtifactExporter {
       behaviors: input.behaviors,
       callables: input.callables,
       findings: input.findings,
+      boundaries: input.boundaries,
+      lineage: input.lineage,
       annotations: input.annotations ?? [],
       coverage: input.snapshot.coverage,
     }

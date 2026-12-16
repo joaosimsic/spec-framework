@@ -2,13 +2,15 @@
 
 All generated artifacts carry a `version`. Incompatible versions fail closed.
 
-Status: version 5 is implemented for behavior-derived architecture with
+Status: version 7 is implemented for behavior-derived architecture with
 relationship code evidence, complete behavior contracts, behavior outlines,
-type/value definitions, and branch-aware flow paths. Version 2 remains readable
-for historical snapshots; the workbench requires version 5. Directional
-source-system-sink lineage is target direction from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
-will require a later schema version.
+type/value definitions, branch-aware flow paths, directional boundary
+endpoints and crossings, and branch-aware source → processing/state → sink
+lineage paths. Older versions fail closed; the workbench requires version 7.
+Review finding and runtime capture record contracts remain target direction
+from decisions
+[0056](../design-decisions/0056-review-finding-contract.md) and
+[0057](../design-decisions/0057-runtime-capture-contracts.md).
 
 ## Input configuration
 
@@ -45,7 +47,7 @@ Path: `spec/generated/spec.gen.json`.
 
 ```json
 {
-  "version": 5,
+  "version": 7,
   "snapshot": {
     "id": "SNAP-...",
     "project_id": "PROJ-...",
@@ -69,6 +71,14 @@ Path: `spec/generated/spec.gen.json`.
     "external_systems": [],
     "relationships": [],
     "coverage": {}
+  },
+  "boundaries": {
+    "endpoints": [],
+    "crossings": []
+  },
+  "lineage": {
+    "nodes": [],
+    "paths": []
   },
   "implementation": {
     "files": [],
@@ -180,44 +190,130 @@ Current `runtime.scenarios` configuration supports LCOV ingestion only.
 Runnable scenario configuration for console capture is target direction and
 will require a later configuration version; its fields are defined by decision 0057.
 
-## Source-system-sink lineage (target)
+## Directional boundaries (implemented since v6)
 
-The target lineage model from decisions
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md),
-[0054](../design-decisions/0054-directional-boundary-model.md), and
-[0055](../design-decisions/0055-lineage-path-contract.md) is not part of
-generated-spec version 5. It adds directional boundary endpoints and crossings
-and branch-aware source → processing/state → sink paths with explicit evidence
-and unknowns.
-
-Conceptual shape (not a current v5 contract; exact fields are defined by
-decisions 0054 and 0055):
+Generated spec carries the boundary contract from decision
+[0054](../design-decisions/0054-directional-boundary-model.md):
 
 ```json
 {
   "boundaries": {
-    "endpoints": [],
-    "crossings": []
-  },
-  "lineage": {
-    "nodes": [],
-    "paths": []
+    "endpoints": [
+      {
+        "id": "BND-...",
+        "kind": "storage|network|platform|process|configuration|stream|unknown",
+        "channel": "database|filesystem|http|https|environment|queue|cli|stdin|stdout|stderr|process|library|unknown",
+        "target": {
+          "status": "resolved|unresolved|ambiguous",
+          "identity": "sqlite:app.db",
+          "reason": null
+        },
+        "roles": ["source", "sink"],
+        "label": "SQLite database app.db",
+        "evidence": ["EVD-..."],
+        "confidence": "inferred",
+        "unknowns": []
+      }
+    ],
+    "crossings": [
+      {
+        "id": "CROSS-...",
+        "endpoint_id": "BND-...",
+        "role": "source|sink",
+        "direction": "in|out",
+        "owner": { "component_id": "CMP-...", "symbol_id": "SYM-...", "interface_id": null },
+        "operation": "read|write|send|receive|exec|return",
+        "resolution": "resolved|unresolved|ambiguous",
+        "basis": "static-inferred|observed",
+        "evidence": ["EVD-..."],
+        "confidence": "inferred",
+        "unknowns": []
+      }
+    ]
   }
 }
 ```
 
 Rules:
 
-- source and sink records are directional boundary roles, never internal
-  components;
+- source and sink are roles on crossings, never internal components;
 - a channel or store may appear as both source and sink role;
-- crossings name a resolved target or an explicit unresolved marker, never raw
-  secret or multiline expression text;
+- crossings name a resolved target or an explicit unresolved/ambiguous marker,
+  never a raw secret or multiline expression;
+- `BND-` and `CROSS-` identities exclude line numbers, snapshots, timestamps,
+  and moving file paths;
+- static analysis marks crossings `basis: static-inferred`; runtime capture may
+  overlay `basis: observed` on the same records;
+- legacy conceptual `data_store` and `external_system` elements remain in v7
+  for existing architecture surfaces pending migration to the boundary model.
+
+## Source-system-sink lineage (implemented in v7)
+
+Generated spec v7 carries `lineage.nodes` and `lineage.paths` over the boundary
+crossings from decision
+[0055](../design-decisions/0055-lineage-path-contract.md):
+
+```json
+{
+  "lineage": {
+    "nodes": [
+      {
+        "id": "LN-...",
+        "kind": "endpoint|crossing|callable|condition|loop|state|unknown",
+        "ref": "BND-...|CROSS-...|SYM-...|BEH-...|ENTRY-...|null",
+        "label": "Read config from environment",
+        "evidence": ["EVD-..."],
+        "confidence": "inferred",
+        "unknowns": []
+      }
+    ],
+    "paths": [
+      {
+        "id": "LIN-...",
+        "entry_point_id": "ENTRY-...",
+        "source_crossing_id": "CROSS-...",
+        "sink_crossing_id": "CROSS-...",
+        "status": "complete|unresolved|truncated",
+        "steps": [
+          {
+            "node_id": "LN-...",
+            "branch": { "condition": null, "case": null, "edge": null },
+            "state": { "operation": "declare", "target": "config", "ref": "SYM-..." }
+          }
+        ],
+        "unknowns": [
+          {
+            "kind": "unresolved-call|unresolved-target|unresolved-branch|cutoff-limit",
+            "node_id": "LN-...",
+            "detail": "dynamic module resolution"
+          }
+        ],
+        "evidence": ["CROSS-...", "BEH-..."],
+        "confidence": "inferred"
+      }
+    ]
+  }
+}
+```
+
+Rules:
+
 - lineage paths are deterministic and branch-aware with no initial configured
   budgets; unresolved calls, branches, and targets are explicit unknowns, and
   any later limit cutoff is also an explicit unknown;
-- the next schema version will define stable identities and exact field names
-  when implemented.
+- paths start at source crossings and end at sink crossings or explicit
+  unknowns, and reverse queries walk the same graph without duplicated reverse
+  paths;
+- `complete` paths reach a sink with no unknowns; paths without a sink and
+  `truncated` paths carry explicit unknowns;
+- `LN-` and `LIN-` identities exclude line numbers, snapshots, timestamps, and
+  moving file paths;
+- cycle detection and repeated-state deduplication terminate traversal and
+  record the cycle explicitly;
+- state steps record variable or store identity and operation, never raw
+  values or secrets;
+- static analysis emits `inferred` confidence; runtime observation overlays on
+  the same graph remain target direction from decision 0057.
 
 ## Finding
 
@@ -239,7 +335,7 @@ Rules:
 
 Rules:
 
-- `family` is `deterministic` or `ai_assisted` in v5; decision
+- current v7 findings still use the v5 shape; decision
   [0056](../design-decisions/0056-review-finding-contract.md) defines the target
   review finding contract with `deterministic | ai_hypothesis`, enum confidence
   (`observed | inferred | ambiguous | unknown`), stable `FIND-` identities, and
@@ -275,12 +371,13 @@ Rules:
   mappings.
 - Version 5: complete behavior contracts, behavior outlines, type/value
   definitions, and branch-aware flow paths.
-- Next version (target): directional source-system-sink boundary endpoints and
-  branch-aware lineage paths from decisions
-  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md),
-  [0054](../design-decisions/0054-directional-boundary-model.md), and
-  [0055](../design-decisions/0055-lineage-path-contract.md); review finding
-  fields from decision
+- Version 6: directional source-system-sink boundary endpoints and crossings
+  from decisions
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+  [0054](../design-decisions/0054-directional-boundary-model.md).
+- Version 7: branch-aware lineage nodes and paths from decisions 0051 and
+  [0055](../design-decisions/0055-lineage-path-contract.md).
+- Next version (target): review finding fields from decision
   [0056](../design-decisions/0056-review-finding-contract.md); runtime capture
   session/observation artifact fields from decisions
   [0052](../design-decisions/0052-interactive-runtime-capture.md) and

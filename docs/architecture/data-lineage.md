@@ -1,13 +1,13 @@
 # Source-system-sink data lineage
 
-Status: target direction from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); the
-boundary and lineage contracts are defined by decisions
+Status: directional boundary endpoints and crossings from decision
 [0054](../design-decisions/0054-directional-boundary-model.md) and
-[0055](../design-decisions/0055-lineage-path-contract.md). Not yet implemented
-as a first-class spec model; current v5 output exposes data access and
-entry-point source/sink reachability through
-[functional flows](functional-flows.md).
+branch-aware lineage nodes and paths from decision
+[0055](../design-decisions/0055-lineage-path-contract.md) are implemented in
+generated spec v7 and analysis IR v7. Review queries, workbench lineage
+presentation, runtime overlays, and comparative lineage views remain target
+direction; current v7 output also exposes data access and entry-point
+source/sink reachability through [functional flows](functional-flows.md).
 
 ## Purpose
 

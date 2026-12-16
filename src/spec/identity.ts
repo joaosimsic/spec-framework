@@ -81,6 +81,49 @@ export class GeneratedSpecIdentity {
     return `UNK-${this.hash(key)}`
   }
 
+  static boundaryEndpoint(
+    kind: string,
+    channel: string,
+    target: { status: string; identity: string | null; reason: string | null },
+    fingerprint: string | null,
+  ): string {
+    const material =
+      target.status === "resolved" && target.identity !== null
+        ? [kind, channel, target.status, target.identity]
+        : [kind, channel, target.status, target.reason ?? "unknown-source", fingerprint ?? ""]
+
+    return `BND-${this.hash(material.join("\u0000"))}`
+  }
+
+  static boundaryCrossing(
+    endpointId: string,
+    role: string,
+    componentId: string | null,
+    symbolId: string | null,
+    operation: string,
+    fingerprint: string,
+  ): string {
+    return `CROSS-${this.hash(
+      [endpointId, role, componentId ?? "", symbolId ?? "", operation, fingerprint].join("\u0000"),
+    )}`
+  }
+
+  static lineageNode(kind: string, ref: string | null, label: string): string {
+    const material = [kind, ref ?? "", ref === null ? label : ""].join("\u0000")
+    return `LN-${this.hash(material)}`
+  }
+
+  static lineagePath(
+    entryPointId: string,
+    sourceCrossingId: string,
+    sinkCrossingId: string | null,
+    nodeRefs: string[],
+  ): string {
+    return `LIN-${this.hash(
+      [entryPointId, sourceCrossingId, sinkCrossingId ?? "", ...nodeRefs].join("\u0000"),
+    )}`
+  }
+
   static digest(value: string): string {
     return createHash("sha256").update(value, "utf8").digest("hex")
   }

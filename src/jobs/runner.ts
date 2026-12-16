@@ -367,6 +367,8 @@ export class AnalysisJobRunner {
       callables: result.callables,
       behaviors: result.behaviors,
       findings: allFindings,
+      boundaries: result.boundaries,
+      lineage: result.lineage,
       architecture,
       hypotheses: hypothesisOutput?.hypotheses ?? [],
     })
@@ -430,6 +432,8 @@ export class AnalysisJobRunner {
       callables: result.callables,
       behaviors: result.behaviors,
       findings: allFindings,
+      boundaries: result.boundaries,
+      lineage: result.lineage,
       annotations: this.annotations.list(project.id),
     })
     if (exportError !== null) return fail(exportError)

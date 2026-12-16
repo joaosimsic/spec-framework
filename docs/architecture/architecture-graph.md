@@ -1,9 +1,13 @@
 # Architecture graph and traceability
 
-Status: implemented. Generated-spec v5 uses behavior-derived conceptual
+Status: implemented. Generated-spec v7 uses behavior-derived conceptual
 architecture, relationship code evidence, complete behavior contracts,
-type/value definitions, and branch-aware flows. Directional source-system-sink
-crossings and lineage paths are target direction from decision
+type/value definitions, branch-aware flows, a separate directional boundary
+section from decision
+[0054](../design-decisions/0054-directional-boundary-model.md), and
+branch-aware lineage nodes and paths from decision
+[0055](../design-decisions/0055-lineage-path-contract.md). Review findings
+remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 The architecture graph is generated from one analysis snapshot. It separates the

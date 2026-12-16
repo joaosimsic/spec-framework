@@ -1,3 +1,5 @@
+import type { IrBoundaries } from "../analysis/boundary-types"
+import type { IrLineage } from "../analysis/lineage-types"
 import type {
   IrBehaviorContract,
   IrCallable,
@@ -39,6 +41,8 @@ export interface AnalysisExecutionResult {
   callables: IrCallable[]
   behaviors: IrBehaviorContract[]
   findings: IrFinding[]
+  boundaries: IrBoundaries
+  lineage: IrLineage
   mapping: unknown
   coverage: SnapshotCoverage
 }

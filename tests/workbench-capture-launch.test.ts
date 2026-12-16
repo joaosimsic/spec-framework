@@ -200,6 +200,53 @@ describe("workbench capture launch authority", () => {
 })
 
 describe("workbench capture launch API", () => {
+  test("lists declared runnable scenarios without coverage entries", async () => {
+    const root = await createRepository()
+    await writeFile(
+      join(root, "spec-framework.json"),
+      JSON.stringify({
+        version: 2,
+        runtime: {
+          scenarios: [
+            scenario("SCN-alpha"),
+            { id: "SCN-coverage", coverage: "coverage/lcov.info" },
+            scenario("SCN-beta"),
+          ],
+        },
+      }),
+    )
+    const server = new WorkbenchServer({
+      target: root,
+      port: 0,
+      token: "test-token",
+      assetDirectory: join(root, "missing"),
+      captureBackend: new LaunchTestBackend(),
+    })
+    const [handle, startError] = await server.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+    try {
+      const projectResponse = await fetch(`${origin}/api/v1/projects/current`)
+      const project = (await projectResponse.json()) as { data: { id: string } }
+      const listed = await fetch(`${origin}/api/v1/projects/${project.data.id}/capture/scenarios`)
+      expect(listed.status).toBe(200)
+      const body = (await listed.json()) as {
+        data: Array<{ id: string; adapters: string[]; sandbox: { limits: { memory_mb: number } } }>
+      }
+      expect(body.data.map((item) => item.id)).toEqual(["SCN-alpha", "SCN-beta"])
+      expect(body.data[0]).toMatchObject({
+        id: "SCN-alpha",
+        adapters: ["cli"],
+        sandbox: { limits: { memory_mb: 512 } },
+      })
+      const missing = await fetch(`${origin}/api/v1/projects/PROJ-missing/capture/scenarios`)
+      expect(missing.status).toBe(404)
+    } finally {
+      handle.close()
+    }
+  })
+
   test("requires confirmation, local workbench, token, and limits", async () => {
     const root = await createRepository()
     const backend = new LaunchTestBackend()

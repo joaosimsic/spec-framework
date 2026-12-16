@@ -59,7 +59,7 @@ export class WorkbenchRouter {
       workspace_commit: current?.commit ?? "",
       workspace_dirty: current === null ? false : !current.clean,
       stale,
-      views: ["map", "pipeline", "review"],
+      views: ["map", "pipeline", "review", "run"],
       asset_ready: this.options.assetReady,
     }
 

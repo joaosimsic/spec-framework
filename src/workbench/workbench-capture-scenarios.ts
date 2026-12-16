@@ -6,7 +6,7 @@ import { CaptureLaunchFailureFactory, type CaptureLaunchFailure } from "./captur
 export class WorkbenchCaptureScenarios {
   constructor(private readonly repositoryRoot: string) {}
 
-  async find(scenarioId: string): Promise<Result<RuntimeCaptureScenario, CaptureLaunchFailure>> {
+  async list(): Promise<Result<RuntimeCaptureScenario[], CaptureLaunchFailure>> {
     const loaded = await new SpecFrameworkConfigLoader(this.repositoryRoot).load()
     if (loaded[1] !== null || loaded[0] === null) {
       return fail(
@@ -15,10 +15,18 @@ export class WorkbenchCaptureScenarios {
         ),
       )
     }
-    const found = loaded[0].runtime.scenarios.find(
-      (scenario) => scenario.id === scenarioId && "kind" in scenario,
+    return ok(
+      loaded[0].runtime.scenarios.filter(
+        (scenario): scenario is RuntimeCaptureScenario => !("coverage" in scenario),
+      ),
     )
-    if (found === undefined || !("kind" in found)) {
+  }
+
+  async find(scenarioId: string): Promise<Result<RuntimeCaptureScenario, CaptureLaunchFailure>> {
+    const listed = await this.list()
+    if (listed[1] !== null) return fail(listed[1])
+    const found = listed[0].find((scenario) => scenario.id === scenarioId)
+    if (found === undefined) {
       return fail(
         CaptureLaunchFailureFactory.notFound(`runtime capture scenario not found: ${scenarioId}`),
       )

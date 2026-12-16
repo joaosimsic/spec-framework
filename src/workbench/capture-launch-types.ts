@@ -1,6 +1,7 @@
 import type {
   RuntimeCaptureIntegrity,
   RuntimeCaptureManifest,
+  RuntimeCaptureScenario,
   RuntimeCaptureSession,
   RuntimeCaptureStaleness,
   RuntimeObservation,
@@ -62,6 +63,8 @@ export interface CaptureLaunchReceipt {
   started_at: string
   stopped_at: string | null
 }
+
+export type CaptureScenarioSummary = RuntimeCaptureScenario
 
 export interface CaptureSessionSummary {
   id: string

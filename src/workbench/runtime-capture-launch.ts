@@ -13,6 +13,7 @@ import {
   type CaptureLaunchFailure,
   type CaptureLaunchGrant,
   type CaptureLaunchReceipt,
+  type CaptureScenarioSummary,
   type CaptureSessionDetail,
   type CaptureSessionSummary,
 } from "./capture-launch-types"
@@ -53,6 +54,10 @@ export class WorkbenchRuntimeCaptureLaunch {
       () => this.snapshot(),
       (sessionId) => this.active.has(sessionId),
     )
+  }
+
+  async listScenarios(): Promise<Result<CaptureScenarioSummary[], CaptureLaunchFailure>> {
+    return this.scenarios.list()
   }
 
   async issueToken(scenarioId: string): Promise<Result<CaptureLaunchGrant, CaptureLaunchFailure>> {

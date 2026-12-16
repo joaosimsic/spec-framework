@@ -47,6 +47,7 @@ export class CaptureApiRouter {
       return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
     if (path[3] === "sessions" && request.method === "GET") return this.sessions()
+    if (path[3] === "scenarios" && request.method === "GET") return this.scenarios()
     if (request.method !== "POST") {
       return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
     }
@@ -76,6 +77,14 @@ export class CaptureApiRouter {
       return ok(this.envelope(launched[0], 201))
     }
     return fail(WorkbenchFailureFactory.notFound("unknown capture endpoint"))
+  }
+
+  private async scenarios(): Promise<Result<Response | null, WorkbenchFailure>> {
+    const capture = this.capture
+    if (capture === null) return this.notLocal()
+    const scenarios = await capture.listScenarios()
+    if (scenarios[1] !== null) return fail(this.failure(scenarios[1]))
+    return ok(this.envelope(scenarios[0]))
   }
 
   private async sessions(): Promise<Result<Response | null, WorkbenchFailure>> {

@@ -5,6 +5,9 @@ Status: accepted. Amends
 [0050](0050-source-free-comprehension.md). Amended by
 [0052](0052-interactive-runtime-capture.md): runtime capture supplies observed
 evidence for lineage and review while static analysis remains execution-free.
+Amended by [0053](0053-output-quality-tests.md): output-quality tests are
+refactored from comprehension-only gates to product-quality evaluations of
+review, lineage, and runtime-capture output.
 
 ## Context
 
@@ -98,6 +101,11 @@ queries must answer comprehension questions without source access. Decision
 
 ### Validation
 
+Decision
+[0053](0053-output-quality-tests.md) defines the output-quality evaluation for
+this review goal: output-only reviewers perform review tasks from frozen
+generated output and workbench surfaces, source-only verifiers check claims,
+and reports record key-information display gaps and remaining refinements.
 Validation measures both comprehension and review effectiveness:
 
 - output-only reviewers answer concrete behavior, state, type, error, data,

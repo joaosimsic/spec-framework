@@ -11,7 +11,10 @@ replacement for source. Amends
 [0049](0049-generated-output-fidelity.md). Amended by
 [0051](0051-ai-generated-code-review-and-lineage.md), which makes source-free
 comprehension the enabling substrate for reviewing and judging AI-generated
-codebases.
+codebases. Output-quality tests are refactored for the review, lineage, and
+runtime-capture goal by
+[0053](0053-output-quality-tests.md); the comprehension gate is legacy pending
+that refactor.
 
 ## Context
 
@@ -81,7 +84,8 @@ limits, and every cutoff is an explicit unknown.
 
 ### Validation
 
-The source-free comprehension gate adds:
+The source-free comprehension gate was the first output-quality evaluation. It
+adds:
 
 - concrete questions over branches, state changes, error paths, types/config,
   call chains, data channels, and flows;
@@ -89,6 +93,10 @@ The source-free comprehension gate adds:
 - failure when a fair question is marked not answerable from output;
 - a validated gate rejection when any stored answer is source-dependent;
 - construct-level recall and unknown calibration alongside matrix coverage.
+
+Decision [0053](0053-output-quality-tests.md) refactors output-quality tests
+for the review, lineage, and runtime-capture goal. This comprehension gate
+remains legacy evidence until that refactor replaces it.
 
 ## Consequences
 

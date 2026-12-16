@@ -105,6 +105,10 @@ are reproducible.
   [0052](design-decisions/0052-interactive-runtime-capture.md).
 - The reviewer launches only declared scenarios, not arbitrary commands, in a
   sandbox; unobserved behavior stays labeled inferred or unknown.
+- Output-quality tests show a real reviewer can understand and review the
+  declared codebase from displayed output, task-critical information is visible
+  or discoverable, and remaining refinements are explicit and tracked; they are
+  product-quality evaluations, not integration or e2e tests.
 
 ## What success does not look like
 

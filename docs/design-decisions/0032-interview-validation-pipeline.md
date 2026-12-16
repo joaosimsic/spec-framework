@@ -6,7 +6,9 @@ Status: accepted. Complements the refinement loop of
 [0038](0038-behavioral-equivalence.md),
 [0040](0040-stale-report-recovery.md),
 [0043](0043-interview-consistency-evidence.md), and
-[0045](0045-verifiable-source-review-and-answer-budget.md).
+[0045](0045-verifiable-source-review-and-answer-budget.md). Amended by
+[0053](0053-output-quality-tests.md): output-quality test refactor pending; this
+comprehension pipeline is legacy.
 
 ## Context
 

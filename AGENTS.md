@@ -23,8 +23,16 @@ design, not a compatibility contract.
 - Run `bun run format`, `bun run lint`, `bun run typecheck`, and `bun test`
   after refactoring.
 - Behavior, type, flow, packet, or query changes require fixture-backed
-  output-only comprehension tests that answer concrete behavior/state/type/flow
-  questions without source access.
+  deterministic output assertions. Changes to what output displays or how a
+  reviewer understands and judges it also require updating the affected
+  output-quality evaluation tasks, fixtures, and expected information gaps or
+  refinements.
+- Output tests are product-quality evaluations of what the app communicates to
+  a real reviewer, not integration or e2e tests. They use frozen generated
+  output and workbench surfaces, an output-only reviewer, a separate source
+  verifier, key-information display and discoverability checks, and remaining
+  refinement reporting. The existing interview/equivalence pipeline is legacy
+  pending refactor under decision [0053](docs/design-decisions/0053-output-quality-tests.md).
 
 ## Direction
 
@@ -32,14 +40,16 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
 [0020](docs/design-decisions/0020-target-design-human-surface.md),
 [0030](docs/design-decisions/0030-workbench-pipeline-surface.md),
-[0050](docs/design-decisions/0050-source-free-comprehension.md), and
-[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md) are
-the product direction. The tool has three capabilities and one audience, the
-human engineer. Its primary use case is reviewing and judging AI-generated
-codebases through generated evidence rather than reading the generated source:
-finding duplicated or scattered behavior, bad boundaries, inefficient or
-accidental logic, and inconsistent handling of state, errors, types, data, and
-configuration.
+[0050](docs/design-decisions/0050-source-free-comprehension.md),
+[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md),
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md), and
+[0053](docs/design-decisions/0053-output-quality-tests.md) are
+the product direction. The tool has three implemented capabilities and target
+runtime capture, with one audience, the human engineer. Its primary use case is
+reviewing and judging AI-generated codebases through generated evidence rather
+than reading the generated source: finding duplicated or scattered behavior,
+bad boundaries, inefficient or accidental logic, and inconsistent handling of
+state, errors, types, data, and configuration.
 
 - **Derive**: the current architecture is generated from repository evidence.
   `spec/` is generated output; input configuration lives in
@@ -55,6 +65,11 @@ configuration.
 - **Operate**: an ingested LCOV artifact adds level C runtime rows. Observed and
   unobserved behavior is explicit, and operational completeness is claimed only
   for the declared scenario. Analysis never executes repository code.
+- **Capture (target)**: launch a declared scenario from the workbench console
+  in a sandbox, drive HTTP, CLI, or queue/event inputs, and observe calls,
+  branches, state, and sink crossings overlaid on the static model with
+  explicit unknowns; see decision
+  [0052](docs/design-decisions/0052-interactive-runtime-capture.md).
 - The workbench is the human surface: Map, Pipeline, and Review. Map holds the
   derived architecture, behavior/type dossiers, and optional source evidence
   drill-down. Pipeline holds branch-aware generated entry-point flows. Review

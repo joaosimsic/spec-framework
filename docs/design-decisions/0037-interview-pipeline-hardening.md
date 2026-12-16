@@ -4,7 +4,9 @@ Status: accepted. Amends [0032](0032-interview-validation-pipeline.md) and
 [0033](0033-paged-frozen-interview-evidence.md). Amended by
 [0038](0038-behavioral-equivalence.md),
 [0041](0041-validator-cited-packet-evidence.md), and
-[0050](0050-source-free-comprehension.md).
+[0050](0050-source-free-comprehension.md). Amended by
+[0053](0053-output-quality-tests.md): output-quality test refactor pending; this
+pipeline is legacy comprehension tooling.
 
 ## Context
 

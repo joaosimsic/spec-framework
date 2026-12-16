@@ -5,7 +5,9 @@ Status: accepted. Amended by
 [0043](0043-interview-consistency-evidence.md),
 [0045](0045-verifiable-source-review-and-answer-budget.md),
 [0047](0047-bounded-operational-completeness.md), and
-[0050](0050-source-free-comprehension.md). Amends
+[0050](0050-source-free-comprehension.md). Amended by
+[0053](0053-output-quality-tests.md): equivalence pipeline pending
+output-quality test refactor. Amends
 [0032](0032-interview-validation-pipeline.md),
 [0033](0033-paged-frozen-interview-evidence.md),
 [0036](0036-interview-component-dossiers.md), and

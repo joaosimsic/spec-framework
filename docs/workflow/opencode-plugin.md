@@ -11,6 +11,15 @@ Runtime capture is not a plugin tool; target direction from decision
 human-launched from the workbench, with future plugin tools reading captured
 evidence only.
 
+Output-quality tests from decision
+[0053](../design-decisions/0053-output-quality-tests.md) are product-quality
+evaluations of what the app communicates to a real reviewer, not integration or
+e2e tests: frozen output and workbench surfaces, output-only reviewer tasks, a
+separate source verifier, key-information display and discoverability gaps, and
+remaining refinement reporting. The interview, equivalence, and validation
+pipeline below remains the implemented legacy comprehension version pending
+that refactor.
+
 ## Purpose
 
 The opencode plugin makes generated repository evidence available inside a chat
@@ -143,7 +152,12 @@ failure and runs determinism only after the mechanical gates pass. Later
 packets include a delta against the last accepted evaluation. The blind reader
 answers the five comprehension questions: purpose, composition,
 responsibilities, interactions, and boundaries. The judge reports missing or
-misleading answers as defects. Candidate scope includes derivation, generation,
+misleading answers as defects. Decision
+[0053](../design-decisions/0053-output-quality-tests.md) refactors output
+evaluation from comprehension-only checks to reviewer tasks covering review,
+lineage, runtime capture, displayed key information, and remaining refinements;
+this blind judgment remains a legacy comprehension check pending that refactor.
+Candidate scope includes derivation, generation,
 and workbench presentation; `src/refinement` remains outside candidate scope. The report
 records per-role token, cost, and duration usage plus the accepted revision,
 attempts, verification retries, and pre-judgment rejections. Status includes
@@ -179,6 +193,20 @@ Artifacts live under `.spec/refinement/<run>/`; the final patch waits for human
 review.
 
 ## Interview and validation pipeline
+
+Output-quality test refactor target: decision
+[0053](../design-decisions/0053-output-quality-tests.md) refactors this
+pipeline from comprehension questions to real-reviewer quality tasks for the
+review, lineage, and runtime-capture goal. It keeps frozen bindings, stale
+detection, the source-only oracle, and improvement suggestions, while replacing
+comprehension matrices, criteria, thresholds, report fields, and prompts with
+key-information display checks, review-task quality dimensions, and tracked
+refinement gaps. The existing legacy comprehension pipeline is documented
+below until the refactor lands.
+
+The legacy development-only interview pipeline is the fast comprehension
+signal before a full refinement run. It writes a report per interview and
+validates pending reports independently later.
 
 `/spec-interview` starts the source-aware `spec-interview` primary agent. It
 writes three to five dynamic questions from the analyzed repository snapshot;

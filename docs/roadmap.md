@@ -8,14 +8,20 @@ direction from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 Interactive runtime capture from the workbench is target direction from
 decision
-[0052](design-decisions/0052-interactive-runtime-capture.md).
+[0052](design-decisions/0052-interactive-runtime-capture.md). Output-quality
+evaluation of what reviewers can understand and judge from output is target
+direction from decision
+[0053](design-decisions/0053-output-quality-tests.md).
 
 Decision records
 [0016](design-decisions/0016-generated-spec-product.md),
 [0017](design-decisions/0017-behavior-derived-architecture.md),
-[0020](design-decisions/0020-target-design-human-surface.md), and
-[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md) define a
-tool with three capabilities and one audience, the human engineer:
+[0020](design-decisions/0020-target-design-human-surface.md),
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md),
+[0052](design-decisions/0052-interactive-runtime-capture.md), and
+[0053](design-decisions/0053-output-quality-tests.md) define a
+tool with three implemented capabilities, target runtime capture, and one
+audience, the human engineer.
 
 - **derive**: deterministic repository analysis into a generated,
   evidence-bound spec;
@@ -84,6 +90,25 @@ pending.
 - [ ] Session promotion to deterministic replayable scenario.
 - [ ] Deferred proxied-UI input adapter on the same contract.
 - [ ] Seeded review fixtures and security tests for capture.
+
+## Next direction (target) — output-quality test refactor
+
+Status: target direction from decision
+[0053](design-decisions/0053-output-quality-tests.md); not started. Output
+tests are product-quality evaluations of what the app communicates to a real
+reviewer, not integration or e2e tests.
+
+- [ ] Inventory and classify existing output tests, interview/equivalence
+      pipeline, prompts, criteria, reports, and fixtures.
+- [ ] Replace comprehension questions, matrices, criteria, thresholds, report
+      fields, and agent roles with reviewer tasks for review, lineage, and
+      runtime capture.
+- [ ] Track key information displayed or discoverable in workbench, query,
+      packet, and bundle; record missing or hidden information as output gaps.
+- [ ] Report remaining refinements with evidence and feed them to the
+      refinement loop.
+- [ ] Refactor seeded fixtures for defects, lineage, capture, and hidden
+      information; retire legacy comprehension reports and gates.
 
 ## Implemented baseline
 

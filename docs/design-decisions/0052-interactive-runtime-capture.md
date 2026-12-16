@@ -3,7 +3,9 @@
 Status: accepted target direction; implementation pending. Amends
 [0016](0016-generated-spec-product.md),
 [0048](0048-runtime-evidence-ingestion.md), and
-[0051](0051-ai-generated-code-review-and-lineage.md).
+[0051](0051-ai-generated-code-review-and-lineage.md). Output-quality
+evaluation of capture evidence is defined by
+[0053](0053-output-quality-tests.md).
 
 ## Context
 

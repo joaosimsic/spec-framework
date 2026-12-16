@@ -45,8 +45,9 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0038](docs/design-decisions/0038-behavioral-equivalence.md),
 [0039](docs/design-decisions/0039-source-derived-equivalence.md),
 [0050](docs/design-decisions/0050-source-free-comprehension.md),
-[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md), and
-[0052](docs/design-decisions/0052-interactive-runtime-capture.md)
+[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md),
+[0052](docs/design-decisions/0052-interactive-runtime-capture.md), and
+[0053](docs/design-decisions/0053-output-quality-tests.md)
 define the product boundary. The workbench has three implemented human
 surfaces: Map for architecture, behavior/type dossiers, and optional source
 evidence; Pipeline for generated branch-aware entry-point flows and target
@@ -286,6 +287,11 @@ command starts `spec-refine`, which delegates to `spec-blind-reader`,
 built in an isolated worktree from the last accepted candidate. Gate checks run
 on the candidate, and a full blind judgment verifies it before promotion. The
 reviser runs targeted checks; the gate owns the full suite and determinism.
+Output tests are product-quality evaluations, not integration or e2e tests;
+decision [0053](docs/design-decisions/0053-output-quality-tests.md) refactors
+the legacy blind judgment and comprehension checks into reviewer tasks over
+frozen output and workbench surfaces, including displayed-information gaps and
+remaining refinements.
 Select models per role in opencode config, for example:
 
 ```jsonc
@@ -361,9 +367,20 @@ working tree, unstaged. It never stages or commits. See decision records
 
 ## Interview and validation pipeline
 
-The development-only interview pipeline is the fast comprehension signal before
-a full refinement run. It writes a report per interview and validates pending
-reports independently later.
+Output tests are product-quality evaluations of what the app communicates to a
+real reviewer, not integration or end-to-end tests. Decision
+[0053](docs/design-decisions/0053-output-quality-tests.md) refactors the
+existing comprehension pipeline into reviewer tasks over frozen generated
+output and workbench surfaces for the review, lineage, and runtime-capture
+goal. The output-only reviewer records what it understood, where key
+information was displayed or discoverable, any missing or hidden information,
+unsupported claims, and remaining refinements; a separate source-only verifier
+checks correctness. The implemented pipeline below measures the legacy
+comprehension goal until that refactor lands.
+
+The development-only interview pipeline is the fast legacy comprehension signal
+before a full refinement run. It writes a report per interview and validates
+pending reports independently later.
 
 ```text
 /spec-interview

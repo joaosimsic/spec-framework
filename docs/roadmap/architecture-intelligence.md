@@ -227,6 +227,28 @@ Exit criteria: the reviewer launches a declared scenario in the workbench,
 captures observations with explicit unknowns and redaction, overlays them on the
 static model, and repeats the same rendering from the captured session set.
 
+## Phase 12 — Output quality test refactor (target)
+
+Status: target direction from decision
+[0053](../design-decisions/0053-output-quality-tests.md); not started.
+
+- [ ] Inventory and classify existing output tests, interview/equivalence
+      pipeline, prompts, criteria, reports, and fixtures.
+- [ ] Refactor into product-quality evaluations of what the app communicates,
+      not integration or e2e tests.
+- [ ] Replace comprehension questions, matrices, criteria, thresholds, report
+      fields, and agent roles with reviewer tasks for review, lineage, and
+      runtime capture.
+- [ ] Add key-information display and discoverability checks, explicit
+      missing/hidden-information gaps, and remaining-refinement reporting.
+- [ ] Refactor seeded fixtures for defects, lineage, capture, and hidden
+      information; retire legacy reports and gates.
+
+Exit criteria: output-quality evaluations show a real reviewer understands and
+judges the declared codebase scope from frozen output and workbench surfaces,
+key information is displayed or discoverable, unsupported claims are zero, and
+remaining refinements are actionable and tracked.
+
 ## Acceptance criteria
 
 - [x] Register a local Git repository.

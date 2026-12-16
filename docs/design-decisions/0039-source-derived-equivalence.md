@@ -3,7 +3,9 @@
 Status: accepted. Amends [0032](0032-interview-validation-pipeline.md),
 [0037](0037-interview-pipeline-hardening.md), and
 [0038](0038-behavioral-equivalence.md). Amended by
-[0047](0047-bounded-operational-completeness.md).
+[0047](0047-bounded-operational-completeness.md) and
+[0053](0053-output-quality-tests.md): source-derived matrix pipeline pending
+output-quality test refactor.
 
 ## Context
 

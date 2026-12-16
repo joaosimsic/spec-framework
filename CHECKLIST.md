@@ -4,8 +4,15 @@ Single tracked backlog for acquiring the app described in `docs/`. Check a box
 only when the item is defined in a decision record or implemented and validated
 with tests and docs. Keep unimplemented work marked as target direction in docs.
 
+Output tests are product-quality evaluations of what the app communicates to a
+real reviewer, not integration or end-to-end tests; see section 7 and decision
+[0053](docs/design-decisions/0053-output-quality-tests.md).
+
 ## 0. Product contract and decisions still to define
 
+- [x] Record decision 0053: output tests are product-quality evaluations for
+      the review, lineage, and runtime-capture goal; the legacy comprehension
+      pipeline requires refactor.
 - [ ] Record decision 0052 follow-ups: sandbox boundary, capture artifact
       storage and hash binding, observation schema, run configuration,
       authority, and input-adapter contract.
@@ -44,8 +51,9 @@ with tests and docs. Keep unimplemented work marked as target direction in docs.
       classes, exported values, and config/schema contracts.
 - [ ] Confirm branch-aware flows, behavior outlines, component dossiers, and
       unknown inventory satisfy source-free comprehension.
-- [ ] Add fixture-backed output-only comprehension tests for every changed
-      behavior, type, flow, boundary, and lineage surface.
+- [ ] Keep fixture-backed deterministic analysis tests for every changed
+      behavior, type, flow, boundary, and lineage surface; product
+      output-quality evaluations are tracked in section 7.
 - [ ] Ensure non-web entry points are first-class: CLI, library API, queue,
       file, network, configuration.
 - [ ] Verify the language-adapter contract for later languages; TypeScript and
@@ -122,21 +130,58 @@ with tests and docs. Keep unimplemented work marked as target direction in docs.
       large-graph performance and interaction.
 - [ ] Run `bun run build:workbench` after UI changes.
 
-## 7. Validation and evaluation
+## 7. Output quality tests and evaluation
 
-- [ ] Add fixture-backed comprehension tests for all changed behavior, state,
-      type, flow, lineage, and review outputs.
-- [ ] Add seeded AI-generated repositories with expected review defects.
-- [ ] Output-only reviewers answer behavior, state, type, error, data, boundary,
-      and flow questions with zero source-dependent answers.
-- [ ] Reviewers trace source → system → sink from output alone with explicit
-      unknowns for unresolved or truncated paths.
-- [ ] Calibrate findings: unsupported claims and unexplained certainty fail.
-- [ ] Determinism: same commit, analyzer, rules, prompt, model, and captured
-      session set produce identical output.
-- [ ] Run real-repository validation and performance checks.
-- [ ] Update interview, equivalence, and validation gates for lineage, review,
-      and runtime observation records, including stale recovery.
+Output tests are product-quality evaluations, not integration or e2e tests:
+real reviewer tasks against frozen generated output, query, packet, and
+workbench surfaces, with a separate source-only oracle. The current
+interview, equivalence, and validation pipeline measures the old comprehension
+goal and is legacy pending refactor.
+
+- [ ] Inventory current output tests, interview/equivalence/validation
+      tooling, agent roles, prompts, criteria, report schemas, matrix rows,
+      thresholds, fixtures, and stored reports; classify keep, rewrite, or
+      delete for the new goal.
+- [ ] Refactor the harness: keep frozen output/packet bindings, hashes,
+      staleness, bounded evidence access, output-only reviewer and source-only
+      verifier separation, and the refinement-suggestion loop; replace old
+      comprehension questions, matrix rows, criteria, report fields, and
+      thresholds.
+- [ ] Define real-reviewer quality tasks and rubric: understand architecture,
+      behavior, state, types/config, errors, data, and flows; judge duplicated
+      or scattered behavior, bad boundaries, inefficient logic, and
+      inconsistent handling; trace source → processing/state → sink; interpret
+      observed, inferred, and unknown runtime capture; complete tasks without
+      source.
+- [ ] Refactor output-only reviewer and source-only verifier roles, prompts,
+      tools, commands, and report writers; evaluation never grants approval or
+      a verdict.
+- [ ] Measure whether key information is displayed and discoverable in the
+      workbench, queries, packets, and bundles, not merely present in JSON;
+      cite where it appears or record an explicit missing or hidden-information
+      gap.
+- [ ] Report remaining refinements with evidence and track when a refinement
+      closes the gap; feed actionable refinements into the refinement loop.
+- [ ] Refactor seeded fixtures: AI-generated codebases with seeded review
+      defects, hidden or unresolved paths, directional boundaries and lineage,
+      runtime capture scenarios, and hidden-information presentation failures.
+- [ ] Replace old comprehension gates with quality gates: zero source-dependent
+      fair answers, zero unsupported claims, explicit unknown and missing-info
+      handling, successful review tasks for the declared scope, key-information
+      discoverability, actionable refinements, and deterministic report
+      reproduction.
+- [ ] Track quality metrics separately from code correctness: reviewer task
+      completion, key-information visibility, review-defect precision and
+      recall, lineage clarity, runtime-capture clarity, source agreement,
+      unsupported claims, unknown calibration, refinement actionability, and
+      run stability.
+- [ ] Run output-quality evaluations on real repositories, seeded fixtures,
+      repeated snapshots, and capture scenario sets where available.
+- [ ] Mark legacy interview and equivalence reports as old-goal evidence;
+      delete superseded comprehension matrix, criteria, report code, and tests
+      instead of maintaining dual paths.
+- [ ] Update docs, plugin commands, agent prompts, validation/evaluation
+      references, and decision records as the refactor lands.
 
 ## 8. CLI, API, plugin, query, and bundle
 
@@ -167,6 +212,10 @@ with tests and docs. Keep unimplemented work marked as target direction in docs.
 ## 10. Documentation and status
 
 - [x] Record decision 0052 and amend decisions 0016, 0048, and 0051.
+- [x] Record decision 0053 for output-quality tests and mark the comprehension
+      interview/equivalence pipeline legacy pending refactor.
+- [x] Update evaluation, validation, plugin, agent protocol, roadmap, README,
+      and index for output-quality evaluation.
 - [x] Update principles, security, vision, problem, and glossary for explicit
       runtime capture.
 - [x] Update architecture, workflow, API, UX, non-web, and adoption docs.
@@ -187,5 +236,11 @@ with tests and docs. Keep unimplemented work marked as target direction in docs.
       behavior, boundary violations, inefficient logic, and inconsistent
       handling are detected with evidence and calibrated confidence.
 - [ ] Design and compare flows work; humans own `design/`; LLM never decides.
+- [ ] Output-quality evaluations show a real reviewer understands and reviews
+      the declared codebase scope from output alone, key information is
+      displayed or discoverable, unsupported claims are zero, and remaining
+      refinements are reported and tracked.
+- [ ] Legacy comprehension output tests, gates, and reports are retired; no
+      old-goal evaluation counts toward the new goal.
 - [ ] Snapshots are reproducible, stale artifacts rejected, authority and
       security invariants hold, and docs match implementation.

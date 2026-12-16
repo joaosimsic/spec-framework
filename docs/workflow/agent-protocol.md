@@ -12,15 +12,28 @@ role. The primary use case is judging an AI-generated codebase for duplicated
 behavior, bad boundaries, inefficient logic, and inconsistencies; see decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
+Output tests are product-quality evaluations of what the app communicates to a
+real reviewer, not integration or end-to-end tests; decision
+[0053](../design-decisions/0053-output-quality-tests.md) refactors the existing
+comprehension roles and pipeline. An output-only reviewer performs
+understanding, review, lineage, and runtime-capture tasks from frozen generated
+output and rendered workbench surfaces; a separate source-only verifier checks
+correctness. Reports record where task-critical information appears, what is
+missing or hidden, unsupported claims, explicit unknowns, and remaining
+refinements. The existing interview/equivalence answerer and source-reviewer
+roles are legacy pending that refactor.
+
 ## Agent roles
 
-| Agent                   | Read generated spec |    Edit generated spec | Run analysis | Run checks |        Approve |
-| ----------------------- | ------------------: | ---------------------: | -----------: | ---------: | -------------: |
-| default build           |                 yes |                     no |          yes |        yes |             no |
-| generated-spec reviewer |                 yes |                     no |           no |        yes |             no |
-| output-only answerer    |                 yes |                     no |           no |         no |             no |
-| source-only reviewer    |                  no |                     no |           no |         no |             no |
-| human                   |                 yes | no; regenerate instead |          yes |        yes | not applicable |
+| Agent                            | Read generated spec |    Edit generated spec | Run analysis | Run checks |        Approve |
+| -------------------------------- | ------------------: | ---------------------: | -----------: | ---------: | -------------: |
+| default build                    |                 yes |                     no |          yes |        yes |             no |
+| generated-spec reviewer          |                 yes |                     no |           no |        yes |             no |
+| output-only answerer             |                 yes |                     no |           no |         no |             no |
+| source-only reviewer             |                  no |                     no |           no |         no |             no |
+| output-quality reviewer (target) |                 yes |                     no |           no |         no |             no |
+| source-only verifier (target)    |                  no |                     no |           no |         no |             no |
+| human                            |                 yes | no; regenerate instead |          yes |        yes | not applicable |
 
 Generated output is never approved. The approval role is retired.
 
@@ -84,6 +97,10 @@ Retired: `spec start`, `spec change`, `spec refactor`, `spec next`,
   sections; source locations are evidence metadata, not required reading.
 - A fair comprehension or review question that needs source is an output gap,
   not a source reading task.
+- Output-quality tasks cite where task-critical information appears in
+  displayed output or record an explicit missing or hidden-information gap and
+  remaining refinement; output tests are product-quality evaluations, never
+  integration/e2e tests or approval.
 - Review findings distinguish deterministic evidence from AI-assisted
   hypotheses; neither grants approval or a verdict.
 - Source-system-sink claims distinguish source boundaries, internal processing,

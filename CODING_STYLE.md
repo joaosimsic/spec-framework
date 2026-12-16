@@ -192,6 +192,12 @@ if (err !== null) return fail(err)
   Validation rejects source-dependent fair answers. Review findings expose
   duplicated or scattered behavior, bad boundaries, inefficient logic, and
   inconsistencies with evidence, never AI verdicts or approval.
+- Output tests are product-quality evaluations of what the app communicates to
+  a real reviewer, not integration or e2e tests. They use frozen generated
+  output and workbench surfaces, an output-only reviewer, a separate source
+  verifier, key-information display checks, and refinement reporting. See
+  `docs/design-decisions/0053-output-quality-tests.md`; the existing
+  comprehension interview/equivalence pipeline is legacy pending refactor.
 - Source-system-sink lineage is directional. Source boundaries are where
   external information enters, the system interior owns processing/state, and
   sink boundaries are where information leaves. Source and sink are boundary
@@ -228,11 +234,17 @@ if (err !== null) return fail(err)
 - Workbench changes require `bun run build:workbench` before verifying the
   served UI.
 - New analysis behavior requires fixture repositories and deterministic output
-  assertions. Behavior, type, flow, packet, and query changes also require
-  output-only comprehension assertions covering concrete control flow, state
-  changes, types/config, errors, and boundaries. Source-system-sink and review
-  changes additionally require output-only lineage and defect-review assertions
-  covering source origin, processing, sink destination, and explicit unknowns.
+  assertions.
+- Behavior, type, flow, packet, query, lineage, review, and runtime-capture
+  changes also require fixture tests for the new behavior and an update to the
+  affected output-quality evaluation where the change affects what the app
+  communicates.
+- Output-quality evaluation is a product-quality test, not integration or e2e:
+  frozen output and workbench surfaces, output-only reviewer tasks without
+  source, source-only verification, key-information display and discoverability
+  checks, unsupported-claim and unknown calibration, remaining refinement
+  reporting, and deterministic report reproduction. Legacy comprehension
+  interview/equivalence gates do not count toward the new quality gate.
 
 ## 9. No code comments
 

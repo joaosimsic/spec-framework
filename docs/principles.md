@@ -40,6 +40,16 @@ flows, and dossiers answer architecture, behavior, state, type, error, data, and
 impact questions without source access. Secrets stay redacted and unknowns stay
 explicit. See [0050](design-decisions/0050-source-free-comprehension.md).
 
+## 4d. Output tests are product-quality evaluations
+
+Output tests judge the app by what a real reviewer can understand and review
+from frozen output and rendered workbench surfaces: whether review defects,
+lineage, and runtime-capture evidence are clear, whether key information is
+displayed or discoverable, and which refinements remain. They are not
+integration or end-to-end tests and never approve the codebase. Legacy
+comprehension reports and gates do not count toward the new goal; see
+[0053](design-decisions/0053-output-quality-tests.md).
+
 ## 4c. Source-system-sink boundaries are directional
 
 Source boundaries are where external information enters; the system interior is

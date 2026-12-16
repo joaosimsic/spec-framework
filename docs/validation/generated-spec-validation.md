@@ -1,6 +1,25 @@
 # Generated spec validation
 
-## Source-free comprehension gate (current v5 direction)
+## Output-quality tests (decision 0053)
+
+Decision record
+[0053](../design-decisions/0053-output-quality-tests.md) defines output tests as
+product-quality evaluations of what the app communicates to a real reviewer,
+not integration or end-to-end tests. They use frozen generated output, query
+surfaces, packets, and rendered workbench surfaces: an output-only reviewer
+performs understanding, review, lineage, and runtime-capture tasks without
+source; a separate source-only verifier checks correctness; the report records
+whether key information is displayed or discoverable, any missing or hidden
+information, unsupported claims, explicit unknowns, and remaining refinements.
+
+The existing interview, equivalence, and validation pipeline below measures the
+earlier source-free comprehension goal and is legacy evidence pending refactor.
+Its reports and gates do not satisfy the output-quality evaluation for the
+review, lineage, and runtime-capture goal. The repository checklist tracks the
+harness refactor, quality tasks, hidden-information fixtures, metrics, and
+refinement feedback loop.
+
+## Source-free comprehension gate (legacy, pending refactor)
 
 Decision record [0050](../design-decisions/0050-source-free-comprehension.md)
 makes source-free comprehension the enabling validation target. Current
@@ -18,14 +37,15 @@ generated-spec v5 output must pass:
 - byte-identical deterministic output across repeated analyses.
 
 The historical validation results below remain evidence for earlier versions
-and do not satisfy the source-free gate.
+and do not satisfy the source-free gate or the output-quality evaluation.
 
 ## Review and source-system-sink gate (target direction)
 
 Decision record
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
-the gate toward reviewing AI-generated codebases. These checks are target
-direction, not yet satisfied by generated-spec v5:
+the gate toward reviewing AI-generated codebases. These checks are quality
+dimensions for the refactored output-quality evaluation from decision 0053,
+target direction and not yet satisfied by generated-spec v5:
 
 - output-only reviewers identify seeded duplicated/scattered behavior, bad or
   bypassed boundaries, inefficient/accidental logic, and inconsistent handling

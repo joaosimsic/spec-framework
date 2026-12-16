@@ -10,6 +10,15 @@ inconsistent handling of state, errors, types, data, and configuration. See
 [0050](design-decisions/0050-source-free-comprehension.md) and
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
+Output tests are product-quality evaluations of what the app communicates to a
+real reviewer, not integration or end-to-end tests; decision
+[0053](design-decisions/0053-output-quality-tests.md) refactors the existing
+comprehension interview/equivalence pipeline for the review, lineage, and
+runtime-capture goal. They measure whether a reviewer can understand and judge
+the codebase from frozen output and workbench surfaces, whether key information
+is displayed or discoverable, what remains unsupported or hidden, and which
+refinements are left.
+
 ## Primary outcomes
 
 | Outcome                   | Measurement                                                                                     |
@@ -27,6 +36,7 @@ inconsistent handling of state, errors, types, data, and configuration. See
 | Diagnostic usefulness     | Percentage of deterministic findings accepted for investigation                                 |
 | Snapshot determinism      | Byte-identical output for the same commit and versions                                          |
 | Review time               | Time to answer “what does this system do and where should I look?” without source               |
+| Output quality evaluation | Share of real reviewer tasks completed from displayed output with refinements tracked           |
 | Migration completeness    | Curated spec reads removed from workbench and query paths                                       |
 
 ## Equivalence levels
@@ -45,7 +55,10 @@ levels:
 Equivalence is measured by a source-derived matrix, not by an open-ended model
 claim. An output-only reader and a source-only reader answer the same rows. An
 equivalence judge compares both readers and the source. Secret-like literals
-are redacted; rows that depend on them are marked `redacted_equivalent`.
+are redacted; rows that depend on them are marked `redacted_equivalent`. This
+existing interview/equivalence pipeline measures the legacy comprehension goal
+and is pending refactor into output-quality evaluation under decision
+[0053](design-decisions/0053-output-quality-tests.md).
 
 ### Equivalence metrics
 
@@ -70,6 +83,10 @@ The source-free gate asks concrete repository questions over behavior, state
 mutations, branch outcomes, error paths, type/config shapes, call chains, data
 channels, and flows. The output-only reader sees generated output, query
 surfaces, and the frozen packet only; source-only readers verify the answers.
+This gate and its interview/equivalence pipeline measure the earlier
+comprehension goal and are legacy pending the output-quality refactor from
+decision
+[0053](design-decisions/0053-output-quality-tests.md).
 
 | Metric                   | Meaning                                                                  |
 | ------------------------ | ------------------------------------------------------------------------ |
@@ -99,6 +116,44 @@ Suggested thresholds are recorded per repository:
 - reader agreement: at least 95%;
 - stable deterministic extraction across repeated runs;
 - held-out repositories pass the same thresholds.
+
+### Output-quality evaluation metrics (target direction)
+
+Decision [0053](design-decisions/0053-output-quality-tests.md) defines output
+tests as product-quality evaluations, not integration or e2e tests. An
+output-only reviewer works from frozen generated output, queries, packets, and
+rendered workbench surfaces; a separate source-only verifier checks
+correctness. The report records how much of the declared codebase the reviewer
+understood and judged, where key information was displayed or discoverable,
+what was missing or hidden, and which refinements remain.
+
+| Metric                     | Meaning                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reviewer task completion   | Share of fair understanding, review, lineage, and capture tasks completed from output alone                |
+| Key-information visibility | Share of task-critical facts displayed or discoverable with context in workbench, query, packet, or bundle |
+| Missing or hidden info     | Task-critical facts present only in raw JSON, buried, missing, or unqualified                              |
+| Source-dependent answers   | Fair reviewer answers that require source (must be 0)                                                      |
+| Review judgment quality    | Precision and recall on seeded defects and reasoned judgments with cited evidence                          |
+| Lineage clarity            | Directional boundary, ownership, processing, and explicit unknown correctness from output                  |
+| Runtime-capture clarity    | Observed, inferred, unknown, and scenario-scoped capture steps understood without a live process           |
+| Unsupported claims         | Substantive claims without output evidence (must be 0)                                                     |
+| Unknown calibration        | Share of declared unknowns source also cannot determine                                                    |
+| Refinement actionability   | Share of remaining-refinement suggestions that are concrete, evidenced, and trackable                      |
+| Report reproducibility     | Byte-identical frozen input, report, and refinement list for the same output and versions                  |
+
+Suggested target thresholds:
+
+- fair reviewer tasks for the declared scope complete from output alone;
+- key information displayed or discoverable with context, or recorded as an
+  explicit output gap;
+- source-dependent answers and unsupported claims: 0;
+- seeded defect judgments cite evidence and keep AI hypotheses separate;
+- unknown and missing-information handling remains explicit and calibrated;
+- refinement suggestions are actionable and tracked until resolved;
+- repeated evaluations of the same frozen output produce identical reports.
+
+Legacy comprehension matrix thresholds and reports do not count toward the
+output-quality gate.
 
 ### Review and lineage metrics (target direction)
 
@@ -263,6 +318,25 @@ side effects, when unobserved behavior is shown as observed, when replay differs
 from the captured session, or when the reviewer needs the source to explain a
 fair trace question.
 
+### Experiment 9: output-quality evaluation refactor
+
+Run frozen output from seeded AI-generated repositories with review defects,
+directional lineage paths, hidden-information cases, and runtime-capture
+scenarios where capture exists. Have output-only reviewers complete
+understanding, defect-judgment, lineage, and capture tasks from the generated
+spec, queries, packets, and rendered workbench surfaces. They record where each
+task-critical fact appeared, what was missing or hidden, any unsupported claim,
+and what refinements remain. A separate source-only verifier checks
+correctness.
+
+Measure task completion, key-information visibility and discoverability,
+source agreement, unsupported claims, unknown calibration, refinement
+actionability, and report reproducibility. The experiment fails when output
+tests only measure comprehension or record presence, when key information
+exists in JSON but is not surfaced for the reviewer, when a fair task requires
+source, when legacy comprehension gates are reported as new-goal success, or
+when remaining refinements are not actionable or tracked.
+
 ## External validation
 
 Results for `boring`, `llm-ruler`, and `TiCrafter` are recorded in
@@ -296,6 +370,9 @@ Measured outcomes:
 - Anonymous and test/fixture callables are classified rather than silently missing.
 - Output-only and source-only readers agree on in-scope behavior.
 - Secret-like literals are redacted before persistence and delivery.
+- Output-quality evaluation tasks for the declared scope are completable from
+  displayed output, key information is discoverable, and remaining refinements
+  are reported and tracked.
 
 ## Failure criteria
 
@@ -308,6 +385,15 @@ Measured outcomes:
 - Generated records imply approval or completeness.
 - The product only works for HTTP services.
 - The interview validates without matrix coverage.
+- Output tests are treated as integration or e2e tests, measure only
+  comprehension or record presence, ignore whether key information is
+  displayed, or leave refinements untracked.
+- Legacy comprehension reports are treated as output-quality validation for the
+  review, lineage, and runtime-capture goal.
 - A report claims operational completeness outside its declared scenario.
 - Output-only and source-only readers disagree on in-scope behavior.
 - Normalized behavior expressions leak secret-like literals.
+- Output tests measure only comprehension or data presence while ignoring
+  displayed information, review judgment, or remaining refinements.
+- Legacy comprehension reports or matrices are presented as output-quality
+  validation for the new goal.

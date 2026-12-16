@@ -38,8 +38,15 @@ the validator) decides what is well-formed; the human decides what is real.
 Comprehension tools are source-free: `spec_behavior` and query sections return
 behavior outlines, type/value definitions, and branch-aware flows for
 architecture, state, type, error, data, and flow questions without opening
-source. Source-reading tools remain limited to independent evidence and
-equivalence roles.
+source. They are the substrate for reviewing AI-generated code. Source-reading
+tools remain limited to independent evidence and equivalence roles.
+
+Target review direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+source/sink boundary catalogs, bounded source → processing → sink lineage
+queries, and review findings for duplicated behavior, bad boundaries,
+inefficient logic, and inconsistencies. These review tools are not yet
+implemented; do not present them as current plugin capabilities.
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,

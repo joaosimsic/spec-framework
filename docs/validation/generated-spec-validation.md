@@ -1,9 +1,9 @@
 # Generated spec validation
 
-## Source-free comprehension gate (current direction)
+## Source-free comprehension gate (current v5 direction)
 
 Decision record [0050](../design-decisions/0050-source-free-comprehension.md)
-makes source-free comprehension the primary validation target. Current
+makes source-free comprehension the enabling validation target. Current
 generated-spec v5 output must pass:
 
 - matrix A/B2 threshold checks plus construct-level branch-path, state-mutation,
@@ -19,6 +19,28 @@ generated-spec v5 output must pass:
 
 The historical validation results below remain evidence for earlier versions
 and do not satisfy the source-free gate.
+
+## Review and source-system-sink gate (target direction)
+
+Decision record
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
+the gate toward reviewing AI-generated codebases. These checks are target
+direction, not yet satisfied by generated-spec v5:
+
+- output-only reviewers identify seeded duplicated/scattered behavior, bad or
+  bypassed boundaries, inefficient/accidental logic, and inconsistent handling
+  with zero source-dependent fair answers;
+- reviewers answer where information enters, how the system processes or mutates
+  it, and where it leaves from generated output alone;
+- every source and sink boundary has a directional role, resolved target or
+  explicit unresolved marker, evidence, and confidence;
+- every entry point has bounded lineage paths or an explicit cutoff unknown;
+- source-system-sink claims never confuse boundary roles with internal
+  components;
+- review findings cite generated evidence, keep AI hypotheses separate, and
+  contain no unsupported claims;
+- repeated analyses produce identical lineage paths, findings, and packet
+  hashes.
 
 Date: 2026-11-13
 

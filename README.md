@@ -3,7 +3,12 @@
 [![ci](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/joaosimsic/spec-framework/actions/workflows/ci.yml)
 
 **Status: architecture engineering tool for humans.** The tool has three
-capabilities and one audience, the human engineer:
+capabilities and one audience, the human engineer. Its primary use case is
+reviewing and judging AI-generated codebases: rather than relying on unreadable
+generated source, you inspect a deterministic, evidence-bound model to find
+duplicated or scattered behavior, bad boundaries, inefficient or accidental
+logic, and inconsistent handling of state, errors, types, data, and
+configuration.
 
 - **Derive**: analyze a local TypeScript/JavaScript repository and reconstruct
   its architecture and behavior from source — entry points, public surfaces,
@@ -12,7 +17,10 @@ capabilities and one audience, the human engineer:
   comprehension surface: behavior outlines, type/value definitions,
   branch-aware flows, dossiers, and queries answer comprehension questions
   without opening source files. Source paths remain evidence metadata; secrets
-  stay redacted and unknowns stay explicit.
+  stay redacted and unknowns stay explicit. Decision
+  [0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md)
+  extends this into explicit source → system → sink data lineage and
+  review-oriented findings.
 - **Design**: author a target architecture in `design/architecture.json` from
   an LLM discussion without depending on the LLM's probabilistic output. The
   plugin drafts typed proposals; you accept or reject them in the workbench.
@@ -28,13 +36,16 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0022](docs/design-decisions/0022-map-review-workbench.md),
 [0029](docs/design-decisions/0029-comprehensible-capability-graph.md),
 [0030](docs/design-decisions/0030-workbench-pipeline-surface.md),
-[0038](docs/design-decisions/0038-behavioral-equivalence.md), and
-[0039](docs/design-decisions/0039-source-derived-equivalence.md) define the
-product boundary. The workbench has three human surfaces: Map for architecture,
-node detail, and source; Pipeline for generated entry-point flows; and Review
-for proposals, gaps, and findings. Evidence classes, provenance strings, and
-analyzer bookkeeping stay behind explicit drill-down. Machine-facing data stays
-reachable through the CLI and plugin.
+[0038](docs/design-decisions/0038-behavioral-equivalence.md),
+[0039](docs/design-decisions/0039-source-derived-equivalence.md),
+[0050](docs/design-decisions/0050-source-free-comprehension.md), and
+[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md)
+define the product boundary. The workbench has three human surfaces: Map for
+architecture, behavior/type dossiers, and optional source evidence; Pipeline for
+generated branch-aware entry-point flows and target source→system→sink lineage;
+and Review for proposals, gaps, and actionable findings. Evidence classes,
+provenance strings, and analyzer bookkeeping stay behind explicit drill-down.
+Machine-facing data stays reachable through the CLI and plugin.
 
 ## What it does
 
@@ -55,7 +66,11 @@ reachable through the CLI and plugin.
   normalized contracts, never raw source bodies.
 - Serves behavior, type, and flow comprehension through query tools and
   workbench dossiers without requiring source reads.
-- Runs deterministic architectural diagnostics.
+- Target direction: explicit source → system → sink data lineage that shows
+  where information enters, how it is processed, and where it leaves, with
+  unresolved or truncated paths explicit.
+- Runs deterministic architectural and review diagnostics for duplicated
+  behavior, bad boundaries, inefficient logic, and inconsistent behavior.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human
   acceptance.

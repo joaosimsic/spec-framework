@@ -3,7 +3,9 @@
 ## Goal
 
 Adopting the framework must not require rewriting the project. It analyzes the
-repository and generates a spec product from evidence.
+repository and generates a spec product from evidence so you can review and
+judge the codebase without relying on its source, especially when the code is
+AI-generated and hard to trust or read.
 
 ## Existing project
 
@@ -52,7 +54,10 @@ from the repository.
 - observed contracts;
 - verification records;
 - functional flows;
-- deterministic findings;
+- target direction: bounded source → processing → sink lineage and directional
+  boundary crossings;
+- deterministic findings and target review findings for duplicated behavior,
+  bad boundaries, inefficient logic, and inconsistencies;
 - optional AI hypotheses;
 - snapshots and comparison;
 - audit bundle.
@@ -61,11 +66,11 @@ from the repository.
 
 Start with one repository. Review:
 
-1. generated architecture hierarchy;
-2. entry points and flows;
-3. unassigned files and unresolved calls;
-4. findings;
-5. snapshot comparison after a change.
+1. generated architecture hierarchy and behavior/type dossiers;
+2. entry points, flows, and target source-system-sink lineage;
+3. unassigned files, unresolved calls, and unresolved boundary crossings;
+4. review findings about duplicated behavior, boundaries, and logic;
+5. snapshot comparison after a generated change or LLM iteration.
 
 Expand analysis roots or add external checks when useful.
 

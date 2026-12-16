@@ -11,6 +11,11 @@ spec query --section mappings [--json]
 spec query --section behaviors [--name <symbol>] [--json]
 spec query --section behavior-outlines [--name <symbol>] [--json]
 spec query --section types [--name <name>] [--json]
+# target source-system-sink queries (0051):
+# spec query --section sources [--json]
+# spec query --section sinks [--json]
+# spec query --section lineage [--name <entry>] [--json]
+# spec query --section review-findings [--json]
 spec snapshots list [--json]
 spec snapshots show <id> [--json]
 spec snapshots compare <from> <to> [--json]
@@ -34,6 +39,8 @@ spec generated show <section> [--json]
 contract per first-party callable;
 [0050](../design-decisions/0050-source-free-comprehension.md) makes behavior,
 type, and flow query surfaces the source-free comprehension baseline.
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) makes
+them the substrate for source-free review of AI-generated code.
 
 - Behavior queries return parameters, declarations/bindings, statements,
   branches/cases, loops, calls with callee IDs, returns, throws, side effects,
@@ -49,6 +56,9 @@ type, and flow query surfaces the source-free comprehension baseline.
   value, but source reading is never required for comprehension.
 - Raw function bodies and full files are never returned.
 - Behavior query output never claims runtime completeness.
+- Target review queries from decision 0051 expose source boundaries, sink
+  boundaries, bounded source → processing → sink lineage paths, and
+  evidence-bound review findings; these are not yet implemented in v5.
 
 ## Agent access
 
@@ -57,7 +67,9 @@ Agents may:
 - run analysis;
 - read generated architecture, flows, findings, contracts, verification,
   behavior contracts, behavior outlines, and type/value definitions;
-- answer comprehension questions without source reads;
+- answer comprehension and review questions without source reads;
+- inspect target source-system-sink lineage and review findings when available,
+  citing their evidence and unknowns;
 - page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
   review rows when acting as the independent source-review role;
 - ask evidence-bound questions;

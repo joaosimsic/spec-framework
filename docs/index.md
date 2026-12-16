@@ -1,46 +1,50 @@
 # Documentation index
 
-`spec-framework` generates an evidence-bound spec from a repository. The
-workbench reads generated output only. Curated architecture, requirements,
-proposals, and hash-locked approval are retired by decision record
-[0016](design-decisions/0016-generated-spec-product.md). Source-free
-comprehension is defined by decision record
+`spec-framework` generates an evidence-bound spec from a repository so a human
+can review and judge it without relying on unreadable source, especially for
+AI-generated codebases. The workbench reads generated output only. Curated
+architecture, requirements, proposals, and hash-locked approval are retired by
+decision record [0016](design-decisions/0016-generated-spec-product.md).
+Source-free comprehension is defined by decision record
 [0050](design-decisions/0050-source-free-comprehension.md): generated behavior,
 type, flow, and dossier output is sufficient to understand the codebase without
-opening source files.
+opening source files. Decision record
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md) defines
+the review purpose and explicit source → system → sink data lineage.
 
 ## Orientation
 
-| Document                    | Question it answers                            |
-| --------------------------- | ---------------------------------------------- |
-| [Vision](vision.md)         | What does success look like?                   |
-| [Problem](problem.md)       | Why do hand-maintained specs fail?             |
-| [Principles](principles.md) | What rules constrain the design?               |
-| [Adoption](adoption.md)     | How do I generate a spec for a repository?     |
-| [Landscape](landscape.md)   | What already exists, and why not use one tool? |
-| [Glossary](glossary.md)     | What do the terms mean?                        |
+| Document                    | Question it answers                             |
+| --------------------------- | ----------------------------------------------- |
+| [Vision](vision.md)         | What does success look like?                    |
+| [Problem](problem.md)       | Why do AI-generated repositories resist review? |
+| [Principles](principles.md) | What rules constrain the design?                |
+| [Adoption](adoption.md)     | How do I generate a spec for a repository?      |
+| [Landscape](landscape.md)   | What already exists, and why not use one tool?  |
+| [Glossary](glossary.md)     | What do the terms mean?                         |
 
 ## Generated spec product
 
-| Document                                                                  | Question it answers                                   |
-| ------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [Architecture intelligence roadmap](roadmap/architecture-intelligence.md) | What is implemented, in what order, and what gates?   |
-| [Architecture overview](architecture/overview.md)                         | How do the generated layers fit together?             |
-| [Generated spec model](architecture/spec-model.md)                        | What is a generated spec element, ID, and relation?   |
-| [Analysis engine](architecture/analysis-engine.md)                        | How does code become a language-neutral IR?           |
-| [Architecture graph](architecture/architecture-graph.md)                  | How is generated architecture linked to code?         |
-| [Boundary model](architecture/boundary.md)                                | What is internal machinery, interface, or external?   |
-| [Requirements](architecture/requirements-layer.md)                        | How is observed behavior recorded?                    |
-| [Contracts](architecture/contracts-layer.md)                              | How are observed interfaces recorded?                 |
-| [Verification](architecture/verification-layer.md)                        | How are tests and checks turned into evidence?        |
-| [Implementation layer](architecture/implementation-layer.md)              | How is compiler preflight recorded?                   |
-| [Functional flows](architecture/functional-flows.md)                      | How are entry points traced to sources and sinks?     |
-| [Architectural diagnostics](architecture/architectural-diagnostics.md)    | How are architectural problems detected?              |
-| [AI layer](architecture/ai-layer.md)                                      | What may AI interpret, and what must it never decide? |
-| [Graph rendering](architecture/graph-rendering.md)                        | How does the System graph stay readable at scale?     |
-| [Analysis schemas](architecture/analysis-schemas.md)                      | What are the versioned JSON contracts?                |
-| [Query and agent interface](architecture/query-and-agent-interface.md)    | How do tools query generated output?                  |
-| [Audit bundle](architecture/audit-bundle.md)                              | What does the generated audit artifact contain?       |
+| Document                                                                  | Question it answers                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [Architecture intelligence roadmap](roadmap/architecture-intelligence.md) | What is implemented, in what order, and what gates?     |
+| [Architecture overview](architecture/overview.md)                         | How do the generated layers fit together?               |
+| [Generated spec model](architecture/spec-model.md)                        | What is a generated spec element, ID, and relation?     |
+| [Analysis engine](architecture/analysis-engine.md)                        | How does code become a language-neutral IR?             |
+| [Architecture graph](architecture/architecture-graph.md)                  | How is generated architecture linked to code?           |
+| [Boundary model](architecture/boundary.md)                                | What is internal machinery, interface, or external?     |
+| [Source-system-sink lineage](architecture/data-lineage.md)                | Where does information enter, get processed, and leave? |
+| [Requirements](architecture/requirements-layer.md)                        | How is observed behavior recorded?                      |
+| [Contracts](architecture/contracts-layer.md)                              | How are observed interfaces recorded?                   |
+| [Verification](architecture/verification-layer.md)                        | How are tests and checks turned into evidence?          |
+| [Implementation layer](architecture/implementation-layer.md)              | How is compiler preflight recorded?                     |
+| [Functional flows](architecture/functional-flows.md)                      | How are entry points traced to sources and sinks?       |
+| [Architectural diagnostics](architecture/architectural-diagnostics.md)    | How are architectural problems detected?                |
+| [AI layer](architecture/ai-layer.md)                                      | What may AI interpret, and what must it never decide?   |
+| [Graph rendering](architecture/graph-rendering.md)                        | How does the System graph stay readable at scale?       |
+| [Analysis schemas](architecture/analysis-schemas.md)                      | What are the versioned JSON contracts?                  |
+| [Query and agent interface](architecture/query-and-agent-interface.md)    | How do tools query generated output?                    |
+| [Audit bundle](architecture/audit-bundle.md)                              | What does the generated audit artifact contain?         |
 
 ## Workflow
 
@@ -55,27 +59,28 @@ opening source files.
 
 ## Depth
 
-| Document                                                                                      | Question it answers                                     |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| [Non-web projects](non-web.md)                                                                | How does this work without HTTP APIs?                   |
-| [Tooling](tooling.md)                                                                         | Which tools are required and optional?                  |
-| [Security](security.md)                                                                       | What are the trust boundaries and threats?              |
-| [Presentation and identity](ux/presentation.md)                                               | What do humans see, and what stays internal?            |
-| [Evaluation](evaluation.md)                                                                   | How will the framework be judged?                       |
-| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)               | What must output make understandable without source?    |
-| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                     | How can output and code be compared?                    |
-| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)             | How is source truth bound to the matrix and review?     |
-| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                       | When does a stale interview report become valid again?  |
-| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)         | Which packet sections must the validator read?          |
-| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                   | Which packet totals and rankings answer the report?     |
-| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)             | Which behavior totals answer the summary?               |
-| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md) | When can output claim operational completeness?         |
-| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)             | How does runtime evidence enter without executing code? |
-| [Generated spec validation](validation/generated-spec-validation.md)                          | What happened on real repositories?                     |
-| [Interview pipeline](workflow/opencode-plugin.md)                                             | How are comprehension reports gated?                    |
-| [Roadmap](roadmap.md)                                                                         | What is built, in what order?                           |
-| [Open questions](open-questions.md)                                                           | What is still undecided?                                |
-| [References](references.md)                                                                   | Where do the underlying ideas come from?                |
+| Document                                                                                              | Question it answers                                             |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| [Non-web projects](non-web.md)                                                                        | How does this work without HTTP APIs?                           |
+| [Tooling](tooling.md)                                                                                 | Which tools are required and optional?                          |
+| [Security](security.md)                                                                               | What are the trust boundaries and threats?                      |
+| [Presentation and identity](ux/presentation.md)                                                       | What do humans see, and what stays internal?                    |
+| [Evaluation](evaluation.md)                                                                           | How will the framework be judged?                               |
+| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)                       | What must output make understandable without source?            |
+| [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md) | Why does the tool review code, and how is data lineage modeled? |
+| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                             | How can output and code be compared?                            |
+| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                     | How is source truth bound to the matrix and review?             |
+| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                               | When does a stale interview report become valid again?          |
+| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)                 | Which packet sections must the validator read?                  |
+| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                           | Which packet totals and rankings answer the report?             |
+| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)                     | Which behavior totals answer the summary?                       |
+| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)         | When can output claim operational completeness?                 |
+| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                     | How does runtime evidence enter without executing code?         |
+| [Generated spec validation](validation/generated-spec-validation.md)                                  | What happened on real repositories?                             |
+| [Interview pipeline](workflow/opencode-plugin.md)                                                     | How are comprehension reports gated?                            |
+| [Roadmap](roadmap.md)                                                                                 | What is built, in what order?                                   |
+| [Open questions](open-questions.md)                                                                   | What is still undecided?                                        |
+| [References](references.md)                                                                           | Where do the underlying ideas come from?                        |
 
 ## Decision records
 
@@ -124,3 +129,6 @@ opening source files.
 - [0046 Global behavior totals in the interview summary](design-decisions/0046-behavior-summary-global-totals.md)
 - [0047 Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)
 - [0048 Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)
+- [0049 Generated output fidelity](design-decisions/0049-generated-output-fidelity.md)
+- [0050 Source-free comprehension](design-decisions/0050-source-free-comprehension.md)
+- [0051 AI-generated code review and source-system-sink lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md)

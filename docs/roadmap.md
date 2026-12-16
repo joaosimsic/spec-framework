@@ -1,21 +1,28 @@
 # Roadmap
 
-## Direction — derive, design, compare
+## Direction — derive, design, compare, review
 
-Status: implemented and validated on real repositories.
+Status: derive, design, and compare are implemented and validated on real
+repositories. The review direction and source-system-sink lineage are target
+direction from decision
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 Decision records
 [0016](design-decisions/0016-generated-spec-product.md),
-[0017](design-decisions/0017-behavior-derived-architecture.md), and
-[0020](design-decisions/0020-target-design-human-surface.md) define a tool with
-three capabilities and one audience, the human engineer:
+[0017](design-decisions/0017-behavior-derived-architecture.md),
+[0020](design-decisions/0020-target-design-human-surface.md), and
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md) define a
+tool with three capabilities and one audience, the human engineer:
 
 - **derive**: deterministic repository analysis into a generated,
   evidence-bound spec;
 - **design**: an authored target model in `design/architecture.json`, drafted
   from LLM discussions through typed proposals, decided only by humans;
 - **compare**: a deterministic gap engine reporting, in plain language, the
-  distance between the derived architecture and the target design.
+  distance between the derived architecture and the target design;
+- **review**: judge an AI-generated codebase through source-free behavior, type,
+  flow, and source-system-sink evidence for duplicated behavior, bad boundaries,
+  inefficient or accidental logic, and inconsistencies.
 
 Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
 hash-locked approval stay retired.
@@ -34,6 +41,20 @@ The product consists of:
 
 Detailed phase gates live in
 [Architecture intelligence roadmap](roadmap/architecture-intelligence.md).
+
+## Next direction (target) — review and lineage
+
+Status: target direction from decision
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
+
+- [ ] Directional source, system, and sink boundary model in the spec.
+- [ ] Bounded branch-aware source → processing/state → sink lineage paths.
+- [ ] Review diagnostics for duplicated/scattered behavior, boundary violations,
+      inefficient logic, and inconsistent handling.
+- [ ] Source/sink boundary and lineage presentation in Map and Pipeline.
+- [ ] Source-free review validation on seeded AI-generated code fixtures.
+- [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review
+      findings.
 
 ## Implemented baseline
 

@@ -1,16 +1,34 @@
 # Architecture intelligence roadmap
 
-Status: generated spec v3 implemented with behavior-derived conceptual architecture and relationship code evidence.
+Status: generated spec v5 implemented with behavior-derived conceptual
+architecture, relationship code evidence, complete behavior contracts,
+type/value definitions, and branch-aware flows. Review diagnostics and
+directional source-system-sink lineage are target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Product question
 
-> Given an unfamiliar software repository, can I understand what the system
-> does, how it works, how responsibilities are distributed, and where I should
-> look to improve it?
+> Given an unfamiliar or AI-generated software repository, can I understand and
+> judge what the system does, how it works, how responsibilities are distributed,
+> where information enters and leaves, and which logic is duplicated, badly
+> bounded, inefficient, or inconsistent without reading the source?
 
 The answer is generated. The workbench reads generated analysis only. Every
 generated conceptual element links to files and symbols. Every flow links to
-the behavior it produces.
+the behavior it produces. Target source-system-sink lineage answers where
+information comes from, how it is processed, and where it leaves.
+
+## Target direction — source-system-sink lineage and review
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds:
+
+- directional source, system, and sink boundary roles;
+- bounded branch-aware source → processing/state → sink lineage paths;
+- evidence-bound review findings for duplicated/scattered behavior, boundary
+  violations, inefficient logic, and inconsistent handling;
+- source-free review validation on AI-generated code fixtures;
+- query, packet, workbench, and API surfaces for lineage and review findings.
 
 ## Locked decisions
 

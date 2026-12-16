@@ -2,6 +2,10 @@
 
 Status: accepted. The Paper workbench design and the concentric Map are
 implemented. See [0034](../design-decisions/0034-concentric-boundary-map.md).
+Directional source-system-sink roles and lineage crossings are target direction
+from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); see
+[data lineage](data-lineage.md).
 
 ## Purpose
 
@@ -30,6 +34,27 @@ The Map becomes a concentric boundary model:
 
 Files, symbols, directories, packages, and runtime built-ins never become Map
 nodes.
+
+## Source-system-sink roles (target)
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds direction to the same boundary model:
+
+- **Source boundary** crossings are external inputs or origins entering the
+  system: file reads, network input, database reads, environment/configuration,
+  queue messages, standard input, CLI input, and comparable inputs.
+- **System interior** is owned internal machinery that receives, validates,
+  transforms, combines, persists, branches on, and routes information.
+- **Sink boundary** crossings are outputs or effects leaving the system: file
+  writes, network output, database writes, queue publishes, standard output,
+  external processes, and comparable effects.
+
+Source and sink are boundary roles, not new internal component kinds. An
+external point or store can be a source role for reads and a sink role for
+writes. Crossing edges are directed and evidence-bound, with resolved target or
+explicit unresolved marker, confidence, and unknowns. The concentric geometry
+stays: internal components inside, interfaces/crossings on the boundary,
+external points outside.
 
 ## External point taxonomy
 

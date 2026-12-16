@@ -2,7 +2,10 @@
 
 The generated spec product has one evidence pipeline and one generated model.
 Curated intent, proposals, and hash-locked approval are retired by decision
-record [0016](../design-decisions/0016-generated-spec-product.md).
+record [0016](../design-decisions/0016-generated-spec-product.md). The primary
+use case is reviewing and judging AI-generated codebases from generated
+evidence rather than reading generated source; see decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Pipeline
 
@@ -15,6 +18,7 @@ flowchart TB
     IR --> CON[Observed contracts]
     IR --> VER[Verification records]
     IR --> FLOW[Static flows]
+    IR --> LINEAGE[Source-system-sink lineage target]
     IR --> DIAG[Deterministic diagnostics]
     IR --> AI[Optional AI hypotheses]
     ARCH --> SPEC[Generated spec]
@@ -22,6 +26,7 @@ flowchart TB
     CON --> SPEC
     VER --> SPEC
     FLOW --> SPEC
+    LINEAGE --> SPEC
     DIAG --> SPEC
     AI --> SPEC
     SPEC --> DB[SQLite snapshot]
@@ -32,37 +37,39 @@ flowchart TB
 
 ## Layers
 
-| Layer                   | Source                                       | Authority     | Output                                                                    |
-| ----------------------- | -------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| Repository evidence     | Source files and manifests                   | Generated     | Files, symbols, imports, calls, entry points, data access                 |
-| Conceptual architecture | Entry points, interfaces, calls, data access | Generated     | System, subsystems, components, interfaces, data stores, external systems |
-| Implementation mapping  | IR and behavior reachability                 | Generated     | Files and symbols mapped to conceptual elements                           |
-| Observed behavior       | Callables, control flow, declarations, calls | Generated     | Behavior contracts, outlines, and entry behavior records                  |
-| Observed contracts      | Package exports, routes, CLI, types, values  | Generated     | Contract and type/value definition records                                |
-| Verification            | Tests, compiler, configured checks           | Generated     | Verification targets and derived check runs                               |
-| Flows                   | Resolved call graph and data access          | Generated     | Branch-aware entry paths to sources/sinks with explicit limits            |
-| Diagnostics             | Graph metrics, cycles, mapping coverage      | Deterministic | Findings                                                                  |
-| AI interpretation       | Generated context                            | AI-inferred   | Hypotheses and explanations                                               |
+| Layer                               | Source                                          | Authority     | Output                                                                    |
+| ----------------------------------- | ----------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| Repository evidence                 | Source files and manifests                      | Generated     | Files, symbols, imports, calls, entry points, data access                 |
+| Conceptual architecture             | Entry points, interfaces, calls, data access    | Generated     | System, subsystems, components, interfaces, data stores, external systems |
+| Implementation mapping              | IR and behavior reachability                    | Generated     | Files and symbols mapped to conceptual elements                           |
+| Observed behavior                   | Callables, control flow, declarations, calls    | Generated     | Behavior contracts, outlines, and entry behavior records                  |
+| Observed contracts                  | Package exports, routes, CLI, types, values     | Generated     | Contract and type/value definition records                                |
+| Verification                        | Tests, compiler, configured checks              | Generated     | Verification targets and derived check runs                               |
+| Flows                               | Resolved call graph and data access             | Generated     | Branch-aware entry paths to sources/sinks with explicit limits            |
+| Source-system-sink lineage (target) | Behavior contracts, boundary roles, data access | Generated     | Directed source → processing → sink paths with explicit unknowns          |
+| Diagnostics                         | Graph metrics, cycles, mapping coverage         | Deterministic | Findings and evidence-bound review findings                               |
+| AI interpretation                   | Generated context                               | AI-inferred   | Hypotheses and explanations                                               |
 
 No layer claims approval or completeness.
 
 ## Sources of truth
 
-| Concern                              | Source                               |
-| ------------------------------------ | ------------------------------------ |
-| Repository files and metadata        | Filesystem and Git                   |
-| Symbols, calls, imports, data access | Analysis IR                          |
-| Architecture hierarchy               | Behavior-derived reconstruction      |
-| Observed behavior                    | Behavior graph and entry anchors     |
-| Observed contracts                   | Generated contract collector         |
-| Verification evidence                | Generated check and test collectors  |
-| Flows                                | Flow analyzer                        |
-| Deterministic findings               | Diagnostics engine                   |
-| AI hypotheses                        | Validated AI output, clearly labeled |
-| Snapshots                            | Local SQLite                         |
-| Portable output                      | `spec/generated/spec.gen.json`       |
-| Human review metadata                | `.spec/` annotations                 |
-| Readable output                      | Generated audit bundle               |
+| Concern                              | Source                                          |
+| ------------------------------------ | ----------------------------------------------- |
+| Repository files and metadata        | Filesystem and Git                              |
+| Symbols, calls, imports, data access | Analysis IR                                     |
+| Architecture hierarchy               | Behavior-derived reconstruction                 |
+| Observed behavior                    | Behavior graph and entry anchors                |
+| Observed contracts                   | Generated contract collector                    |
+| Verification evidence                | Generated check and test collectors             |
+| Flows                                | Flow analyzer                                   |
+| Source-system-sink lineage (target)  | Behavior contracts, boundary roles, data access |
+| Deterministic findings               | Diagnostics engine                              |
+| AI hypotheses                        | Validated AI output, clearly labeled            |
+| Snapshots                            | Local SQLite                                    |
+| Portable output                      | `spec/generated/spec.gen.json`                  |
+| Human review metadata                | `.spec/` annotations                            |
+| Readable output                      | Generated audit bundle                          |
 
 ## Inputs and outputs
 

@@ -19,8 +19,11 @@ A behavior record links to a conceptual component, an interface, and
 implementation evidence. The component exists because of that behavior, not
 because of its directory. Callable behavior contracts and deterministic behavior
 outlines under `behaviors` carry source-free comprehension detail; entry-point
-behavior records remain summary records. See
-[0050](../design-decisions/0050-source-free-comprehension.md).
+behavior records remain summary records. They are the behavior evidence a
+reviewer uses to judge duplicated, scattered, inefficient, or inconsistent
+logic without reading source. See
+[0050](../design-decisions/0050-source-free-comprehension.md) and
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Record shape
 

@@ -24,12 +24,30 @@ locations or a configured check. Prose explains evidence; it does not replace it
 Generated output must still be sufficient for source-free comprehension:
 evidence anchors are metadata, never a requirement to open source.
 
-## 4a. Source-free comprehension
+## 4a. Review judgment is the goal
+
+The primary use case is reviewing and judging AI-generated codebases through
+generated evidence rather than reading the generated source. Generated output
+makes duplicated or scattered behavior, wrong or bypassed boundaries,
+inefficient or accidental logic, and inconsistent handling reviewable. AI
+hypotheses support review; they never decide it. See
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
+
+## 4b. Source-free comprehension is the substrate
 
 Behavior contracts, behavior outlines, type/value definitions, branch-aware
 flows, and dossiers answer architecture, behavior, state, type, error, data, and
 impact questions without source access. Secrets stay redacted and unknowns stay
 explicit. See [0050](design-decisions/0050-source-free-comprehension.md).
+
+## 4c. Source-system-sink boundaries are directional
+
+Source boundaries are where external information enters; the system interior is
+the owned processing, state, and control flow; sink boundaries are where
+information leaves. Source and sink are boundary roles, never internal
+components. A channel or store can play both roles when read and written.
+Lineage paths are bounded, branch-aware, evidence-bound, and explicit about
+unresolved or truncated crossings.
 
 ## 5. Confidence is mandatory
 

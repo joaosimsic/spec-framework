@@ -5,8 +5,11 @@ Status: implemented.
 ## Purpose
 
 The AI layer explains and hypothesizes over structured architecture evidence. It
-helps an engineer understand an unfamiliar repository faster. It never decides
-whether the architecture is correct, complete, or approved.
+helps an engineer understand and review an unfamiliar or AI-generated repository
+faster, including possible duplicated behavior, bad boundaries, inefficient
+logic, and inconsistencies. It never decides whether the architecture, code, or
+finding is correct, complete, or approved; see decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Boundary
 
@@ -101,7 +104,9 @@ Invalid output is rejected. It is never partially accepted.
 ## Architecture diagnosis
 
 AI-assisted diagnostics cover only `ARC-005`, `ARC-006`, `ARC-009`, and
-`ARC-010`. Deterministic diagnostics remain separate.
+`ARC-010`. Deterministic diagnostics remain separate. Target review hypotheses
+may interpret source-system-sink lineage or logic-quality findings, but never
+change boundary facts, deterministic findings, or verdicts.
 
 - Candidates are mapped conceptual components, scored deterministically with a
   fixed cap.

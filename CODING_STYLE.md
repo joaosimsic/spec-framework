@@ -184,11 +184,20 @@ if (err !== null) return fail(err)
   strings, or analyzer bookkeeping.
 - Generated output never claims approval, normative intent, or complete runtime
   behavior.
-- Generated output is the source-free comprehension surface. Behavior contracts,
-  type/value definitions, behavior outlines, branch-aware flows, and dossiers
-  answer comprehension questions without source reading. Source paths are
-  evidence metadata; secrets stay redacted, raw source bodies stay forbidden,
-  and unknowns stay explicit. Validation rejects source-dependent fair answers.
+- Generated output is the source-free comprehension and review surface for
+  AI-generated codebases. Behavior contracts, type/value definitions, behavior
+  outlines, branch-aware flows, and dossiers answer comprehension and review
+  questions without source reading. Source paths are evidence metadata; secrets
+  stay redacted, raw source bodies stay forbidden, and unknowns stay explicit.
+  Validation rejects source-dependent fair answers. Review findings expose
+  duplicated or scattered behavior, bad boundaries, inefficient logic, and
+  inconsistencies with evidence, never AI verdicts or approval.
+- Source-system-sink lineage is directional. Source boundaries are where
+  external information enters, the system interior owns processing/state, and
+  sink boundaries are where information leaves. Source and sink are boundary
+  roles, never internal components; unresolved or truncated crossings stay
+  explicit unknowns. See
+  `docs/design-decisions/0051-ai-generated-code-review-and-lineage.md`.
 - Conceptual architecture comes from behavior and interfaces. Directories and
   files are implementation mapping evidence, never conceptual identity.
 - Target design identity is human-assigned. Derived identity is
@@ -221,7 +230,9 @@ if (err !== null) return fail(err)
 - New analysis behavior requires fixture repositories and deterministic output
   assertions. Behavior, type, flow, packet, and query changes also require
   output-only comprehension assertions covering concrete control flow, state
-  changes, types/config, errors, and boundaries.
+  changes, types/config, errors, and boundaries. Source-system-sink and review
+  changes additionally require output-only lineage and defect-review assertions
+  covering source origin, processing, sink destination, and explicit unknowns.
 
 ## 9. No code comments
 

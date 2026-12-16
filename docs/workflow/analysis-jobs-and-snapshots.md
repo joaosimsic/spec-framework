@@ -5,7 +5,9 @@ Status: implemented.
 ## Purpose
 
 Analysis is incremental, repeatable, and recorded against a Git revision.
-Snapshots make generated-spec evolution observable.
+Snapshots make generated-spec evolution observable, including across repeated
+LLM code-generation iterations where a reviewer needs to see new duplicated
+behavior, changed boundaries, lineage regressions, and new findings.
 
 ## Job lifecycle
 
@@ -72,8 +74,10 @@ Compare two snapshots:
 
 - added, removed, and changed elements;
 - added, removed, and changed relationships;
-- new, removed, and changed flows;
-- new, removed, and changed findings;
+- new, removed, and changed flows and bounded path alternatives;
+- added, removed, and changed source/sink boundary crossings and lineage paths
+  (target direction from decision 0051);
+- new, removed, and changed findings, including review findings;
 - coverage changes;
 - entry-point changes.
 

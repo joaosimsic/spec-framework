@@ -2,7 +2,10 @@
 
 Status: version 5 implemented with behavior-derived conceptual architecture,
 relationship code evidence, complete B2 behavior contracts, type/value
-definitions, and source-free comprehension surfaces.
+definitions, and source-free comprehension surfaces. Directional
+source-system-sink boundary roles and lineage paths are target direction from
+decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+and will advance the spec version when implemented.
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -279,6 +282,28 @@ deterministic paths per entry point, alongside the primary deepest chain.
 The generated spec version is 5 when behavior records, type/value definitions,
 and source-free flow paths are present.
 
+## Source-system-sink lineage (target)
+
+The target model from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+directional boundary roles and bounded lineage paths. It is not part of
+version 5.
+
+The target record model separates:
+
+- **source boundaries** — external inputs/origins crossing into the system;
+- **system interior** — owned components, interfaces, behaviors, state, and
+  control flow;
+- **sink boundaries** — external outputs/effects crossing out of the system;
+- **lineage paths** — bounded branch-aware source → processing/state → sink
+  chains with evidence, confidence, and explicit unknowns.
+
+Source and sink are roles on boundary endpoints, never internal components. A
+store or channel may be both. The next schema version will define exact record
+shapes and stable identity prefixes; see
+[analysis schemas](analysis-schemas.md) and
+[data lineage](data-lineage.md).
+
 ## Contracts
 
 Contract records link to interfaces and components. They describe observed
@@ -299,6 +324,9 @@ interfaces, contracts, and conceptual components.
 - Version 5 adds complete statement/declaration semantics, switch/loop/catch
   details, callee IDs, behavior outlines, type/value definitions, and bounded
   branch-aware flow paths.
+- Next version (target) adds directional source-system-sink boundary roles and
+  bounded lineage paths from decision
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 - Verification runs and AI interpretations are derived artifacts outside the
   canonical spec.
 - Readers reject unsupported major versions.

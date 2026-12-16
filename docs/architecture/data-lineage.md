@@ -1,0 +1,98 @@
+# Source-system-sink data lineage
+
+Status: target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md). Not yet
+implemented as a first-class spec model; current v5 output exposes data access
+and entry-point source/sink reachability through
+[functional flows](functional-flows.md).
+
+## Purpose
+
+Data lineage answers where information enters the system, how the owned system
+processes it, and where it leaves. It makes review questions concrete without
+requiring the reviewer to read source:
+
+- where does an input come from?
+- which behaviors and components touch or transform it?
+- which conditions, branches, calls, and state changes affect it?
+- which boundary crossings occur on the way?
+- where does it leave the system?
+- does any unexpected component access a source or sink directly?
+- which path or crossing is unresolved or cut off by a budget?
+
+## Boundary roles
+
+| Role            | Meaning                                                          | Examples                                                                                                                           |
+| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Source boundary | An external input or origin crossing into the system             | environment/configuration, file read, network/API input, database read, queue message, standard input, CLI argument, library input |
+| System interior | Owned components, interfaces, callables, state, and control flow | capability processing, validation, transformation, branching, persistence logic, routing                                           |
+| Sink boundary   | An external output or effect crossing out of the system          | file write, network call or response, database write, queue publish, standard output, external process, exported result            |
+
+Source and sink are roles, never internal architecture nodes. A store or
+channel can be a source role for reads and a sink role for writes. Source and
+sink endpoints live outside the internal region in the boundary map; crossing
+edges are directed and carry evidence.
+
+## Lineage model
+
+A lineage path is a bounded, deterministic, branch-aware path through one entry
+point:
+
+```text
+Source boundary endpoint
+  -> source crossing (read / input)
+  -> processing steps: callables, calls, declarations, conditions, mutations
+  -> optional state or persistence reads/writes
+  -> sink crossing (write / output / external call)
+  -> Sink boundary endpoint
+```
+
+A record carries:
+
+- stable path and endpoint identities;
+- channel and resolved target, or an explicit unresolved marker;
+- processing steps linked to behavior nodes and callee contracts;
+- branch conditions, case values, and loop context where statically visible;
+- state reads, writes, declarations, and mutations on the path;
+- evidence anchors, confidence, and unknowns;
+- actual depth, step, and path budget cutoffs as both limits and unknowns.
+
+Lineage paths are bounded. Budget cutoffs never hide missing paths; branching
+itself is not a traversal limit.
+
+## Trace directions
+
+- **Source to sink**: start from a source boundary crossing and follow
+  processing and state to sinks.
+- **Sink to source**: start from a sink boundary crossing and walk backward to
+  origins and transforms.
+
+Both directions read the same generated lineage graph and preserve evidence,
+confidence, and unknowns.
+
+## Review use
+
+The model supports deterministic review signals for:
+
+- duplicated or scattered transformations of the same input;
+- source or sink endpoints accessed by an unexpected owner;
+- paths that bypass an intended interface or capability;
+- direct boundary access from a component that should only process interior
+  state;
+- unexpected source-to-sink reachability;
+- missing, duplicated, unresolved, or ambiguous boundary crossings;
+- long, tangled, or repeated processing paths.
+
+AI-assisted hypotheses may suggest interpretation or missing findings, but never
+become boundary facts or verdicts.
+
+## Invariants
+
+- Source and sink boundary roles are separate from internal components.
+- Every crossing has a direction, evidence, and confidence.
+- Unresolved or truncated crossings stay visible as unknowns.
+- Channel names are never substituted for resolved targets.
+- Secrets are redacted before persistence or delivery; raw source bodies are
+  never emitted.
+- Analysis never executes repository code and never claims complete runtime
+  behavior.

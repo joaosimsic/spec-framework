@@ -1,6 +1,9 @@
 # Analysis engine
 
-Status: implemented for the current IR and B2 line-level behavior extraction.
+Status: implemented for the current IR, B2 line-level behavior extraction, and
+v5 type/value definitions. Directional source-system-sink lineage extraction is
+target direction from
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Purpose
 
@@ -169,6 +172,29 @@ repository code and never claims complete runtime behavior. Runtime evidence is
 a separate artifact ingested from a declared scenario, not part of static
 extraction.
 
+## Source-system-sink lineage extraction (target)
+
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+directional lineage over the behavior and flow model so a reviewer can see
+where information enters, how the owned system processes it, and where it
+leaves.
+
+- Classify observed data access and external calls as directional source
+  crossings, sink crossings, or both, with channel, resolved target or explicit
+  unresolved marker, evidence, and confidence.
+- Keep source and sink roles as boundary endpoints separate from internal
+  components; a store or channel can play both roles when read and written.
+- Compose bounded, branch-aware lineage paths from source crossings through
+  processing steps (calls, declarations, conditions, state mutations, and
+  callable contracts) to sink crossings.
+- Record path limits and cutoffs as both limits and explicit unknowns.
+- Emit review signals for duplicated or scattered processing, boundary bypasses,
+  direct boundary access from the wrong owner, and unexpected source-to-sink
+  reachability.
+
+This extraction is not yet part of v5 output. See
+[data lineage](data-lineage.md).
+
 ## Uncertainty
 
 The engine must make incompleteness visible.
@@ -209,6 +235,8 @@ Deleting the database is safe. Re-analysis rebuilds it.
 - entry point detection;
 - data access classification;
 - behavior extraction for branches, returns, throws, side effects, and anchors;
+- source-system-sink lineage extraction and boundary-crossing unknowns (target
+  direction);
 - secret-like literal redaction;
 - deterministic behavior output;
 - fixture repositories.

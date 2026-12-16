@@ -54,9 +54,15 @@ Component ownership comes from behavior, not from every entry surface that
 reaches a capability. A capability component's public surface and summary
 contain its owned behavior; crossing entry surfaces remain relationships or
 context. Component dossiers include ownership, behavior outlines, type/value
-definitions, data access, tests, and relations so a reader can understand the
-component without opening source. See
+definitions, data access, tests, and relations so a reviewer can understand and
+judge the component without opening source. See
 [0050](../design-decisions/0050-source-free-comprehension.md).
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds source-system-sink ownership context: dossiers name source and sink
+crossings owned by the component, crossing paths in which it participates, and
+boundary accesses that suggest wrong or scattered ownership. Reaching boundary
+crossings remain relations/context, not owned component surfaces.
 
 ## Behavior anchors
 

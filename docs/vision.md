@@ -2,12 +2,22 @@
 
 ## End state
 
-A repository has a generated, auditable description of what it does, how it is
-implemented, and where its architecture is uncertain. The output is sufficient
-for source-free comprehension per decision
+A repository — especially an AI-generated one whose source is hard to trust or
+read — has a generated, auditable description of what it does, how it is
+implemented, and where its architecture is uncertain. A human reviewer can
+inspect and judge the codebase through generated evidence rather than relying on
+the generated source itself: spotting duplicated or scattered behavior, bad or
+bypassed boundaries, inefficient or accidental logic, and inconsistent handling
+of state, errors, types, data, and configuration.
+
+The output is sufficient for source-free comprehension per decision
 [0050](design-decisions/0050-source-free-comprehension.md): a human or agent
 understands architecture, behavior, state changes, types, errors, data, and
-flows without reading source files.
+flows without reading source files. Decision
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md) makes
+review and judgment the product goal and adds explicit directional
+source-system-sink data lineage: where information enters, how the owned system
+processes it, and where it leaves.
 
 The description is produced by deterministic analysis:
 
@@ -18,14 +28,19 @@ The description is produced by deterministic analysis:
 - generated type/value definitions for interfaces, aliases, classes, enums, and
   exported values;
 - branch-aware bounded flows and diagnostics generated from the analysis graph;
+- target direction: bounded source → system → sink data-lineage paths and
+  directional boundary crossings with explicit unknowns;
+- target direction: review diagnostics for duplicated behavior, boundary
+  violations, inefficient logic, and inconsistent handling;
 - contracts generated from observed public surfaces;
 - verification records generated from configured checks and test evidence;
 - an audit bundle generated from the same snapshot.
 
 The workbench is the primary human surface. It reads generated output only. A
 human lands on the Map, reads behavior outlines and type definitions in a
-component dossier, follows branch-aware flows, and reviews findings with
-evidence and confidence. Source anchors are optional evidence drill-down.
+component dossier, follows branch-aware flows and source-system-sink lineage,
+and reviews actionable findings with evidence and confidence. Source anchors
+are optional evidence drill-down, never a required reading task.
 
 Generated output never claims human approval, normative intent, or complete
 runtime behavior. It exposes provenance, confidence, and unknowns.
@@ -36,10 +51,13 @@ runtime behavior. It exposes provenance, confidence, and unknowns.
 
 The human:
 
-- chooses which repositories to analyze;
+- chooses which repositories to analyze and judge;
 - sets analysis roots, exclusions, thresholds, and optional external checks;
-- reads the Map, behavior/type dossiers, branch-aware Pipeline, Review queue,
-  query surfaces, optional source evidence, and audit bundle;
+- reads the Map, behavior/type dossiers, branch-aware Pipeline,
+  source-system-sink lineage, Review queue, query surfaces, optional source
+  evidence, and audit bundle;
+- uses findings to locate duplicated behavior, wrong boundaries, inefficient
+  logic, and inconsistencies without reading the generated source;
 - adds local annotations to findings;
 - uses the generated evidence to make engineering decisions.
 
@@ -63,10 +81,15 @@ are reproducible.
 
 ## What success looks like
 
-- An unfamiliar TypeScript repository produces a navigable Map and source-free
-  behavior/type model without hand-written architecture files.
+- An unfamiliar or AI-generated TypeScript repository produces a navigable Map
+  and source-free behavior/type model without hand-written architecture files.
 - Comprehension questions about behavior, state, types, errors, and flows are
   answerable from output alone with zero source reads.
+- A reviewer can trace where information enters, how the system processes it,
+  and where it leaves, including explicit unresolved or truncated paths.
+- Sources, internal components, and sinks have clear directional boundaries;
+  review findings expose duplicated behavior, bad boundaries, inefficient logic,
+  and inconsistencies with evidence.
 - Every generated element cites source evidence or an explicit unknown.
 - Conceptual components are derived from observable behavior, not directory names.
 - Entry points are linked to flows and data access.
@@ -87,6 +110,8 @@ are reproducible.
 
 ## Non-goals
 
+- Requiring a reviewer to read the generated source to judge behavior quality.
+- Treating AI review hypotheses as verdicts or approval.
 - Proving arbitrary implementation code correct.
 - Generating formal proofs without authored formal inputs.
 - Recovering complete runtime behavior from static analysis.

@@ -51,6 +51,10 @@ Mitigations:
 - redact API keys, tokens, passwords, and private keys before AI requests;
 - redact secret-like literals in normalized behavior expressions before
   persistence, packet delivery, and AI delivery;
+- redact source/sink lineage endpoints, crossing evidence, and normalized
+  processing expressions before persistence, packet delivery, and AI delivery;
+- never store raw payloads, request bodies, or unredacted boundary values in
+  lineage records;
 - keep exact source anchors so a human can inspect the original value;
 - never copy raw function bodies, full source files, or arbitrary source blocks
   into generated output;
@@ -140,6 +144,9 @@ Mitigations:
   analysis.
 - Analysis is read-only over source.
 - Generated output is never human-approved intent.
+- Source and sink boundaries are directional evidence roles, never internal
+  components, runtime proof, or approval.
+- Unresolved or truncated boundary crossings stay explicit unknowns.
 - The workbench reads generated output, snapshots, and the authored design.
 - LLM tools never write `design/`; only human proposal decisions do.
 - No approval path and no `spec.lock` write path exist.

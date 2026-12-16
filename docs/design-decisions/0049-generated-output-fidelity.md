@@ -3,7 +3,8 @@
 Status: accepted. Refines [0016](0016-generated-spec-product.md),
 [0017](0017-behavior-derived-architecture.md), and
 [0029](0029-comprehensible-capability-graph.md). Amended by
-[0050](0050-source-free-comprehension.md).
+[0050](0050-source-free-comprehension.md) and
+[0051](0051-ai-generated-code-review-and-lineage.md).
 
 ## Context
 

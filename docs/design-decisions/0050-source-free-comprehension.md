@@ -8,7 +8,10 @@ replacement for source. Amends
 [0043](0043-interview-consistency-evidence.md),
 [0044](0044-paged-complete-packets.md),
 [0045](0045-verifiable-source-review-and-answer-budget.md), and
-[0049](0049-generated-output-fidelity.md).
+[0049](0049-generated-output-fidelity.md). Amended by
+[0051](0051-ai-generated-code-review-and-lineage.md), which makes source-free
+comprehension the enabling substrate for reviewing and judging AI-generated
+codebases.
 
 ## Context
 
@@ -17,8 +20,10 @@ pass aggregate questions while concrete control-flow, state-change, type,
 configuration, error, and flow questions still required opening source files.
 
 A reader who must inspect source to understand behavior does not have a
-self-contained architecture model. The product goal is source-free
-comprehension: understand the codebase from generated output alone.
+self-contained architecture model. The enabling product goal is source-free
+comprehension: understand the codebase from generated output alone. Decision
+[0051](0051-ai-generated-code-review-and-lineage.md) makes this the substrate
+for reviewing and judging AI-generated codebases.
 
 ## Decision
 

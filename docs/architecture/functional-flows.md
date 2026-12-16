@@ -1,12 +1,16 @@
 # Functional flows
 
 Status: implemented for entry-point static flows and B2 callable behavior
-contracts.
+contracts. Directional source-system-sink lineage paths are target direction
+from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); see
+[data lineage](data-lineage.md).
 
 ## Purpose
 
 A dependency graph answers what connects to what. Functional flows answer what
-happens when the system runs.
+happens when the system runs, and for review they must answer where information
+comes from, how the system processes it, and where it leaves.
 
 The engine reconstructs bounded, evidence-classified paths from entry points to
 outputs, persistence, and external side effects.
@@ -53,19 +57,20 @@ trace remains available in the packet, CLI, and plugin.
 
 A flow contains:
 
-| Field         | Meaning                                                   |
-| ------------- | --------------------------------------------------------- |
-| `id`          | Stable flow identity                                      |
-| `entry_point` | Entry node and kind                                       |
-| `steps`       | Ordered call and transformation steps                     |
-| `branches`    | Conditional branches where statically visible             |
-| `sources`     | Inputs and data reads                                     |
-| `sinks`       | Outputs, writes, network, database, queue, external calls |
-| `returns`     | Return values and emitted events                          |
-| `errors`      | Error and exception paths where visible                   |
-| `evidence`    | Evidence classification                                   |
-| `confidence`  | observed, inferred, ambiguous, unknown                    |
-| `unknowns`    | Explicit unresolved steps                                 |
+| Field           | Meaning                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| `id`            | Stable flow identity                                                  |
+| `entry_point`   | Entry node and kind                                                   |
+| `steps`         | Ordered primary call and processing steps                             |
+| `paths`         | Bounded deterministic path alternatives per entry point               |
+| `sources`       | Reachable inputs and data reads; target directional source crossings  |
+| `sinks`         | Reachable outputs, writes, network, database, queue, external effects |
+| `returns`       | Return values and emitted events where bounded                        |
+| `errors`        | Error and exception paths where visible                               |
+| `evidence`      | Evidence classification                                               |
+| `confidence`    | observed, inferred, ambiguous, unknown                                |
+| `unknowns`      | Explicit unresolved steps                                             |
+| `limitsReached` | Actual depth, step, or path budget cutoffs, also recorded as unknowns |
 
 The current implementation produces bounded branch-aware entry-point flows. It
 records a deterministic primary chain plus `paths`: bounded call paths per entry
@@ -73,6 +78,24 @@ point. Branching creates paths, not a limit; only real depth, step, or path
 budgets are recorded in `limitsReached` and as explicit unknowns. `returns` and
 `errors` remain bounded at entry level; B2 behavior contracts carry
 callable-level completeness for source-free comprehension.
+
+### Source-system-sink lineage (target)
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+extends entry-point flow evidence into directional data lineage. In the target
+model a lineage path is an ordered, bounded, branch-aware chain:
+
+```text
+source boundary crossing -> processing/state steps -> sink boundary crossing
+```
+
+Each crossing names its channel, resolved target or unresolved marker,
+direction, evidence, confidence, and unknowns. Processing steps reference
+behavior nodes and callee contracts, including declarations, conditions, case
+values, loops, calls, and state mutations. A store or channel can participate as
+both source and sink role. Branching creates paths; only real depth, step, or
+path budgets become limits and every cutoff is an explicit unknown. See
+[data lineage](data-lineage.md).
 
 ### Behavior contracts
 
@@ -166,21 +189,25 @@ Both directions read the same flow graph and preserve evidence labels.
 The Flow view shows:
 
 - entry point list;
-- ordered steps;
-- branches and merges;
-- sources and sinks;
+- ordered steps and bounded path alternatives;
+- branches, conditions, and merges;
+- sources and sinks as directional boundary crossings (target);
+- source → processing → sink lineage paths (target);
 - evidence class and confidence;
 - unknowns and limits reached;
 - highlight in the System graph.
 
 Selecting a step opens the function inspector with its calls, data, and source
 location. B2 adds the callable behavior contract, normalized
-conditions, returns, throws, side effects, and exact anchors.
+conditions, returns, throws, side effects, and exact anchors. Source evidence is
+optional verification, never a required review path.
 
 ## Invariants
 
 - A statically reachable function is not presented as executed behavior.
 - Incomplete paths are visible.
+- Source and sink are directional boundary roles, never internal components.
+- Unresolved or truncated boundary crossings stay explicit unknowns.
 - AI flow hypotheses are separate from static flows.
 - Flows never grant approval.
 - Repository code is parsed, never executed.

@@ -2,26 +2,32 @@
 
 ## Purpose
 
-The framework is judged by whether generated output lets a human understand an
-unfamiliar repository and locate architectural problems **without opening source
-files** and without hand-maintained documentation. See
-[0050](design-decisions/0050-source-free-comprehension.md).
+The framework is judged by whether generated output lets a human understand,
+review, and judge an unfamiliar or AI-generated repository **without opening
+source files** and without hand-maintained documentation: spotting duplicated or
+scattered behavior, bad boundaries, inefficient or accidental logic, and
+inconsistent handling of state, errors, types, data, and configuration. See
+[0050](design-decisions/0050-source-free-comprehension.md) and
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Primary outcomes
 
-| Outcome                   | Measurement                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| Source-free comprehension | Share of fair comprehension questions answerable from output alone with zero source reads   |
-| Architecture accuracy     | Generated subsystem/component hierarchy and ownership match repository behavior             |
-| Code traceability         | Percentage of generated elements linked to files and symbols                                |
-| Behavior completeness     | Share of callables with complete declarations, control flow, calls, state, returns, errors  |
-| Type/schema completeness  | Share of interfaces, type aliases, class shapes, enums, values, and config schemas exposed  |
-| Flow coverage             | Percentage of entry points with bounded branch-aware paths and explicit truncation unknowns |
-| Uncertainty visibility    | Percentage of unresolved calls, ambiguous edges, limits, and missing tests reported         |
-| Diagnostic usefulness     | Percentage of deterministic findings accepted for investigation                             |
-| Snapshot determinism      | Byte-identical output for the same commit and versions                                      |
-| Review time               | Time to answer “what does this system do and where should I look?” without source           |
-| Migration completeness    | Curated spec reads removed from workbench and query paths                                   |
+| Outcome                   | Measurement                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Source-free comprehension | Share of fair comprehension questions answerable from output alone with zero source reads       |
+| Source-free review        | Share of seeded review defects found and judged from output alone with zero source reads        |
+| Review defect detection   | Precision and recall on duplicated behavior, bad boundaries, inefficient logic, inconsistencies |
+| Boundary/lineage clarity  | Share of source→processing→sink paths answerable from output with correct direction/endpoints   |
+| Architecture accuracy     | Generated subsystem/component hierarchy and ownership match repository behavior                 |
+| Code traceability         | Percentage of generated elements linked to files and symbols                                    |
+| Behavior completeness     | Share of callables with complete declarations, control flow, calls, state, returns, errors      |
+| Type/schema completeness  | Share of interfaces, type aliases, class shapes, enums, values, and config schemas exposed      |
+| Flow coverage             | Percentage of entry points with bounded branch-aware paths and explicit truncation unknowns     |
+| Uncertainty visibility    | Percentage of unresolved calls, ambiguous edges, limits, and missing tests reported             |
+| Diagnostic usefulness     | Percentage of deterministic findings accepted for investigation                                 |
+| Snapshot determinism      | Byte-identical output for the same commit and versions                                          |
+| Review time               | Time to answer “what does this system do and where should I look?” without source               |
+| Migration completeness    | Curated spec reads removed from workbench and query paths                                       |
 
 ## Equivalence levels
 
@@ -94,12 +100,49 @@ Suggested thresholds are recorded per repository:
 - stable deterministic extraction across repeated runs;
 - held-out repositories pass the same thresholds.
 
+### Review and lineage metrics (target direction)
+
+Decision [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds a review gate over AI-generated fixtures with seeded defects and known
+source-system-sink paths. The output-only reviewer sees generated output, query
+surfaces, and frozen packets; source-only readers verify answers and findings.
+
+| Metric                          | Meaning                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| Source-dependent review answers | Fair review questions whose answer requires source (`0` required)                            |
+| Source/sink classification      | Share of sampled boundaries classified with correct direction and target or explicit unknown |
+| Lineage path completeness       | Share of entry points with bounded source → processing → sink paths or explicit cutoffs      |
+| Boundary-crossing correctness   | Share of sampled crossings with correct source/sink role and owner                           |
+| Duplicated-behavior detection   | Precision and recall on seeded duplicated or scattered behavior                              |
+| Boundary-defect detection       | Precision and recall on seeded bad, bypassed, or leaking boundaries                          |
+| Logic-quality detection         | Precision and recall on seeded inefficient, accidental, or inconsistent logic                |
+| Finding actionability           | Share of review findings a reviewer judges worth investigating                               |
+| Unsupported findings            | Review findings without generated evidence (must be 0)                                       |
+| Unknown calibration             | Share of declared unresolved crossings or cutoffs source also cannot determine               |
+
+Suggested target thresholds:
+
+- source-dependent review answers: 0;
+- source/sink classification and boundary-crossing correctness: 100% or
+  explicitly unknown;
+- lineage path completeness: every entry point has bounded paths or an explicit
+  cutoff unknown;
+- unsupported findings: 0;
+- high-value recall on seeded defect classes with actionable precision;
+- repeated analysis produces identical lineage paths, findings, and packet
+  hashes.
+
 ## Leading indicators
 
 - The workbench opens on System with no curated model present.
 - Every generated node cites provenance.
 - Unknowns are visible rather than hidden.
-- Snapshot comparison shows meaningful architecture change.
+- Source → processing → sink questions are answerable from generated output
+  with directional boundary labels (target direction).
+- Review findings expose concrete quality risks with evidence rather than
+  analyzer noise.
+- Snapshot comparison shows meaningful architecture, boundary, lineage, and
+  finding change across LLM code iterations.
 - AI can be removed without changing deterministic output.
 - No generated record claims approval.
 
@@ -164,6 +207,29 @@ Run the experiment on:
 The experiment fails when large behavior areas are absent, when claims are
 unsupported, or when redacted literals leak into output.
 
+### Experiment 7: AI-generated code review and source-system-sink lineage
+
+Generate or select fixture repositories with known review defects: duplicated
+or scattered behavior, wrong or bypassed boundaries, direct I/O from the wrong
+owner, inefficient or accidental logic, and inconsistent error/state/type/config
+handling. Add entry points with known source → processing → sink paths,
+including at least one unresolved or truncated path.
+
+Give an output-only reviewer generated spec, workbench, query, and packet
+surfaces and forbid source access. Ask both concrete comprehension questions
+and review questions:
+
+- what does this behavior do, and is the same behavior implemented elsewhere?
+- where does this input enter, how is it processed or mutated, and where does it
+  leave?
+- which components cross which boundaries, and does any path bypass an expected
+  boundary?
+- which findings are actionable, which are noise, and which paths are unknown?
+
+The experiment fails when a fair review question needs source, when a seeded
+defect is invisible or an unresolved path is hidden, when findings are
+unsupported, or when source/sink direction is ambiguous.
+
 ## External validation
 
 Results for `boring`, `llm-ruler`, and `TiCrafter` are recorded in
@@ -182,6 +248,10 @@ Measured outcomes:
 - Behavior-derived conceptual architecture is coherent for a real repository.
 - Concrete behavior, state, branch, error, type/config, and flow questions are
   answerable from output alone with zero source reads.
+- A reviewer can answer where information enters, how the system processes it,
+  and where it leaves, with clear directional source and sink boundaries.
+- Review output surfaces duplicated behavior, bad boundaries, inefficient
+  logic, and inconsistencies from generated evidence.
 - Entry points and branch-aware flows are useful without manual modeling.
 - Findings have actionable evidence.
 - Snapshots reproduce deterministically.
@@ -199,6 +269,8 @@ Measured outcomes:
 - Generated output requires hand correction to be useful.
 - Conceptual hierarchy is directory-derived, arbitrary, or unstable across renames.
 - Findings are mostly noise.
+- Review findings are unsupported, hide unresolved paths, or confuse source and
+  sink boundaries with internal components.
 - Workbench depends on curated spec sources.
 - Generated records imply approval or completeness.
 - The product only works for HTTP services.

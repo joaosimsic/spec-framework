@@ -2,8 +2,10 @@
 
 ## Purpose
 
-Generated identity is for traceability and evidence. Humans need labels,
-confidence, source context, and unknowns.
+Generated identity is for traceability and evidence. Humans reviewing a
+repository — especially AI-generated code they do not want to read — need
+labels, confidence, boundaries, behavior, lineage, findings, and unknowns that
+support judgment.
 
 ## Two layers
 
@@ -42,11 +44,18 @@ bundle.
 
 ## Workbench
 
-- Map: derived architecture and node dossier with behavior outlines and type
-  context; source reader is optional evidence drill-down.
-- Pipeline: branch-aware generated flows with conditions, paths, and limits.
-- Review: pending proposals, gaps, and actionable findings.
+- Map: derived architecture and node dossier with behavior outlines, type
+  context, data access, and tests; source reader is optional evidence
+  drill-down. Target direction adds a directional source/sink boundary band and
+  owned boundary context.
+- Pipeline: branch-aware generated flows with conditions, paths, and limits;
+  target direction adds bounded source → processing/state → sink lineage chains
+  with explicit unresolved/truncated crossings.
+- Review: pending proposals, gaps, and actionable review findings for
+  duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
 - Generated documents and query surfaces stay in the CLI and plugin.
+- Source and sink boundaries are visually separate from internal processing;
+  direction is shown by labels and edge direction, never color alone.
 - Technical details are on demand.
 - No approval or mapping curation controls.
 - Finding annotations are local review metadata.

@@ -1,6 +1,9 @@
 # Architecture intelligence API
 
-Status: implemented.
+Status: implemented for the current endpoints. Source-system-sink lineage and
+review-finding endpoints are target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+are not yet implemented.
 
 Base path: `/api/v1`.
 
@@ -102,6 +105,19 @@ writes `design/architecture.json` only after schema validation.
 | GET    | `/projects/:id/entry-points` | List entry points |
 | GET    | `/flows/:id`                 | Flow details      |
 | GET    | `/flows/:id/trace-to-origin` | Reverse trace     |
+
+## Target review endpoints (0051, not yet implemented)
+
+| Method | Endpoint                        | Purpose                                          |
+| ------ | ------------------------------- | ------------------------------------------------ |
+| GET    | `/projects/:id/sources`         | Directional source boundary catalog              |
+| GET    | `/projects/:id/sinks`           | Directional sink boundary catalog                |
+| GET    | `/projects/:id/lineage`         | Bounded source → processing → sink lineage paths |
+| GET    | `/lineage/:id`                  | Lineage path detail and unknowns                 |
+| GET    | `/projects/:id/review-findings` | Evidence-bound quality review findings           |
+
+These endpoints must preserve direction, evidence, confidence, and explicit
+unknowns, and must never expose secrets or raw source bodies.
 
 ## Findings
 

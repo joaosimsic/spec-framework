@@ -17,6 +17,11 @@ interpretations.json
 evidence.json
 ```
 
+Target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+source-system-sink boundary catalogs, bounded lineage paths, and review
+findings to the bundle when the spec model carries them.
+
 ## Rules
 
 - Deterministic for the same snapshot and renderer version unless a derived
@@ -46,10 +51,10 @@ The manifest records:
 Reviewers use the bundle to inspect:
 
 - generated architecture;
-- observed behavior records;
-- observed contracts;
+- observed behavior records and behavior outlines;
+- observed contracts and type/value definitions;
 - verification and evidence;
-- flows and unknowns;
-- diagnostics and AI hypotheses.
+- flows, source-system-sink lineage (target), limits, and unknowns;
+- diagnostics, review findings, and AI hypotheses.
 
-The bundle is evidence. It is not an approval record.
+The bundle is evidence for judgment. It is not an approval record.

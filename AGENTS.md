@@ -18,6 +18,8 @@ design, not a compatibility contract.
 - Replace obsolete tests, fixtures, and documentation in the same change.
 - Search references before deleting. Use `rg`, the type checker, and the tests.
 - Record product or module-boundary changes as a decision record.
+- Keep documentation status-honest: describe planned or target models as
+  planned or target until they are implemented.
 - Run `bun run format`, `bun run lint`, `bun run typecheck`, and `bun test`
   after refactoring.
 - Behavior, type, flow, packet, or query changes require fixture-backed
@@ -29,9 +31,15 @@ design, not a compatibility contract.
 Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0017](docs/design-decisions/0017-behavior-derived-architecture.md),
 [0020](docs/design-decisions/0020-target-design-human-surface.md),
-[0030](docs/design-decisions/0030-workbench-pipeline-surface.md), and
-[0050](docs/design-decisions/0050-source-free-comprehension.md) are the product
-direction. The tool has three capabilities and one audience, the human engineer:
+[0030](docs/design-decisions/0030-workbench-pipeline-surface.md),
+[0050](docs/design-decisions/0050-source-free-comprehension.md), and
+[0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md) are
+the product direction. The tool has three capabilities and one audience, the
+human engineer. Its primary use case is reviewing and judging AI-generated
+codebases through generated evidence rather than reading the generated source:
+finding duplicated or scattered behavior, bad boundaries, inefficient or
+accidental logic, and inconsistent handling of state, errors, types, data, and
+configuration.
 
 - **Derive**: the current architecture is generated from repository evidence.
   `spec/` is generated output; input configuration lives in
@@ -59,6 +67,13 @@ direction. The tool has three capabilities and one audience, the human engineer:
   type, data, error, configuration, and impact questions without opening source
   files. Source paths are evidence metadata, not required reading. Secrets stay
   redacted and unknowns stay explicit; raw source bodies remain forbidden.
+- **Source-system-sink lineage**: the target review model separates directional
+  source boundaries (where information enters), owned system interiors
+  (processing, state, control flow), and sink boundaries (where information
+  leaves). Bounded branch-aware lineage paths must make it clear where data
+  comes from, how it is processed, and where it goes, with unresolved or
+  truncated paths explicit. Source and sink are boundary roles, never internal
+  components.
 - Conceptual architecture is derived from behavior, interfaces, and data flow.
   Directories and file names are implementation evidence only and never create
   a component alone. Capability module labels require exported service behavior.

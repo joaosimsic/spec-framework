@@ -5,7 +5,10 @@ All generated artifacts carry a `version`. Incompatible versions fail closed.
 Status: version 5 is implemented for behavior-derived architecture with
 relationship code evidence, complete behavior contracts, behavior outlines,
 type/value definitions, and branch-aware flow paths. Version 2 remains readable
-for historical snapshots; the workbench requires version 5.
+for historical snapshots; the workbench requires version 5. Directional
+source-system-sink lineage is target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
+will require a later schema version.
 
 ## Input configuration
 
@@ -160,6 +163,52 @@ Contains the IR details:
 }
 ```
 
+## Source-system-sink lineage (target)
+
+The target lineage model from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) is not
+part of generated-spec version 5. It adds directional boundary roles and
+bounded source → processing → sink paths with explicit evidence and unknowns.
+
+Conceptual shape (not a current v5 contract):
+
+```json
+{
+  "boundaries": [
+    {
+      "id": "BOUNDARY-...",
+      "role": "source",
+      "channel": "filesystem",
+      "target": "src/config.json",
+      "evidence": []
+    }
+  ],
+  "lineage": [
+    {
+      "id": "LINEAGE-...",
+      "entry_point_id": "ENTRY-...",
+      "steps": [],
+      "source_ids": [],
+      "sink_ids": [],
+      "unknowns": [],
+      "limits_reached": []
+    }
+  ]
+}
+```
+
+Rules:
+
+- source and sink records are directional boundary roles, never internal
+  components;
+- a channel or store may appear as both source and sink role;
+- crossings name a resolved target or an explicit unresolved marker, never raw
+  secret or multiline expression text;
+- lineage paths are bounded and deterministic; every budget cutoff is an
+  unknown;
+- the next schema version will define stable identities and exact field names
+  when implemented.
+
 ## Finding
 
 ```json
@@ -210,5 +259,10 @@ Rules:
 - Version 1: directory-based architecture mixed with implementation.
 - Version 2: behavior-derived conceptual architecture plus implementation
   mappings.
+- Version 5: complete behavior contracts, behavior outlines, type/value
+  definitions, and branch-aware flow paths.
+- Next version (target): directional source-system-sink boundary endpoints and
+  bounded lineage paths from decision
+  [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 - Readers reject unknown major versions.
 - Workbench refuses to render incompatible snapshots.

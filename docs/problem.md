@@ -2,12 +2,21 @@
 
 ## The failure mode
 
-Repositories become hard to understand because their architecture and behavior
-exist only in code, package metadata, imports, calls, control flow, types, data
-access, and tests. The visible documentation is usually stale, incomplete, or
-disconnected from implementation, and readers are forced to open source files to
-answer basic comprehension questions. The product target is source-free
-comprehension: generated output alone must explain the codebase.
+AI-generated repositories fail in a specific way. The code may run, but it is
+hard to judge: the same behavior is duplicated or scattered across files,
+boundaries are accidental or bypassed, state and error handling are
+inconsistent, and logic is written to make a feature work rather than to be
+maintainable. Reading the generated source to discover these problems is slow
+and unreliable, and the code itself cannot be trusted as the explanation.
+
+The visible documentation is usually stale, incomplete, or disconnected from
+implementation, so readers are forced to open source files to answer basic
+comprehension and review questions. The product target is source-free
+comprehension applied to code review: generated output alone must explain the
+codebase and let a reviewer judge its behavior, boundaries, and logic without
+relying on the generated source. See
+[0050](design-decisions/0050-source-free-comprehension.md) and
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 LLM-written specifications make this worse. They can produce fluent prose that
 looks complete while inventing components, omitting flows, and asserting
@@ -75,6 +84,26 @@ workbench joins them without a clear authority boundary.
 **Required mechanism:** retire the curated model. One generated spec product,
 one workbench projection.
 
+### 9. Unclear data movement
+
+Information enters from many sources and leaves through many sinks, but nothing
+shows which source was processed by which behavior, which state changed, and
+which condition led to which sink. Wrong boundaries, unexpected paths, and
+hidden transformations remain invisible.
+
+**Required mechanism:** directional source-system-sink boundary roles and
+bounded, branch-aware lineage paths with explicit unresolved crossings.
+
+### 10. Unreviewable logic
+
+The output describes what exists but gives no basis for judging whether logic
+is duplicated, scattered, inefficient, accidental, or inconsistent across the
+codebase.
+
+**Required mechanism:** source-free behavior, type, and flow evidence plus
+evidence-bound review findings and comparative snapshot views over the generated
+model.
+
 ## Design requirements
 
 The solution must:
@@ -91,3 +120,8 @@ The solution must:
 10. Make uncertainty visible.
 11. Keep the workbench read-only over generated output.
 12. Reproduce output from the same commit and analyzer versions.
+13. Separate directional source boundaries, owned system processing, and sink
+    boundaries, and trace bounded source-system-sink lineage paths.
+14. Produce evidence-bound review findings for duplicated behavior, bad
+    boundaries, inefficient logic, and inconsistent handling so an AI-generated
+    codebase can be judged without reading its source.

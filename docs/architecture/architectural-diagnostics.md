@@ -1,11 +1,17 @@
 # Architectural diagnostics
 
-Status: implemented.
+Status: implemented for the current rule catalog. Review-oriented quality
+diagnostics and source-system-sink findings are target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 ## Purpose
 
-Diagnostics identify potential architectural problems and make them reviewable
-with evidence. They do not redesign the system and do not approve changes.
+Diagnostics identify potential architectural and code-quality problems and make
+them reviewable with evidence. They exist so a reviewer can judge an
+AI-generated codebase without relying on its source: duplicated or scattered
+behavior, bad boundaries, inefficient or accidental logic, and inconsistent
+handling should become concrete findings with generated evidence. Diagnostics
+do not redesign the system and do not approve changes.
 
 Two finding families remain distinct:
 
@@ -38,6 +44,27 @@ automatically a problem; role, size, complexity, and architecture matter.
 Architecture rules operate on conceptual components and emit one scoped finding
 per component/cycle/symbol instead of merging unrelated matches into a single
 file list. Implementation boundary rules remain file-scoped.
+
+### Review-oriented diagnostics (target)
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds review signals over behavior contracts and source-system-sink lineage.
+Candidate deterministic families:
+
+| Family               | Detection                                                                   |
+| -------------------- | --------------------------------------------------------------------------- |
+| Duplicated behavior  | Normalized contract/outline similarity across callables and components      |
+| Scattered processing | One responsibility or transformation repeated across unrelated owners       |
+| Boundary violation   | Source/sink crossing from an owner that should not access that boundary     |
+| Boundary bypass      | Source-to-sink path skipping an expected interface or capability            |
+| Unexpected lineage   | Source→processing→sink path contradicting intended ownership or design      |
+| Logic inefficiency   | Repeated work, unnecessary indirection, complex control flow, bounded loops |
+| Consistency drift    | Divergent error, state, type, configuration, or data handling for peers     |
+| Unknown boundary     | Unresolved crossing, hidden dynamic access, or truncated lineage path       |
+
+These are evidence-bound candidates for review, not verdicts. AI-assisted
+findings may prioritize or interpret them but remain separate from deterministic
+findings.
 
 ## Finding model
 

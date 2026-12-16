@@ -25,6 +25,12 @@ For a library + CLI + file format repository, the generated spec can show:
 - observed contracts from package exports and CLI metadata;
 - flows from CLI or public functions to sources and sinks.
 
+The target source-system-sink lineage model is channel-agnostic: a CLI argument,
+file read, library parameter, or configuration value can be a source boundary;
+a file write, stream output, returned value, or external protocol call can be a
+sink boundary. Directional roles apply to every observed boundary kind, not only
+HTTP. See [data lineage](architecture/data-lineage.md).
+
 ## Limits
 
 - Static analysis cannot prove runtime behavior.

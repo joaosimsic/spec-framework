@@ -4,14 +4,18 @@ Status: implemented as the Map surface of the workbench.
 
 ## Purpose
 
-The workbench is the primary place to understand a repository. The Map surface
+The workbench is the primary place to understand and judge a repository without
+relying on its source, especially an AI-generated codebase. The Map surface
 answers two questions together:
 
-1. What is the derived system?
-2. How is each part implemented, and where is its source?
+1. What is the derived system and how does information move through it?
+2. How is each part implemented, and where is its optional source evidence?
 
-The Review surface handles the separate decisions: target-design proposals,
-gaps, and findings.
+The Review surface handles judgment and decisions: target-design proposals, gaps,
+and evidence-bound findings about duplicated behavior, bad boundaries,
+inefficient logic, and inconsistencies. Target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+directional source-system-sink lineage across these surfaces.
 
 ## Navigation
 
@@ -53,17 +57,21 @@ and source reader, never as conceptual children.
 The node dossier shows:
 
 - incoming and outgoing relations;
+- behavior outlines, type/value definitions, data access, and tests;
+- owned source/sink crossings and lineage context (target direction);
 - mapped implementation files.
 
-Selecting a file opens the source reader. The pinned map keeps the selected
-element and its neighborhood in view.
+Selecting a file opens the source reader as optional evidence verification. The
+pinned map keeps the selected element and its neighborhood in view.
 
 ## Map
 
 - full derived architecture by default;
+- internal components inside the boundary, with source and sink crossings and
+  external points outside as directional roles (target direction);
 - filters for element kinds;
 - selected node halo and edge labels;
-- warning treatment for nodes mentioned by gap findings;
+- warning treatment for nodes mentioned by gap and review findings;
 - zoom, fit, pan, and click selection;
 - double-click or Enter opens the node dossier;
 - source maps use the same selection and pin the file node.

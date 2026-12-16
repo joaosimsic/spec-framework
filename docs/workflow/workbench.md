@@ -6,11 +6,16 @@ records [0022](../design-decisions/0022-map-review-workbench.md) and
 
 ## Purpose
 
-The workbench is the local human surface of the tool. It shows the derived
-architecture and behavior, optional source evidence, and the decisions that
-connect code to the target design. Generated output stays read-only. It is a
-source-free comprehension surface: behavior outlines, type/value context, and
-branch-aware flows answer architecture questions without opening source.
+The workbench is the local human surface for reviewing and judging a repository,
+especially an AI-generated one whose source is hard to trust or read. It shows
+derived architecture, behavior, boundaries, optional source evidence, and the
+decisions that connect code to the target design. Generated output stays
+read-only. It is a source-free comprehension and review surface: behavior
+outlines, type/value context, branch-aware flows, and findings make duplicated
+behavior, bad boundaries, inefficient logic, and inconsistencies visible
+without opening source. Decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
+target source-system-sink lineage and review findings.
 
 It reads:
 
@@ -93,16 +98,24 @@ hides members inside their cluster but never removes the cluster shell.
 
 The node dossier shows the deterministic summary, inputs, relations grouped by
 kind, behavior outlines with declarations/control flow/calls/state changes,
-type context, and mapped implementation files with overflow. Source evidence is
-optional drill-down, never required to understand behavior.
+type context, and mapped implementation files with overflow. Target direction
+from decision 0051 adds owned source/sink crossings and lineage context.
+Source evidence is optional drill-down, never required to understand behavior.
+
+The Map boundary separates internal components from directional source and sink
+crossings (target direction from decision 0051). Internal machinery stays inside
+the system boundary; source crossings enter and sink crossings leave as evidence
+about data movement, not as internal component kinds.
 
 ### Pipeline
 
 Read-only branch-aware generated flows grouped by CLI, HTTP, Library API, and
 Application entry points. The detail view shows grouped inputs, the capability
 sequence, grouped outputs, bounded path alternatives, explicit path/step/depth
-limits and unknowns, and the selected step's evidence metadata. Source is
-optional evidence. Pipeline never mutates design, findings, or generated output.
+limits and unknowns, and the selected step's evidence metadata. Target direction
+from decision 0051 adds source → processing/state → sink lineage chains with
+directional boundary crossings. Source is optional evidence. Pipeline never
+mutates design, findings, or generated output.
 
 ### Review
 
@@ -111,6 +124,12 @@ One queue for:
 - pending design proposals;
 - gap findings;
 - findings that are open or need investigation.
+
+Review findings are the main judgment surface: duplicated or scattered
+behavior, wrong or bypassed boundaries, unexpected source-to-sink paths,
+inefficient or accidental logic, and inconsistent error/state/type/config/data
+handling are presented with generated evidence, confidence, and unknowns. AI
+hypotheses may suggest findings; they never become verdicts.
 
 Proposal detail shows the title, rationale, and a line diff against
 `design/architecture.json`. Accept applies the typed operation after schema
@@ -153,9 +172,11 @@ Pipeline surface. Entry-point metadata comes from
 
 - Workbench opens on Map.
 - Map to node to source drill-down works with one selection.
-- Pipeline shows generated flow inputs, capability sequence, outputs, and
-  unknowns without mutation.
-- Review treats proposals, gaps, and findings as one queue.
+- Pipeline shows generated flow inputs, capability sequence, outputs, bounded
+  paths, and unknowns without mutation; target direction adds source →
+  processing → sink lineage.
+- Review treats proposals, gaps, and findings as one queue and supports
+  evidence-bound judgment without source reading.
 - Generated output cannot be edited through the API.
 - Design changes only through human proposal decisions.
 - Source is served only from the latest snapshot artifacts.

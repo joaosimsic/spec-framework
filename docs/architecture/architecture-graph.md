@@ -2,7 +2,9 @@
 
 Status: implemented. Generated-spec v5 uses behavior-derived conceptual
 architecture, relationship code evidence, complete behavior contracts,
-type/value definitions, and branch-aware flows.
+type/value definitions, and branch-aware flows. Directional source-system-sink
+crossings and lineage paths are target direction from decision
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 
 The architecture graph is generated from one analysis snapshot. It separates the
 conceptual system from its implementation.
@@ -49,6 +51,24 @@ contracts between implementation symbols and conceptual owners.
 - Behavior nodes carry callee links and declaration/statement semantics; type
   and value definitions connect to their owners. These records make the graph
   a source-free comprehension surface, not a pointer back to source.
+
+## Source-system-sink crossings (target)
+
+Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
+adds directional boundary roles to the graph:
+
+- source crossings enter from external source boundaries;
+- sink crossings leave toward external sink boundaries;
+- internal components and interfaces process information between crossings;
+- source and sink are roles on boundary endpoints, never internal component
+  kinds;
+- one endpoint may be both source and sink when read and written;
+- every crossing and lineage path carries evidence, confidence, and explicit
+  unknowns.
+
+The Map keeps the concentric boundary model: internal components stay inside,
+interfaces and crossings sit on the boundary, and external points stay outside.
+See [data lineage](data-lineage.md).
 
 ## Implementation graph
 
@@ -185,10 +205,13 @@ The graph must answer, without source:
 - which capabilities compose it;
 - what each capability is responsible for;
 - how capabilities interact and what flows through them;
+- where information enters from source boundaries, how the system processes it,
+  and where it leaves through sink boundaries;
 - which data stores, external systems, and unknowns bound it.
 
 The Map shows capability interactions by default. Data and external boundaries
-remain a context layer.
+remain a context layer; target source-system-sink crossings make their direction
+explicit.
 
 ## Invariants
 

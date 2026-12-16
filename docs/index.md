@@ -196,3 +196,4 @@ lineage, review finding, and runtime capture contracts.
 - [0077 Boundary and lineage review packet sections](design-decisions/0077-review-packet-boundary-lineage.md)
 - [0078 Repeated boundary work detector](design-decisions/0078-repeated-boundary-work-detector.md)
 - [0079 Pipeline source-to-sink lineage panel](design-decisions/0079-pipeline-lineage-panel.md)
+- [0080 Map node boundary and lineage evidence](design-decisions/0080-map-boundary-lineage-evidence.md)

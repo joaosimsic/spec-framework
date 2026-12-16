@@ -129,14 +129,17 @@ hides members inside their cluster but never removes the cluster shell.
 
 The node dossier shows the deterministic summary, inputs, relations grouped by
 kind, behavior outlines with declarations/control flow/calls/state changes,
-type context, and mapped implementation files with overflow. Target direction
-from decision 0051 adds owned source/sink crossings and lineage context.
-Source evidence is optional drill-down, never required to understand behavior.
+type context, and mapped implementation files with overflow. Decision
+[0080](../design-decisions/0080-map-boundary-lineage-evidence.md) adds owned
+directional boundary crossings and touching source-to-sink lineage paths with
+status, branch/state context, confidence, and explicit unknowns. Source
+evidence is optional drill-down, never required to understand behavior.
 
 The Map boundary separates internal components from directional source and sink
-crossings (target direction from decision 0051). Internal machinery stays inside
-the system boundary; source crossings enter and sink crossings leave as evidence
-about data movement, not as internal component kinds.
+crossings. Internal machinery stays inside the system boundary; source crossings
+enter and sink crossings leave as evidence about data movement, not as internal
+component kinds. Map-wide directional boundary geometry and lineage path
+highlighting remain target direction from decision 0051.
 
 ### Pipeline
 

@@ -9,6 +9,8 @@ import type {
 import { BehaviorOutline } from "../../../comprehension"
 import { CaptureOverlayModel } from "../lib/capture-overlay-model"
 import { HumanLabel } from "../lib/human-label"
+import type { MapReviewEvidence } from "../lib/map-review-evidence"
+import { PipelineLineageModel } from "../lib/pipeline-lineage-model"
 import { DossierRelationGroupView } from "./DossierRelationGroup"
 import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
 
@@ -22,6 +24,7 @@ export function NodeDossier({
   behaviors,
   types,
   captureEntryPoints,
+  reviewEvidence,
   onOpenSource,
 }: {
   node: WorkbenchSystemNode
@@ -31,6 +34,7 @@ export function NodeDossier({
   behaviors: WorkbenchBehavior[]
   types: WorkbenchTypeDefinition[]
   captureEntryPoints: WorkbenchCaptureOverlayEntryPoint[]
+  reviewEvidence: MapReviewEvidence
   onOpenSource(path: string): void
 }) {
   const groups = NodeDossierModel.relationGroups(node.id, edges, nodeById)
@@ -77,6 +81,77 @@ export function NodeDossier({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {reviewEvidence.crossings.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="boundary-crossings-heading">
+          <div className="dossier-heading-row">
+            <h3 id="boundary-crossings-heading" className="dossier-heading">
+              Boundary crossings
+            </h3>
+            <span className="dossier-count">{reviewEvidence.crossings.length}</span>
+          </div>
+          <ul className="implementation-list">
+            {reviewEvidence.crossings.slice(0, 10).map((crossing) => (
+              <li key={crossing.id}>
+                <code>{crossing.label}</code>
+                <div className="dossier-empty">
+                  {crossing.role} · {crossing.channel} · {crossing.resolution} ·{" "}
+                  {crossing.confidence} · {crossing.target}
+                </div>
+                {crossing.unknowns.length === 0 ? null : (
+                  <div className="dossier-empty">{crossing.unknowns.join(" · ")}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {reviewEvidence.crossings.length <= 10 ? null : (
+            <p className="dossier-empty">
+              +{reviewEvidence.crossings.length - 10} more boundary crossings
+            </p>
+          )}
+        </section>
+      )}
+      {reviewEvidence.lineagePaths.length === 0 ? null : (
+        <section className="dossier-section" aria-labelledby="lineage-paths-heading">
+          <div className="dossier-heading-row">
+            <h3 id="lineage-paths-heading" className="dossier-heading">
+              Lineage paths
+            </h3>
+            <span className="dossier-count">{reviewEvidence.lineagePaths.length}</span>
+          </div>
+          <ul className="implementation-list">
+            {reviewEvidence.lineagePaths.slice(0, 8).map((path) => (
+              <li key={path.id}>
+                <code>{PipelineLineageModel.statusLabel(path.status)}</code>
+                <div className="dossier-empty">
+                  {path.source?.label ?? "Unresolved source"} → {path.sink?.label ?? "No sink"}
+                </div>
+                {path.steps.length === 0 ? null : (
+                  <div className="dossier-empty">
+                    {path.steps
+                      .map((step) => {
+                        const modifiers = [step.branch, step.state].filter(
+                          (value): value is string => value !== null,
+                        )
+                        return modifiers.length === 0
+                          ? step.label
+                          : `${step.label} [${modifiers.join(" · ")}]`
+                      })
+                      .join(" → ")}
+                  </div>
+                )}
+                {path.unknowns.length === 0 ? null : (
+                  <div className="dossier-empty">{path.unknowns.join(" · ")}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {reviewEvidence.lineagePaths.length <= 8 ? null : (
+            <p className="dossier-empty">
+              +{reviewEvidence.lineagePaths.length - 8} more lineage paths
+            </p>
+          )}
         </section>
       )}
       {inputs.length === 0 ? null : (

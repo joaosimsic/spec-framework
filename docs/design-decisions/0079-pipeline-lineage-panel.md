@@ -4,8 +4,9 @@ Status: accepted. Adds generated boundary and lineage evidence to the Pipeline
 workbench surface from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md), and
-[0055](0055-lineage-path-contract.md). Directional boundary and lineage context
-in Map remains target direction.
+[0055](0055-lineage-path-contract.md). Decision
+[0080](0080-map-boundary-lineage-evidence.md) adds node dossier boundary and
+lineage evidence to Map; Map-wide geometric overlay remains target direction.
 
 ## Context
 
@@ -46,6 +47,6 @@ Positive:
 
 Negative:
 
-- Map still lacks full directional boundary and lineage context.
+- Map geometry still lacks directional boundary drawing and path highlighting.
 - Pipeline step selection is not yet linked bidirectionally to lineage step
   cards or source anchors from lineage nodes.

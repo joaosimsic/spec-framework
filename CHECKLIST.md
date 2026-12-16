@@ -89,7 +89,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Add comparative snapshot views for lineage and findings in Review.
 - [x] Show source-to-sink lineage evidence in Pipeline and review evidence in
       Review.
-- [ ] Show directional boundary and lineage evidence in Map.
+- [x] Show directional boundary and lineage evidence in Map node dossiers.
 - [x] Expose lineage and review through query, API, and read-only plugin tools
       without source reads.
 - [x] Expose lineage and review through review packets without source reads.

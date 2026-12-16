@@ -7,6 +7,7 @@ import { CaptureOverlayControl } from "./components/CaptureOverlayControl"
 import { EmptyState, StaleBanner } from "./components/States"
 import { AnalyzeButton, TopBar } from "./components/TopBar"
 import { useApiResource } from "./components/useApiResource"
+import { MapReviewEvidenceModel } from "./lib/map-review-evidence"
 import { NodeImplementation } from "./lib/node-implementation"
 import { CaptureOverlayModel } from "./lib/capture-overlay-model"
 import { MapCanvas, type MapCanvasHandle } from "./map/MapCanvas"
@@ -82,6 +83,19 @@ export function MapSurface({
         ? []
         : CaptureOverlayModel.nodeEntryPoints(captureOverlay, selectedNode.id),
     [captureOverlay, selectedNode],
+  )
+  const selectedReviewEvidence = useMemo(
+    () =>
+      selectedNode === null
+        ? { crossings: [], lineagePaths: [] }
+        : MapReviewEvidenceModel.build({
+            nodeId: selectedNode.id,
+            boundaries: data.boundaries,
+            lineage: data.lineage,
+            behaviors: data.behaviors,
+            implementation: data.implementation,
+          }),
+    [selectedNode, data.boundaries, data.lineage, data.behaviors, data.implementation],
   )
   useEffect(() => {
     if (selectedNode === null) return
@@ -250,6 +264,7 @@ export function MapSurface({
               selectedNode.public_surface.some((name) => definition.title.endsWith(` ${name}`)),
             )}
             captureEntryPoints={selectedCaptureEntryPoints}
+            reviewEvidence={selectedReviewEvidence}
             onOpenSource={(path) => {
               const target = NodeImplementation.sourceTarget(selectedNode.id, data.implementation)
               openSource(selectedNode.id, path, target?.path === path ? target.line : null)

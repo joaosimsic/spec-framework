@@ -113,7 +113,8 @@ lineage, and review finding contracts are defined by decisions
       unexpected lineage, broader inefficiency, consistency drift, and
       ownership.
 - [x] Source/sink boundary and lineage presentation in Pipeline.
-- [ ] Directional boundary and lineage context in Map.
+- [x] Directional boundary and lineage evidence in Map node dossiers.
+- [ ] Map-wide directional boundary geometry and lineage path highlighting.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.
 - [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review
       findings.

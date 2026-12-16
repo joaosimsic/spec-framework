@@ -47,9 +47,9 @@ adds:
 - target direction: source-free review validation on AI-generated code fixtures;
 - implemented filtered query sections, boundary/lineage API endpoints,
   read-only `spec_boundaries`/`spec_lineage` plugin tools, and review packet
-  boundary/lineage files and sections and a Pipeline source-to-sink lineage
-  panel; target direction: Map directional boundary/lineage context and
-  comparative runtime-capture views;
+  boundary/lineage files and sections, a Pipeline source-to-sink lineage
+  panel, and Map node boundary/lineage evidence; target direction: Map-wide
+  boundary/lineage geometry and comparative runtime-capture views;
 - target direction from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
   human-launched sandboxed runtime capture from the workbench console, sessions

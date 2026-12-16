@@ -32,6 +32,18 @@ export class PipelineLineageModel {
     boundaries: WorkbenchBoundaries,
     entryPointId: string,
   ): PipelineLineagePath[] {
+    return this.project(
+      lineage,
+      boundaries,
+      lineage.paths.filter((path) => path.entry_point_id === entryPointId),
+    )
+  }
+
+  static project(
+    lineage: WorkbenchLineage,
+    boundaries: WorkbenchBoundaries,
+    selected: WorkbenchLineage["paths"],
+  ): PipelineLineagePath[] {
     const nodes = new Map(lineage.nodes.map((node) => [node.id, node] as const))
     const crossings = new Map(
       boundaries.crossings.map((crossing) => [crossing.id, crossing] as const),
@@ -39,8 +51,7 @@ export class PipelineLineageModel {
     const endpoints = new Map(
       boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint] as const),
     )
-    return lineage.paths
-      .filter((path) => path.entry_point_id === entryPointId)
+    return selected
       .map((path) => ({
         id: path.id,
         status: path.status,

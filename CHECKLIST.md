@@ -121,7 +121,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [ ] Add the workbench Run surface: human-confirmed sandboxed launch, console
       actions, captured trace overlay in Map and Pipeline, observation evidence
       in Review.
-- [ ] Provide CLI, API, and plugin access to captured observations; keep agents
+- [x] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
 - [ ] Keep the input-adapter seam ready for the deferred proxied-UI adapter
       without schema, graph, lineage, or review changes.

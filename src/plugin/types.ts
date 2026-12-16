@@ -1,6 +1,7 @@
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
 import type { DesignOperation, DesignProposal, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
+import type { RuntimeCaptureLoaded, RuntimeCaptureSource, RuntimeSessionStatus } from "../runtime"
 
 export const PLUGIN_CONTRACT_VERSION = 1
 
@@ -31,6 +32,29 @@ export interface PluginQueryView {
   snapshot_id: string
   commit: string
   elements: GeneratedConceptualElement[]
+}
+
+export interface PluginRuntimeCaptureSummary {
+  source: RuntimeCaptureSource
+  scenario_id: string
+  session_id: string
+  integrity: string
+  staleness: string
+  status: RuntimeSessionStatus | null
+  observation_count: number
+  reasons: string[]
+}
+
+export interface PluginRuntimeCaptureListView {
+  snapshot_id: string | null
+  local: PluginRuntimeCaptureSummary[]
+  promoted: PluginRuntimeCaptureSummary[]
+}
+
+export interface PluginRuntimeCaptureDetailView {
+  snapshot_id: string | null
+  source: RuntimeCaptureSource
+  capture: RuntimeCaptureLoaded
 }
 
 export interface PluginContextView {

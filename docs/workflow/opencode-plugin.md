@@ -6,11 +6,13 @@
 > [0020](../design-decisions/0020-target-design-human-surface.md) and
 > [0022](../design-decisions/0022-map-review-workbench.md).
 
-Runtime capture is not a plugin tool; target direction from decisions
+Runtime capture launch, input, stop, and promotion are not plugin tools:
+capture remains human-confirmed workbench authority from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md) makes capture a
-human-confirmed workbench launch, with plugin tools and agents read-only over
-captured evidence.
+[0057](../design-decisions/0057-runtime-capture-contracts.md). Read-only
+`spec_runtime_list` and `spec_runtime_show` tools expose redacted local and
+promoted capture artifacts from decision
+[0063](../design-decisions/0063-read-only-plugin-capture-tools.md).
 
 Output-quality tests from decision
 [0053](../design-decisions/0053-output-quality-tests.md) are product-quality
@@ -31,24 +33,26 @@ the validator) decides what is well-formed; the human decides what is real.
 
 ## Tools
 
-| Tool                  | Effect                                                  |
-| --------------------- | ------------------------------------------------------- |
-| `spec_status`         | Project, snapshot, commit, dirty state, analysis status |
-| `spec_context`        | Bounded generated context for the current task          |
-| `spec_query`          | Generated elements, relations, files, symbols           |
-| `spec_behavior`       | Behavior outlines and type/value definitions            |
-| `spec_flows`          | Entry points and branch-aware static flow paths         |
-| `spec_findings`       | Deterministic and AI-assisted findings                  |
-| `spec_snapshots`      | Snapshot history                                        |
-| `spec_validate`       | Run generated consistency checks                        |
-| `spec_equivalence`    | Page the A/B2/C equivalence matrix and metrics          |
-| `spec_analyze`        | Start or refresh analysis                               |
-| `spec_workbench`      | Start or open the architecture Map                      |
-| `spec_design_view`    | Target design and every recorded proposal               |
-| `spec_design_propose` | Draft one design change as a pending proposal           |
-| `spec_design_gap`     | Plain-language gaps between code and design             |
-| `spec_interview_*`    | Questions, answers, grading, matrix, and reports        |
-| `spec_validate_*`     | Independent gating, matrix, and packet review           |
+| Tool                  | Effect                                                   |
+| --------------------- | -------------------------------------------------------- |
+| `spec_status`         | Project, snapshot, commit, dirty state, analysis status  |
+| `spec_context`        | Bounded generated context for the current task           |
+| `spec_query`          | Generated elements, relations, files, symbols            |
+| `spec_behavior`       | Behavior outlines and type/value definitions             |
+| `spec_flows`          | Entry points and branch-aware static flow paths          |
+| `spec_findings`       | Deterministic and AI-assisted findings                   |
+| `spec_snapshots`      | Snapshot history                                         |
+| `spec_runtime_list`   | Redacted local and promoted capture session summaries    |
+| `spec_runtime_show`   | One redacted capture session, observations, and manifest |
+| `spec_validate`       | Run generated consistency checks                         |
+| `spec_equivalence`    | Page the A/B2/C equivalence matrix and metrics           |
+| `spec_analyze`        | Start or refresh analysis                                |
+| `spec_workbench`      | Start or open the architecture Map                       |
+| `spec_design_view`    | Target design and every recorded proposal                |
+| `spec_design_propose` | Draft one design change as a pending proposal            |
+| `spec_design_gap`     | Plain-language gaps between code and design              |
+| `spec_interview_*`    | Questions, answers, grading, matrix, and reports         |
+| `spec_validate_*`     | Independent gating, matrix, and packet review            |
 
 Comprehension tools are source-free: `spec_behavior` and query sections return
 behavior outlines, type/value definitions, and branch-aware flows for

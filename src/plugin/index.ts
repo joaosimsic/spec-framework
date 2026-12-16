@@ -35,6 +35,9 @@ export type {
   PluginFailure,
   PluginFailureChoice,
   PluginQueryView,
+  PluginRuntimeCaptureDetailView,
+  PluginRuntimeCaptureListView,
+  PluginRuntimeCaptureSummary,
   PluginStatusView,
   PluginWorkbenchView,
 } from "./types"

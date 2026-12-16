@@ -18,11 +18,13 @@ runtime capture from the workbench console; decisions
 [0058](design-decisions/0058-linux-sandbox-backend-and-launch-authority.md),
 [0059](design-decisions/0059-cli-capture-adapter-and-session-persistence.md),
 [0060](design-decisions/0060-network-allowlist-and-readiness.md),
-[0061](design-decisions/0061-http-capture-adapter.md), and
-[0062](design-decisions/0062-workbench-promotion-action.md)
+[0061](design-decisions/0061-http-capture-adapter.md),
+[0062](design-decisions/0062-workbench-promotion-action.md), and
+[0063](design-decisions/0063-read-only-plugin-capture-tools.md)
 implement capture contracts, launch authority, CLI and HTTP live input, session
-artifacts, promotion, network allowlists, and TCP/HTTP readiness, while the Run
-surface and queue adapter remain target direction. Decision record
+artifacts, promotion, read-only plugin capture tools, network allowlists, and
+TCP/HTTP readiness, while the Run surface and queue adapter remain target
+direction. Decision record
 [0053](design-decisions/0053-output-quality-tests.md) defines output tests as
 product-quality evaluations of what the app communicates to a real reviewer —
 understanding, review judgment, visible or hidden key information, and
@@ -171,3 +173,4 @@ lineage, review finding, and runtime capture contracts.
 - [0060 Network allowlist and readiness](design-decisions/0060-network-allowlist-and-readiness.md)
 - [0061 HTTP capture adapter](design-decisions/0061-http-capture-adapter.md)
 - [0062 Workbench promotion action](design-decisions/0062-workbench-promotion-action.md)
+- [0063 Read-only plugin runtime capture tools](design-decisions/0063-read-only-plugin-capture-tools.md)

@@ -268,7 +268,8 @@ Rules:
 - promotion copies validated redacted local evidence into `scenarios/`;
   replay validates stored hashes and renders the fixture without executing a
   live process;
-- read-only CLI and query surfaces expose captures, sessions, and observations;
+- read-only CLI, query, and plugin surfaces expose captures, sessions, and
+  observations;
   the Linux bubblewrap sandbox runner and loopback-only workbench launch
   authority from decision
   [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)

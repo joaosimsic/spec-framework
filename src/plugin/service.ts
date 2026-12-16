@@ -25,8 +25,11 @@ import type {
   PluginDesignView,
   PluginFailure,
   PluginQueryView,
+  PluginRuntimeCaptureDetailView,
+  PluginRuntimeCaptureListView,
   PluginStatusView,
 } from "./types"
+import { PluginRuntimeCaptureReader } from "./runtime-capture"
 import { PLUGIN_CONTRACT_VERSION } from "./types"
 
 export interface SpecPluginServiceOptions {
@@ -182,6 +185,22 @@ export class SpecPluginService {
       return fail({ code: "SPEC-PLUGIN-PROJECT", message: "project unavailable" })
 
     return ok(runtime.snapshots.list(project.id))
+  }
+
+  runtimeCaptures(): Promise<Result<PluginRuntimeCaptureListView, PluginFailure>> {
+    return new PluginRuntimeCaptureReader(this.target, () => this.runtime()).list()
+  }
+
+  runtimeCapture(
+    scenarioId: string,
+    sessionId: string,
+    source: "local" | "promoted" = "local",
+  ): Promise<Result<PluginRuntimeCaptureDetailView, PluginFailure>> {
+    return new PluginRuntimeCaptureReader(this.target, () => this.runtime()).show(
+      scenarioId,
+      sessionId,
+      source,
+    )
   }
 
   async equivalenceSourceList(query = ""): Promise<Result<SourceListView, PluginFailure>> {

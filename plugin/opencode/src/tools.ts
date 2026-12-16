@@ -115,6 +115,39 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_runtime_list: defineTool({
+      description:
+        "List redacted local and promoted runtime capture sessions with integrity and staleness.",
+      input: {},
+      async execute(_args, context) {
+        const [view, error] = await service(context.directory).runtimeCaptures()
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
+    spec_runtime_show: defineTool({
+      description:
+        "Read one redacted runtime capture session and its observations from local or promoted artifacts.",
+      input: {
+        scenario_id: z.string(),
+        session_id: z.string(),
+        source: z
+          .enum(["local", "promoted"])
+          .optional()
+          .describe("Artifact source; defaults to local"),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).runtimeCapture(
+          args.scenario_id,
+          args.session_id,
+          args.source ?? "local",
+        )
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_equivalence: defineTool({
       description: "Build the deterministic A/B2/C equivalence matrix for the generated spec.",
       input: {

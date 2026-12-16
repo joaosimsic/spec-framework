@@ -217,7 +217,9 @@ covers scattered behavior across derived components from decision
 covers configured boundary ownership violations from decision
 [0072](../design-decisions/0072-boundary-ownership-policy.md), and `REV-007`
 covers configured unexpected source-to-sink paths from decision
-[0073](../design-decisions/0073-source-to-sink-policy-detector.md); remaining
+[0073](../design-decisions/0073-source-to-sink-policy-detector.md), and
+`REV-008` covers repeated boundary work in one callable from decision
+[0078](../design-decisions/0078-repeated-boundary-work-detector.md); remaining
 review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 

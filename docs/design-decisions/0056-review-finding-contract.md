@@ -11,7 +11,9 @@ added by decision
 violations `REV-006` by decision
 [0072](0072-boundary-ownership-policy.md) and configured unexpected
 source-to-sink paths `REV-007` by decision
-[0073](0073-source-to-sink-policy-detector.md), and the first runtime divergence
+[0073](0073-source-to-sink-policy-detector.md) and repeated boundary work
+`REV-008` by decision
+[0078](0078-repeated-boundary-work-detector.md), and the first runtime divergence
 rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), with local annotations for
 recomputed runtime findings added by decision

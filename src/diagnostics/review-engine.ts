@@ -15,6 +15,7 @@ import { IrIdentity } from "../analysis/ir"
 import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
 import type { BoundaryOwnershipRule, SourceSinkPolicyRule } from "./config"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
+import { RepeatedWorkSignal } from "./review-repeated-work"
 import { SourceSinkPolicySignal } from "./review-source-sink-policy"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
@@ -85,6 +86,10 @@ export class ReviewSignalEngine {
         rules: input.sourceSinkPolicy,
       }),
       ...this.unresolvedLineage(input),
+      ...new RepeatedWorkSignal().run({
+        elements: input.elements,
+        behaviors: input.behaviors,
+      }),
     ]
     return [...new Map(findings.map((finding) => [finding.id, finding])).values()].sort(
       (left, right) => left.id.localeCompare(right.id),

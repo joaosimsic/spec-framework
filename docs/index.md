@@ -194,3 +194,4 @@ lineage, review finding, and runtime capture contracts.
 - [0075 Review snapshot comparison view](design-decisions/0075-review-snapshot-comparison-view.md)
 - [0076 Boundary and lineage read surfaces](design-decisions/0076-boundary-lineage-read-surfaces.md)
 - [0077 Boundary and lineage review packet sections](design-decisions/0077-review-packet-boundary-lineage.md)
+- [0078 Repeated boundary work detector](design-decisions/0078-repeated-boundary-work-detector.md)

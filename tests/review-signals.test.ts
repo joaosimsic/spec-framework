@@ -400,6 +400,88 @@ describe("deterministic review signals", () => {
     expect(reordered.explanation).toContain("Billing, Orders")
   })
 
+  test("reports repeated boundary work within one callable with access evidence", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 1, startColumn: 1, endLine: 1, endColumn: 5 }
+    const repeated = behavior("SYM-src/a.ts#repeat", {
+      parameters: [
+        { name: "path", type: "string", optional: false, rest: false, defaultValue: null },
+      ],
+      dataAccess: [
+        { kind: "read", channel: "filesystem", source: "readFile", target: "config.json", line: 4 },
+        { kind: "read", channel: "filesystem", source: "readFile", target: "config.json", line: 5 },
+        { kind: "write", channel: "filesystem", source: "writeFile", target: "out.txt", line: 6 },
+      ],
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        {
+          id: "n1",
+          kind: "declaration",
+          text: {
+            text: 'first = await readFile("config.json")',
+            anchor,
+            fingerprint: "a",
+            redacted: false,
+          },
+          anchor: { ...anchor, startLine: 4, endLine: 4 },
+        },
+        {
+          id: "n2",
+          kind: "declaration",
+          text: {
+            text: 'second = await readFile("config.json")',
+            anchor,
+            fingerprint: "b",
+            redacted: false,
+          },
+          anchor: { ...anchor, startLine: 5, endLine: 5 },
+        },
+        { id: "n3", kind: "exit", text: null, anchor },
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n1", targetId: "n2", label: null },
+        { sourceId: "n2", targetId: "n3", label: null },
+      ],
+    })
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({
+        elements: [element("SYM-src/a.ts#repeat", "src/a.ts", "repeat", 1)],
+        behaviors: [repeated],
+      })
+      .filter((finding) => finding.rule_id === "REV-008")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]!
+    expect(finding.category).toBe("logic_inefficiency")
+    expect(finding.id).toStartWith("FIND-REV-008-")
+    expect(finding.scope.symbol_id).toBe("SYM-src/a.ts#repeat")
+    expect(finding.affected_ids).toEqual(["BEH-SYM-src/a.ts#repeat"])
+    expect(finding.evidence.map((item) => item.anchor?.line)).toEqual([4, 5])
+    expect(finding.evidence.every((item) => item.ref === "BEH-SYM-src/a.ts#repeat")).toBe(true)
+    expect(finding.explanation).toContain("repeat")
+    expect(finding.explanation).toContain("filesystem")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Repeated static access does not prove redundant runtime work; branches, retries, or intentional freshness may justify it.",
+    ])
+    const distinct = behavior("SYM-src/a.ts#distinct", {
+      dataAccess: [
+        { kind: "read", channel: "filesystem", source: "readFile", target: "a.txt", line: 4 },
+        { kind: "read", channel: "filesystem", source: "readFile", target: "b.txt", line: 5 },
+      ],
+      nodes: repeated.nodes,
+      edges: repeated.edges,
+    })
+    expect(
+      engine
+        .run({
+          elements: [element("SYM-src/a.ts#distinct", "src/a.ts", "distinct")],
+          behaviors: [distinct],
+        })
+        .filter((item) => item.rule_id === "REV-008"),
+    ).toEqual([])
+  })
+
   test("reports configured unexpected source-to-sink paths with lineage evidence", () => {
     const anchor = { file: "src/io.ts", line: 12 }
     const boundaries: IrBoundaries = {
@@ -834,6 +916,18 @@ describe("review signal fixture output", () => {
     expect(unexpected?.explanation).toContain("filesystem")
     expect(unexpected?.confidence).toBe("inferred")
 
+    const repeated = review.find((finding) => finding.rule_id === "REV-008")
+    expect(repeated).toBeDefined()
+    expect(repeated?.category).toBe("logic_inefficiency")
+    expect(repeated?.scope.symbol_id).toBe("SYM-src/relay.ts#relay")
+    const relayBehavior = spec.behaviors.find((item) => item.symbol_id === "SYM-src/relay.ts#relay")
+    expect(relayBehavior).toBeDefined()
+    if (relayBehavior === undefined) throw new Error("relay behavior unavailable")
+    expect(repeated?.affected_ids).toEqual([relayBehavior.id])
+    expect(repeated?.evidence).toHaveLength(2)
+    expect(repeated?.evidence.every((item) => item.anchor?.file === "src/relay.ts")).toBe(true)
+    expect(repeated?.confidence).toBe("inferred")
+
     const lineage = review.find((finding) => finding.rule_id === "REV-003")
     expect(lineage).toBeDefined()
     expect(lineage?.category).toBe("unknown_boundary")
@@ -897,6 +991,7 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-005-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-006-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-007-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-008-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

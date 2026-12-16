@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../evidence"
 import type { GeneratedBoundaries } from "../spec/boundaries"
 import type { GeneratedLineage } from "../spec/lineage"
 
@@ -48,7 +49,8 @@ export class PacketReviewEvidence {
       `- crossings: ${crossings.length}`,
       ...endpoints.map((endpoint) => {
         const target = endpoint.target.identity ?? endpoint.target.reason ?? "unknown"
-        return `- endpoint ${endpoint.id} kind=${endpoint.kind} channel=${endpoint.channel} roles=${endpoint.roles.join("|")} target=${endpoint.target.status}:${target} label=${this.line(endpoint.label)} confidence=${endpoint.confidence} evidence=${endpoint.evidence.join(", ") || "none"} unknowns=${this.list(endpoint.unknowns)}`
+        const evidenceLabel = EvidenceLabels.fromConfidenceValue(endpoint.confidence)
+        return `- endpoint ${endpoint.id} kind=${endpoint.kind} channel=${endpoint.channel} roles=${endpoint.roles.join("|")} target=${endpoint.target.status}:${target} label=${this.line(endpoint.label)} confidence=${endpoint.confidence} evidence-label=${evidenceLabel} evidence=${endpoint.evidence.join(", ") || "none"} unknowns=${this.list(endpoint.unknowns)}`
       }),
       ...crossings.map((crossing) => {
         const owner =
@@ -56,7 +58,11 @@ export class PacketReviewEvidence {
           crossing.owner.symbol_id ??
           crossing.owner.interface_id ??
           "unmapped"
-        return `- crossing ${crossing.id} endpoint=${crossing.endpoint_id} owner=${owner} role=${crossing.role} direction=${crossing.direction} operation=${crossing.operation} resolution=${crossing.resolution} basis=${crossing.basis} confidence=${crossing.confidence} evidence=${crossing.evidence.join(", ") || "none"} unknowns=${this.list(crossing.unknowns)}`
+        const evidenceLabel = EvidenceLabels.forBoundaryCrossing(
+          crossing.basis,
+          crossing.confidence,
+        )
+        return `- crossing ${crossing.id} endpoint=${crossing.endpoint_id} owner=${owner} role=${crossing.role} direction=${crossing.direction} operation=${crossing.operation} resolution=${crossing.resolution} basis=${crossing.basis} confidence=${crossing.confidence} evidence-label=${evidenceLabel} evidence=${crossing.evidence.join(", ") || "none"} unknowns=${this.list(crossing.unknowns)}`
       }),
     ]
   }
@@ -70,13 +76,13 @@ export class PacketReviewEvidence {
       `- paths: ${sortedPaths.length}`,
       ...sortedNodes.map(
         (node) =>
-          `- node ${node.id} kind=${node.kind} ref=${node.ref ?? "none"} label=${this.line(node.label)} confidence=${node.confidence} unknowns=${this.list(node.unknowns)}`,
+          `- node ${node.id} kind=${node.kind} ref=${node.ref ?? "none"} label=${this.line(node.label)} confidence=${node.confidence} evidence-label=${EvidenceLabels.fromConfidenceValue(node.confidence)} unknowns=${this.list(node.unknowns)}`,
       ),
     ]
     for (const path of sortedPaths) {
       const unknowns = path.unknowns.map((unknown) => `${unknown.kind}: ${unknown.detail}`)
       lines.push(
-        `- path ${path.id} entry=${path.entry_point_id} status=${path.status} source=${path.source_crossing_id} sink=${path.sink_crossing_id ?? "none"} confidence=${path.confidence} evidence=${path.evidence.join(", ") || "none"} unknowns=${this.list(unknowns)}`,
+        `- path ${path.id} entry=${path.entry_point_id} status=${path.status} source=${path.source_crossing_id} sink=${path.sink_crossing_id ?? "none"} confidence=${path.confidence} evidence-label=${EvidenceLabels.fromConfidenceValue(path.confidence)} evidence=${path.evidence.join(", ") || "none"} unknowns=${this.list(unknowns)}`,
       )
       path.steps.forEach((step, index) => {
         const node = nodes.get(step.node_id)

@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../../../evidence"
 import type { WorkbenchBoundaries, WorkbenchLineage } from "../../types"
 
 export interface PipelineLineageBoundary {
@@ -20,6 +21,7 @@ export interface PipelineLineagePath {
   id: string
   status: string
   confidence: string
+  evidenceLabel: string
   source: PipelineLineageBoundary | null
   sink: PipelineLineageBoundary | null
   steps: PipelineLineageStep[]
@@ -56,6 +58,7 @@ export class PipelineLineageModel {
         id: path.id,
         status: path.status,
         confidence: path.confidence,
+        evidenceLabel: EvidenceLabels.displayConfidence(path.confidence),
         source: this.boundary(crossings.get(path.source_crossing_id), endpoints, "source"),
         sink:
           path.sink_crossing_id === null

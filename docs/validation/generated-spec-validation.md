@@ -31,8 +31,9 @@ generated-spec v8 output must pass:
   surfaces, or frozen packet without source reads;
 - zero source-dependent fair answers (`answerable_from_output=false` rejects a
   validated gate);
-- canonical unknown counts and normalized labels across generated spec and
-  packet;
+- canonical unknown counts and normalized labels across generated spec, query,
+  packet, and workbench from decision
+  [0082](../design-decisions/0082-evidence-labels.md);
 - owned-only component surfaces without unrelated reaching entry surfaces;
 - byte-identical deterministic output across repeated analyses.
 

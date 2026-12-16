@@ -1,3 +1,5 @@
+import type { GeneratedEvidenceLabelCounts } from "../spec"
+
 export interface ValidationCounts {
   files: number
   elements: number
@@ -19,6 +21,7 @@ export interface ValidationCounts {
   summariesWithoutEvidence: number
   hypotheses: number
   aiFindings: number
+  evidenceLabels: GeneratedEvidenceLabelCounts
 }
 
 export interface ValidationTiming {

@@ -466,6 +466,7 @@ describe("review findings contract", () => {
       "flows.json",
       "findings.json",
       "evidence.json",
+      "evidence-labels.json",
       "manifest.json",
     ]) {
       expect(await readFile(join(shuffledBundle.path, name), "utf8")).toBe(

@@ -237,6 +237,11 @@ describe("map review evidence", () => {
       ["filesystem out.txt", "sink"],
     ])
     expect(evidence.crossings[1]?.unknowns).toEqual(["write output is statically inferred"])
+    expect(evidence.crossings.map((crossing) => crossing.evidenceLabel)).toEqual([
+      "Static-inferred",
+      "Static-inferred",
+    ])
+    expect(evidence.crossings[0]?.basis).toBe("static-inferred")
     expect(evidence.lineagePaths.map((path) => path.id)).toEqual(["LIN-behavior", "LIN-cross"])
     const behaviorPath = evidence.lineagePaths[0]!
     expect(behaviorPath.steps[0]?.branch).toBe('if target === ""')

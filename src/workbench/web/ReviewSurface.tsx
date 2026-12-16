@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { EvidenceLabels } from "../../evidence"
 import { decideDesignProposal, patchFinding, type ApiFailure } from "./api"
 import { ActionButton } from "./components/ActionButton"
 import { EmptyState, StaleBanner } from "./components/States"
@@ -161,6 +162,17 @@ export function ReviewSurface({
             Refreshing runtime capture findings.
           </p>
         ) : null}
+        <details className="finding-details review-evidence-labels">
+          <summary>Evidence labels</summary>
+          <ul className="finding-unknowns">
+            {EvidenceLabels.labels.map((label) => (
+              <li key={label}>
+                {EvidenceLabels.display(label)}: {data.evidenceLabels.counts[label]}
+              </li>
+            ))}
+            <li>Total: {data.evidenceLabels.total}</li>
+          </ul>
+        </details>
         {compareFromId === null ? null : (
           <ReviewComparisonPanel
             baseLabel={baseLabel}

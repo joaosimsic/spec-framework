@@ -270,6 +270,15 @@ describe("branch-aware lineage model", () => {
     const validator = new GeneratedSpecValidator()
     expect(validator.check(spec)[1]).toBeNull()
     expect(validator.checkReferences(spec)[1]).toBeNull()
+    expect(spec.unknowns.length).toBeGreaterThan(0)
+    expect(spec.unknowns.every((unknown) => unknown.confidence === "unknown")).toBe(true)
+    expect(spec.unknowns.some((unknown) => unknown.source.startsWith("LIN-"))).toBe(true)
+    expect(spec.unknowns.some((unknown) => unknown.source.startsWith("BND-"))).toBe(true)
+    expect(spec.unknowns.map((unknown) => unknown.id)).toEqual(
+      [...spec.unknowns.map((unknown) => unknown.id)].sort((left, right) =>
+        left.localeCompare(right),
+      ),
+    )
 
     const evidence = new Set(spec.evidence.map((item) => item.id))
     const crossings = new Map(spec.boundaries.crossings.map((crossing) => [crossing.id, crossing]))

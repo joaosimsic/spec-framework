@@ -4,6 +4,7 @@ import { cp, mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CanonicalJson } from "../src/core/canonical-json"
+import { EvidenceLabelSummaryFactory } from "../src/spec"
 import { SpecPluginService } from "../src/plugin"
 import { GeneratedQuery } from "../src/query"
 import { AnalysisRuntime } from "../src/workbench/analysis-runtime"
@@ -35,6 +36,10 @@ describe("review read surfaces", () => {
       await Bun.sleep(50)
     }
     const plugin = new SpecPluginService(target, { runtime })
+    const currentSpec = runtime.spec(project)
+    expect(currentSpec).not.toBeNull()
+    const expectedEvidenceLabels =
+      currentSpec === null ? null : EvidenceLabelSummaryFactory.summarize(currentSpec)
 
     const [boundaries, boundaryError] = await plugin.boundaries({
       channel: "environment",
@@ -125,5 +130,19 @@ describe("review read surfaces", () => {
     expect(paths.length).toBeGreaterThan(0)
     expect(paths.every((path) => path.entry_point_id.includes("relay"))).toBe(true)
     expect(lineageQuery.output).toBe(CanonicalJson.indent(paths))
+
+    const [evidenceQuery, evidenceQueryError] = await new GeneratedQuery(target).run({
+      section: "evidence-labels",
+      json: true,
+    })
+    expect(evidenceQueryError).toBeNull()
+    if (evidenceQuery === null) return
+    expect(JSON.parse(evidenceQuery.output)).toEqual(expectedEvidenceLabels)
+    const [humanQuery, humanQueryError] = await new GeneratedQuery(target).run({
+      kind: "component",
+    })
+    expect(humanQueryError).toBeNull()
+    expect(humanQuery?.output).toMatch(/, (?:Observed|Static-inferred|Unknown)\)/)
+    expect(humanQuery?.output).not.toContain("(inferred)")
   }, 20000)
 })

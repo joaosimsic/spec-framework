@@ -15,6 +15,7 @@ import type {
   WorkbenchBehavior,
   WorkbenchBoundaries,
   WorkbenchEntryPoint,
+  WorkbenchEvidenceLabelSummary,
   WorkbenchFinding,
   WorkbenchFlow,
   WorkbenchLineage,
@@ -156,6 +157,14 @@ export async function getProjectFindings(
   projectId: string,
 ): Promise<ApiResult<WorkbenchFinding[]>> {
   return requestV1<WorkbenchFinding[]>(`/api/v1/projects/${projectId}/findings`)
+}
+
+export async function getProjectEvidenceLabels(
+  projectId: string,
+): Promise<ApiResult<WorkbenchEvidenceLabelSummary>> {
+  return requestV1<WorkbenchEvidenceLabelSummary>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/evidence-labels`,
+  )
 }
 
 export async function patchFinding(

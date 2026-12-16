@@ -112,6 +112,14 @@ describe("comparison presentation", () => {
       ["FIND-same", "Persisted", "Unchanged from the base snapshot."],
       ["FIND-old", "Resolved", "No longer present in the current snapshot."],
     ])
+    expect(rows.every((row) => row.evidenceLabel === "Static-inferred")).toBe(true)
+    const aiComparison = comparison()
+    aiComparison.findings.comparative[0] = {
+      ...finding("HYP-1", "AI finding", "new"),
+      family: "ai_hypothesis",
+      confidence: "unknown",
+    }
+    expect(ComparisonPresentation.findingRows(aiComparison)[0]?.evidenceLabel).toBe("AI hypothesis")
     expect(rows[1]?.evidence).toEqual([
       {
         change: "added",

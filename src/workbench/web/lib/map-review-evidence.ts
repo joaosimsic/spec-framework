@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../../../evidence"
 import type {
   WorkbenchBehavior,
   WorkbenchBoundaries,
@@ -13,7 +14,9 @@ export interface MapBoundaryEvidence {
   target: string
   role: string
   resolution: string
+  basis: string
   confidence: string
+  evidenceLabel: string
   unknowns: string[]
 }
 
@@ -48,7 +51,11 @@ export class MapReviewEvidenceModel {
             target: endpoint.target.identity ?? endpoint.target.reason ?? "unknown",
             role: crossing.role,
             resolution: crossing.resolution,
+            basis: crossing.basis,
             confidence: crossing.confidence,
+            evidenceLabel: EvidenceLabels.display(
+              EvidenceLabels.forBoundaryCrossing(crossing.basis, crossing.confidence),
+            ),
             unknowns: [...new Set([...crossing.unknowns, ...endpoint.unknowns])].sort(),
           },
         ]

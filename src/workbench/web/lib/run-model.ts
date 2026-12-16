@@ -1,4 +1,5 @@
 import { fail, ok, type Result } from "../../../core/result"
+import { EvidenceLabels } from "../../../evidence"
 import type {
   WorkbenchCaptureInput,
   WorkbenchCaptureObservationLink,
@@ -238,10 +239,7 @@ export class RunModel {
   }
 
   static confidenceLabel(confidence: string): string {
-    if (confidence === "observed") return "Observed"
-    if (confidence === "inferred") return "Inferred"
-    if (confidence === "ambiguous") return "Ambiguous"
-    return "Unknown"
+    return EvidenceLabels.displayConfidence(confidence)
   }
 
   static linkLabels(link: WorkbenchCaptureObservationLink): string[] {

@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../evidence"
 import type {
   PluginAnalyzeView,
   PluginCheckView,
@@ -35,7 +36,7 @@ export function formatQuery(view: PluginQueryView): string {
   return view.elements
     .map(
       (element) =>
-        `${element.label} - ${element.type} (${element.confidence}) - ${element.summary}`,
+        `${element.label} - ${element.type} (${EvidenceLabels.displayConfidence(element.confidence)}) - ${element.summary}`,
     )
     .join("\n")
 }

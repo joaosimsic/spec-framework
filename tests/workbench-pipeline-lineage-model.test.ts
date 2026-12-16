@@ -200,9 +200,11 @@ describe("pipeline lineage model", () => {
       ["sink write filesystem out.txt", "crossing", null, null],
     ])
     expect(complete.unknowns).toEqual([])
+    expect(complete.evidenceLabel).toBe("Static-inferred")
     const unresolved = paths[1]!
     expect(unresolved.status).toBe("unresolved")
     expect(unresolved.confidence).toBe("ambiguous")
+    expect(unresolved.evidenceLabel).toBe("Static-inferred")
     expect(unresolved.sink).toBeNull()
     expect(unresolved.steps[0]?.label).toBe("Unresolved call handlers")
     expect(unresolved.unknowns).toEqual(["unresolved-call: handlers[input]"])

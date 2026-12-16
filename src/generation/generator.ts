@@ -23,6 +23,7 @@ import { GeneratedBoundaryFactory } from "./boundaries"
 import { GeneratedFindingFactory } from "./findings"
 import { GeneratedLineageFactory } from "./lineage"
 import { GeneratedRecordFactory } from "./records"
+import { GeneratedUnknownFactory } from "./unknowns"
 
 export interface GeneratedSpecInput {
   root: string
@@ -141,7 +142,15 @@ export class GeneratedSpecBuilder {
       flows: input.flows,
       findings,
       evidence,
-      unknowns: factory.unknowns(input.findings, input.flows),
+      unknowns: GeneratedUnknownFactory.build({
+        findings,
+        flows: input.flows,
+        architecture,
+        boundaries: boundaries.boundaries,
+        lineage: lineage.lineage,
+        behaviors: behaviors.records,
+        requirements: behavior.records,
+      }),
     })
   }
 

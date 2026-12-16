@@ -187,6 +187,32 @@ Conceptual records use:
 There is no approval lifecycle. Generated output is evidence, not normative
 intent.
 
+## Evidence labels
+
+Decision [0082](../design-decisions/0082-evidence-labels.md) normalizes existing
+generated fields into four canonical evidence labels without adding stored
+fields to generated spec version 8:
+
+- `observed`: confidence `observed`, `basis: observed` crossings, runtime
+  observation evidence, and observed test/verification evidence;
+- `static-inferred`: confidence `inferred` or `ambiguous`, `basis:
+static-inferred` crossings, and static flows unless confidence is unknown;
+- `unknown`: confidence `unknown`, unresolved flow evidence, unknown records,
+  and invalid or missing labels (fail closed);
+- `ai-hypothesis`: finding family `ai_hypothesis`, AI hypotheses, and
+  AI-inferred flow evidence.
+
+AI hypotheses always use the `ai-hypothesis` label even when their confidence is
+observed or unknown; they never collapse into a deterministic label. Generated
+record validation checks canonical confidence, family, basis, and flow evidence
+values. Unknown records collect explicit unknown markers from findings, flows,
+elements, requirements, behaviors, boundaries, lineage, and hypotheses with
+confidence `unknown`. Counts over all evidence-bearing records are derived once
+from the spec and reused by query `evidence-labels`, packet
+`evidence-labels.json` and its `Evidence Labels` section, the workbench
+`/evidence-labels` route and Review summary, and the audit bundle
+`evidence-labels.json`. The four counts always sum to the total.
+
 ## Relationships
 
 Conceptual relationships:

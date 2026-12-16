@@ -1,4 +1,5 @@
 import { fail, ok, type Result } from "../core/result"
+import { EvidenceLabelValidator } from "../evidence"
 import { GeneratedBoundaryValidator } from "./boundary-validator"
 import { GeneratedFindingValidator } from "./finding-validator"
 import { GeneratedLineageValidator } from "./lineage-validator"
@@ -32,6 +33,8 @@ export class GeneratedSpecValidator {
     const spec = value as unknown as GeneratedSpec
     const structure = this.structure(spec)
     if (structure[1] !== null) return fail(structure[1])
+    const labels = EvidenceLabelValidator.spec(spec)
+    if (labels[1] !== null) return fail(labels[1])
     const approved = this.approved(value)
     if (approved !== null) return fail(`generated spec contains an approved status: ${approved}`)
     const identities = this.identities(spec)

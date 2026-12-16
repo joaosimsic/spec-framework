@@ -1,4 +1,5 @@
 import { attempt, attemptAsync, fail, ok, type Result } from "../../core/result"
+import { EvidenceLabelSummaryFactory } from "../../evidence"
 import { AnalysisIds, type SnapshotRecord } from "../../persistence"
 import type { WorkbenchFailure } from "../failure"
 import { WorkbenchFailureFactory } from "../failure"
@@ -90,6 +91,13 @@ export class AnalysisApiRouter {
         return fail(this.missing("ANALYSIS-NOT-FOUND", "generated spec unavailable"))
 
       return ok(this.envelope(spec))
+    }
+    if (path.length === 3 && path[2] === "evidence-labels" && method === "GET") {
+      const spec = this.runtime.spec(project)
+      if (spec === null) {
+        return fail(this.missing("ANALYSIS-NOT-FOUND", "generated spec unavailable"))
+      }
+      return ok(this.envelope(EvidenceLabelSummaryFactory.summarize(spec)))
     }
     if (path.length === 3 && path[2] === "behaviors" && method === "GET") {
       const spec = this.runtime.spec(project)

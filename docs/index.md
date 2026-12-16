@@ -103,6 +103,7 @@ lineage, review finding, and runtime capture contracts.
 | [Directional boundary model](design-decisions/0054-directional-boundary-model.md)                     | What are source/sink endpoints and directed crossings?                                              |
 | [Lineage path contract](design-decisions/0055-lineage-path-contract.md)                               | How are source → processing/state → sink paths recorded?                                            |
 | [Review finding contract](design-decisions/0056-review-finding-contract.md)                           | How are review findings identified, calibrated, and compared?                                       |
+| [Evidence labels and counts](design-decisions/0082-evidence-labels.md)                                | How are observed, static-inferred, unknown, and AI hypothesis labels normalized and counted?        |
 | [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                       | How are capture sandbox, artifacts, observations, and authority defined?                            |
 | [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                             | How can output and code be compared?                                                                |
 | [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                     | How is source truth bound to the matrix and review?                                                 |
@@ -198,3 +199,4 @@ lineage, review finding, and runtime capture contracts.
 - [0079 Pipeline source-to-sink lineage panel](design-decisions/0079-pipeline-lineage-panel.md)
 - [0080 Map node boundary and lineage evidence](design-decisions/0080-map-boundary-lineage-evidence.md)
 - [0081 Shared boundary ownership detector](design-decisions/0081-shared-boundary-ownership-detector.md)
+- [0082 Evidence labels and counts](design-decisions/0082-evidence-labels.md)

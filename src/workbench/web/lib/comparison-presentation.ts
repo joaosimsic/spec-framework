@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../../../evidence"
 import type { WorkbenchSnapshotComparison, WorkbenchSnapshotSummary } from "../../types"
 
 export type ComparisonFinding = WorkbenchSnapshotComparison["findings"]["comparative"][number]
@@ -16,6 +17,7 @@ export interface ComparisonFindingRow {
   changeLabel: string
   note: string
   confidence: string
+  evidenceLabel: string
   evidence: ComparisonEvidenceLine[]
 }
 
@@ -70,6 +72,9 @@ export class ComparisonPresentation {
         changeLabel: CHANGE_LABELS[change],
         note,
         confidence: finding.confidence,
+        evidenceLabel: EvidenceLabels.display(
+          EvidenceLabels.forFinding(finding.family, finding.confidence),
+        ),
         evidence,
       }
     })

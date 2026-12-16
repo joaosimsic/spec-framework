@@ -65,8 +65,11 @@ It does not read:
 
 The primary surface speaks architecture in human terms. Evidence classes,
 provenance strings, internal ids, and analyzer bookkeeping stay out of the
-primary surface. Machine-facing data stays reachable through the CLI and
-plugin.
+primary surface. Finding, boundary, and lineage evidence labels use the
+canonical phrases `Observed`, `Static-inferred`, `Unknown`, and `AI hypothesis`
+from decision [0082](../design-decisions/0082-evidence-labels.md); raw
+confidence values, basis tokens, and IDs stay behind technical details.
+Machine-facing data stays reachable through the CLI and plugin.
 
 ## Interaction model
 
@@ -164,8 +167,10 @@ One queue for:
 Review findings are the main judgment surface: duplicated or scattered
 behavior, wrong or bypassed boundaries, unexpected source-to-sink paths,
 inefficient or accidental logic, and inconsistent error/state/type/config/data
-handling are presented with generated evidence, confidence, and unknowns. AI
-hypotheses may suggest findings; they never become verdicts.
+handling are presented with generated evidence, normalized evidence labels, and
+unknowns. Review keeps the canonical evidence-label counts behind its technical
+details, sourced from the same summary as packets and query. AI hypotheses may
+suggest findings; they never become verdicts.
 
 Proposal detail shows the title, rationale, and a line diff against
 `design/architecture.json`. Accept applies the typed operation after schema
@@ -249,7 +254,8 @@ The workbench uses `/api/v1`.
 
 Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
-`/api/v1/projects/:id/entry-points`. Local-only runtime capture routes provide
+`/api/v1/projects/:id/entry-points`. Canonical evidence-label counts come from
+`/api/v1/projects/:id/evidence-labels`. Local-only runtime capture routes provide
 declared scenario listing, launch tokens, sandbox session launch/stop, CLI/HTTP
 input submission, artifact-backed session list/detail, and promotion under
 decisions 0057, 0058, 0059, 0061, 0062, and 0064; a dedicated observation-list

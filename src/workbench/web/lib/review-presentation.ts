@@ -1,3 +1,4 @@
+import { EvidenceLabels } from "../../../evidence"
 import type { GapFinding } from "../../../gap"
 import type {
   WorkbenchDesignProposal,
@@ -39,10 +40,13 @@ export class ReviewPresentation {
       }),
       ...queue.findings.map((finding) => {
         const capture = finding.capture
+        const evidenceLabel = EvidenceLabels.display(
+          EvidenceLabels.forFinding(finding.family, finding.confidence),
+        )
         const subtitle =
           capture === undefined
-            ? `${finding.family === "deterministic" ? "Deterministic" : "AI hypothesis"} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`
-            : `Runtime capture · ${capture.scenario_name} · ${finding.severity}`
+            ? `${evidenceLabel} · ${finding.severity}${ReviewPresentation.locationSuffix(finding)}`
+            : `${EvidenceLabels.display(EvidenceLabels.forObservation())} capture · ${capture.scenario_name} · ${finding.severity}`
         return {
           selection: { kind: "finding" as const, id: finding.id },
           title: finding.title,

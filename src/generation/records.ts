@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import { ConceptualLabeler } from "../architecture/labeler"
 import { attemptAsync } from "../core/result"
-import type { IrBehaviorContract, IrElement, IrEntryPoint, IrFlow, IrFinding } from "../analysis/ir"
+import type { IrBehaviorContract, IrElement, IrEntryPoint, IrFlow } from "../analysis/ir"
 import type { SpecFrameworkConfig } from "../config"
 import {
   GeneratedSpecIdentity,
@@ -9,7 +9,6 @@ import {
   type GeneratedBehaviorRecord,
   type GeneratedContractRecord,
   type GeneratedEvidence,
-  type GeneratedUnknown,
   type GeneratedVerificationRecord,
 } from "../spec"
 import { GeneratedEvidenceFactory } from "./evidence"
@@ -268,30 +267,6 @@ export class GeneratedRecordFactory {
     }
 
     return { records, evidence }
-  }
-
-  unknowns(findings: IrFinding[], flows: IrFlow[]): GeneratedUnknown[] {
-    const values = new Map<string, GeneratedUnknown>()
-    for (const finding of findings) {
-      if (finding.rule_id !== "IR-UNRESOLVED-CALL") continue
-      const reason = finding.title
-      const source = finding.evidence[0]?.ref ?? finding.affected_ids[0] ?? ""
-      const id = GeneratedSpecIdentity.unknown(`${source}:${reason}`)
-      values.set(id, { id, reason, source, confidence: "unknown" })
-    }
-    for (const flow of flows) {
-      for (const unknown of flow.unknowns) {
-        const id = GeneratedSpecIdentity.unknown(`${flow.id}:${unknown}`)
-        values.set(id, { id, reason: unknown, source: flow.id, confidence: "ambiguous" })
-      }
-      for (const limit of flow.limitsReached) {
-        const reason = `traversal limit reached: ${limit}`
-        const id = GeneratedSpecIdentity.unknown(`${flow.id}:${reason}`)
-        values.set(id, { id, reason, source: flow.id, confidence: "ambiguous" })
-      }
-    }
-
-    return [...values.values()].sort((left, right) => left.id.localeCompare(right.id))
   }
 
   private routeContracts(

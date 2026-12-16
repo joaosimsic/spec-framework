@@ -1,4 +1,5 @@
 import type { DesignProposal, DesignProposalPreview, TargetDesign } from "../design"
+import type { GeneratedEvidenceLabelSummary } from "../evidence"
 import type { GapFinding, GapSummary } from "../gap"
 import type {
   GeneratedBehaviorContract,
@@ -36,6 +37,7 @@ export type WorkbenchCaptureSessionDetail = CaptureSessionDetail
 export type WorkbenchCaptureInput = RuntimeCaptureInput
 export type WorkbenchCaptureObservation = RuntimeObservation
 export type WorkbenchCaptureObservationLink = RuntimeCaptureObservationLink
+export type WorkbenchEvidenceLabelSummary = GeneratedEvidenceLabelSummary
 
 export interface WorkbenchDesignGap {
   snapshot_id: string | null

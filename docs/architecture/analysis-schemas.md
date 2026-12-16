@@ -126,6 +126,13 @@ Rules:
   boundaries, lineage paths, and findings are ordered by identity, nested
   evidence and unknown lists are sorted, and the same record order is used by
   the spec writer, repository, audit bundle, and query surfaces;
+- confidence, boundary basis, finding family, and flow evidence values
+  validate against the canonical vocabularies and normalize to the four
+  evidence labels from decision
+  [0082](../design-decisions/0082-evidence-labels.md): `observed`,
+  `static-inferred`, `unknown`, and `ai-hypothesis`. Unknown records carry
+  confidence `unknown` and collect explicit unknown markers across spec
+  records;
 - no absolute paths;
 - conceptual elements contain no file or directory nodes;
 - implementation elements contain no conceptual labels;

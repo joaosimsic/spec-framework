@@ -100,7 +100,7 @@ export function ReviewComparisonPanel({
                     {row.changeLabel}
                   </span>
                   <strong>{row.title}</strong>
-                  <span className="review-comparison-confidence">{row.confidence}</span>
+                  <span className="review-comparison-confidence">{row.evidenceLabel}</span>
                 </div>
                 <p>{row.note}</p>
                 {row.evidence.length === 0 ? null : (

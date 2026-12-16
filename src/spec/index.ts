@@ -110,3 +110,12 @@ export type { GeneratedSpecInspection, GeneratedSpecState } from "./freshness"
 export { GeneratedSpecIdentity } from "./identity"
 export { GeneratedSpecWriter } from "./writer"
 export { GeneratedSpecValidator } from "./validator"
+export {
+  EvidenceLabels,
+  EvidenceLabelSummaryFactory,
+  EvidenceLabelValidator,
+  GENERATED_EVIDENCE_LABELS,
+  type GeneratedEvidenceLabel,
+  type GeneratedEvidenceLabelCounts,
+  type GeneratedEvidenceLabelSummary,
+} from "../evidence"

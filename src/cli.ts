@@ -16,7 +16,7 @@ import {
   type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
 } from "./runtime"
-import { GeneratedSpecWriter, type GeneratedSpec } from "./spec"
+import { EvidenceLabelSummaryFactory, GeneratedSpecWriter, type GeneratedSpec } from "./spec"
 import { AnalysisRuntime } from "./workbench/analysis-runtime"
 import { WorkbenchServer } from "./workbench/index"
 
@@ -225,6 +225,7 @@ function section(spec: GeneratedSpec, name: string): unknown {
     findings: spec.findings,
     evidence: spec.evidence,
     unknowns: spec.unknowns,
+    "evidence-labels": EvidenceLabelSummaryFactory.summarize(spec),
   }
 
   return values[name] ?? null

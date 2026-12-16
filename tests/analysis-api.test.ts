@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { EvidenceLabelSummaryFactory, type GeneratedSpec } from "../src/spec"
 import { WorkbenchServer } from "../src/workbench"
 
 async function createRepository(): Promise<string> {
@@ -95,6 +96,24 @@ describe("analysis API", () => {
       expect(generatedBody.data.behaviors.length).toBeGreaterThan(0)
       expect(generatedBody.data.behaviors[0]?.nodes.length).toBeGreaterThan(0)
       expect(JSON.stringify(generatedBody.data)).not.toContain('"approved"')
+      expect(
+        (
+          generatedBody.data as {
+            unknowns: Array<{ confidence: string }>
+          }
+        ).unknowns.every((unknown) => unknown.confidence === "unknown"),
+      ).toBe(true)
+
+      const evidenceLabels = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/evidence-labels`,
+      )
+      expect(evidenceLabels.status).toBe(200)
+      const evidenceLabelsBody = (await evidenceLabels.json()) as {
+        data: ReturnType<typeof EvidenceLabelSummaryFactory.summarize>
+      }
+      expect(evidenceLabelsBody.data).toEqual(
+        EvidenceLabelSummaryFactory.summarize(generatedBody.data as GeneratedSpec),
+      )
 
       const boundariesResponse = await fetch(
         `${origin}/api/v1/projects/${registered.data.id}/boundaries`,

@@ -76,6 +76,7 @@ Rules:
 | GET    | `/elements/:id/implementation`         | Linked source artifacts         |
 | GET    | `/projects/:id/graph`                  | Graph visualization data        |
 | GET    | `/projects/:id/behaviors?symbol=`      | Behavior contracts              |
+| GET    | `/projects/:id/evidence-labels`        | Canonical evidence-label counts |
 | GET    | `/projects/:id/source?path=`           | Snapshot source file            |
 
 Graph query:

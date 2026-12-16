@@ -17,12 +17,16 @@ findings.json
 verification.json
 interpretations.json
 evidence.json
+evidence-labels.json
 ```
 
 Generated-spec v8 includes the directional boundary catalog in
 `boundaries.json`, branch-aware lineage nodes and paths in `lineage.json`,
 review findings with enum confidence and comparative fields in
-`findings.json`, and all of them in `spec.gen.json`. Target direction from
+`findings.json`, and all of them in `spec.gen.json`. Decision
+[0082](../design-decisions/0082-evidence-labels.md) adds
+`evidence-labels.json` with canonical normalized label counts and renders the
+same counts in `index.html`. Target direction from
 decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 runtime capture session/observation summaries, artifact hashes, and
 static/runtime divergence findings when present, clearly labeled
@@ -38,8 +42,8 @@ dead-behavior/resolved-unknown findings remain target.
 
 - Deterministic for the same snapshot and renderer version unless a derived
   verification run is included; `spec.gen.json`, standalone boundaries, lineage,
-  flows, findings, and evidence files use canonical record ordering and
-  key-sorted JSON serialization.
+  flows, findings, evidence, and evidence-label files use canonical record
+  ordering and key-sorted JSON serialization.
 - No approval lock.
 - No proposal change report.
 - No hand-edited content.

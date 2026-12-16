@@ -2,6 +2,11 @@ import { join } from "node:path"
 import { BehaviorOutline, COMPREHENSION_PROMPTS, COMPREHENSION_QUESTIONS } from "../comprehension"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import {
+  EvidenceLabels,
+  EvidenceLabelSummaryFactory,
+  type GeneratedEvidenceLabelSummary,
+} from "../evidence"
+import {
   GENERATED_CONCEPTUAL_ELEMENT_TYPES,
   GENERATED_RELATIONSHIP_TYPES,
   type GeneratedBehaviorContract,
@@ -90,6 +95,7 @@ interface LoadedPacket {
   runtime: RuntimeEvidence | null
   boundaries: GeneratedBoundaries | null
   lineage: GeneratedLineage | null
+  evidenceSummary: GeneratedEvidenceLabelSummary | null
   delta: unknown | null
   viewText: string | null
 }
@@ -112,6 +118,7 @@ export class PacketPresenter {
       data.implementation,
       data.boundaries,
       data.lineage,
+      data.evidenceSummary,
       data.delta,
       data.viewText,
     )
@@ -146,6 +153,7 @@ export class PacketPresenter {
         data.runtime,
         data.boundaries,
         data.lineage,
+        data.evidenceSummary,
         data.delta,
         data.viewText,
       ),
@@ -164,6 +172,9 @@ export class PacketPresenter {
     const runtime = await this.readOptional(join(packet.directory, "runtime.json"))
     const boundaries = await this.readOptional(join(packet.directory, "boundaries.json"))
     const lineage = await this.readOptional(join(packet.directory, "lineage.json"))
+    const evidenceLabels = await this.readOptional(join(packet.directory, "evidence-labels.json"))
+    const evidenceSummary = this.evidenceSummary(evidenceLabels)
+    if (evidenceSummary[1] !== null) return fail(evidenceSummary[1])
     const flows = await this.readEnvelope(join(packet.directory, "flows.json"))
     if (flows[1] !== null || flows[0] === null) {
       return fail(flows[1] ?? "flows are unavailable")
@@ -201,6 +212,7 @@ export class PacketPresenter {
       runtime: this.runtime(runtime),
       boundaries: PacketReviewEvidence.boundaries(boundaries),
       lineage: PacketReviewEvidence.lineage(lineage),
+      evidenceSummary: evidenceSummary[0],
       delta,
       viewText,
     })
@@ -223,6 +235,7 @@ export class PacketPresenter {
     implementation: ImplementationData | null,
     boundaries: GeneratedBoundaries | null,
     lineage: GeneratedLineage | null,
+    evidenceSummary: GeneratedEvidenceLabelSummary | null,
     delta: unknown | null,
     viewText: string | null,
   ): PresentedPacketSection[] {
@@ -294,6 +307,16 @@ export class PacketPresenter {
         findings.map((finding) => this.findingLine(finding, false)),
         true,
       ),
+      ...(evidenceSummary === null
+        ? []
+        : [
+            this.presentedSection(
+              "evidence-labels",
+              "Evidence Labels",
+              EvidenceLabelSummaryFactory.lines(evidenceSummary),
+              true,
+            ),
+          ]),
       this.presentedSection(
         "unknowns",
         "Unknowns",
@@ -329,6 +352,7 @@ export class PacketPresenter {
     runtime: RuntimeEvidence | null,
     boundaries: GeneratedBoundaries | null,
     lineage: GeneratedLineage | null,
+    evidenceSummary: GeneratedEvidenceLabelSummary | null,
     delta: unknown | null,
     viewText: string | null,
   ): PresentedPacketSection[] {
@@ -378,6 +402,16 @@ export class PacketPresenter {
         findings.map((finding) => this.compactFindingLine(finding)),
         true,
       ),
+      ...(evidenceSummary === null
+        ? []
+        : [
+            this.presentedSection(
+              "evidence-labels",
+              "Evidence Labels",
+              EvidenceLabelSummaryFactory.lines(evidenceSummary),
+              true,
+            ),
+          ]),
       this.presentedSection(
         "unknowns",
         "Unknowns",
@@ -1138,12 +1172,6 @@ export class PacketPresenter {
       if (name !== "") group.names.add(name)
       groups.set(key, group)
     }
-    for (const node of nodes) {
-      for (const unknown of node.unknowns ?? []) add("node", node.label, unknown)
-    }
-    for (const flow of flows) {
-      for (const unknown of flow.unknowns) add("flow", flow.id, unknown)
-    }
     let recordTotal = 0
     for (const item of unknowns) {
       if (!this.isRecord(item)) continue
@@ -1155,6 +1183,14 @@ export class PacketPresenter {
       const name = separator === -1 ? "" : reason.slice(0, separator)
       const detail = separator === -1 ? reason : reason.slice(separator + 2)
       add(source, name, detail)
+    }
+    if (recordTotal === 0) {
+      for (const node of nodes) {
+        for (const unknown of node.unknowns ?? []) add("node", node.label, unknown)
+      }
+      for (const flow of flows) {
+        for (const unknown of flow.unknowns) add("flow", flow.id, unknown)
+      }
     }
     if (groups.size === 0) return ["- none"]
 
@@ -1226,8 +1262,9 @@ export class PacketPresenter {
     }
     const evidence =
       finding.evidence.length === 0 ? "none" : finding.evidence.map(evidenceText).join(", ")
+    const evidenceLabel = EvidenceLabels.forFinding(finding.family, finding.confidence)
     if (!detailed) {
-      return `- ${finding.id} [${finding.rule_id}] [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} affected=${affected} evidence=${evidence}`
+      return `- ${finding.id} [${finding.rule_id}] [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} family=${finding.family} confidence=${finding.confidence} evidence-label=${evidenceLabel} affected=${affected} evidence=${evidence}`
     }
     const visibleAffected = finding.affected_ids.slice(0, 20)
     const affectedMore =
@@ -1243,7 +1280,7 @@ export class PacketPresenter {
       visibleEvidence.length === 0
         ? "none"
         : `${visibleEvidence.map(evidenceText).join(", ")}${evidenceMore}`
-    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} affected=${visibleAffected.join(", ") || "none"}${affectedMore} evidence=${visibleEvidenceText} recommendation=${finding.recommendation}`
+    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} evidence-label=${evidenceLabel} [${finding.severity}/${status}] ${finding.title}: ${finding.explanation} affected=${visibleAffected.join(", ") || "none"}${affectedMore} evidence=${visibleEvidenceText} recommendation=${finding.recommendation}`
   }
 
   private static compactFindingLine(finding: Finding): string {
@@ -1258,7 +1295,7 @@ export class PacketPresenter {
       3,
     )
 
-    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} title=${finding.title} [${finding.severity}/${status}] affected=${affected} evidence=${evidence} recommendation=${finding.recommendation} explanation=${this.singleLine(finding.explanation)}`
+    return `- ${finding.id} [${finding.rule_id}] category=${finding.category} family=${finding.family} confidence=${finding.confidence} evidence-label=${EvidenceLabels.forFinding(finding.family, finding.confidence)} title=${finding.title} [${finding.severity}/${status}] affected=${affected} evidence=${evidence} recommendation=${finding.recommendation} explanation=${this.singleLine(finding.explanation)}`
   }
 
   private static keyComponentRelationLines(graph: GraphData): string[] {
@@ -1379,6 +1416,14 @@ export class PacketPresenter {
     if (parseError !== null || parsed === null) return null
 
     return parsed
+  }
+
+  private static evidenceSummary(
+    value: unknown | null,
+  ): Result<GeneratedEvidenceLabelSummary | null, string> {
+    if (value === null) return ok(null)
+    const data = this.isRecord(value) && this.isRecord(value["data"]) ? value["data"] : value
+    return EvidenceLabelSummaryFactory.parse(data)
   }
 
   private static async readEnvelope(path: string): Promise<Result<unknown, string>> {

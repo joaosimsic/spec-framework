@@ -1,5 +1,5 @@
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
-import { GeneratedSpecValidator } from "../spec"
+import { EvidenceLabelSummaryFactory, GeneratedSpecValidator } from "../spec"
 import type { ValidationCounts } from "./types"
 
 export interface SpecCheckResult {
@@ -27,6 +27,10 @@ export class GeneratedSpecQualityCheck {
     const conceptual = conceptualElements(spec)
     const json = JSON.stringify(spec)
     if (json.includes(root)) issues.push("generated spec contains an absolute repository path")
+    const evidenceLabels = EvidenceLabelSummaryFactory.summarize(spec).counts
+    if (spec.unknowns.some((unknown) => unknown.confidence !== "unknown")) {
+      issues.push("generated unknown records must use unknown confidence")
+    }
     if (this.hasApprovedStatus(spec)) issues.push("generated spec contains an approved status")
     if (/node_modules|(?:^|["/])\.env(?:["/]|$)|(?:^|["/])\.git\//.test(json)) {
       issues.push("generated spec references excluded or secret paths")
@@ -131,6 +135,7 @@ export class GeneratedSpecQualityCheck {
         summariesWithoutEvidence: summariesWithoutEvidence.length,
         hypotheses: spec.hypotheses.length,
         aiFindings: spec.findings.filter((finding) => finding.family === "ai_hypothesis").length,
+        evidenceLabels,
       },
       issues: [...new Set(issues)],
       warnings: [...new Set(warnings)],

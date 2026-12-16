@@ -69,6 +69,7 @@ export class WorkbenchPacketBuilder implements PacketBuilder {
       { name: "graph-depth-2.json", path: "/api/v1/projects/current/graph?depth=2&limit=2000" },
       { name: "graph-depth-4.json", path: "/api/v1/projects/current/graph?depth=4&limit=2000" },
       { name: "findings.json", path: "/api/v1/projects/current/findings" },
+      { name: "evidence-labels.json", path: "/api/v1/projects/current/evidence-labels" },
       { name: "boundaries.json", path: "/api/v1/projects/current/boundaries" },
       { name: "lineage.json", path: "/api/v1/projects/current/lineage" },
       { name: "flows.json", path: "/api/v1/projects/current/flows" },

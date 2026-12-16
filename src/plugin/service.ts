@@ -1,4 +1,5 @@
 import { fail, ok, type Result } from "../core/result"
+import { EvidenceLabels } from "../evidence"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
 import { SecretRedactor } from "../ai/redaction"
 import { SourceBrowser } from "../refinement"
@@ -519,5 +520,5 @@ export class SpecPluginService {
 }
 
 export function summarizeElement(element: GeneratedConceptualElement): string {
-  return `${element.label} - ${element.type} (${element.confidence})`
+  return `${element.label} - ${element.type} (${EvidenceLabels.displayConfidence(element.confidence)})`
 }

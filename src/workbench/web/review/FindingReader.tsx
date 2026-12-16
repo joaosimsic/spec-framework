@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
+import { EvidenceLabels } from "../../../evidence"
 import { ActionButton } from "../components/ActionButton"
-import { RunModel } from "../lib/run-model"
 import type { WorkbenchFinding } from "../../types"
 
 export function FindingReader({
@@ -15,6 +15,10 @@ export function FindingReader({
   const [annotation, setAnnotation] = useState(finding.annotation ?? "")
   const evidence = finding.evidence[0] ?? null
   const capture = finding.capture ?? null
+  const evidenceLabel =
+    capture === null
+      ? EvidenceLabels.display(EvidenceLabels.forFinding(finding.family, finding.confidence))
+      : EvidenceLabels.display(EvidenceLabels.forObservation())
   const location =
     capture !== null
       ? null
@@ -37,8 +41,8 @@ export function FindingReader({
         <h1>{finding.title}</h1>
         <p>{finding.explanation}</p>
         <div className="reader-card-meta">
-          <span>{RunModel.confidenceLabel(finding.confidence)} confidence</span>
-          {capture === null ? null : <span>Runtime capture evidence</span>}
+          <span>{evidenceLabel} evidence</span>
+          {capture === null ? null : <span>Runtime capture</span>}
         </div>
       </header>
       <section className="reader-card">

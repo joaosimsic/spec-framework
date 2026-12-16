@@ -48,7 +48,7 @@ function PipelineLineageCard({ path }: { path: PipelineLineagePath }) {
         <span className="pipeline-lineage-status">
           {PipelineLineageModel.statusLabel(path.status)}
         </span>
-        <span className="pipeline-lineage-confidence">{path.confidence}</span>
+        <span className="pipeline-lineage-confidence">{path.evidenceLabel}</span>
       </header>
       <div className="pipeline-lineage-endpoints">
         <BoundaryEnd role="Source" boundary={path.source} fallback="Unresolved source" />

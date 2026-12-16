@@ -3,7 +3,7 @@ import { mkdir, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
-import { GeneratedSpecOrder, type GeneratedSpec } from "../spec"
+import { EvidenceLabelSummaryFactory, GeneratedSpecOrder, type GeneratedSpec } from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
 
 export interface GeneratedBundleOptions {
@@ -51,6 +51,10 @@ export class GeneratedBundleWriter {
       ["flows.json", CanonicalJson.document(canonical.flows)],
       ["findings.json", CanonicalJson.document(canonical.findings)],
       ["evidence.json", CanonicalJson.document(canonical.evidence)],
+      [
+        "evidence-labels.json",
+        CanonicalJson.document(EvidenceLabelSummaryFactory.summarize(canonical)),
+      ],
       ...(options.verification === undefined || options.verification === null
         ? []
         : ([["verification.json", CanonicalJson.document(options.verification)]] satisfies Array<
@@ -158,6 +162,9 @@ export class GeneratedBundleWriter {
               (item) => `${item.targetKind} ${item.targetId}: ${item.text}`,
             ),
           ]),
+      "",
+      "Evidence labels",
+      ...EvidenceLabelSummaryFactory.lines(EvidenceLabelSummaryFactory.summarize(spec)),
       "",
       "Unknowns",
       ...spec.unknowns.map((unknown) => `${unknown.reason} (${unknown.source})`),

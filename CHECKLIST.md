@@ -41,7 +41,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       snapshot, analyzer version, scenario, and session hashes.
 - [x] Version bump, schema validation, migrations, and stale-output detection.
 - [x] Deterministic canonical writer and export for all new records.
-- [ ] Evidence labels: observed, static-inferred, unknown, AI hypothesis; keep
+- [x] Evidence labels: observed, static-inferred, unknown, AI hypothesis; keep
       counts and normalization consistent across spec, query, packet, and
       workbench.
 

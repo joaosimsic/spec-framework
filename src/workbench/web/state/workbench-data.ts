@@ -8,6 +8,7 @@ import {
   getProjectBehaviors,
   getProjectBoundaries,
   getProjectEntryPoints,
+  getProjectEvidenceLabels,
   getProjectFindings,
   getProjectFlows,
   getProjectImplementation,
@@ -23,6 +24,7 @@ import type {
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchEntryPoint,
+  WorkbenchEvidenceLabelSummary,
   WorkbenchFinding,
   WorkbenchFlow,
   WorkbenchLineage,
@@ -41,6 +43,7 @@ export interface WorkbenchData {
   proposals: WorkbenchDesignProposal[]
   gap: WorkbenchDesignGap
   findings: WorkbenchFinding[]
+  evidenceLabels: WorkbenchEvidenceLabelSummary
   boundaries: WorkbenchBoundaries
   lineage: WorkbenchLineage
   flows: WorkbenchFlow[]
@@ -61,6 +64,7 @@ export class WorkbenchDataLoader {
       proposals,
       gap,
       findings,
+      evidenceLabels,
       flows,
       entryPoints,
       behaviors,
@@ -74,6 +78,7 @@ export class WorkbenchDataLoader {
       getDesignProposals(),
       getDesignGap(),
       getProjectFindings(project.id),
+      getProjectEvidenceLabels(project.id),
       getProjectFlows(project.id),
       getProjectEntryPoints(project.id),
       getProjectBehaviors(project.id),
@@ -88,6 +93,7 @@ export class WorkbenchDataLoader {
       proposals[1] ??
       gap[1] ??
       findings[1] ??
+      evidenceLabels[1] ??
       flows[1] ??
       entryPoints[1] ??
       behaviors[1] ??
@@ -102,6 +108,7 @@ export class WorkbenchDataLoader {
       proposals[0] === null ||
       gap[0] === null ||
       findings[0] === null ||
+      evidenceLabels[0] === null ||
       flows[0] === null ||
       entryPoints[0] === null ||
       behaviors[0] === null ||
@@ -120,6 +127,7 @@ export class WorkbenchDataLoader {
       proposals: proposals[0],
       gap: gap[0],
       findings: findings[0],
+      evidenceLabels: evidenceLabels[0],
       boundaries: boundaries[0],
       lineage: lineage[0],
       flows: flows[0],

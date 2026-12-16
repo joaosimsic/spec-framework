@@ -34,10 +34,14 @@ bundle.
 ## Display rules
 
 1. Labels first.
-2. Plain-language confidence: “Observed in source”, “Inferred — inspect”,
-   “Ambiguous — multiple targets”, “Unknown”.
+2. Canonical evidence labels in plain language: “Observed”, “Static-inferred”,
+   “Unknown”, and “AI hypothesis”; raw confidence, basis, and family tokens stay
+   in technical details.
 3. No internal ID prefixes by default.
-4. Technical details reveal IDs, provenance, hashes, and diagnostics.
+4. Technical details reveal IDs, provenance, confidence, hashes, and
+   diagnostics. Evidence-label counts use the same normalization across spec,
+   query, packets, and workbench from decision
+   [0082](../design-decisions/0082-evidence-labels.md).
 5. Generated output is never labeled approved.
 6. Source paths and line numbers are always available.
 7. Unknowns and limits are visible; target runtime observations are labeled

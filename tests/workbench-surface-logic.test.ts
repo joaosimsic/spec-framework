@@ -354,10 +354,30 @@ describe("review models", () => {
       {
         selection: { kind: "finding", id: "FIND-REV-004-runtime" },
         title: "Unexpected runtime path",
-        subtitle: "Runtime capture · Review capture · warning",
+        subtitle: "Observed capture · Review capture · warning",
       },
     ])
     expect(rows[0]?.subtitle).not.toContain("OBS-")
+    const findingRows = ReviewPresentation.rows(
+      {
+        proposals: [],
+        gaps: [],
+        findings: [
+          finding({ id: "FIND-SI" }),
+          finding({
+            id: "HYP-1",
+            family: "ai_hypothesis",
+            confidence: "observed",
+          }),
+        ],
+      },
+      nodes,
+      design,
+    )
+    expect(findingRows.map((row) => row.subtitle)).toEqual([
+      "Static-inferred · error",
+      "AI hypothesis · error",
+    ])
   })
 
   test("maps capture overlay evidence to monitored nodes and flows", () => {

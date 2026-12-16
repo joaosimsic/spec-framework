@@ -20,6 +20,7 @@ spec query --section lineage-paths [--name <text>] [--json]
 spec query --section lineage-nodes [--name <text>] [--json]
 # review findings (0056):
 spec query --section review-findings [--name <text>] [--json]
+spec query --section evidence-labels [--json]
 # runtime capture records (0057):
 spec query --section runtime-captures [--name <text>] [--json]
 spec query --section runtime-sessions [--json]
@@ -40,10 +41,17 @@ spec generated show <section> [--json]
 
 ## Query rules
 
-- Default output uses labels and plain-language confidence.
+- Default output uses labels and canonical evidence-label phrases (`Observed`,
+  `Static-inferred`, `Unknown`, `AI hypothesis`) from decision
+  [0082](../design-decisions/0082-evidence-labels.md).
 - `--json` exposes stable generated identity and canonical key-sorted JSON;
   boundary, lineage, finding, and runtime capture records follow their
-  canonical record order.
+  canonical record order. Raw confidence, basis, and family fields stay in
+  JSON as generated identity.
+- `evidence-labels` returns canonical counts for all evidence-bearing spec
+  records (`observed`, `static-inferred`, `unknown`, `ai-hypothesis`) and a
+  total that always matches their sum; the same summary is reused by packets
+  and the workbench `/evidence-labels` route.
 - No query returns absolute filesystem paths.
 - No query exposes secrets.
 - Query returns conceptual architecture separately from implementation.

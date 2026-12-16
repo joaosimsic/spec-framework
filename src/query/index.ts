@@ -1,5 +1,6 @@
 import { CanonicalJson } from "../core/canonical-json"
 import { fail, ok, type Result } from "../core/result"
+import { EvidenceLabels, EvidenceLabelSummaryFactory } from "../evidence"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
 import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
 import { BehaviorOutline } from "../comprehension"
@@ -76,7 +77,8 @@ export class GeneratedQuery {
   }
 
   private line(element: GeneratedConceptualElement): string {
-    return `${element.label} (${element.type}, ${element.confidence})`
+    const label = EvidenceLabels.display(EvidenceLabels.fromConfidence(element.confidence))
+    return `${element.label} (${element.type}, ${label})`
   }
 
   private async section(
@@ -89,6 +91,9 @@ export class GeneratedQuery {
   ): Promise<Result<unknown | null, string>> {
     if (section === "runtime-findings" || section === "runtime-reconciliation") {
       return this.runtimeFindingsSection(spec, runtime, name)
+    }
+    if (section === "evidence-labels") {
+      return ok(EvidenceLabelSummaryFactory.summarize(spec))
     }
     if (
       section === "runtime-captures" ||
@@ -210,6 +215,7 @@ export class GeneratedQuery {
       "review-findings": spec.findings,
       evidence: spec.evidence,
       unknowns: spec.unknowns,
+      "evidence-labels": EvidenceLabelSummaryFactory.summarize(spec),
     }
     return ok(values[section] ?? null)
   }

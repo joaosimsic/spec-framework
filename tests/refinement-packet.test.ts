@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { ok, type Result } from "../src/core/result"
+import { EvidenceLabelSummaryFactory, type GeneratedSpec } from "../src/spec"
 import { PacketPresenter } from "../src/refinement/packet-presenter"
 import { WorkbenchPacketBuilder } from "../src/refinement/packet-builder"
 import { SubjectAnalyzer } from "../src/refinement/subject-analyzer"
@@ -54,11 +55,20 @@ describe("refinement packet", () => {
     expect(packet?.files.some((path) => path.endsWith("graph-depth-2.json"))).toBe(true)
     expect(packet?.files.some((path) => path.endsWith("boundaries.json"))).toBe(true)
     expect(packet?.files.some((path) => path.endsWith("lineage.json"))).toBe(true)
+    expect(packet?.files.some((path) => path.endsWith("evidence-labels.json"))).toBe(true)
     expect(packet?.files.some((path) => path.endsWith("view/map.png"))).toBe(true)
     const manifest = await Bun.file(join(output, "packet.json")).text()
     expect(manifest).not.toContain(subject.root)
     expect(manifest).toContain("spec_hash")
     if (packet === null) throw new Error("packet unavailable")
+    const subjectSpec = JSON.parse(
+      await Bun.file(join(subject.root, "spec", "generated", "spec.gen.json")).text(),
+    ) as GeneratedSpec
+    const expectedSummary = EvidenceLabelSummaryFactory.summarize(subjectSpec)
+    const packetSummary = JSON.parse(
+      await Bun.file(join(output, "evidence-labels.json")).text(),
+    ) as { data: unknown }
+    expect(packetSummary.data).toEqual(expectedSummary)
     const [presented, presentError] = await PacketPresenter.present(packet)
     expect(presentError).toBeNull()
     const text = (presented?.sections ?? [])
@@ -72,6 +82,8 @@ describe("refinement packet", () => {
     expect(text).toContain("- endpoints:")
     expect(text).toContain("## Source-to-Sink Lineage")
     expect(text).toContain("- paths:")
+    expect(text).toContain("## Evidence Labels")
+    expect(text).toContain(EvidenceLabelSummaryFactory.lines(expectedSummary).join("\n"))
     expect(text).toContain("## Unknowns")
     expect(text).toContain("## Workbench text view")
     expect(text).toContain("## Coverage")

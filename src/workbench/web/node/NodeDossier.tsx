@@ -97,7 +97,7 @@ export function NodeDossier({
                 <code>{crossing.label}</code>
                 <div className="dossier-empty">
                   {crossing.role} · {crossing.channel} · {crossing.resolution} ·{" "}
-                  {crossing.confidence} · {crossing.target}
+                  {crossing.evidenceLabel} · {crossing.target}
                 </div>
                 {crossing.unknowns.length === 0 ? null : (
                   <div className="dossier-empty">{crossing.unknowns.join(" · ")}</div>

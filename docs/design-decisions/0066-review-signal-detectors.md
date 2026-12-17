@@ -17,8 +17,10 @@ leaked boundary detectors `REV-010`–`REV-012`, and decision
 indirection, repeated conditions, and redundant branches as `REV-013`–`REV-015`,
 and decision
 [0085](0085-consistency-drift-detectors.md), which adds error, state, type,
-configuration, and data consistency drift detectors as `REV-016`–`REV-020`.
-Implements the first
+configuration, and data consistency drift detectors as `REV-016`–`REV-020`,
+and decision
+[0086](0086-ownership-detectors.md), which adds behavior and implementation
+ownership detectors as `REV-021`–`REV-022`. Implements the first
 deterministic review-oriented rule family over behavior contracts, directional
 boundary crossings, and lineage paths from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
@@ -100,5 +102,5 @@ Negative:
   names or refactored calls may not match yet.
 - Unconfigured unexpected lineage, remaining logic inefficiency, runtime
   divergence kinds, and comparative views remain target direction; scattered
-  behavior, boundary, consistency drift, and indirection detectors are
-  implemented by the later decisions cited above.
+  behavior, boundary, consistency drift, ownership, and indirection detectors
+  are implemented by the later decisions cited above.

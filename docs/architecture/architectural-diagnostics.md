@@ -1,9 +1,9 @@
 # Architectural diagnostics
 
 Status: current rule catalog, the review finding record contract from decision
-[0056](../design-decisions/0056-review-finding-contract.md), and the first
-deterministic review detectors from decision
-[0066](../design-decisions/0066-review-signal-detectors.md) are implemented.
+[0056](../design-decisions/0056-review-finding-contract.md), and deterministic
+review detectors through decision
+[0086](../design-decisions/0086-ownership-detectors.md) are implemented.
 Remaining review-oriented quality detectors and source-system-sink findings
 remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
@@ -61,6 +61,8 @@ Both appear in the findings panel. They never share an evidence class.
 | REV-018 | Inconsistent type handling          | Divergent parameter contracts across equivalent peers | Deterministic |
 | REV-019 | Inconsistent configuration handling | Divergent fallback handling for one environment key   | Deterministic |
 | REV-020 | Inconsistent data handling          | Divergent data-access kind/channel across peers       | Deterministic |
+| REV-021 | Unclear behavior ownership          | Missing or conflicting component owner mappings       | Deterministic |
+| REV-022 | Unclear implementation ownership    | Unassigned, ambiguous, or unowned coverage entries    | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -96,14 +98,16 @@ implements unnecessary indirection (`REV-013`), repeated conditions
 [0085](../design-decisions/0085-consistency-drift-detectors.md) implements
 consistency drift detectors for error handling (`REV-016`), shared state
 mutation (`REV-017`), parameter type contracts (`REV-018`), configuration
-fallback handling (`REV-019`), and data-access handling (`REV-020`). Remaining
-candidate families are target:
+fallback handling (`REV-019`), and data-access handling (`REV-020`), and
+decision
+[0086](../design-decisions/0086-ownership-detectors.md) implements unclear
+behavior ownership (`REV-021`) and unclear implementation ownership
+(`REV-022`). Remaining candidate families are target:
 
 | Family                            | Detection                                                           |
 | --------------------------------- | ------------------------------------------------------------------- |
 | Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership/design |
 | Logic inefficiency (remaining)    | Cross-callable repeated work and complex control flow               |
-| Ownership (remaining)             | Poorly organized behavior or responsibility ownership               |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic

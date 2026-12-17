@@ -84,7 +84,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Detect unresolved boundary access and unresolved/truncated lineage paths
       (`REV-002`, `REV-003`).
 - [x] Detect shared boundary ownership across derived components (`REV-009`).
-- [ ] Detect remaining poorly organized behavior or ownership.
+- [x] Detect remaining poorly organized behavior or ownership.
 - [x] Keep deterministic review findings separate from AI hypotheses;
       AI never decides a finding or verdict.
 - [x] Add comparative snapshot views for lineage and findings in Review.

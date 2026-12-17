@@ -8,9 +8,11 @@ from decisions
 [0056](0056-review-finding-contract.md), and
 [0066](0066-review-signal-detectors.md). Consistency drift detectors are
 implemented by decision
-[0085](0085-consistency-drift-detectors.md); cross-callable repeated work,
-complex control flow, unconfigured unexpected lineage, and remaining ownership
-findings remain target direction.
+[0085](0085-consistency-drift-detectors.md); behavior and implementation
+ownership detectors are implemented by decision
+[0086](0086-ownership-detectors.md); cross-callable repeated work, complex
+control flow, and unconfigured unexpected lineage findings remain target
+direction.
 
 ## Context
 

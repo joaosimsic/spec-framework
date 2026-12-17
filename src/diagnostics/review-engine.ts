@@ -12,8 +12,9 @@ import {
   type IrLineagePath,
 } from "../analysis"
 import { IrIdentity } from "../analysis/ir"
-import type { GeneratedConceptualElement, GeneratedMapping } from "../spec"
+import type { GeneratedConceptualElement, GeneratedCoverage, GeneratedMapping } from "../spec"
 import type { BoundaryOwnershipRule, SourceSinkPolicyRule } from "./config"
+import { BehaviorOwnershipSignal } from "./review-behavior-ownership"
 import { BypassedBoundarySignal } from "./review-boundary-bypass"
 import { LeakedBoundarySignal } from "./review-boundary-leak"
 import { MixedBoundarySignal } from "./review-boundary-mixing"
@@ -21,6 +22,7 @@ import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
 import { ConfigurationConsistencySignal } from "./review-config-consistency"
 import { DataConsistencySignal } from "./review-data-consistency"
 import { ErrorConsistencySignal } from "./review-error-consistency"
+import { ImplementationOwnershipSignal } from "./review-implementation-ownership"
 import { IndirectionSignal } from "./review-indirection"
 import { RedundantBranchSignal } from "./review-redundant-branch"
 import { RepeatedConditionSignal } from "./review-repeated-condition"
@@ -58,6 +60,7 @@ export interface ReviewSignalInput {
   lineage?: IrLineage
   components?: GeneratedConceptualElement[]
   mappings?: GeneratedMapping[]
+  coverage?: GeneratedCoverage
   boundaryOwnership?: BoundaryOwnershipRule[]
   sourceSinkPolicy?: SourceSinkPolicyRule[]
 }
@@ -144,6 +147,8 @@ export class ReviewSignalEngine {
         components: input.components,
         mappings: input.mappings,
       }),
+      ...new BehaviorOwnershipSignal().run(input),
+      ...new ImplementationOwnershipSignal().run(input),
       ...new ErrorConsistencySignal().run(input),
       ...new StateConsistencySignal().run(input),
       ...new TypeConsistencySignal().run(input),

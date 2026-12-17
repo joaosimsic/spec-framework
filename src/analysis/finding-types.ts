@@ -8,6 +8,7 @@ export const IR_FINDING_CATEGORIES = [
   "unexpected_lineage",
   "logic_inefficiency",
   "consistency_drift",
+  "unclear_ownership",
   "unknown_boundary",
   "runtime_dead_behavior",
   "runtime_unexpected_path",

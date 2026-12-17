@@ -6,9 +6,11 @@ boundary work”) over behavior contracts from decisions
 [0066](0066-review-signal-detectors.md). Unnecessary indirection, repeated
 conditions, and redundant branches are implemented by decision
 [0084](0084-inefficiency-indirection-detectors.md); cross-callable repeated
-work, complex control flow, and ownership findings remain target direction;
-consistency drift detectors are implemented by decision
-[0085](0085-consistency-drift-detectors.md).
+work and complex control flow remain target direction; consistency drift
+detectors are implemented by decision
+[0085](0085-consistency-drift-detectors.md), and behavior and implementation
+ownership detectors by decision
+[0086](0086-ownership-detectors.md).
 
 ## Context
 

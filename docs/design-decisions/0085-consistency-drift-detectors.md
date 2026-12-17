@@ -6,9 +6,10 @@ configuration expressions, static data-access records, and derived owner and
 component mappings from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0056](0056-review-finding-contract.md), [0066](0066-review-signal-detectors.md),
-and [0084](0084-inefficiency-indirection-detectors.md). Unconfigured unexpected
-lineage, remaining inefficient logic, and remaining poorly organized behavior
-or ownership findings remain target direction.
+and [0084](0084-inefficiency-indirection-detectors.md). Behavior and
+implementation ownership detectors are implemented by decision
+[0086](0086-ownership-detectors.md); unconfigured unexpected lineage and
+remaining inefficient logic findings remain target direction.
 
 ## Context
 

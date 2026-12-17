@@ -107,6 +107,7 @@ lineage, review finding, and runtime capture contracts.
 | [Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md) | How are policy-free mixed, bypassed, and leaked boundaries detected?                                |
 | [Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)   | How are pass-through wrappers, repeated conditions, and redundant branches detected?                |
 | [Consistency drift detectors](design-decisions/0085-consistency-drift-detectors.md)                     | How are inconsistent error, state, type, configuration, and data handling detected?                 |
+| [Behavior and implementation ownership detectors](design-decisions/0086-ownership-detectors.md)         | How are unclear behavior and implementation ownership detected?                                     |
 | [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                         | How are capture sandbox, artifacts, observations, and authority defined?                            |
 | [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                               | How can output and code be compared?                                                                |
 | [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                       | How is source truth bound to the matrix and review?                                                 |
@@ -206,3 +207,4 @@ lineage, review finding, and runtime capture contracts.
 - [0083 Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md)
 - [0084 Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)
 - [0085 Consistency drift detectors](design-decisions/0085-consistency-drift-detectors.md)
+- [0086 Behavior and implementation ownership detectors](design-decisions/0086-ownership-detectors.md)

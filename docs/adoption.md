@@ -87,8 +87,10 @@ attach and CLI/agent launch are not authorized.
 - deterministic findings for duplicated or scattered behavior, unresolved
   boundary access, unresolved lineage, configured boundary ownership
   violations, configured unexpected source-to-sink paths, repeated boundary
-  work, and shared boundary ownership; target review findings for unconfigured
-  bad boundaries, broader inefficiency, and inconsistencies;
+  work, shared boundary ownership, mixed, bypassed, and leaked boundaries,
+  inefficient logic, inconsistent handling, unclear behavior ownership, and
+  unassigned or ambiguous implementation ownership; target review findings for
+  unconfigured unexpected lineage and remaining inefficient logic;
 - runtime capture artifact records, read-only query/replay surfaces,
   fail-closed Linux sandbox launch, allowlisted TCP networking and TCP/HTTP
   readiness, the CLI live input adapter with active-session artifact

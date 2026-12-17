@@ -101,7 +101,7 @@ function behavior(
 
 function mapping(implementationId: string, conceptualId: string) {
   return {
-    id: `MAP-${implementationId}`,
+    id: `MAP-${conceptualId}-${implementationId}`,
     conceptual_id: conceptualId,
     implementation_id: implementationId,
     confidence: "observed" as const,
@@ -2018,6 +2018,233 @@ describe("deterministic review signals", () => {
     ).toEqual([])
   })
 
+  test("reports production behaviors without a derived component owner", () => {
+    const unownedId = "SYM-scripts/tool.ts#runTool"
+    const ownedById = "SYM-src/a.ts#ownedByOwner"
+    const testId = "SYM-src/a.test.ts#testCopy"
+    const unowned = behavior(unownedId, { ownerId: "FILE-scripts/tool.ts" })
+    const ownedByOwner = behavior(ownedById, { ownerId: "FILE-src/a.ts" })
+    const testCopy = behavior(testId, { tests: ["src/a.test.ts"] })
+    const engine = new ReviewSignalEngine()
+    const input = {
+      elements: [
+        element(unownedId, "scripts/tool.ts", "runTool", 3),
+        element(ownedById, "src/a.ts", "ownedByOwner", 1),
+        element(testId, "src/a.test.ts", "testCopy", 1),
+      ],
+      behaviors: [unowned, ownedByOwner, testCopy],
+      components: [component("CMP-A", "Orders")],
+      mappings: [
+        mapping(ownedById, "CMP-A"),
+        mapping("FILE-src/a.ts", "CMP-A"),
+        mapping(unownedId, "IFACE-API-tool"),
+      ],
+    }
+    const findings = engine.run(input).filter((finding) => finding.rule_id === "REV-021")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("unclear_ownership")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-021-")
+    expect(finding.title).toBe("Unclear behavior ownership")
+    expect(finding.scope.symbol_id).toBe(unownedId)
+    expect(finding.affected_ids).toEqual([unowned.id])
+    expect(finding.evidence).toEqual([
+      {
+        ref: unowned.id,
+        anchor: { file: "scripts/tool.ts", line: 1 },
+        note: "no derived component mapping for behavior symbol or owner",
+      },
+    ])
+    expect(finding.explanation).toContain("runTool")
+    expect(finding.explanation).toContain("no derived component owner")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toEqual([
+      "Component ownership is derived from generated mappings and does not prove intended human ownership.",
+      "Missing derived component ownership may reflect support files, incomplete analysis coverage, or intentionally unowned code rather than a confirmed ownership defect.",
+    ])
+    const reordered = engine
+      .run({ ...input, behaviors: [testCopy, ownedByOwner, unowned] })
+      .find((item) => item.rule_id === "REV-021")
+    expect(reordered?.id).toBe(finding.id)
+    expect(
+      engine.run({
+        elements: [element(unownedId, "scripts/tool.ts", "runTool")],
+        behaviors: [unowned],
+      }),
+    ).toEqual([])
+  })
+
+  test("reports conflicting component ownership for a production behavior", () => {
+    const symbolId = "SYM-src/a.ts#relay"
+    const conflicting = behavior(symbolId, { ownerId: "FILE-src/a.ts" })
+    const testCopy = behavior("SYM-src/a.test.ts#relayTest", { tests: ["src/a.test.ts"] })
+    const elements = [element(symbolId, "src/a.ts", "relay", 5)]
+    const components = [component("CMP-A", "Orders"), component("CMP-B", "Billing")]
+    const engine = new ReviewSignalEngine()
+    const multiple = engine.run({
+      elements,
+      behaviors: [conflicting, testCopy],
+      components,
+      mappings: [
+        mapping(symbolId, "CMP-B"),
+        mapping(symbolId, "CMP-A"),
+        mapping("FILE-src/a.ts", "CMP-A"),
+      ],
+    })
+    const multipleFindings = multiple.filter((finding) => finding.rule_id === "REV-021")
+    expect(multipleFindings).toHaveLength(1)
+    const finding = multipleFindings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("unclear_ownership")
+    expect(finding.id).toStartWith("FIND-REV-021-")
+    expect(finding.scope.symbol_id).toBe(symbolId)
+    expect(finding.affected_ids).toEqual([conflicting.id])
+    expect(finding.evidence.map((item) => item.ref)).toEqual([
+      conflicting.id,
+      mapping("FILE-src/a.ts", "CMP-A").id,
+      mapping(symbolId, "CMP-A").id,
+      mapping(symbolId, "CMP-B").id,
+    ])
+    expect(finding.explanation).toBe(
+      "relay has conflicting derived component ownership: symbol maps to multiple components: Billing, Orders.",
+    )
+    expect(finding.confidence).toBe("ambiguous")
+    expect(finding.unknowns).toContain(
+      "Conflicting component mappings may reflect shared interfaces, derived ownership ties, or incomplete mapping rather than an intentional ownership conflict.",
+    )
+    const reordered = engine
+      .run({
+        elements,
+        behaviors: [conflicting],
+        components: [...components].reverse(),
+        mappings: [
+          mapping("FILE-src/a.ts", "CMP-A"),
+          mapping(symbolId, "CMP-B"),
+          mapping(symbolId, "CMP-A"),
+        ],
+      })
+      .find((item) => item.rule_id === "REV-021")
+    expect(reordered?.id).toBe(finding.id)
+    expect(reordered?.evidence.map((item) => item.ref)).toEqual(
+      finding.evidence.map((item) => item.ref),
+    )
+    const consistent = engine
+      .run({
+        elements,
+        behaviors: [conflicting],
+        components,
+        mappings: [mapping(symbolId, "CMP-A"), mapping("FILE-src/a.ts", "CMP-A")],
+      })
+      .filter((item) => item.rule_id === "REV-021")
+    expect(consistent).toEqual([])
+    const mismatchOnly = engine
+      .run({
+        elements,
+        behaviors: [conflicting],
+        components,
+        mappings: [mapping(symbolId, "CMP-B"), mapping("FILE-src/a.ts", "CMP-A")],
+      })
+      .filter((item) => item.rule_id === "REV-021")
+    expect(mismatchOnly).toHaveLength(1)
+    expect(mismatchOnly[0]?.explanation).toBe(
+      "relay has conflicting derived component ownership: symbol maps to Billing while owner maps to Orders.",
+    )
+  })
+
+  test("reports implementation ownership coverage gaps without duplicating unowned behavior", () => {
+    const unownedId = "SYM-scripts/tool.ts#runTool"
+    const unowned = behavior(unownedId, { ownerId: "FILE-scripts/tool.ts" })
+    const coverage = {
+      mapped: [],
+      partial: [],
+      unmapped: [],
+      unassigned: ["FILE-scripts/tool.ts", "FILE-scripts/manifest.ts"],
+      stale: [],
+      ambiguous: ["SYM-src/a.ts#first"],
+      entry_points_without_sinks: [],
+      behavior_without_implementation: ["ENTRY-cli-tool"],
+      external_systems: [],
+    }
+    const entryPoints: IrEntryPoint[] = [
+      {
+        id: "ENTRY-cli-tool",
+        nodeId: "SYM-src/a.ts#first",
+        kind: "cli",
+        label: "tool",
+        provenance: "test",
+        confidence: "observed",
+        metadata: {},
+      },
+    ]
+    const engine = new ReviewSignalEngine()
+    const input = {
+      elements: [
+        element(unownedId, "scripts/tool.ts", "runTool", 3),
+        element("FILE-scripts/manifest.ts", "scripts/manifest.ts", "manifest.ts", 2),
+        element("SYM-src/a.ts#first", "src/a.ts", "first", 4),
+      ],
+      entryPoints,
+      behaviors: [unowned],
+      components: [component("CMP-A", "Orders")],
+      mappings: [mapping("SYM-src/a.ts#first", "CMP-A")],
+      coverage,
+    }
+    const findings = engine.run(input).filter((finding) => finding.rule_id === "REV-022")
+    expect(findings).toHaveLength(3)
+    const unassigned = findings.find(
+      (finding) => finding.affected_ids[0] === "FILE-scripts/manifest.ts",
+    )
+    expect(unassigned).toBeDefined()
+    expect(unassigned?.category).toBe("unclear_ownership")
+    expect(unassigned?.title).toBe("Unclear implementation ownership")
+    expect(unassigned?.id).toStartWith("FIND-REV-022-")
+    expect(unassigned?.scope).toEqual({
+      entry_point_id: null,
+      component_id: null,
+      symbol_id: null,
+      lineage_path_id: null,
+      scenario_id: null,
+      session_id: null,
+    })
+    expect(unassigned?.evidence).toEqual([
+      {
+        ref: "FILE-scripts/manifest.ts",
+        anchor: { file: "scripts/manifest.ts", line: 2 },
+        note: "no derived component mapping",
+      },
+    ])
+    expect(unassigned?.explanation).toContain("Unassigned implementation ownership")
+    expect(unassigned?.confidence).toBe("inferred")
+    expect(findings.some((finding) => finding.affected_ids[0] === "FILE-scripts/tool.ts")).toBe(
+      false,
+    )
+    const ambiguous = findings.find((finding) => finding.affected_ids[0] === "SYM-src/a.ts#first")
+    expect(ambiguous?.scope.symbol_id).toBe("SYM-src/a.ts#first")
+    expect(ambiguous?.confidence).toBe("ambiguous")
+    expect(ambiguous?.evidence[0]?.note).toBe("ambiguous derived component ownership")
+    const entry = findings.find((finding) => finding.affected_ids[0] === "ENTRY-cli-tool")
+    expect(entry?.scope.entry_point_id).toBe("ENTRY-cli-tool")
+    expect(entry?.confidence).toBe("unknown")
+    expect(entry?.evidence[0]?.anchor).toEqual({ file: "src/a.ts", line: 4 })
+    const reordered = engine
+      .run({
+        ...input,
+        coverage: {
+          ...coverage,
+          unassigned: [...coverage.unassigned].reverse(),
+          ambiguous: [...coverage.ambiguous],
+          behavior_without_implementation: [...coverage.behavior_without_implementation],
+        },
+      })
+      .filter((finding) => finding.rule_id === "REV-022")
+    expect(reordered.map((finding) => finding.id)).toEqual(findings.map((finding) => finding.id))
+    expect(
+      engine.run({ ...input, coverage: undefined }).filter((item) => item.rule_id === "REV-022"),
+    ).toEqual([])
+  })
+
   test("reports inconsistent data access handling across comparable callables", () => {
     const parameters = [
       { name: "path", type: "string", optional: false, rest: false, defaultValue: null },
@@ -2479,6 +2706,33 @@ describe("review signal fixture output", () => {
     expect(dataDrift?.explanation).toContain("inconsistent data access handling")
     expect(dataDrift?.confidence).toBe("inferred")
 
+    const unownedBehavior = spec.behaviors.find(
+      (item) => item.symbol_id === "SYM-scripts/tool.ts#maintenanceScore",
+    )
+    expect(unownedBehavior).toBeDefined()
+    if (unownedBehavior === undefined) throw new Error("unowned behavior unavailable")
+    const unowned = review.find((finding) => finding.rule_id === "REV-021")
+    expect(unowned).toBeDefined()
+    expect(unowned?.category).toBe("unclear_ownership")
+    expect(unowned?.title).toBe("Unclear behavior ownership")
+    expect(unowned?.scope.symbol_id).toBe("SYM-scripts/tool.ts#maintenanceScore")
+    expect(unowned?.affected_ids).toEqual([unownedBehavior.id])
+    expect(unowned?.evidence[0]?.anchor?.file).toBe("scripts/tool.ts")
+    expect(unowned?.explanation).toContain("maintenanceScore")
+    expect(unowned?.confidence).toBe("inferred")
+    expect(unowned?.unknowns).toContain(
+      "Missing derived component ownership may reflect support files, incomplete analysis coverage, or intentionally unowned code rather than a confirmed ownership defect.",
+    )
+
+    const unassigned = review.find((finding) => finding.rule_id === "REV-022")
+    expect(unassigned).toBeDefined()
+    expect(unassigned?.category).toBe("unclear_ownership")
+    expect(unassigned?.title).toBe("Unclear implementation ownership")
+    expect(unassigned?.affected_ids).toEqual(["FILE-scripts/manifest.ts"])
+    expect(unassigned?.evidence[0]?.anchor).toEqual({ file: "scripts/manifest.ts", line: 1 })
+    expect(unassigned?.explanation).toContain("Unassigned implementation ownership")
+    expect(unassigned?.confidence).toBe("inferred")
+
     for (const finding of review) {
       expect(finding.family).toBe("deterministic")
       expect(finding.id).toStartWith(`FIND-${finding.rule_id}-`)
@@ -2490,12 +2744,16 @@ describe("review signal fixture output", () => {
     const source = await readFile(join(fixture, "src", "orders.ts"), "utf8")
     const inefficiencySource = await readFile(join(fixture, "src", "inefficiency.ts"), "utf8")
     const inconsistencySource = await readFile(join(fixture, "src", "inconsistency.ts"), "utf8")
+    const toolSource = await readFile(join(fixture, "scripts", "tool.ts"), "utf8")
+    const manifestSource = await readFile(join(fixture, "scripts", "manifest.ts"), "utf8")
     const shiftedRoot = await mkdtemp(join(tmpdir(), "review-signals-stability-"))
     const copy = join(shiftedRoot, "review-signals")
     await cp(fixture, copy, { recursive: true })
     await writeFile(join(copy, "src", "orders.ts"), `\n\n${source}`)
     await writeFile(join(copy, "src", "inefficiency.ts"), `\n\n${inefficiencySource}`)
     await writeFile(join(copy, "src", "inconsistency.ts"), `\n\n${inconsistencySource}`)
+    await writeFile(join(copy, "scripts", "tool.ts"), `\n\n${toolSource}`)
+    await writeFile(join(copy, "scripts", "manifest.ts"), `\n\n${manifestSource}`)
     const shifted = await generateSpec(copy)
     expect(
       shifted.findings
@@ -2552,6 +2810,8 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-018-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-019-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-020-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-021-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-022-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

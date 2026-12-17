@@ -28,7 +28,9 @@ branches from decision
 [0084](../design-decisions/0084-inefficiency-indirection-detectors.md), and
 `REV-016`–`REV-020` consistency drift detectors for error, state, type,
 configuration, and data handling from decision
-[0085](../design-decisions/0085-consistency-drift-detectors.md); remaining
+[0085](../design-decisions/0085-consistency-drift-detectors.md), and
+`REV-021`–`REV-022` behavior and implementation ownership detectors from
+decision [0086](../design-decisions/0086-ownership-detectors.md); remaining
 review signal categories remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md).
 

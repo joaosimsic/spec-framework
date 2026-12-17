@@ -99,6 +99,8 @@ describe("review read surfaces", () => {
     expect(pluginFindingsError).toBeNull()
     expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-019-")
     expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-020-")
+    expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-021-")
+    expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-022-")
     const findingsResult = await tools["spec_findings"]?.execute(
       {},
       { sessionID: "session", directory: target },
@@ -162,6 +164,28 @@ describe("review read surfaces", () => {
     for (const ruleId of ["REV-016", "REV-017", "REV-018", "REV-019", "REV-020"]) {
       expect(consistencyFindings.some((finding) => finding.rule_id === ruleId)).toBe(true)
     }
+
+    const [ownershipQuery, ownershipQueryError] = await new GeneratedQuery(target).run({
+      section: "review-findings",
+      name: "Unclear",
+      json: true,
+    })
+    expect(ownershipQueryError).toBeNull()
+    if (ownershipQuery === null) return
+    const ownershipFindings = JSON.parse(ownershipQuery.output) as Array<{
+      rule_id: string
+      category: string
+    }>
+    expect(
+      ownershipFindings.some(
+        (finding) => finding.rule_id === "REV-021" && finding.category === "unclear_ownership",
+      ),
+    ).toBe(true)
+    expect(
+      ownershipFindings.some(
+        (finding) => finding.rule_id === "REV-022" && finding.category === "unclear_ownership",
+      ),
+    ).toBe(true)
 
     const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
       section: "boundary-endpoints",

@@ -61,6 +61,7 @@ export class DiagnosticsEngine {
       lineage: input.lineage,
       components: input.components,
       mappings: input.mappings,
+      coverage: input.coverage,
       boundaryOwnership: config.boundaryOwnership,
       sourceSinkPolicy: config.sourceSinkPolicy,
     })

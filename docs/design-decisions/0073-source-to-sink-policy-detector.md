@@ -11,8 +11,10 @@ channel policy are implemented by decision
 repeated conditions, and redundant branches are implemented by decision
 [0084](0084-inefficiency-indirection-detectors.md); consistency drift detectors
 are implemented by decision
-[0085](0085-consistency-drift-detectors.md); unconfigured unexpected lineage,
-remaining inefficient logic, and remaining ownership remain target direction.
+[0085](0085-consistency-drift-detectors.md); behavior and implementation
+ownership detectors are implemented by decision
+[0086](0086-ownership-detectors.md); unconfigured unexpected lineage and
+remaining inefficient logic remain target direction.
 
 ## Context
 

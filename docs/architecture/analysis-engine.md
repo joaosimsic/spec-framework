@@ -230,7 +230,9 @@ redundant branches from decision
 [0084](../design-decisions/0084-inefficiency-indirection-detectors.md), and
 `REV-016`–`REV-020` cover inconsistent error, state, type, configuration, and
 data handling from decision
-[0085](../design-decisions/0085-consistency-drift-detectors.md); remaining
+[0085](../design-decisions/0085-consistency-drift-detectors.md), and
+`REV-021`–`REV-022` cover unclear behavior and implementation ownership from
+decision [0086](../design-decisions/0086-ownership-detectors.md); remaining
 review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 

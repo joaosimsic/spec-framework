@@ -124,8 +124,10 @@ reachable through the CLI and plugin.
 - Runs deterministic architectural and review diagnostics, including duplicated
   or scattered behavior, unresolved boundary access, unresolved lineage paths,
   configured boundary ownership violations, configured unexpected source-to-sink
-  paths, repeated boundary work, and shared boundary ownership; other review
-  categories remain target direction.
+  paths, repeated boundary work, shared boundary ownership, mixed, bypassed,
+  and leaked boundaries, inefficient logic, inconsistent handling, unclear
+  behavior ownership, and unassigned or ambiguous implementation ownership;
+  other review categories remain target direction.
 - Stores typed target-design records with schema validation.
 - Records LLM-drafted design proposals and applies them only after human
   acceptance.

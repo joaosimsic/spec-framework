@@ -19,9 +19,11 @@ source-to-sink paths `REV-007` by decision
 leaked boundary detectors `REV-010`–`REV-012` by decision
 [0083](0083-boundary-violation-detectors.md), inefficiency and indirection
 detectors `REV-013`–`REV-015` by decision
-[0084](0084-inefficiency-indirection-detectors.md), and consistency drift
+[0084](0084-inefficiency-indirection-detectors.md), consistency drift
 detectors `REV-016`–`REV-020` by decision
-[0085](0085-consistency-drift-detectors.md), and the first runtime divergence
+[0085](0085-consistency-drift-detectors.md), and ownership detectors
+`REV-021`–`REV-022` with the additive `unclear_ownership` category by decision
+[0086](0086-ownership-detectors.md), and the first runtime divergence
 rule is implemented by decision
 [0068](0068-runtime-reconciliation.md), with local annotations for
 recomputed runtime findings added by decision
@@ -96,6 +98,7 @@ Deterministic review categories:
 - `unexpected_lineage`
 - `logic_inefficiency`
 - `consistency_drift`
+- `unclear_ownership`
 - `unknown_boundary`
 - `runtime_dead_behavior`
 - `runtime_unexpected_path`

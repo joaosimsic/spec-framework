@@ -35,9 +35,9 @@ The description is produced by deterministic analysis:
   violations, configured unexpected source-to-sink paths, repeated boundary
   work, shared boundary ownership, mixed boundary responsibility, single-owner
   boundary bypasses, direct cross-component boundary leaks, inefficient or
-  accidental logic, and inconsistent error, state, type, configuration, and
-  data handling; unconfigured unexpected lineage and remaining categories are
-  target direction;
+  accidental logic, inconsistent error, state, type, configuration, and data
+  handling, and unclear behavior or implementation ownership; unconfigured
+  unexpected lineage and remaining categories are target direction;
 - contracts generated from observed public surfaces;
 - verification records generated from configured checks and test evidence;
 - an audit bundle generated from the same snapshot.

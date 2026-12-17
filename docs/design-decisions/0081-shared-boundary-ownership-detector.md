@@ -5,12 +5,13 @@ boundary ownership”) over directional boundary crossings and derived component
 ownership from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md), and
-[0072](0072-boundary-ownership-policy.md). Remaining poorly organized
-behavior/ownership findings and unconfigured unexpected lineage remain target
-direction; policy-free mixed, bypassed, and leaked boundary detectors are
-implemented by decision
-[0083](0083-boundary-violation-detectors.md), and consistency drift detectors
-by decision [0085](0085-consistency-drift-detectors.md).
+[0072](0072-boundary-ownership-policy.md). Unconfigured unexpected lineage
+remains target direction; policy-free mixed, bypassed, and leaked boundary
+detectors are implemented by decision
+[0083](0083-boundary-violation-detectors.md), consistency drift detectors by
+decision [0085](0085-consistency-drift-detectors.md), and behavior and
+implementation ownership detectors by decision
+[0086](0086-ownership-detectors.md).
 
 ## Context
 

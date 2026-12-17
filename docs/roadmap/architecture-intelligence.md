@@ -45,10 +45,11 @@ adds:
   [0084](../design-decisions/0084-inefficiency-indirection-detectors.md)), and
   inconsistent error, state, type, configuration, and data handling
   (`REV-016`–`REV-020` from decision
-  [0085](../design-decisions/0085-consistency-drift-detectors.md)); remaining
-  review signal categories for unconfigured unexpected lineage, cross-callable
-  repeated work, complex control flow, and remaining ownership remain target
-  direction;
+  [0085](../design-decisions/0085-consistency-drift-detectors.md)), and unclear
+  behavior and implementation ownership (`REV-021`–`REV-022` from decision
+  [0086](../design-decisions/0086-ownership-detectors.md)); remaining review
+  signal categories for unconfigured unexpected lineage, cross-callable
+  repeated work, and complex control flow remain target direction;
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;

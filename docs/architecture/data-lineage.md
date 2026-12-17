@@ -100,6 +100,9 @@ The model supports deterministic review signals for:
 - consistency drift across comparable callables: error handling (`REV-016`),
   state mutation (`REV-017`), parameter types (`REV-018`), configuration
   handling (`REV-019`), and data access handling (`REV-020`);
+- unclear behavior and implementation ownership: missing or conflicting
+  component owners (`REV-021`) and unassigned, ambiguous, or unowned coverage
+  entries (`REV-022`);
 - target direction: unconfigured unexpected source-to-sink reachability and
   long or cross-callable processing paths.
 

@@ -7,8 +7,8 @@ branch-aware source-system-sink lineage paths from decisions
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) and
 [0055](../design-decisions/0055-lineage-path-contract.md), and review finding
 records from decision
-[0056](../design-decisions/0056-review-finding-contract.md). Review signal
-detection over new categories remains target direction; interactive runtime
+[0056](../design-decisions/0056-review-finding-contract.md). Remaining review
+signal categories remain target direction; interactive runtime
 capture is partially implemented, entry-surface static linkage and the first
 runtime divergence rule are implemented by decisions
 [0067](../design-decisions/0067-capture-static-linkage.md) and
@@ -227,8 +227,11 @@ bypasses, and direct cross-component boundary leaks from decision
 [0083](../design-decisions/0083-boundary-violation-detectors.md), and
 `REV-013`–`REV-015` cover unnecessary indirection, repeated conditions, and
 redundant branches from decision
-[0084](../design-decisions/0084-inefficiency-indirection-detectors.md);
-remaining review signal categories remain target direction. See
+[0084](../design-decisions/0084-inefficiency-indirection-detectors.md), and
+`REV-016`–`REV-020` cover inconsistent error, state, type, configuration, and
+data handling from decision
+[0085](../design-decisions/0085-consistency-drift-detectors.md); remaining
+review signal categories remain target direction. See
 [data lineage](data-lineage.md).
 
 ## Uncertainty

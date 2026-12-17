@@ -80,7 +80,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Detect repeated boundary work within one callable (`REV-008`).
 - [x] Detect broader inefficient or accidental logic and unnecessary
       indirection.
-- [ ] Detect inconsistent handling of errors, state, types, configuration, data.
+- [x] Detect inconsistent handling of errors, state, types, configuration, data.
 - [x] Detect unresolved boundary access and unresolved/truncated lineage paths
       (`REV-002`, `REV-003`).
 - [x] Detect shared boundary ownership across derived components (`REV-009`).

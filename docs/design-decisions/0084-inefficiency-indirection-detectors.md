@@ -6,9 +6,11 @@ condition”), and `REV-015` (title “Redundant branch”) over behavior contra
 from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0056](0056-review-finding-contract.md), and
-[0066](0066-review-signal-detectors.md). Cross-callable repeated work, complex
-control flow, consistency drift, unconfigured unexpected lineage, and remaining
-ownership findings remain target direction.
+[0066](0066-review-signal-detectors.md). Consistency drift detectors are
+implemented by decision
+[0085](0085-consistency-drift-detectors.md); cross-callable repeated work,
+complex control flow, unconfigured unexpected lineage, and remaining ownership
+findings remain target direction.
 
 ## Context
 

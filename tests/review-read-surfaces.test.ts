@@ -94,6 +94,17 @@ describe("review read surfaces", () => {
     expect(allows(agents["spec-reviewer"], "spec_lineage")).toBe(true)
     expect(allows(agents["spec-equivalence"], "spec_boundaries")).toBe(false)
     expect(allows(agents["spec-equivalence"], "spec_lineage")).toBe(false)
+
+    const [pluginFindings, pluginFindingsError] = await plugin.findings()
+    expect(pluginFindingsError).toBeNull()
+    expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-019-")
+    expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-020-")
+    const findingsResult = await tools["spec_findings"]?.execute(
+      {},
+      { sessionID: "session", directory: target },
+    )
+    expect(contentOf(findingsResult)).toContain("Inconsistent error handling")
+    expect(contentOf(findingsResult)).toContain("Inconsistent configuration handling")
     runtime.close()
 
     const [findingsQuery, findingsError] = await new GeneratedQuery(target).run({
@@ -133,6 +144,24 @@ describe("review read surfaces", () => {
         (finding) => finding.rule_id === "REV-013" && finding.category === "logic_inefficiency",
       ),
     ).toBe(true)
+
+    const [consistencyQuery, consistencyQueryError] = await new GeneratedQuery(target).run({
+      section: "review-findings",
+      name: "Inconsistent",
+      json: true,
+    })
+    expect(consistencyQueryError).toBeNull()
+    if (consistencyQuery === null) return
+    const consistencyFindings = JSON.parse(consistencyQuery.output) as Array<{
+      rule_id: string
+      category: string
+    }>
+    expect(consistencyFindings.every((finding) => finding.category === "consistency_drift")).toBe(
+      true,
+    )
+    for (const ruleId of ["REV-016", "REV-017", "REV-018", "REV-019", "REV-020"]) {
+      expect(consistencyFindings.some((finding) => finding.rule_id === ruleId)).toBe(true)
+    }
 
     const [endpointQuery, endpointError] = await new GeneratedQuery(target).run({
       section: "boundary-endpoints",

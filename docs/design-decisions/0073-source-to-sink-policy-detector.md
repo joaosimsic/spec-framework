@@ -9,9 +9,10 @@ boundary endpoints from decisions
 channel policy are implemented by decision
 [0083](0083-boundary-violation-detectors.md); unnecessary indirection,
 repeated conditions, and redundant branches are implemented by decision
-[0084](0084-inefficiency-indirection-detectors.md); unconfigured unexpected
-lineage, remaining inefficient logic, consistency drift, and remaining
-ownership remain target direction.
+[0084](0084-inefficiency-indirection-detectors.md); consistency drift detectors
+are implemented by decision
+[0085](0085-consistency-drift-detectors.md); unconfigured unexpected lineage,
+remaining inefficient logic, and remaining ownership remain target direction.
 
 ## Context
 

@@ -1609,6 +1609,492 @@ describe("deterministic review signals", () => {
     expect(finding?.explanation).toContain("run")
     expect(finding?.evidence.some((item) => item.ref === "LIN-complete")).toBe(false)
   })
+
+  test("reports inconsistent error handling across comparable callables", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 3, startColumn: 1, endLine: 3, endColumn: 5 }
+    const condition = {
+      text: "input.length === 0",
+      anchor,
+      fingerprint: "condition",
+      redacted: false,
+    }
+    const thrown = { text: 'new Error("bad")', anchor, fingerprint: "throw", redacted: false }
+    const strictId = "SYM-src/a.ts#strict"
+    const lenientId = "SYM-src/a.ts#lenient"
+    const strict = behavior(strictId, {
+      ownerId: "FILE-src/a.ts",
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        { id: "n1", kind: "if", text: condition, anchor },
+        { id: "n2", kind: "throw", text: thrown, anchor },
+        { id: "n3", kind: "exit", text: null, anchor },
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n1", targetId: "n2", label: "true" },
+        { sourceId: "n1", targetId: "n3", label: "false" },
+      ],
+      throws: [thrown],
+      returns: [],
+    })
+    const lenient = behavior(lenientId, {
+      ownerId: "FILE-src/a.ts",
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        { id: "n1", kind: "if", text: condition, anchor },
+        {
+          id: "n2",
+          kind: "return",
+          text: { text: '""', anchor, fingerprint: "return", redacted: false },
+          anchor,
+        },
+        { id: "n3", kind: "exit", text: null, anchor },
+      ],
+      edges: [
+        { sourceId: "n0", targetId: "n1", label: null },
+        { sourceId: "n1", targetId: "n2", label: "true" },
+        { sourceId: "n1", targetId: "n3", label: "false" },
+      ],
+      returns: [{ text: '""', anchor, fingerprint: "return", redacted: false }],
+    })
+    const elements = [
+      element(strictId, "src/a.ts", "strict", 1),
+      element(lenientId, "src/a.ts", "lenient", 5),
+    ]
+    const mapped = [mapping(strictId, "CMP-A"), mapping(lenientId, "CMP-A")]
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({ elements, behaviors: [lenient, strict], mappings: mapped })
+      .filter((finding) => finding.rule_id === "REV-016")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("consistency_drift")
+    expect(finding.family).toBe("deterministic")
+    expect(finding.id).toStartWith("FIND-REV-016-")
+    expect(finding.scope.component_id).toBe("CMP-A")
+    expect(finding.affected_ids).toEqual([lenient.id, strict.id])
+    expect(finding.evidence.map((item) => item.note)).toEqual([
+      "lenient no throws or catches",
+      "strict throws Error",
+    ])
+    expect(finding.explanation).toContain("inconsistent error handling")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Static throw and catch records do not prove runtime error behavior.",
+    )
+    const reordered = engine
+      .run({
+        elements,
+        behaviors: [strict, lenient],
+        mappings: [mapping(lenientId, "CMP-A"), mapping(strictId, "CMP-A")],
+      })
+      .filter((item) => item.rule_id === "REV-016")[0]
+    expect(reordered?.id).toBe(finding.id)
+    const differentContract = {
+      ...lenient,
+      parameters: [
+        { name: "input", type: "number", optional: false, rest: false, defaultValue: null },
+      ],
+    }
+    expect(
+      engine
+        .run({ elements, behaviors: [strict, differentContract] })
+        .filter((item) => item.rule_id === "REV-016"),
+    ).toEqual([])
+    const unknownNode = {
+      ...lenient,
+      nodes: [...lenient.nodes, { id: "n4", kind: "unknown" as const, text: null, anchor }],
+    }
+    expect(
+      engine
+        .run({ elements, behaviors: [strict, unknownNode] })
+        .filter((item) => item.rule_id === "REV-016"),
+    ).toEqual([])
+  })
+
+  test("reports inconsistent shared state mutation across comparable callables", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 3, startColumn: 1, endLine: 3, endColumn: 5 }
+    const parameters = [
+      { name: "amount", type: "number", optional: false, rest: false, defaultValue: null },
+    ]
+    const condition = { text: "amount === 0", anchor, fingerprint: "condition", redacted: false }
+    const mutation = { text: "counter += amount", anchor, fingerprint: "mutation", redacted: false }
+    const mutatingId = "SYM-src/a.ts#mutate"
+    const previewId = "SYM-src/a.ts#preview"
+    const mutating = behavior(mutatingId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        { id: "n1", kind: "if", text: condition, anchor },
+        { id: "n2", kind: "write", text: mutation, anchor },
+        { id: "n3", kind: "exit", text: null, anchor },
+      ],
+      sideEffects: [mutation],
+    })
+    const preview = behavior(previewId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        { id: "n1", kind: "if", text: condition, anchor },
+        { id: "n2", kind: "exit", text: null, anchor },
+      ],
+    })
+    const elements = [
+      element(mutatingId, "src/a.ts", "mutate", 1),
+      element(previewId, "src/a.ts", "preview", 5),
+    ]
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({ elements, behaviors: [preview, mutating] })
+      .filter((finding) => finding.rule_id === "REV-017")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("consistency_drift")
+    expect(finding.id).toStartWith("FIND-REV-017-")
+    expect(finding.affected_ids).toEqual([mutating.id, preview.id])
+    expect(finding.evidence.map((item) => item.note)).toEqual([
+      "mutate mutates counter",
+      "preview no shared state mutation",
+    ])
+    expect(finding.explanation).toContain("inconsistent shared state mutation")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Static side-effect expressions exclude simple local variable assignments but non-local targets may include parameters or module state.",
+    )
+    const localId = "SYM-src/a.ts#local"
+    const local = behavior(localId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        {
+          id: "n1",
+          kind: "declaration",
+          text: {
+            text: "counter = 0",
+            anchor,
+            fingerprint: "declaration",
+            redacted: false,
+          },
+          anchor,
+        },
+        { id: "n2", kind: "if", text: condition, anchor },
+        { id: "n3", kind: "exit", text: null, anchor },
+      ],
+      sideEffects: [mutation],
+    })
+    expect(
+      engine
+        .run({
+          elements: [...elements, element(localId, "src/a.ts", "local", 9)],
+          behaviors: [preview, local],
+        })
+        .filter((item) => item.rule_id === "REV-017"),
+    ).toEqual([])
+  })
+
+  test("reports type contract drift across structurally equivalent callables", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 3, startColumn: 1, endLine: 3, endColumn: 5 }
+    const condition = {
+      text: "value === undefined",
+      anchor,
+      fingerprint: "condition",
+      redacted: false,
+    }
+    const nodes = [
+      { id: "n0", kind: "entry" as const, text: null, anchor },
+      { id: "n1", kind: "if" as const, text: condition, anchor },
+      {
+        id: "n2",
+        kind: "return" as const,
+        text: { text: '"missing"', anchor, fingerprint: "return", redacted: false },
+        anchor,
+      },
+      {
+        id: "n3",
+        kind: "return" as const,
+        text: { text: '"present"', anchor, fingerprint: "return", redacted: false },
+        anchor,
+      },
+      { id: "n4", kind: "exit" as const, text: null, anchor },
+    ]
+    const edges = [
+      { sourceId: "n0", targetId: "n1", label: null },
+      { sourceId: "n1", targetId: "n2", label: "true" },
+      { sourceId: "n1", targetId: "n3", label: "false" },
+    ]
+    const returns = [
+      { text: '"missing"', anchor, fingerprint: "return", redacted: false },
+      { text: '"present"', anchor, fingerprint: "return", redacted: false },
+    ]
+    const textId = "SYM-src/a.ts#coerceText"
+    const numberId = "SYM-src/a.ts#coerceNumber"
+    const textBehavior = behavior(textId, {
+      ownerId: "FILE-src/a.ts",
+      parameters: [
+        {
+          name: "value",
+          type: "string | undefined",
+          optional: false,
+          rest: false,
+          defaultValue: null,
+        },
+      ],
+      nodes,
+      edges,
+      returns,
+    })
+    const numberBehavior = behavior(numberId, {
+      ownerId: "FILE-src/a.ts",
+      parameters: [
+        {
+          name: "value",
+          type: "number | undefined",
+          optional: false,
+          rest: false,
+          defaultValue: null,
+        },
+      ],
+      nodes,
+      edges,
+      returns,
+    })
+    const elements = [
+      element(textId, "src/a.ts", "coerceText", 1),
+      element(numberId, "src/a.ts", "coerceNumber", 5),
+    ]
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({
+        elements,
+        behaviors: [numberBehavior, textBehavior],
+        mappings: [mapping(textId, "CMP-A"), mapping(numberId, "CMP-A")],
+      })
+      .filter((finding) => finding.rule_id === "REV-018")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("consistency_drift")
+    expect(finding.id).toStartWith("FIND-REV-018-")
+    expect(finding.scope.component_id).toBe("CMP-A")
+    expect(finding.affected_ids).toEqual([numberBehavior.id, textBehavior.id])
+    expect(finding.evidence.map((item) => item.note)).toEqual([
+      "parameter contract (value: number | undefined)",
+      "parameter contract (value: string | undefined)",
+    ])
+    expect(finding.explanation).toContain("structurally equivalent callables")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Parameter names are normalized by position and return types are not compared.",
+    )
+    const sameType = {
+      ...numberBehavior,
+      parameters: [
+        {
+          name: "value",
+          type: "string | undefined",
+          optional: false,
+          rest: false,
+          defaultValue: null,
+        },
+      ],
+    }
+    expect(
+      engine
+        .run({ elements, behaviors: [sameType, textBehavior] })
+        .filter((item) => item.rule_id === "REV-018"),
+    ).toEqual([])
+  })
+
+  test("reports inconsistent configuration handling for a shared key", () => {
+    const anchor = { filePath: "src/a.ts", startLine: 4, startColumn: 1, endLine: 4, endColumn: 5 }
+    const parameters = [
+      { name: "option", type: "string", optional: false, rest: false, defaultValue: null },
+    ]
+    const declaration = (
+      id: string,
+      text: string,
+      line: number,
+    ): IrBehaviorContract["nodes"][number] => ({
+      id,
+      kind: "declaration",
+      text: {
+        text,
+        anchor: { ...anchor, startLine: line, endLine: line },
+        fingerprint: text,
+        redacted: false,
+      },
+      anchor: { ...anchor, startLine: line, endLine: line },
+    })
+    const defaultId = "SYM-src/a.ts#withDefault"
+    const directId = "SYM-src/b.ts#withoutDefault"
+    const withDefault = behavior(defaultId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      dataAccess: [
+        {
+          kind: "read",
+          channel: "environment",
+          source: "process.env.CACHE_MODE",
+          target: "CACHE_MODE",
+          line: 4,
+        },
+      ],
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        declaration("n1", 'mode = process.env.CACHE_MODE ?? "memory"', 4),
+        { id: "n2", kind: "exit", text: null, anchor },
+      ],
+    })
+    const withoutDefault = behavior(directId, {
+      ownerId: "FILE-src/b.ts",
+      parameters,
+      dataAccess: [
+        {
+          kind: "read",
+          channel: "environment",
+          source: "process.env.CACHE_MODE",
+          target: "CACHE_MODE",
+          line: 4,
+        },
+      ],
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        declaration("n1", "mode = process.env.CACHE_MODE", 4),
+        { id: "n2", kind: "exit", text: null, anchor },
+      ],
+    })
+    const elements = [
+      element(defaultId, "src/a.ts", "withDefault", 1),
+      element(directId, "src/b.ts", "withoutDefault", 1),
+    ]
+    const mappings = [mapping(defaultId, "CMP-A"), mapping(directId, "CMP-A")]
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({ elements, behaviors: [withoutDefault, withDefault], mappings })
+      .filter((finding) => finding.rule_id === "REV-019")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("consistency_drift")
+    expect(finding.id).toStartWith("FIND-REV-019-")
+    expect(finding.scope.component_id).toBe("CMP-A")
+    expect(finding.affected_ids).toEqual([withDefault.id, withoutDefault.id])
+    expect(finding.evidence.map((item) => item.note)).toEqual([
+      'configuration CACHE_MODE handled as fallback ?? "memory"',
+      "configuration CACHE_MODE handled as direct read without fallback",
+    ])
+    expect(finding.explanation).toContain("CACHE_MODE")
+    expect(finding.explanation).toContain('fallback ?? "memory"')
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Configuration accesses without a statically traceable expression were not compared.",
+    )
+    const sameDefault = behavior("SYM-src/b.ts#sameDefault", {
+      ...withoutDefault,
+      nodes: [
+        { id: "n0", kind: "entry", text: null, anchor },
+        declaration("n1", 'mode = process.env.CACHE_MODE ?? "memory"', 4),
+        { id: "n2", kind: "exit", text: null, anchor },
+      ],
+    })
+    expect(
+      engine
+        .run({ elements, behaviors: [withDefault, sameDefault] })
+        .filter((item) => item.rule_id === "REV-019"),
+    ).toEqual([])
+    const unknownBehavior = {
+      ...withoutDefault,
+      nodes: [...withoutDefault.nodes, { id: "n3", kind: "unknown" as const, text: null, anchor }],
+    }
+    expect(
+      engine
+        .run({ elements, behaviors: [withDefault, unknownBehavior] })
+        .filter((item) => item.rule_id === "REV-019"),
+    ).toEqual([])
+  })
+
+  test("reports inconsistent data access handling across comparable callables", () => {
+    const parameters = [
+      { name: "path", type: "string", optional: false, rest: false, defaultValue: null },
+    ]
+    const readerId = "SYM-src/a.ts#reader"
+    const writerId = "SYM-src/a.ts#writer"
+    const reader = behavior(readerId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      dataAccess: [
+        {
+          kind: "read",
+          channel: "filesystem",
+          source: "readFile",
+          target: "input.txt",
+          line: 3,
+        },
+      ],
+    })
+    const writer = behavior(writerId, {
+      ownerId: "FILE-src/a.ts",
+      parameters,
+      dataAccess: [
+        {
+          kind: "write",
+          channel: "filesystem",
+          source: "writeFile",
+          target: "output.txt",
+          line: 4,
+        },
+      ],
+    })
+    const elements = [
+      element(readerId, "src/a.ts", "reader", 1),
+      element(writerId, "src/a.ts", "writer", 5),
+    ]
+    const engine = new ReviewSignalEngine()
+    const findings = engine
+      .run({ elements, behaviors: [writer, reader] })
+      .filter((finding) => finding.rule_id === "REV-020")
+    expect(findings).toHaveLength(1)
+    const finding = findings[0]
+    if (finding === undefined) return
+    expect(finding.category).toBe("consistency_drift")
+    expect(finding.id).toStartWith("FIND-REV-020-")
+    expect(finding.scope.component_id).toBeNull()
+    expect(finding.affected_ids).toEqual([reader.id, writer.id])
+    expect(finding.evidence.map((item) => item.note)).toEqual([
+      "reader read filesystem",
+      "writer write filesystem",
+    ])
+    expect(finding.explanation).toContain("inconsistent data access handling")
+    expect(finding.confidence).toBe("inferred")
+    expect(finding.unknowns).toContain(
+      "Static data-access records do not prove runtime data behavior.",
+    )
+    const readerCopyId = "SYM-src/a.ts#readerCopy"
+    const readerCopy = {
+      ...reader,
+      id: "BEH-SYM-src/a.ts#readerCopy",
+      symbolId: readerCopyId,
+    }
+    expect(
+      engine
+        .run({
+          elements: [...elements, element(readerCopyId, "src/a.ts", "readerCopy", 9)],
+          behaviors: [reader, readerCopy],
+        })
+        .filter((item) => item.rule_id === "REV-020"),
+    ).toEqual([])
+    const testWriter = { ...writer, tests: ["src/a.test.ts"] }
+    expect(
+      engine
+        .run({ elements, behaviors: [reader, testWriter] })
+        .filter((item) => item.rule_id === "REV-020"),
+    ).toEqual([])
+  })
 })
 
 async function analyzeRepository(root: string) {
@@ -1877,6 +2363,122 @@ describe("review signal fixture output", () => {
       "Static equality of immediate branch outcomes does not prove the condition or outcome expressions are free of side effects.",
     ])
 
+    const behaviorId = (symbolId: string): string => {
+      const found = spec.behaviors.find((behavior) => behavior.symbol_id === symbolId)
+      if (found === undefined) throw new Error(`behavior unavailable: ${symbolId}`)
+      return found.id
+    }
+
+    const behaviorIds = (...symbolIds: string[]): string[] =>
+      symbolIds.map((symbolId) => behaviorId(symbolId)).sort()
+
+    const errorDrift = review.find((finding) => finding.rule_id === "REV-016")
+    expect(errorDrift).toBeDefined()
+    expect(errorDrift?.category).toBe("consistency_drift")
+    expect(errorDrift?.scope.component_id).toStartWith("CMP-")
+    expect(errorDrift?.affected_ids).toEqual(
+      behaviorIds("SYM-src/inconsistency.ts#parseLenient", "SYM-src/inconsistency.ts#parseStrict"),
+    )
+    expect(errorDrift?.evidence.map((item) => item.note).sort()).toEqual([
+      "parseLenient no throws or catches",
+      "parseStrict throws Error",
+    ])
+    expect(errorDrift?.evidence.every((item) => item.anchor?.file === "src/inconsistency.ts")).toBe(
+      true,
+    )
+    expect(errorDrift?.explanation).toContain("inconsistent error handling")
+    expect(errorDrift?.confidence).toBe("inferred")
+    expect(errorDrift?.unknowns).toContain(
+      "Static throw and catch records do not prove runtime error behavior.",
+    )
+
+    const stateDrift = review.find((finding) => finding.rule_id === "REV-017")
+    expect(stateDrift).toBeDefined()
+    expect(stateDrift?.category).toBe("consistency_drift")
+    expect(stateDrift?.affected_ids).toEqual(
+      behaviorIds("SYM-src/inconsistency.ts#applyDelta", "SYM-src/inconsistency.ts#previewDelta"),
+    )
+    expect(
+      stateDrift?.evidence
+        .map((item) => item.anchor?.line ?? 0)
+        .sort((left, right) => left - right),
+    ).toEqual([21, 25])
+    expect(stateDrift?.evidence.map((item) => item.note).sort()).toEqual([
+      "applyDelta mutates counter",
+      "previewDelta no shared state mutation",
+    ])
+    expect(stateDrift?.explanation).toContain("inconsistent shared state mutation")
+    expect(stateDrift?.confidence).toBe("inferred")
+
+    const typeDrift = review.find((finding) => finding.rule_id === "REV-018")
+    expect(typeDrift).toBeDefined()
+    expect(typeDrift?.category).toBe("consistency_drift")
+    expect(typeDrift?.affected_ids).toEqual(
+      behaviorIds("SYM-src/inconsistency.ts#coerceNumber", "SYM-src/inconsistency.ts#coerceText"),
+    )
+    expect(typeDrift?.evidence.map((item) => item.note).sort()).toEqual([
+      "parameter contract (value: number | undefined)",
+      "parameter contract (value: string | undefined)",
+    ])
+    expect(typeDrift?.explanation).toContain("structurally equivalent callables")
+    expect(typeDrift?.confidence).toBe("inferred")
+
+    const configDrift = review.find(
+      (finding) => finding.rule_id === "REV-019" && finding.explanation.includes("CACHE_MODE"),
+    )
+    expect(configDrift).toBeDefined()
+    expect(configDrift?.category).toBe("consistency_drift")
+    expect(configDrift?.scope.component_id).toStartWith("CMP-")
+    expect(configDrift?.affected_ids).toEqual(
+      behaviorIds(
+        "SYM-src/inconsistency.ts#cacheModeDefault",
+        "SYM-src/inconsistency.ts#cacheModeDirect",
+      ),
+    )
+    expect(
+      configDrift?.evidence
+        .map((item) => item.anchor?.line ?? 0)
+        .sort((left, right) => left - right),
+    ).toEqual([41, 47])
+    expect(configDrift?.evidence.map((item) => item.note).sort()).toEqual([
+      "configuration CACHE_MODE handled as direct read without fallback",
+      'configuration CACHE_MODE handled as fallback ?? "memory"',
+    ])
+    expect(configDrift?.confidence).toBe("inferred")
+
+    const sharedConfigDrift = review.find(
+      (finding) => finding.rule_id === "REV-019" && finding.explanation.includes("INGEST_TARGET"),
+    )
+    expect(sharedConfigDrift).toBeDefined()
+    expect(sharedConfigDrift?.category).toBe("consistency_drift")
+    expect(sharedConfigDrift?.scope.component_id).toBeNull()
+    expect(sharedConfigDrift?.affected_ids).toEqual(
+      behaviorIds("SYM-src/io.ts#ingest", "SYM-src/leak.ts#leak", "SYM-src/relay.ts#relay"),
+    )
+    expect(sharedConfigDrift?.evidence.map((item) => item.anchor?.file).sort()).toEqual([
+      "src/io.ts",
+      "src/leak.ts",
+      "src/relay.ts",
+      "src/relay.ts",
+    ])
+    expect(sharedConfigDrift?.confidence).toBe("inferred")
+
+    const dataDrift = review.find((finding) => finding.rule_id === "REV-020")
+    expect(dataDrift).toBeDefined()
+    expect(dataDrift?.category).toBe("consistency_drift")
+    expect(dataDrift?.affected_ids).toEqual(
+      behaviorIds("SYM-src/inconsistency.ts#readReport", "SYM-src/inconsistency.ts#writeReport"),
+    )
+    expect(
+      dataDrift?.evidence.map((item) => item.anchor?.line ?? 0).sort((left, right) => left - right),
+    ).toEqual([53, 58])
+    expect(dataDrift?.evidence.map((item) => item.note).sort()).toEqual([
+      "readReport read filesystem",
+      "writeReport write filesystem",
+    ])
+    expect(dataDrift?.explanation).toContain("inconsistent data access handling")
+    expect(dataDrift?.confidence).toBe("inferred")
+
     for (const finding of review) {
       expect(finding.family).toBe("deterministic")
       expect(finding.id).toStartWith(`FIND-${finding.rule_id}-`)
@@ -1887,11 +2489,13 @@ describe("review signal fixture output", () => {
 
     const source = await readFile(join(fixture, "src", "orders.ts"), "utf8")
     const inefficiencySource = await readFile(join(fixture, "src", "inefficiency.ts"), "utf8")
+    const inconsistencySource = await readFile(join(fixture, "src", "inconsistency.ts"), "utf8")
     const shiftedRoot = await mkdtemp(join(tmpdir(), "review-signals-stability-"))
     const copy = join(shiftedRoot, "review-signals")
     await cp(fixture, copy, { recursive: true })
     await writeFile(join(copy, "src", "orders.ts"), `\n\n${source}`)
     await writeFile(join(copy, "src", "inefficiency.ts"), `\n\n${inefficiencySource}`)
+    await writeFile(join(copy, "src", "inconsistency.ts"), `\n\n${inconsistencySource}`)
     const shifted = await generateSpec(copy)
     expect(
       shifted.findings
@@ -1943,6 +2547,11 @@ describe("review signal fixture output", () => {
     expect(ids.some((id) => id.startsWith("FIND-REV-013-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-014-"))).toBe(true)
     expect(ids.some((id) => id.startsWith("FIND-REV-015-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-016-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-017-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-018-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-019-"))).toBe(true)
+    expect(ids.some((id) => id.startsWith("FIND-REV-020-"))).toBe(true)
     runtime.close()
   }, 20000)
 })

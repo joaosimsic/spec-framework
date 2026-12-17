@@ -28,34 +28,39 @@ Both appear in the findings panel. They never share an evidence class.
 
 ## Rule catalog
 
-| ID      | Rule                            | Detection                                            | Family        |
-| ------- | ------------------------------- | ---------------------------------------------------- | ------------- |
-| ARC-001 | Circular component dependency   | Conceptual component call-cycle detection            | Deterministic |
-| ARC-002 | High fan-in                     | Incoming capability relationship threshold           | Deterministic |
-| ARC-003 | High fan-out                    | Outgoing capability relationship threshold           | Deterministic |
-| ARC-004 | Large component                 | Runtime symbol/type declaration budget               | Deterministic |
-| ARC-005 | Multiple responsibilities       | Responsibility classification                        | AI-assisted   |
-| ARC-006 | Duplicate functionality         | Similarity and semantic comparison                   | AI-assisted   |
-| ARC-007 | Unused code                     | Reference and reachability analysis                  | Deterministic |
-| ARC-008 | Dependency direction violation  | Configured boundary rules                            | Deterministic |
-| ARC-009 | Excessive abstraction           | Indirection versus variation                         | AI-assisted   |
-| ARC-010 | Leaky abstraction               | Implementation details crossing boundaries           | AI-assisted   |
-| ARC-011 | Missing test coverage           | Test-to-code mapping                                 | Deterministic |
-| ARC-012 | Unclear architectural ownership | Unmapped or ambiguous mapping                        | Deterministic |
-| REV-001 | Duplicated behavior             | Normalized nontrivial behavior contracts             | Deterministic |
-| REV-002 | Unresolved boundary access      | Unresolved/ambiguous boundary crossings              | Deterministic |
-| REV-003 | Unresolved lineage path         | Unresolved/truncated lineage paths                   | Deterministic |
-| REV-005 | Scattered behavior              | Same normalized behavior across components           | Deterministic |
-| REV-006 | Boundary ownership violation    | Configured owner/channel/role boundary policy        | Deterministic |
-| REV-007 | Unexpected source-to-sink path  | Configured forbidden source/sink channel pair        | Deterministic |
-| REV-008 | Repeated boundary work          | Repeated matching static access in one callable      | Deterministic |
-| REV-009 | Shared boundary ownership       | One boundary endpoint crossed by multiple components | Deterministic |
-| REV-010 | Mixed boundary responsibility   | One owner crossing both source and sink boundaries   | Deterministic |
-| REV-011 | Bypassed boundary               | Single-owner complete source-to-sink lineage path    | Deterministic |
-| REV-012 | Leaked boundary flow            | Direct cross-component source-to-sink flow           | Deterministic |
-| REV-013 | Unnecessary indirection         | Direct pass-through call wrapper                     | Deterministic |
-| REV-014 | Repeated condition              | Repeated control condition in one callable           | Deterministic |
-| REV-015 | Redundant branch                | Conditional with identical immediate branch outcomes | Deterministic |
+| ID      | Rule                                | Detection                                             | Family        |
+| ------- | ----------------------------------- | ----------------------------------------------------- | ------------- |
+| ARC-001 | Circular component dependency       | Conceptual component call-cycle detection             | Deterministic |
+| ARC-002 | High fan-in                         | Incoming capability relationship threshold            | Deterministic |
+| ARC-003 | High fan-out                        | Outgoing capability relationship threshold            | Deterministic |
+| ARC-004 | Large component                     | Runtime symbol/type declaration budget                | Deterministic |
+| ARC-005 | Multiple responsibilities           | Responsibility classification                         | AI-assisted   |
+| ARC-006 | Duplicate functionality             | Similarity and semantic comparison                    | AI-assisted   |
+| ARC-007 | Unused code                         | Reference and reachability analysis                   | Deterministic |
+| ARC-008 | Dependency direction violation      | Configured boundary rules                             | Deterministic |
+| ARC-009 | Excessive abstraction               | Indirection versus variation                          | AI-assisted   |
+| ARC-010 | Leaky abstraction                   | Implementation details crossing boundaries            | AI-assisted   |
+| ARC-011 | Missing test coverage               | Test-to-code mapping                                  | Deterministic |
+| ARC-012 | Unclear architectural ownership     | Unmapped or ambiguous mapping                         | Deterministic |
+| REV-001 | Duplicated behavior                 | Normalized nontrivial behavior contracts              | Deterministic |
+| REV-002 | Unresolved boundary access          | Unresolved/ambiguous boundary crossings               | Deterministic |
+| REV-003 | Unresolved lineage path             | Unresolved/truncated lineage paths                    | Deterministic |
+| REV-005 | Scattered behavior                  | Same normalized behavior across components            | Deterministic |
+| REV-006 | Boundary ownership violation        | Configured owner/channel/role boundary policy         | Deterministic |
+| REV-007 | Unexpected source-to-sink path      | Configured forbidden source/sink channel pair         | Deterministic |
+| REV-008 | Repeated boundary work              | Repeated matching static access in one callable       | Deterministic |
+| REV-009 | Shared boundary ownership           | One boundary endpoint crossed by multiple components  | Deterministic |
+| REV-010 | Mixed boundary responsibility       | One owner crossing both source and sink boundaries    | Deterministic |
+| REV-011 | Bypassed boundary                   | Single-owner complete source-to-sink lineage path     | Deterministic |
+| REV-012 | Leaked boundary flow                | Direct cross-component source-to-sink flow            | Deterministic |
+| REV-013 | Unnecessary indirection             | Direct pass-through call wrapper                      | Deterministic |
+| REV-014 | Repeated condition                  | Repeated control condition in one callable            | Deterministic |
+| REV-015 | Redundant branch                    | Conditional with identical immediate branch outcomes  | Deterministic |
+| REV-016 | Inconsistent error handling         | Divergent throw/catch profiles across peer callables  | Deterministic |
+| REV-017 | Inconsistent state handling         | Divergent shared state mutation across peer callables | Deterministic |
+| REV-018 | Inconsistent type handling          | Divergent parameter contracts across equivalent peers | Deterministic |
+| REV-019 | Inconsistent configuration handling | Divergent fallback handling for one environment key   | Deterministic |
+| REV-020 | Inconsistent data handling          | Divergent data-access kind/channel across peers       | Deterministic |
 
 The threshold rules are context-sensitive. Twenty dependencies are not
 automatically a problem; role, size, complexity, and architecture matter.
@@ -87,14 +92,18 @@ bypasses (`REV-011`), and direct cross-component boundary leaks (`REV-012`),
 and decision
 [0084](../design-decisions/0084-inefficiency-indirection-detectors.md)
 implements unnecessary indirection (`REV-013`), repeated conditions
-(`REV-014`), and redundant branches (`REV-015`). Remaining candidate families
-are target:
+(`REV-014`), and redundant branches (`REV-015`), and decision
+[0085](../design-decisions/0085-consistency-drift-detectors.md) implements
+consistency drift detectors for error handling (`REV-016`), shared state
+mutation (`REV-017`), parameter type contracts (`REV-018`), configuration
+fallback handling (`REV-019`), and data-access handling (`REV-020`). Remaining
+candidate families are target:
 
 | Family                            | Detection                                                           |
 | --------------------------------- | ------------------------------------------------------------------- |
 | Unexpected lineage (unconfigured) | Source→processing→sink path contradicting intended ownership/design |
 | Logic inefficiency (remaining)    | Cross-callable repeated work and complex control flow               |
-| Consistency drift                 | Divergent error, state, type, configuration, or data handling peers |
+| Ownership (remaining)             | Poorly organized behavior or responsibility ownership               |
 
 These are evidence-bound candidates for review, not verdicts. AI-assisted
 findings may prioritize or interpret them but remain separate from deterministic

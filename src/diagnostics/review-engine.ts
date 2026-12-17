@@ -18,12 +18,17 @@ import { BypassedBoundarySignal } from "./review-boundary-bypass"
 import { LeakedBoundarySignal } from "./review-boundary-leak"
 import { MixedBoundarySignal } from "./review-boundary-mixing"
 import { BoundaryOwnershipSignal } from "./review-boundary-ownership"
+import { ConfigurationConsistencySignal } from "./review-config-consistency"
+import { DataConsistencySignal } from "./review-data-consistency"
+import { ErrorConsistencySignal } from "./review-error-consistency"
 import { IndirectionSignal } from "./review-indirection"
 import { RedundantBranchSignal } from "./review-redundant-branch"
 import { RepeatedConditionSignal } from "./review-repeated-condition"
 import { RepeatedWorkSignal } from "./review-repeated-work"
 import { SharedBoundarySignal } from "./review-shared-boundary"
 import { SourceSinkPolicySignal } from "./review-source-sink-policy"
+import { StateConsistencySignal } from "./review-state-consistency"
+import { TypeConsistencySignal } from "./review-type-consistency"
 
 const NON_TRIVIAL_NODE_KINDS = new Set([
   "call",
@@ -139,6 +144,11 @@ export class ReviewSignalEngine {
         components: input.components,
         mappings: input.mappings,
       }),
+      ...new ErrorConsistencySignal().run(input),
+      ...new StateConsistencySignal().run(input),
+      ...new TypeConsistencySignal().run(input),
+      ...new ConfigurationConsistencySignal().run(input),
+      ...new DataConsistencySignal().run(input),
     ]
     return [...new Map(findings.map((finding) => [finding.id, finding])).values()].sort(
       (left, right) => left.id.localeCompare(right.id),

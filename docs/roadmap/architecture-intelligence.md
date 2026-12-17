@@ -42,10 +42,13 @@ adds:
   bypasses, and direct cross-component boundary leaks (`REV-001`–`REV-003`,
   `REV-005`–`REV-012`), plus unnecessary indirection, repeated conditions, and
   redundant branches (`REV-013`–`REV-015` from decision
-  [0084](../design-decisions/0084-inefficiency-indirection-detectors.md));
-  remaining review signal categories for unconfigured unexpected lineage,
-  cross-callable repeated work, complex control flow, and inconsistent handling
-  remain target direction;
+  [0084](../design-decisions/0084-inefficiency-indirection-detectors.md)), and
+  inconsistent error, state, type, configuration, and data handling
+  (`REV-016`–`REV-020` from decision
+  [0085](../design-decisions/0085-consistency-drift-detectors.md)); remaining
+  review signal categories for unconfigured unexpected lineage, cross-callable
+  repeated work, complex control flow, and remaining ownership remain target
+  direction;
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;

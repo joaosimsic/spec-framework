@@ -89,10 +89,12 @@ records, comparative snapshot fields, and deterministic review signal detectors
 (decision
 [0081](design-decisions/0081-shared-boundary-ownership-detector.md)),
 `REV-010`–`REV-012` (decision
-[0083](design-decisions/0083-boundary-violation-detectors.md)), and
+[0083](design-decisions/0083-boundary-violation-detectors.md)),
 `REV-013`–`REV-015` (decision
-[0084](design-decisions/0084-inefficiency-indirection-detectors.md)), and the
-first runtime divergence rule (`REV-004` from decision
+[0084](design-decisions/0084-inefficiency-indirection-detectors.md)), and
+`REV-016`–`REV-020` (decision
+[0085](design-decisions/0085-consistency-drift-detectors.md)), and the first
+runtime divergence rule (`REV-004` from decision
 [0068](design-decisions/0068-runtime-reconciliation.md)) and its Review,
 local-annotation, query, and plugin exposure from decision
 [0069](design-decisions/0069-runtime-findings-review-query.md) and the
@@ -125,9 +127,10 @@ lineage, and review finding contracts are defined by decisions
       (`REV-010`–`REV-012`).
 - [x] Broader inefficient or accidental logic and unnecessary indirection
       (`REV-013`–`REV-015`).
+- [x] Inconsistent handling of errors, state, types, configuration, and data
+      (`REV-016`–`REV-020`).
 - [ ] Remaining review diagnostics for unconfigured unexpected lineage,
-      remaining broader inefficiency, consistency drift, and remaining
-      ownership cases.
+      remaining broader inefficiency, and remaining ownership cases.
 - [x] Source/sink boundary and lineage presentation in Pipeline.
 - [x] Directional boundary and lineage evidence in Map node dossiers.
 - [ ] Map-wide directional boundary geometry and lineage path highlighting.

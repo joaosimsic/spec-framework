@@ -97,6 +97,9 @@ The model supports deterministic review signals for:
 - logic inefficiency patterns inside callables: unnecessary indirection
   (`REV-013`), repeated conditions (`REV-014`), and redundant branches
   (`REV-015`);
+- consistency drift across comparable callables: error handling (`REV-016`),
+  state mutation (`REV-017`), parameter types (`REV-018`), configuration
+  handling (`REV-019`), and data access handling (`REV-020`);
 - target direction: unconfigured unexpected source-to-sink reachability and
   long or cross-callable processing paths.
 

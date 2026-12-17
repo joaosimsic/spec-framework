@@ -57,8 +57,8 @@ the owned processing, state, and control flow; sink boundaries are where
 information leaves. Source and sink are boundary roles, never internal
 components. A channel or store can play both roles when read and written.
 Lineage paths are branch-aware, evidence-bound, and explicit about unresolved
-crossings; the initial contract has no configured budgets, and any later limit
-cutoff must be an explicit unknown.
+crossings; configurable scale limits from decision 0089 mark every cutoff with
+an explicit unknown and a truncated path.
 
 ## 5. Confidence is mandatory
 

@@ -9,7 +9,6 @@ snapshot.
 manifest.json
 spec.gen.json
 index.html
-spec.pdf
 boundaries.json
 lineage.json
 flows.json
@@ -26,11 +25,11 @@ review findings with enum confidence and comparative fields in
 `findings.json`, and all of them in `spec.gen.json`. Decision
 [0082](../design-decisions/0082-evidence-labels.md) adds
 `evidence-labels.json` with canonical normalized label counts and renders the
-same counts in `index.html`. Target direction from
-decision [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
-runtime capture session/observation summaries, artifact hashes, and
-static/runtime divergence findings when present, clearly labeled
-scenario-scoped evidence. Decision
+same counts in `index.html`. Including runtime capture session/observation
+summaries, artifact hashes, and static/runtime divergence findings in the
+bundle remains target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md) (CHECKLIST
+section 8). Decision
 [0068](../design-decisions/0068-runtime-reconciliation.md) recomputes
 `REV-004` unexpected-entry-surface findings read-only on capture session detail,
 and decision

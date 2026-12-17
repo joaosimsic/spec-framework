@@ -80,7 +80,7 @@ contracts between implementation symbols and conceptual owners.
   and value definitions connect to their owners. These records make the graph
   a source-free comprehension surface, not a pointer back to source.
 
-## Source-system-sink crossings (target)
+## Source-system-sink crossings
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds directional boundary roles to the graph:
@@ -183,7 +183,11 @@ inside those capabilities instead of primary components. Capability segments
 are grouped by implementation module, but a module without exported service
 behavior never creates a component.
 
-Code not reached by any anchor remains unassigned implementation.
+Code not reached by any anchor remains unassigned implementation. Code tied
+between components at equal ownership distance forms one ambiguous
+`Unclassified behavior` component instead, recorded as an ownership unknown.
+Type-only package surfaces produce no entry point, flow, component, or
+interface.
 
 ## Coverage
 
@@ -238,7 +242,7 @@ The graph must answer, without source:
 - which data stores, external systems, and unknowns bound it.
 
 The Map shows capability interactions by default. Data and external boundaries
-remain a context layer; target source-system-sink crossings make their direction
+remain a context layer; source-system-sink crossings make their direction
 explicit.
 
 ## Invariants

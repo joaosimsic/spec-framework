@@ -1,0 +1,7 @@
+{
+  "name": "orphan-directory",
+  "private": true,
+  "bin": {
+    "orphan-directory": "./bin/cli.ts"
+  }
+}

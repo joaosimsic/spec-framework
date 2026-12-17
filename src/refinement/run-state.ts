@@ -32,7 +32,9 @@ export interface ActiveRun {
   subject: PreparedSubject
   workspace: RunWorkspace
   source: SourceBrowser
-  maxRevisions: number
+  maxRevisions: number | null
+  deferredIssueIds: string[]
+  plannedIssueIds: string[]
   maxGateRetries: number
   maxVerificationRetries: number
   revision: number
@@ -104,9 +106,11 @@ export class RefinementRunState {
       minors: scorecard?.minors ?? 0,
       criteria: scorecard?.criteria ?? {},
       gate_failures: run.gateFailures,
+      deferred_issues: run.deferredIssueIds,
       worktree: run.candidate?.path ?? run.workspace.path,
       report_path: run.reportPath,
       diff_path: run.diffPath,
+      finalized: run.finalized,
       message: run.message,
       started_at: run.startedAt,
       updated_at: run.updatedAt,
@@ -122,7 +126,7 @@ export class RefinementRunState {
     const record = run.evaluations.at(-1)
 
     return {
-      version: 3,
+      version: 4,
       run_id: view.run_id,
       phase: view.phase,
       revision: view.revision,
@@ -141,6 +145,7 @@ export class RefinementRunState {
       minors: view.minors,
       criteria: view.criteria,
       gate_failures: view.gate_failures,
+      deferred_issues: view.deferred_issues,
       worktree: view.worktree,
       report_path: view.report_path,
       diff_path: view.diff_path,
@@ -181,9 +186,11 @@ export class RefinementRunState {
       minors: state.minors,
       criteria: state.criteria,
       gate_failures: state.gate_failures,
+      deferred_issues: state.deferred_issues,
       worktree: state.worktree,
       report_path: state.report_path,
       diff_path: state.diff_path,
+      finalized: state.diff_path !== null,
       message: state.message,
       started_at: state.started_at,
       updated_at: state.updated_at,
@@ -211,7 +218,7 @@ export class RefinementRunState {
 
   manifest(run: ActiveRun): RefinementManifest {
     return {
-      version: 3,
+      version: 4,
       startedAt: run.startedAt,
       toolRoot: this.baseDirectory,
       subjectSource: run.subject.source,

@@ -3,7 +3,7 @@
 Status: accepted. Surfaces recomputed runtime capture findings from decision
 [0068](0068-runtime-reconciliation.md) in the workbench Review queue, stores
 human annotations in local metadata, and exposes the same findings read-only
-through query and plugin tools. Map/Pipeline trace overlays, dead-behavior and
+through query and plugin tools. Deeper internal Map/Pipeline trace overlays, dead-behavior and
 resolved-unknown reconciliation, internal callable observations, comparative
 runtime findings, and agent access to local annotations remain target
 direction.

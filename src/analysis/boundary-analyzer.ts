@@ -15,7 +15,7 @@ export class BoundaryAnalyzer {
     const endpoints = new Map<string, IrBoundaryEndpoint>()
     const crossings = new Map<string, IrBoundaryCrossing>()
     for (const element of [...elements].sort((left, right) => left.id.localeCompare(right.id))) {
-      if (TEST_PATH.test(element.filePath)) continue
+      if (TEST_PATH.test(element.filePath) || element.type === "module") continue
       const accesses = [...element.dataAccess].sort((left, right) =>
         this.compareAccess(left, right),
       )

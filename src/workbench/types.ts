@@ -22,6 +22,7 @@ import type {
   CaptureSessionDetail,
   CaptureSessionSummary,
 } from "./capture-launch-types"
+import type { ChecklistRunDetailView, ChecklistRunSummaryView } from "../checklist"
 
 export type WorkbenchTargetDesign = TargetDesign
 export type WorkbenchDesignProposal = DesignProposal
@@ -38,6 +39,8 @@ export type WorkbenchCaptureInput = RuntimeCaptureInput
 export type WorkbenchCaptureObservation = RuntimeObservation
 export type WorkbenchCaptureObservationLink = RuntimeCaptureObservationLink
 export type WorkbenchEvidenceLabelSummary = GeneratedEvidenceLabelSummary
+export type WorkbenchChecklistRunDetail = ChecklistRunDetailView
+export type WorkbenchChecklistRunSummary = ChecklistRunSummaryView
 
 export interface WorkbenchDesignGap {
   snapshot_id: string | null

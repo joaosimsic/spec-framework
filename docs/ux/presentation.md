@@ -23,7 +23,7 @@ Generated identity includes:
 
 - element IDs such as `SYS-*`, `SUB-*`, `CMP-*`, `FILE-*`, `SYM-*`, `REQ-*`,
   `CON-*`, `VER-*`, `FIND-*`, and `EVD-*`;
-- target direction: runtime capture session and observation IDs;
+- runtime capture session and observation IDs;
 - confidence values: observed, inferred, ambiguous, unknown;
 - diagnostic codes such as `ARC-001`;
 - snapshot, input, and output hashes.
@@ -44,7 +44,7 @@ bundle.
    [0082](../design-decisions/0082-evidence-labels.md).
 5. Generated output is never labeled approved.
 6. Source paths and line numbers are always available.
-7. Unknowns and limits are visible; target runtime observations are labeled
+7. Unknowns and limits are visible; runtime observations are labeled
    “Observed in captured run” and scenario-scoped, never complete runtime
    behavior.
 8. Accessibility uses human labels and stable focus order.
@@ -53,16 +53,18 @@ bundle.
 
 - Map: derived architecture and node dossier with behavior outlines, type
   context, data access, and tests; source reader is optional evidence
-  drill-down. Target direction adds a directional source/sink boundary band and
-  owned boundary context.
-- Pipeline: branch-aware generated flows with conditions, paths, and limits;
-  target direction adds branch-aware source → processing/state → sink lineage
+  drill-down. Node dossiers show owned directional boundary crossings and
+  lineage context (implemented); a Map-wide directional boundary band and
+  geometry remain target direction.
+- Pipeline: branch-aware generated flows with conditions, paths, and limits,
+  plus implemented branch-aware source → processing/state → sink lineage
   chains with explicit unresolved crossings.
 - Review: pending proposals, gaps, and actionable review findings for
   duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
 - Run surface drives declared scenarios through the console and shows observed
-  session evidence with explicit unknowns; overlaying that evidence on Map and
-  Pipeline remains target direction.
+  session evidence with explicit unknowns. The entry-surface overlay on Map
+  and Pipeline is implemented; deeper internal trace overlays remain target
+  direction.
 - Generated documents and query surfaces stay in the CLI and plugin.
 - Source and sink boundaries are visually separate from internal processing;
   direction is shown by labels and edge direction, never color alone.

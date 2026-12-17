@@ -1,8 +1,11 @@
 # 0054 — Directional boundary model contract
 
 Status: accepted contract. Boundary endpoint and crossing records are
-implemented in generated spec v6 and analysis IR v6; migration of legacy
-conceptual boundary elements and review/lineage surfaces remains pending.
+implemented in generated spec v6 and analysis IR v6; review and lineage read
+surfaces are implemented from decisions
+[0076](0076-boundary-lineage-read-surfaces.md)–
+[0080](0080-map-boundary-lineage-evidence.md); Map-wide directional geometry
+remains pending.
 Defines the boundary model required by
 [0051](0051-ai-generated-code-review-and-lineage.md). Amended by
 [0055](0055-lineage-path-contract.md), [0056](0056-review-finding-contract.md),

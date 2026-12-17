@@ -43,8 +43,9 @@
 ## Workbench
 
 - How should generated documents be presented alongside graph views?
-- How should observed traces overlay static Map and Pipeline surfaces without
-  implying complete runtime behavior?
+- How should deeper observed traces overlay static Map and Pipeline surfaces
+  without implying complete runtime behavior? (The entry-surface overlay is
+  implemented.)
 - How should static/runtime divergence findings be prioritized and annotated?
 - Should promoted runtime replay scenarios be committed, generated locally, or
   exported on demand?
@@ -58,7 +59,7 @@
 
 ## Audit
 
-- Which renderer should replace the dependency-free PDF fallback?
+- Which renderer should produce a PDF audit rendering, if one is added? (No bundle PDF is currently produced.)
 - Should the audit bundle include full generated IR or only `spec.gen.json`?
 - How should evidence from external checkers be hashed and reproduced?
 - What is the minimum manifest for reproducibility?

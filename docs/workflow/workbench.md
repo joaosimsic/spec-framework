@@ -1,7 +1,7 @@
 # Workbench
 
-Status: implemented with the Map, Pipeline, Review, and Run surfaces from
-decision records
+Status: implemented with the Map, Pipeline, Review, Run, and Checklist surfaces
+from decision records
 [0022](../design-decisions/0022-map-review-workbench.md),
 [0030](../design-decisions/0030-workbench-pipeline-surface.md), and
 [0064](../design-decisions/0064-workbench-run-surface.md). Fail-closed
@@ -19,9 +19,11 @@ from decision
 adapter from decision
 [0065](../design-decisions/0065-queue-event-capture-adapter.md), and
 entry-surface static linkage from decision
-[0067](../design-decisions/0067-capture-static-linkage.md), and the Map/Pipeline
+[0067](../design-decisions/0067-capture-static-linkage.md), the Map/Pipeline
 entry-surface overlay from decision
-[0070](../design-decisions/0070-capture-trace-overlay.md), are implemented
+[0070](../design-decisions/0070-capture-trace-overlay.md), and the attached
+Checklist surface from decision
+[0088](../design-decisions/0088-autonomous-checklist-loop.md), are implemented
 through the local workbench; broker-native queue transports, internal
 callable linkage, and deeper internal trace overlays remain target direction from
 decisions [0052](../design-decisions/0052-interactive-runtime-capture.md) and
@@ -38,7 +40,7 @@ outlines, type/value context, branch-aware flows, and findings make duplicated
 behavior, bad boundaries, inefficient logic, and inconsistencies visible
 without opening source. Decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-target source-system-sink lineage and review findings.
+source-system-sink lineage and review findings.
 
 It reads:
 
@@ -198,11 +200,13 @@ this surface; comparative runtime-capture views remain target direction.
 Gap detail compares the derived and target sides, explains the gap, and links
 back to Map or to proposal review.
 
-### Run (target)
+### Run
 
-Target direction from decisions
+Implemented (partially) from decisions
 [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-[0057](../design-decisions/0057-runtime-capture-contracts.md). Local workbench
+[0057](../design-decisions/0057-runtime-capture-contracts.md); broker-native
+queue transports, internal callable linkage, deeper internal trace overlays,
+and remaining reconciliation remain target direction. Local workbench
 routes now launch and stop a human-confirmed declared start scenario in an
 OS-level sandbox, accept CLI inputs, and list/show artifact-backed sessions, as
 implemented by decisions
@@ -256,8 +260,9 @@ Flow data is available through `/api/v1/projects/:id/flows` and appears in the
 Pipeline surface. Entry-point metadata comes from
 `/api/v1/projects/:id/entry-points`. Canonical evidence-label counts come from
 `/api/v1/projects/:id/evidence-labels`. Local-only runtime capture routes provide
-declared scenario listing, launch tokens, sandbox session launch/stop, CLI/HTTP
-input submission, artifact-backed session list/detail, and promotion under
+declared scenario listing, launch tokens, sandbox session launch/stop,
+CLI/HTTP/queue input submission, artifact-backed session list/detail, and
+promotion under
 decisions 0057, 0058, 0059, 0061, 0062, and 0064; a dedicated observation-list
 route remains target direction. See
 the [API contract](../api/architecture-intelligence-api.md).
@@ -290,7 +295,7 @@ the [API contract](../api/architecture-intelligence-api.md).
 - Generated output cannot be edited through the API.
 - Design changes only through human proposal decisions.
 - Source is served only from the latest snapshot artifacts.
-- Target direction: Run launches only a declared start scenario in an OS-level
-  sandbox with explicit human confirmation, overlays observed evidence with
+- Run launches only a declared start scenario in an OS-level sandbox with
+  explicit human confirmation, overlays observed entry-surface evidence with
   unknowns visible, and writes only runtime capture artifacts and explicitly
-  promoted scenarios.
+  promoted scenarios; deeper internal overlays remain target direction.

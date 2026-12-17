@@ -46,7 +46,7 @@ Commit `spec-framework.json` at the repository root:
 Do not hand-write architecture or requirement files. Analysis reconstructs them
 from the repository.
 
-## Runnable scenarios (records and Linux launch implemented; adapters target)
+## Runnable scenarios (partially implemented; broker transports and deeper overlays target)
 
 Decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md),
@@ -82,8 +82,8 @@ attach and CLI/agent launch are not authorized.
 - observed contracts;
 - verification records;
 - functional flows;
-- target direction: branch-aware source → processing → sink lineage and
-  directional boundary crossings;
+- branch-aware source → processing → sink lineage and directional boundary
+  crossings;
 - deterministic findings for duplicated or scattered behavior, unresolved
   boundary access, unresolved lineage, configured boundary ownership
   violations, configured unexpected source-to-sink paths, repeated boundary
@@ -108,7 +108,7 @@ attach and CLI/agent launch are not authorized.
 Start with one repository. Review:
 
 1. generated architecture hierarchy and behavior/type dossiers;
-2. entry points, flows, and target source-system-sink lineage;
+2. entry points, flows, and source-system-sink lineage;
 3. unassigned files, unresolved calls, and unresolved boundary crossings;
 4. review findings about duplicated behavior, boundaries, and logic;
 5. snapshot comparison after a generated change or LLM iteration.
@@ -117,17 +117,17 @@ Expand analysis roots or add external checks when useful.
 
 ## Support matrix
 
-| Capability                             | Supported now | Fallback                                                      |
-| -------------------------------------- | ------------- | ------------------------------------------------------------- |
-| TypeScript/JavaScript analysis         | yes           | none                                                          |
-| Generated architecture                 | yes           | package/directory grouping                                    |
-| Static flows                           | yes           | bounded unresolved findings                                   |
-| Source-system-sink lineage/review      | target        | static data access + flows                                    |
-| Interactive runtime capture            | partial       | LCOV ingestion, fail-closed Linux launch, CLI/HTTP live input |
-| Deterministic diagnostics              | yes           | unknown classification                                        |
-| AI hypotheses                          | optional      | none                                                          |
-| Rust discovery                         | legacy only   | not part of generated spec                                    |
-| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source                                        |
+| Capability                             | Supported now | Fallback                                           |
+| -------------------------------------- | ------------- | -------------------------------------------------- |
+| TypeScript/JavaScript analysis         | yes           | none                                               |
+| Generated architecture                 | yes           | package/directory grouping                         |
+| Static flows                           | yes           | bounded unresolved findings                        |
+| Source-system-sink lineage/review      | yes           | unresolved paths and crossings stay explicit       |
+| Interactive runtime capture            | partial       | entry-surface capture only; deeper overlays target |
+| Deterministic diagnostics              | yes           | unknown classification                             |
+| AI hypotheses                          | optional      | none                                               |
+| Rust discovery                         | legacy only   | not part of generated spec                         |
+| Authored LikeC4/StrictDoc/Quint inputs | retired       | regenerate from source                             |
 
 ## Migration from curated specs
 

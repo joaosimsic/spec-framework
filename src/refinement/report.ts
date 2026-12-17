@@ -34,7 +34,7 @@ export class RefinementReportWriter {
       "",
       "## Convergence",
       "",
-      `Max revisions: ${report.manifest.maxRevisions}`,
+      `Max revisions: ${report.manifest.maxRevisions ?? "unlimited"}`,
       `Max gate retries: ${report.manifest.maxGateRetries}`,
       `Max verification retries: ${report.manifest.maxVerificationRetries}`,
       `Completed evaluations: ${report.evaluations.length}`,

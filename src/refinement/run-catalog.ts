@@ -112,7 +112,9 @@ export class RunCatalog {
   private normalize(value: unknown): PersistedRefinementState | null {
     if (typeof value !== "object" || value === null) return null
     const record = value as Record<string, unknown>
-    if (record["version"] === 3 || record["version"] === 2) return this.current(record)
+    if (record["version"] === 4 || record["version"] === 3 || record["version"] === 2) {
+      return this.current(record)
+    }
     if (record["version"] === 1) return this.legacy(record)
 
     return null
@@ -123,7 +125,9 @@ export class RunCatalog {
     if (typeof record["phase"] !== "string") return null
     if (!PHASES.includes(record["phase"] as RefinementPhase)) return null
     if (typeof record["revision"] !== "number") return null
-    if (typeof record["max_revisions"] !== "number") return null
+    if (typeof record["max_revisions"] !== "number" && record["max_revisions"] !== null) {
+      return null
+    }
     if (typeof record["accepted_revision"] !== "number") return null
     if (typeof record["subject_name"] !== "string") return null
     if (typeof record["updated_at"] !== "string" || record["updated_at"] === "") return null
@@ -135,7 +139,8 @@ export class RunCatalog {
     const artifactPaths = artifacts as Record<string, unknown>
     return {
       ...(record as unknown as PersistedRefinementState),
-      version: 3,
+      version: 4,
+      deferred_issues: this.stringList(record["deferred_issues"]),
       attempt: typeof record["attempt"] === "number" ? record["attempt"] : 0,
       max_gate_retries:
         typeof record["max_gate_retries"] === "number" ? record["max_gate_retries"] : 0,
@@ -170,7 +175,7 @@ export class RunCatalog {
     if (phase === null) return null
 
     return {
-      version: 3,
+      version: 4,
       run_id: record["run_id"],
       phase,
       revision: record["iteration"],
@@ -189,6 +194,7 @@ export class RunCatalog {
       minors: this.number(record["minors"]),
       criteria: this.criteria(record["criteria"]),
       gate_failures: this.number(record["gate_failures"]),
+      deferred_issues: [],
       worktree: this.string(record["worktree"]),
       report_path: this.nullableString(record["report_path"]),
       diff_path: this.nullableString(record["diff_path"]),
@@ -211,6 +217,11 @@ export class RunCatalog {
 
   private string(value: unknown): string {
     return typeof value === "string" ? value : ""
+  }
+
+  private stringList(value: unknown): string[] {
+    if (!Array.isArray(value)) return []
+    return value.filter((entry): entry is string => typeof entry === "string")
   }
 
   private nullableString(value: unknown): string | null {

@@ -62,7 +62,7 @@ export class RefinementValidation {
 
   validatePlan(
     value: unknown,
-    context: { judgment?: Judgment | null; allowGate?: boolean } = {},
+    context: { judgment?: Judgment | null; allowGate?: boolean; deferred?: string[] } = {},
   ): Result<RefinementPlan, string> {
     const [, error] = this.check(this.plan, value)
     if (error !== null) return fail(error)
@@ -70,10 +70,14 @@ export class RefinementValidation {
     const judgment = context.judgment ?? null
     if (judgment === null) return ok(plan)
     const known = new Set(judgment.issues.map((issue) => issue.id))
+    const deferred = new Set(context.deferred ?? [])
     const seen = new Set<string>()
     for (const item of plan.issues) {
       if (seen.has(item.judgment_id)) {
         return fail(`plan contains duplicate judgment issue: ${item.judgment_id}`)
+      }
+      if (deferred.has(item.judgment_id)) {
+        return fail(`plan retries a deferred judgment issue: ${item.judgment_id}`)
       }
       seen.add(item.judgment_id)
       if (known.has(item.judgment_id)) {

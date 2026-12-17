@@ -10,8 +10,10 @@ promotion routes are implemented from decisions
 [0061](../design-decisions/0061-http-capture-adapter.md),
 [0062](../design-decisions/0062-workbench-promotion-action.md), and
 [0064](../design-decisions/0064-workbench-run-surface.md).
-Source-system-sink lineage endpoints and dedicated review-finding endpoints
-remain target direction.
+Collection boundary/lineage endpoints (`/projects/:id/boundaries` and
+`/projects/:id/lineage`) and findings routes are implemented; dedicated
+per-item `/sources`, `/sinks`, `/lineage/:id`, and `/review-findings`
+endpoints remain target direction.
 
 Base path: `/api/v1`.
 
@@ -306,8 +308,9 @@ requires a current analysis snapshot, runs only declared start scenarios
 through the fail-closed OS-level backend, and applies one active session per
 scenario plus bounded concurrency. Active session artifacts persist under
 `.spec/runtime/<scenario>/<session>/` at launch, on every input, and at terminal
-status. Unsupported policy fields and adapters fail closed. Promotion and
-dedicated observation-list routes remain target direction; capture writes only
+status. Unsupported policy fields and adapters fail closed. Promotion is
+implemented; the dedicated observation-list route remains target direction;
+capture writes only
 runtime artifacts under `.spec/runtime/` and explicitly promoted scenarios under
 `scenarios/`, never `spec/generated/`, source files, or `design/`.
 

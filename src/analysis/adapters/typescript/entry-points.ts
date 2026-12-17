@@ -231,22 +231,6 @@ export class TypeScriptEntryPointExtractor {
         if (module === undefined) continue
         const anchor =
           surface.key === "." ? manifest.name : `${manifest.name}${surface.key.slice(1)}`
-        const moduleEntry: IrEntryPoint = {
-          id: IrIdentity.entry("library_api", `${manifest.name}:${surface.key}`),
-          nodeId: module.id,
-          kind: "library_api",
-          label: anchor,
-          provenance: "package.json#exports",
-          confidence: "observed",
-          metadata: {
-            path: module.filePath,
-            name: anchor,
-            anchor,
-            package: manifest.name,
-            export: surface.key,
-          },
-        }
-        entries.set(moduleEntry.id, moduleEntry)
         for (const exported of this.surfaceExports(surface.path)) {
           const id = IrIdentity.entry(
             "library_api",

@@ -44,8 +44,8 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0051](docs/design-decisions/0051-ai-generated-code-review-and-lineage.md),
 [0052](docs/design-decisions/0052-interactive-runtime-capture.md), and
 [0053](docs/design-decisions/0053-output-quality-tests.md) are
-the product direction. The tool has three implemented capabilities and target
-runtime capture, with one audience, the human engineer. Its primary use case is
+the product direction. The tool has three implemented capabilities and partially
+implemented runtime capture, with one audience, the human engineer. Its primary use case is
 reviewing and judging AI-generated codebases through generated evidence rather
 than reading the generated source: finding duplicated or scattered behavior,
 bad boundaries, inefficient or accidental logic, and inconsistent handling of
@@ -65,15 +65,20 @@ state, errors, types, data, and configuration.
 - **Operate**: an ingested LCOV artifact adds level C runtime rows. Observed and
   unobserved behavior is explicit, and operational completeness is claimed only
   for the declared scenario. Analysis never executes repository code.
-- **Capture (target)**: launch a declared scenario from the workbench console
-  in a sandbox, drive HTTP, CLI, or queue/event inputs, and observe calls,
-  branches, state, and sink crossings overlaid on the static model with
-  explicit unknowns; see decision
+- **Capture (partial)**: launch a declared scenario from the workbench console
+  in a sandbox, drive HTTP, CLI, or queue/event inputs, and observe
+  entry-surface evidence linked to matched static entry surfaces and overlaid
+  on the static model with explicit unknowns; internal callable/branch/state/
+  sink observation, broker-native queue transports, and deeper overlays remain
+  target direction; see decision
   [0052](docs/design-decisions/0052-interactive-runtime-capture.md).
-- The workbench is the human surface: Map, Pipeline, and Review. Map holds the
+- The workbench is the human surface: Map, Pipeline, Review, Run, and
+  Checklist. Map holds the
   derived architecture, behavior/type dossiers, and optional source evidence
   drill-down. Pipeline holds branch-aware generated entry-point flows. Review
-  holds pending design proposals, gaps, and findings. The workbench never shows
+  holds pending design proposals, gaps, and findings. Run holds explicit
+  sandboxed capture. Checklist follows attached checklist runs. The workbench
+  never shows
   evidence classes, provenance strings, analyzer bookkeeping, or
   generated-document listings on the primary surface.
 - **Source-free comprehension**: generated output is the primary comprehension

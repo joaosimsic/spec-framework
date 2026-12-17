@@ -46,8 +46,38 @@ export function AppRail({
           <RunIcon />
           <span>Run</span>
         </button>
+        <button
+          type="button"
+          className={surface === "checklist" ? "rail-item rail-item-active" : "rail-item"}
+          aria-current={surface === "checklist" ? "page" : undefined}
+          onClick={() => onChange("checklist")}
+        >
+          <ChecklistIcon />
+          <span>Checklist</span>
+        </button>
       </div>
     </nav>
+  )
+}
+
+function ChecklistIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M5 4.5h10M5 10h10M5 15.5h6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.7 4.5h.2M2.7 10h.2M2.7 15.5h.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
   )
 }
 

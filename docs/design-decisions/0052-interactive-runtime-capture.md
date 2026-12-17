@@ -1,6 +1,6 @@
 # 0052 — Interactive runtime capture
 
-Status: accepted target direction; capture records and artifact storage are
+Status: accepted; partially implemented. Capture records and artifact storage are
 implemented from decision 0057, and fail-closed Linux sandbox launch with
 human-only workbench authority is implemented from decision
 [0058](0058-linux-sandbox-backend-and-launch-authority.md), and the CLI live

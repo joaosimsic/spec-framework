@@ -1,7 +1,7 @@
 # 0048 — Runtime evidence ingestion
 
-Status: accepted target direction for runtime capture; ingestion is
-implemented. Amended by
+Status: accepted. LCOV ingestion is implemented; sandboxed runtime capture is
+partially implemented. Amended by
 [0052](0052-interactive-runtime-capture.md): sandboxed execution is governed by
 that record; LCOV ingestion remains the first runtime evidence path.
 

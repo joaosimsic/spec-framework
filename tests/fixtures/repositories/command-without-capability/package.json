@@ -1,0 +1,7 @@
+{
+  "name": "command-without-capability",
+  "private": true,
+  "bin": {
+    "command-without-capability": "./bin/cli.ts"
+  }
+}

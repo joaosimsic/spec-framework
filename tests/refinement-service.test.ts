@@ -336,6 +336,62 @@ describe("refinement service", () => {
     await loop.dispose()
   }, 30000)
 
+  test("continues autonomously after an accepted improvement without a revision cap", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-autonomous")
+    const [started] = await loop.start(fixture)
+    expect(started?.max_revisions).toBeNull()
+    await loop.recordBlind("RUN-service-autonomous", blind)
+    await loop.recordJudgment("RUN-service-autonomous", judgment("needs_refinement", "blocker"))
+    await loop.recordPlan("RUN-service-autonomous", plan)
+    await candidateRevision(loop, "RUN-service-autonomous")
+    await loop.gate("RUN-service-autonomous")
+    await loop.recordBlind("RUN-service-autonomous", blind)
+    const [recorded] = await loop.recordJudgment(
+      "RUN-service-autonomous",
+      judgment("needs_refinement", "major"),
+    )
+    expect(recorded?.phase).toBe("refiner")
+    expect(recorded?.revision).toBe(2)
+    expect(recorded?.max_revisions).toBeNull()
+    expect(recorded?.accepted_revision).toBe(1)
+    await loop.finish("RUN-service-autonomous")
+    await loop.dispose()
+  }, 30000)
+
+  test("defers an exhausted issue and plans the remaining issues", async () => {
+    const { loop } = await service(new FakeGateRunner(true), "RUN-service-deferred")
+    await loop.start(fixture, null, 1, 0)
+    await loop.recordBlind("RUN-service-deferred", blind)
+    const twoIssues = judgment("needs_refinement", "major") as {
+      issues: Array<Record<string, unknown>>
+    }
+    twoIssues.issues.push({ ...twoIssues.issues[0], id: "J-002" })
+    await loop.recordJudgment("RUN-service-deferred", twoIssues)
+    await loop.recordPlan("RUN-service-deferred", plan)
+    await candidateRevision(loop, "RUN-service-deferred")
+    await loop.gate("RUN-service-deferred")
+    await loop.recordBlind("RUN-service-deferred", blind)
+    const [firstRejected] = await loop.recordJudgment("RUN-service-deferred", twoIssues)
+    expect(firstRejected?.phase).toBe("refiner")
+    expect(firstRejected?.deferred_issues).toEqual(["J-001"])
+    expect(firstRejected?.message).toContain("verification retries exhausted")
+    expect((await loop.recordPlan("RUN-service-deferred", plan))[1]).not.toBeNull()
+    const secondPlan = {
+      ...plan,
+      issues: [{ ...plan.issues[0], judgment_id: "J-002" }],
+    }
+    const [planned] = await loop.recordPlan("RUN-service-deferred", secondPlan)
+    expect(planned?.phase).toBe("reviser")
+    await candidateRevision(loop, "RUN-service-deferred", 2)
+    await loop.gate("RUN-service-deferred")
+    await loop.recordBlind("RUN-service-deferred", blind)
+    const [passed] = await loop.recordJudgment("RUN-service-deferred", judgment("pass"))
+    expect(passed?.phase).toBe("passed")
+    expect(passed?.accepted_revision).toBe(1)
+    await loop.finish("RUN-service-deferred")
+    await loop.dispose()
+  }, 30000)
+
   test("cancel keeps the last accepted candidate and discards the active one", async () => {
     const { loop } = await service(new FakeGateRunner(true), "RUN-service-accepted")
     await loop.start(fixture, 2)
@@ -715,8 +771,10 @@ describe("refinement service", () => {
     await loop.recordPlan("RUN-service-gate", plan)
     await candidateRevision(loop, "RUN-service-gate")
     const [failed] = await loop.gate("RUN-service-gate")
-    expect(failed?.phase).toBe("failed")
+    expect(failed?.phase).toBe("stopped")
     expect(failed?.accepted_revision).toBe(0)
+    expect(failed?.message).toContain("gate failure")
+    expect(failed?.deferred_issues).toEqual(["J-001"])
     const [finished] = await loop.finish("RUN-service-gate")
     const patch = await Bun.file(finished?.diff_path ?? "").text()
     expect(patch).toBe("")

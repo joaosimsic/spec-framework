@@ -28,7 +28,7 @@ describe("generated workbench session", () => {
         spec_reason: string | null
       }
       expect(session.mode).toBe("generated")
-      expect(session.views).toEqual(["map", "pipeline", "review", "run"])
+      expect(session.views).toEqual(["map", "pipeline", "review", "run", "checklist"])
       expect(session.snapshot_id).toBeNull()
       expect(session.stale).toBe(false)
       expect(session.spec_state).toBe("missing")

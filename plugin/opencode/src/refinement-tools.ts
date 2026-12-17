@@ -16,6 +16,7 @@ import { z } from "zod"
 export interface RefinementToolDependencies {
   service(target: string): RefinementService
   usage?: (runId: string, sessionID: string) => Promise<RefinementUsage | null>
+  startAutonomous?: (directory: string, runId: string) => void
 }
 
 export function refinementTools(
@@ -26,7 +27,7 @@ export function refinementTools(
   return {
     spec_refine_start: defineTool({
       description:
-        "Start an opencode-native refinement run for the current working directory after a baseline preflight.",
+        "Start an autonomous opencode-native refinement run for the current working directory. The deterministic driver runs each role in a fresh session.",
       input: {
         max_revisions: z
           .number()
@@ -34,7 +35,9 @@ export function refinementTools(
           .positive()
           .max(20)
           .optional()
-          .describe("Maximum isolated candidate revisions; each accepted revision is verified"),
+          .describe(
+            "Optional accepted-revision cap; omitted means continue until complete or handoff",
+          ),
         max_gate_retries: z
           .number()
           .int()
@@ -53,11 +56,12 @@ export function refinementTools(
       async execute(args, context) {
         const [view, error] = await service(context.directory).start(
           context.directory,
-          args.max_revisions ?? 1,
+          args.max_revisions ?? null,
           args.max_gate_retries ?? 1,
           args.max_verification_retries ?? 1,
         )
         if (error !== null || view === null) return failure(error)
+        dependencies.startAutonomous?.(context.directory, view.run_id)
         return { content: formatStatus(view) }
       },
     }),
@@ -477,7 +481,7 @@ function formatRuns(runs: RefinementRunSummary[]): string {
   return runs
     .map(
       (run) =>
-        `${run.run_id}  ${run.phase}  revision ${run.revision}/${run.max_revisions} attempt ${run.attempt} verification ${run.verification_retries}/${run.max_verification_retries}  ${run.subject_name}  ${run.updated_at}`,
+        `${run.run_id}  ${run.phase}  revision ${run.revision}/${run.max_revisions ?? "unlimited"} attempt ${run.attempt} verification ${run.verification_retries}/${run.max_verification_retries}  ${run.subject_name}  ${run.updated_at}`,
     )
     .join("\n")
 }

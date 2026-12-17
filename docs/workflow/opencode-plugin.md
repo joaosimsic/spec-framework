@@ -123,11 +123,13 @@ the latest run.
 
 `/spec [revisions] [gate-retries] [verify-retries]` starts the `spec-refine`
 primary agent for the current working directory. It accepts no subject path.
-The first optional positive integer is the maximum accepted candidate revisions
-and defaults to 1. The second is the maximum gate retries after a failed
-candidate gate and defaults to 1. The third is the maximum verification retries
-after a judged candidate rejection and defaults to 1. The agent delegates to
-four subagents with separate tool boundaries:
+By default the run is autonomous with no accepted-revision cap. An optional
+first positive integer caps accepted candidate revisions. The second is the
+maximum gate retries after a failed candidate gate and defaults to 1. The third
+is the maximum verification retries after a judged candidate rejection and
+defaults to 1. The primary agent starts the run through `spec_refine_start`. A
+deterministic driver in the plugin owns the loop and runs four roles with
+separate tool boundaries:
 
 | Agent               | Sees                                                                |
 | ------------------- | ------------------------------------------------------------------- |
@@ -143,9 +145,11 @@ source-dependent fair answers, and validation requires concrete behavior, type,
 state, and flow coverage. `spec-reviewer`, `spec-audit`, and
 `spec-refactor-impact` answer from generated output and query surfaces first.
 
-The primary agent records role output through validating `spec_refine_*` tools.
-The tools enforce phase order, schema checks, evidence paths, comprehension
-answers, and candidate path containment. Each candidate starts from the last
+Each role records its own output through validating `spec_refine_*` tools. The
+driver launches every role in a fresh opencode session and removes the session
+after the role records its result, so context does not accumulate across
+revisions. The tools enforce phase order, schema checks, evidence paths,
+comprehension answers, and candidate path containment. Each candidate starts from the last
 accepted commit in a separate worktree. Plans are checked against the allowed
 scope before a candidate worktree is created. The reviser runs targeted checks and formatting; the gate
 owns format checking, lint, typecheck, the full test suite, path guards,
@@ -155,11 +159,13 @@ promoted only after a full blind judgment verifies it.
 A candidate that regresses the accepted representation or does not improve it
 is discarded. Up to the verification-retry budget, the refiner receives the
 rejected judgment, blind analysis, and candidate patch, then attempts another
-isolated candidate from the accepted commit. Repeated blockers and blockers
-that require out-of-scope changes stop for handoff. A gate failure discards the
-candidate and exposes the gate artifact to the refiner and reviser. Up to the
-gate-retry budget, another isolated candidate is attempted without consuming a
-candidate revision. Before blind judgment, the candidate delta must change at
+isolated candidate from the accepted commit. When an issue exhausts its retry
+budget, it is deferred and the run continues with the remaining actionable
+issues from the current judgment. Repeated blockers, blockers that require
+out-of-scope changes, and runs with no plannable issues left stop for handoff.
+A gate failure discards the candidate and exposes the gate artifact to the
+refiner and reviser. Up to the gate-retry budget, another isolated candidate is
+attempted without consuming a candidate revision. Before blind judgment, the candidate delta must change at
 least one section the plan declared as `expected_delta`; no-op candidates are
 rejected without spending blind/judge. An empty blind analysis is rejected and
 keeps the run in the blind phase. A nondeterministic gate stores both generated
@@ -183,13 +189,13 @@ Two primary modes handle the loop:
 
 | Mode                     | Use                                                       |
 | ------------------------ | --------------------------------------------------------- |
-| `spec-refine`            | Starts and runs the loop after `/spec`                    |
+| `spec-refine`            | Starts the autonomous loop after `/spec`                  |
 | `spec-refine-maintainer` | Runs `/spec-refine-*` control commands from a new session |
 
-Keep the loop session running. Control runs from a second opencode session
-using `spec-refine-maintainer`, so control does not interrupt the active
-orchestrator. `/spec-status` is generated-spec status, not refinement-run
-status.
+The driver runs in the plugin while opencode is running. Control runs from a
+second opencode session using `spec-refine-maintainer`, so control does not
+interrupt the active driver. `/spec-refine-status` is refinement-run status;
+`/spec-status` is generated-spec status.
 
 `spec-refine-maintainer` handles human control through `/spec-refine-list`,
 `/spec-refine-status`,
@@ -207,6 +213,39 @@ does not resume after restart. Review shows the accepted revision and rejected
 candidate patches; when nothing is accepted it reports no accepted changes.
 Artifacts live under `.spec/refinement/<run>/`; the final patch waits for human
 review.
+
+## Checklist implementation loop
+
+Checklist runs are attached, not detached. Run `bun run checklist` in a
+terminal for the live terminal dashboard, or open the workbench **Checklist**
+surface and press **Start run** to attach the host to the workbench server.
+Closing the terminal host, pressing Stop, or closing the server cancels active
+work. `/checklist` in OpenCode explains these launch paths; the maintainer
+agent can still inspect or cancel runs with `/checklist-status`,
+`/checklist-review`, `/checklist-cancel`, and `/checklist-unblock`.
+
+The attached host snapshots the current working tree into an isolated local
+branch and worktree. Each item uses fresh short-lived `opencode run` processes
+for triager, worker, and reviewer; each process exits after recording its role
+artifact. Implementation runs in bounded worker windows: a timed-out or
+artifact-less window keeps the worktree and starts a fresh worker with only
+deterministic handoff data, and two no-progress windows block the item.
+Timeouts, crashes, and OpenCode unavailability retry in fresh processes without
+consuming attempts and preserve partial worker work. Role and gate process
+groups are killed on deadlines and when a host or run is cancelled. The worker
+implements and tests one item. The driver runs format, lint, typecheck, full
+tests, and workbench build when needed. A fresh read-only reviewer accepts or
+rejects before the driver checks the box and commits the item on the run
+branch. Human-decision items and items that fail two attempts are blocked and
+the loop continues. When only blocked items remain, the run waits for checklist
+changes or an explicit unblock. Role logs and the structured event journal feed
+the terminal dashboard and the workbench Checklist view live. Role processes and gate commands run in memory-bounded user scopes when
+systemd-run is available (role 6 GiB, gate 4 GiB by default), and whole-repo
+lineage analysis has explicit configurable scale limits that emit
+`cutoff-limit` truncated paths instead of exhausting memory. The run branch is
+never merged automatically. See decisions
+[0088](../design-decisions/0088-autonomous-checklist-loop.md) and
+[0089](../design-decisions/0089-lineage-scale-limits-and-process-guard.md).
 
 ## Interview and validation pipeline
 

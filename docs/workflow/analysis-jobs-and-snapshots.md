@@ -49,15 +49,18 @@ A snapshot records:
 - Git commit;
 - dirty state;
 - analyzer ID and version;
-- schema version (currently 3; a bump gives the same inputs a new snapshot
-  identity so stale generated output is not reused);
+- persistence schema version (`ANALYSIS_SCHEMA_VERSION` in
+  `src/persistence/types.ts`, currently 3 — distinct from generated-spec schema
+  version 8; a bump gives the same inputs a new snapshot identity so stale
+  generated output is not reused);
 - rule version;
 - prompt and model versions for AI outputs;
 - input hashes;
 - node, edge, flow, and finding counts;
-- target direction: captured runtime session and observation references bound
-  to the snapshot from decision
-  [0052](../design-decisions/0052-interactive-runtime-capture.md);
+- captured runtime sessions bound to this snapshot in their artifacts (commit,
+  snapshot ID, analyzer version, scenario hash, and session hash) from decisions
+  [0052](../design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](../design-decisions/0057-runtime-capture-contracts.md);
 - generation time as metadata.
 
 Snapshot identity is deterministic for the same commit and versions. Creation
@@ -86,8 +89,11 @@ Review comparison presentation from decision
 - added, removed, and changed source/sink boundary crossings and lineage paths;
 - new, removed, changed, persisted, and resolved findings, including review
   findings and evidence deltas;
-- target direction: observed runtime divergence and newly confirmed or
-  contradicted static paths from captured sessions;
+- observed runtime divergence for the first rule (`REV-004` unexpected entry
+  surface, recomputed read-only per capture from decision
+  [0068](../design-decisions/0068-runtime-reconciliation.md)); comparative
+  runtime-capture snapshot views and confirmed/contradicted static-path
+  reconciliation beyond that rule remain target direction;
 - coverage changes;
 - entry-point changes.
 
@@ -98,9 +104,10 @@ Comparison never modifies the older snapshot.
 - pin analyzer, rules, prompts, and models;
 - record versions in the snapshot;
 - store input hashes;
-- target direction: hash-bind captured runtime sessions to the commit,
-  snapshot, analyzer version, scenario, and session; stale or tampered captures
-  are not used;
+- hash-bind captured runtime sessions to the commit, snapshot, analyzer
+  version, scenario, and session (implemented from decision
+  [0057](../design-decisions/0057-runtime-capture-contracts.md)); stale or
+  tampered captures are not used;
 - keep generated artifacts deterministic;
 - show a warning when the current commit differs from the snapshot.
 
@@ -116,8 +123,8 @@ Comparison never modifies the older snapshot.
 
 - static analysis is read-only;
 - no repository code execution during static analysis or rendering;
-- target direction: runtime capture is a separate explicit human-launched
-  sandboxed step (decision 0052), not part of analysis;
+- runtime capture is a separate explicit human-launched sandboxed step
+  (decisions 0052, 0057, and 0058), not part of analysis or rendering;
 - registered roots only;
 - no absolute paths in generated artifacts;
 - secrets excluded from scanning and AI context;

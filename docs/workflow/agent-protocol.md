@@ -44,7 +44,7 @@ May:
 - run analysis;
 - query generated architecture, behavior outlines, type/value definitions,
   branch-aware flows, contracts, verification, and findings;
-- inspect target source-system-sink lineage, captured runtime observations,
+- inspect source-system-sink lineage, captured runtime observations,
   and evidence-bound review findings when available;
 - answer comprehension and review questions from generated output alone;
 - read the audit bundle;
@@ -82,7 +82,7 @@ notes or local finding annotations.
 | `spec check`                             | agent          | Run consistency and checks; record a verification run  |
 | `spec runtime collect`                   | human or agent | Ingest LCOV runtime evidence for a declared scenario   |
 | `spec runtime list/show/validate/replay` | human or agent | Read, validate, and replay capture artifacts read-only |
-| Workbench Run capture (target)           | human          | Launch a declared scenario and capture observations    |
+| Workbench Run capture                    | human          | Launch a declared scenario and capture observations    |
 | `spec interpret`                         | agent          | Record derived AI contract/check interpretations       |
 | `spec bundle`                            | agent          | Generate audit bundle                                  |
 | `spec workbench`                         | human          | Open the architecture Map                              |

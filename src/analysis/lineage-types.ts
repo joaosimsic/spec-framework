@@ -78,3 +78,17 @@ export interface IrLineage {
   nodes: IrLineageNode[]
   paths: IrLineagePath[]
 }
+
+export interface LineageScaleLimits {
+  maxExpansionsPerEntry: number
+  maxPathsPerEntry: number
+  maxStepsPerPath: number
+  maxPathsTotal: number
+}
+
+export const DEFAULT_LINEAGE_SCALE_LIMITS: LineageScaleLimits = {
+  maxExpansionsPerEntry: 1000,
+  maxPathsPerEntry: 50,
+  maxStepsPerPath: 64,
+  maxPathsTotal: 5000,
+}

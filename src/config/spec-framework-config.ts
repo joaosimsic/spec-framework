@@ -2,6 +2,7 @@ import { basename, join } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import { RuntimeCaptureScenarioValidator } from "../runtime/capture-scenario-validator"
 import type { RuntimeScenarioConfig } from "../runtime/types"
+import { DEFAULT_LINEAGE_SCALE_LIMITS, type LineageScaleLimits } from "../analysis/lineage-types"
 
 export type { RuntimeScenarioConfig } from "../runtime/types"
 
@@ -21,6 +22,7 @@ export interface AnalysisConfig {
     exclude: Array<{ path: string }>
   }
   flowAnalysis: boolean
+  lineageLimits: LineageScaleLimits
 }
 
 export interface CheckConfig {
@@ -86,6 +88,7 @@ export class SpecFrameworkConfigLoader {
         exclude: [],
         entryPoints: { include: [], exclude: [] },
         flowAnalysis: true,
+        lineageLimits: { ...DEFAULT_LINEAGE_SCALE_LIMITS },
       },
       diagnostics: {},
       checks: [],
@@ -114,13 +117,40 @@ export class SpecFrameworkConfigLoader {
     const include = this.entryEntries(entries["include"])
     const omitted = this.entryEntries(entries["exclude"]).map((entry) => ({ path: entry.path }))
     const flowAnalysis = analysis["flow_analysis"] ?? analysis["flowAnalysis"]
+    const lineage = this.record(analysis["lineage"])
 
     return {
       roots: roots.length === 0 ? ["."] : roots,
       exclude,
       entryPoints: { include, exclude: omitted },
       flowAnalysis: typeof flowAnalysis === "boolean" ? flowAnalysis : true,
+      lineageLimits: this.lineageLimits(lineage),
     }
+  }
+
+  private lineageLimits(value: Record<string, unknown>): LineageScaleLimits {
+    return {
+      maxExpansionsPerEntry: this.positiveInteger(
+        value["max_expansions_per_entry"],
+        DEFAULT_LINEAGE_SCALE_LIMITS.maxExpansionsPerEntry,
+      ),
+      maxPathsPerEntry: this.positiveInteger(
+        value["max_paths_per_entry"],
+        DEFAULT_LINEAGE_SCALE_LIMITS.maxPathsPerEntry,
+      ),
+      maxStepsPerPath: this.positiveInteger(
+        value["max_steps_per_path"],
+        DEFAULT_LINEAGE_SCALE_LIMITS.maxStepsPerPath,
+      ),
+      maxPathsTotal: this.positiveInteger(
+        value["max_paths_total"],
+        DEFAULT_LINEAGE_SCALE_LIMITS.maxPathsTotal,
+      ),
+    }
+  }
+
+  private positiveInteger(value: unknown, fallback: number): number {
+    return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback
   }
 
   private checks(value: unknown): CheckConfig[] {

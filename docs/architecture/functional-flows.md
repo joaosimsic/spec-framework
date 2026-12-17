@@ -1,10 +1,14 @@
 # Functional flows
 
-Status: implemented for entry-point static flows and B2 callable behavior
-contracts. Directional source-system-sink lineage paths are target direction
-from decision
-[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); see
-[data lineage](data-lineage.md).
+Status: implemented for entry-point static flows, B2 callable behavior
+contracts, directional boundary crossings, and branch-aware source-system-sink
+lineage paths from decisions
+[0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md),
+[0054](../design-decisions/0054-directional-boundary-model.md), and
+[0055](../design-decisions/0055-lineage-path-contract.md); see
+[data lineage](data-lineage.md). Deeper internal runtime trace overlays remain
+target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md).
 
 ## Purpose
 
@@ -63,7 +67,7 @@ A flow contains:
 | `entry_point`   | Entry node and kind                                                   |
 | `steps`         | Ordered primary call and processing steps                             |
 | `paths`         | Bounded deterministic path alternatives per entry point               |
-| `sources`       | Reachable inputs and data reads; target directional source crossings  |
+| `sources`       | Reachable inputs and data reads; directional source crossings         |
 | `sinks`         | Reachable outputs, writes, network, database, queue, external effects |
 | `returns`       | Return values and emitted events where bounded                        |
 | `errors`        | Error and exception paths where visible                               |
@@ -79,13 +83,13 @@ budgets are recorded in `limitsReached` and as explicit unknowns. `returns` and
 `errors` remain bounded at entry level; B2 behavior contracts carry
 callable-level completeness for source-free comprehension.
 
-### Source-system-sink lineage (target)
+### Source-system-sink lineage
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
 extends entry-point flow evidence into directional data lineage, with contracts
 from decisions
 [0054](../design-decisions/0054-directional-boundary-model.md) and
-[0055](../design-decisions/0055-lineage-path-contract.md). In the target model
+[0055](../design-decisions/0055-lineage-path-contract.md). In this model
 a lineage path is an ordered, branch-aware chain:
 
 ```text
@@ -129,8 +133,10 @@ contract per first-party callable.
 
 The first release produces static flows. Test, runtime, AI, and human classes
 exist in the model so later evidence can be added without changing the shape.
-Runtime evidence is ingested from a declared LCOV artifact or, target direction
-from decision 0052, captured explicitly in a sandboxed workbench session; static
+Runtime evidence is ingested from a declared LCOV artifact or captured
+explicitly in a sandboxed workbench session from decision 0052 (partially
+implemented: entry-surface capture and static linkage exist; internal
+callable/branch/state/sink observation remains target direction); static
 analysis never produces it implicitly.
 
 ## Algorithm
@@ -191,22 +197,23 @@ Both directions read the same flow graph and preserve evidence labels.
 
 ## Workbench
 
-Target direction from decision
+Decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) adds
 interactive runtime capture: the reviewer drives a declared scenario from the
-workbench Run surface, and observed traces overlay the static flows, lineage,
-and review views. The Run surface with scenario launch, CLI/HTTP console, and
-promotion is implemented; observed traces overlaid on the static views remain
-target direction. Observed paths are scenario-scoped evidence; unobserved steps
-stay inferred or unknown.
+workbench Run surface, and captured entry-surface evidence overlays the static
+flows, lineage, and review views. The Run surface with scenario launch,
+CLI/HTTP/queue console, promotion, entry-surface static linkage, and the
+Map/Pipeline entry-surface overlay are implemented; deeper internal observed
+traces overlaid on the static views remain target direction. Observed paths are
+scenario-scoped evidence; unobserved steps stay inferred or unknown.
 
 The Pipeline surface shows:
 
 - entry point list;
 - ordered steps and bounded path alternatives;
 - branches, conditions, and merges;
-- sources and sinks as directional boundary crossings (target);
-- source → processing → sink lineage paths (target);
+- sources and sinks as directional boundary crossings;
+- source → processing → sink lineage paths;
 - evidence class and confidence;
 - unknowns and limits reached;
 - highlight in the System graph.

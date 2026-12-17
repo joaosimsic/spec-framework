@@ -44,8 +44,8 @@ const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"])
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"])
 const TEST_PATH = /(?:^tests?\/|\.test\.|\.spec\.)/
 const SUPPORT_PATH = /^(?:tests?|scripts)\//
-const SHARED_COMPONENT_KEY = "shared:utilities"
-const SHARED_COMPONENT_ANCHOR = "shared utilities"
+const UNCLASSIFIED_COMPONENT_KEY = "unclassified:behavior"
+const UNCLASSIFIED_COMPONENT_ANCHOR = "behavior"
 const DATABASE_FILE = /(?:^|[/\\])[^/\\]+\.(?:db|sqlite|sqlite3)$|\.(?:db|sqlite|sqlite3)$/i
 const SQL_STATEMENT =
   /^\s*(?:select|insert|update|delete|create|alter|drop|replace|truncate|vacuum|attach|detach|pragma|with)\b/i
@@ -92,7 +92,7 @@ interface DataObservation {
 
 interface OwnershipResult {
   owners: Map<string, Owner>
-  shared: Set<string>
+  unclassified: Set<string>
 }
 
 type ExternalKind = "runtime" | "package" | "network" | "process"
@@ -143,10 +143,10 @@ export class ConceptualArchitectureBuilder {
     const mergedBase = this.merge(baseGroups)
     const ownershipResult = this.ownership(mergedBase, implementation, implementationIds, byId)
     const merged =
-      ownershipResult.shared.size === 0
+      ownershipResult.unclassified.size === 0
         ? mergedBase
-        : [...mergedBase, this.sharedGroup(ownershipResult.shared)].sort((left, right) =>
-            left.key.localeCompare(right.key),
+        : [...mergedBase, this.unclassifiedGroup(ownershipResult.unclassified)].sort(
+            (left, right) => left.key.localeCompare(right.key),
           )
     const componentIds = new Map(
       merged.map((group) => [group.key, GeneratedSpecIdentity.component(group.keys)]),
@@ -626,7 +626,7 @@ export class ConceptualArchitectureBuilder {
     byId: Map<string, IrElement>,
   ): OwnershipResult {
     const owners = new Map<string, Owner>()
-    const shared = new Set<string>()
+    const unclassified = new Set<string>()
     const ordered = [...groups].sort((left, right) => left.key.localeCompare(right.key))
     const anchorClaims = this.claims(ordered, implementationIds, 0, () => true, 0)
     for (const [implementationId, claims] of anchorClaims) {
@@ -634,9 +634,16 @@ export class ConceptualArchitectureBuilder {
         this.assign(owners, implementationId, claims, 0, false)
         continue
       }
-      this.markShared(owners, shared, implementationId, 0, false)
+      this.markUnclassified(
+        owners,
+        unclassified,
+        implementationId,
+        0,
+        false,
+        new Set(claims.keys()),
+      )
     }
-    this.assignMembers(owners, shared, implementation, byId)
+    this.assignMembers(owners, unclassified, implementation, byId)
     const capabilityClaims = this.claims(ordered, implementationIds, 1, (group) => {
       return group.role === "CAPABILITY"
     })
@@ -646,15 +653,19 @@ export class ConceptualArchitectureBuilder {
         this.assign(owners, implementationId, claims, 1, false)
         continue
       }
-      this.markShared(owners, shared, implementationId, 1, false)
+      this.markUnclassified(
+        owners,
+        unclassified,
+        implementationId,
+        1,
+        false,
+        new Set(claims.keys()),
+      )
     }
     this.assignByScope(owners, implementation, groups)
     const entryClaims = this.claims(ordered, implementationIds, 1)
-    const roles = new Map(groups.map((group) => [group.key, group.role] as const))
     for (const [implementationId, claims] of entryClaims) {
       if (owners.has(implementationId) || anchorClaims.has(implementationId)) continue
-      const cliOnly = [...claims.keys()].every((key) => roles.get(key) === "CLI")
-      if (claims.size === 1 && cliOnly) continue
       if (claims.size === 1) {
         this.assign(owners, implementationId, claims, 1, false)
         continue
@@ -664,26 +675,27 @@ export class ConceptualArchitectureBuilder {
         this.assign(owners, implementationId, claims, 1, false)
         continue
       }
-      this.markShared(owners, shared, implementationId, 1, false)
+      this.markUnclassified(
+        owners,
+        unclassified,
+        implementationId,
+        1,
+        false,
+        new Set(claims.keys()),
+      )
     }
-    this.assignFileSymbols(owners, shared, implementation)
-    this.assignFiles(owners, shared, implementation)
-    this.assignSymbols(owners, shared, implementation)
+    this.assignFileSymbols(owners, unclassified, implementation)
+    this.assignFiles(owners, unclassified, implementation)
+    this.assignSymbols(owners, unclassified, implementation)
     this.normalizeSymbols(owners, implementation, byId)
-    for (const implementationId of implementationIds) {
-      if (owners.has(implementationId)) continue
-      const path = this.implementationPath(implementationId, implementation)
-      if (path !== null && SUPPORT_PATH.test(path)) continue
-      this.markShared(owners, shared, implementationId, 1, true)
-    }
 
-    const sharedIds = new Set(
+    const unclassifiedIds = new Set(
       [...owners.entries()]
-        .filter(([, owner]) => owner.componentKey === SHARED_COMPONENT_KEY)
+        .filter(([, owner]) => owner.componentKey === UNCLASSIFIED_COMPONENT_KEY)
         .map(([implementationId]) => implementationId),
     )
 
-    return { owners, shared: sharedIds }
+    return { owners, unclassified: unclassifiedIds }
   }
 
   private claims(
@@ -792,7 +804,7 @@ export class ConceptualArchitectureBuilder {
       if (
         exact === undefined &&
         existing !== undefined &&
-        existing.componentKey !== SHARED_COMPONENT_KEY
+        existing.componentKey !== UNCLASSIFIED_COMPONENT_KEY
       ) {
         continue
       }
@@ -813,7 +825,7 @@ export class ConceptualArchitectureBuilder {
       if (
         exact === undefined &&
         existing !== undefined &&
-        existing.componentKey !== SHARED_COMPONENT_KEY
+        existing.componentKey !== UNCLASSIFIED_COMPONENT_KEY
       ) {
         continue
       }
@@ -893,7 +905,7 @@ export class ConceptualArchitectureBuilder {
 
   private assignMembers(
     owners: Map<string, Owner>,
-    shared: Set<string>,
+    unclassified: Set<string>,
     implementation: GeneratedImplementation,
     byId: Map<string, IrElement>,
   ): void {
@@ -903,8 +915,15 @@ export class ConceptualArchitectureBuilder {
       if (element?.parentId === undefined) continue
       const parentOwner = element.parentId === null ? undefined : owners.get(element.parentId)
       if (parentOwner === undefined) continue
-      if (parentOwner.componentKey === SHARED_COMPONENT_KEY) {
-        this.markShared(owners, shared, symbol.id, parentOwner.distance, false)
+      if (parentOwner.componentKey === UNCLASSIFIED_COMPONENT_KEY) {
+        this.markUnclassified(
+          owners,
+          unclassified,
+          symbol.id,
+          parentOwner.distance,
+          false,
+          new Set(parentOwner.ambiguous),
+        )
         continue
       }
       owners.set(symbol.id, {
@@ -918,15 +937,22 @@ export class ConceptualArchitectureBuilder {
 
   private assignFileSymbols(
     owners: Map<string, Owner>,
-    shared: Set<string>,
+    unclassified: Set<string>,
     implementation: GeneratedImplementation,
   ): void {
     for (const symbol of implementation.symbols) {
       if (owners.has(symbol.id)) continue
       const fileOwner = owners.get(symbol.file_id)
       if (fileOwner === undefined) continue
-      if (fileOwner.componentKey === SHARED_COMPONENT_KEY) {
-        this.markShared(owners, shared, symbol.id, fileOwner.distance, false)
+      if (fileOwner.componentKey === UNCLASSIFIED_COMPONENT_KEY) {
+        this.markUnclassified(
+          owners,
+          unclassified,
+          symbol.id,
+          fileOwner.distance,
+          false,
+          new Set(fileOwner.ambiguous),
+        )
         continue
       }
       owners.set(symbol.id, {
@@ -940,7 +966,7 @@ export class ConceptualArchitectureBuilder {
 
   private assignFiles(
     owners: Map<string, Owner>,
-    shared: Set<string>,
+    unclassified: Set<string>,
     implementation: GeneratedImplementation,
   ): void {
     for (const file of implementation.files) {
@@ -963,13 +989,15 @@ export class ConceptualArchitectureBuilder {
         })
         continue
       }
-      this.markShared(owners, shared, file.id, 1, false)
+      if (claims.size > 1) {
+        this.markUnclassified(owners, unclassified, file.id, 1, false, new Set(claims))
+      }
     }
   }
 
   private assignSymbols(
     owners: Map<string, Owner>,
-    shared: Set<string>,
+    unclassified: Set<string>,
     implementation: GeneratedImplementation,
   ): void {
     for (const symbol of implementation.symbols) {
@@ -978,8 +1006,15 @@ export class ConceptualArchitectureBuilder {
       if (path !== null && SUPPORT_PATH.test(path)) continue
       const fileOwner = owners.get(symbol.file_id)
       if (fileOwner === undefined) continue
-      if (fileOwner.componentKey === SHARED_COMPONENT_KEY) {
-        this.markShared(owners, shared, symbol.id, fileOwner.distance, false)
+      if (fileOwner.componentKey === UNCLASSIFIED_COMPONENT_KEY) {
+        this.markUnclassified(
+          owners,
+          unclassified,
+          symbol.id,
+          fileOwner.distance,
+          false,
+          new Set(fileOwner.ambiguous),
+        )
         continue
       }
       owners.set(symbol.id, {
@@ -991,32 +1026,33 @@ export class ConceptualArchitectureBuilder {
     }
   }
 
-  private markShared(
+  private markUnclassified(
     owners: Map<string, Owner>,
-    shared: Set<string>,
+    unclassified: Set<string>,
     implementationId: string,
     distance: number,
     fallback: boolean,
+    ambiguous: Set<string> = new Set(),
   ): void {
     owners.set(implementationId, {
-      componentKey: SHARED_COMPONENT_KEY,
+      componentKey: UNCLASSIFIED_COMPONENT_KEY,
       distance,
-      ambiguous: new Set(),
+      ambiguous: new Set(ambiguous),
       fallback,
     })
-    shared.add(implementationId)
+    unclassified.add(implementationId)
   }
 
-  private sharedGroup(ids: Set<string>): AnchorGroup {
+  private unclassifiedGroup(ids: Set<string>): AnchorGroup {
     return {
-      key: SHARED_COMPONENT_KEY,
-      keys: [SHARED_COMPONENT_KEY],
-      role: "CAPABILITY",
-      anchor: SHARED_COMPONENT_ANCHOR,
-      family: "CAPABILITY",
+      key: UNCLASSIFIED_COMPONENT_KEY,
+      keys: [UNCLASSIFIED_COMPONENT_KEY],
+      role: "UNCLASSIFIED",
+      anchor: UNCLASSIFIED_COMPONENT_ANCHOR,
+      family: "UNCLASSIFIED",
       entries: [],
       nodeIds: new Set(),
-      evidence: ["analysis:shared-utilities", ...[...ids].sort()],
+      evidence: ["analysis:unclassified-behavior", ...[...ids].sort()],
       reached: new Map(),
     }
   }
@@ -1116,9 +1152,6 @@ export class ConceptualArchitectureBuilder {
     const data = this.componentData(group, byId, ownership)
     const external = this.componentExternal(group, byId, ownership)
     const tests = this.tests(group, byId, testRelationships)
-    const unknowns = [
-      ...new Set(group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])),
-    ].sort()
     const anchorIds = [...group.nodeIds].flatMap((nodeId) => {
       const element = byId.get(nodeId)
       return element === undefined ? [nodeId] : [nodeId, IrIdentity.file(element.filePath)]
@@ -1136,13 +1169,23 @@ export class ConceptualArchitectureBuilder {
     const symbols = symbolIds.length - typeSymbols
     const ambiguous = mapped.some(([, owner]) => owner.ambiguous.size > 0)
     const ambiguousElements = mapped.filter(([, owner]) => owner.ambiguous.size > 0).length
-    const confidence = ambiguous
-      ? "ambiguous"
-      : group.role === "CAPABILITY"
-        ? "inferred"
-        : group.entries.some((entry) => entry.confidence === "observed")
-          ? "observed"
-          : "inferred"
+    const flowUnknowns = group.entries.flatMap((entry) => flowByEntry.get(entry.id)?.unknowns ?? [])
+    const unknowns = [
+      ...new Set([
+        ...flowUnknowns,
+        ...(ambiguousElements > 0
+          ? ["ownership ambiguous: mapped behavior could not be assigned to a single component"]
+          : []),
+      ]),
+    ].sort()
+    const confidence =
+      ambiguous || group.role === "UNCLASSIFIED"
+        ? "ambiguous"
+        : group.role === "CAPABILITY"
+          ? "inferred"
+          : group.entries.some((entry) => entry.confidence === "observed")
+            ? "observed"
+            : "inferred"
     const publicSymbols = implementation.symbols.filter((symbol) => {
       const owner = ownership.get(symbol.id)
       return (
@@ -1669,7 +1712,12 @@ export class ConceptualArchitectureBuilder {
   ): string {
     const parts: string[] = []
     const surfaces = [...new Set(group.entries.map((entry) => entry.label))].sort()
-    if (group.role === "CAPABILITY") {
+    if (group.role === "UNCLASSIFIED") {
+      parts.push("Behavior could not be assigned to a single component.")
+      if (files > 0 || symbols > 0) {
+        parts.push(`${this.mappedCount(files, symbols, typeSymbols)}.`)
+      }
+    } else if (group.role === "CAPABILITY") {
       parts.push(`Provides ${group.anchor} behavior.`)
       if (files > 0 || symbols > 0) {
         parts.push(`${this.mappedCount(files, symbols, typeSymbols)}.`)
@@ -1686,7 +1734,7 @@ export class ConceptualArchitectureBuilder {
           : `Handles ${visible.map((surface) => ConceptualLabeler.label(group.role, surface).label).join(", ")}${more}.`,
       )
     }
-    if (group.role !== "CAPABILITY" && exposed.length > 0) {
+    if (group.role !== "CAPABILITY" && group.role !== "UNCLASSIFIED" && exposed.length > 0) {
       parts.push(`Exposes ${exposed.length} runtime API name${exposed.length === 1 ? "" : "s"}.`)
     }
     const reads = [
@@ -1719,7 +1767,11 @@ export class ConceptualArchitectureBuilder {
     }
     if (tests.length > 0)
       parts.push(`Covered by ${tests.length} test module${tests.length === 1 ? "" : "s"}.`)
-    if (group.role !== "CAPABILITY" && (files > 0 || symbols > 0)) {
+    if (
+      group.role !== "CAPABILITY" &&
+      group.role !== "UNCLASSIFIED" &&
+      (files > 0 || symbols > 0)
+    ) {
       parts.push(`${this.mappedCount(files, symbols, typeSymbols)}.`)
     }
     if (ambiguousElements > 0) {
@@ -1727,7 +1779,10 @@ export class ConceptualArchitectureBuilder {
         `Ambiguous: ${ambiguousElements} mapped element${ambiguousElements === 1 ? "" : "s"} have ownership ties with other components.`,
       )
     }
-    if (unknowns.length > 0) parts.push(`${unknowns.length} static unknowns were observed.`)
+    if (unknowns.length > 0) {
+      const noun = unknowns.length === 1 ? "unknown was" : "unknowns were"
+      parts.push(`${unknowns.length} static ${noun} observed.`)
+    }
     const evidence = this.evidenceClause(mappingIds, implementation)
     if (evidence !== "") parts.push(evidence)
 

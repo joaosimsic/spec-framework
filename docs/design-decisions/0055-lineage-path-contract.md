@@ -1,8 +1,15 @@
 # 0055 — Lineage path contract
 
-Status: accepted contract. Lineage nodes and paths are implemented in generated
-spec v7+ and analysis IR v7+; comparative lineage changes are implemented in
-snapshot comparison. Review queries, workbench presentation, and runtime
+Status: accepted contract, amended by decision
+[0089](0089-lineage-scale-limits-and-process-guard.md) for explicit scale
+limits. Lineage nodes and paths are implemented in generated spec v7+ and
+analysis IR v7+; comparative lineage changes are implemented in snapshot
+comparison. Review queries and workbench presentation are implemented from
+decisions
+[0076](0076-boundary-lineage-read-surfaces.md)–
+[0080](0080-map-boundary-lineage-evidence.md), and the entry-surface runtime
+overlay from decision
+[0070](0070-capture-trace-overlay.md); Map-wide geometry and deeper internal
 overlays remain target direction. Defines the
 lineage model required by
 [0051](0051-ai-generated-code-review-and-lineage.md) and builds on
@@ -99,24 +106,27 @@ duplicated.
   reached, `sink_crossing_id` is `null` and the path carries an explicit unknown.
 - `status: complete` means a sink crossing was reached and every step is
   resolved. `status: unresolved` means an explicit unresolved node, crossing, or
-  branch remains. `status: truncated` is reserved for a later configured limit;
-  it is not produced while no limits exist.
+  branch remains. `status: truncated` means a configured scale limit from
+  decision 0089 was reached and the path carries an explicit `cutoff-limit`
+  unknown.
 - Path steps are ordered, deterministic, and identity-stable. `LIN-` identity
   hashes entry point, endpoint/crossing identities, and the normalized sequence
   of node references; it never hashes line numbers or timestamps.
 - Branching creates additional paths; it is not tokenized as a traversal
   cutoff.
 
-### Traversal without initial limits
+### Traversal limits
 
-- The initial implementation has no configured depth, step, or path budgets.
+- Decision 0089 adds configurable expansion, step, per-entry path, and total
+  path budgets under `analysis.lineage` after a real whole-repository scale
+  failure. Defaults are 1000 expansions per entry, 64 steps per path, 50 paths
+  per entry, and 5000 total paths.
 - Traversal terminates deterministically through visited-edge cycle detection
   and repeated-state deduplication. Re-entering an already expanded state does
   not create a new infinite path; the cycle is represented explicitly rather
   than expanded forever.
-- If a repository later shows a real scale failure, limits must be added by a
-  decision that defines configurable fields and marks every cutoff as an
-  explicit `cutoff-limit` unknown. A hidden or silent cap is never allowed.
+- Every limit cutoff is marked with an explicit `cutoff-limit` unknown and a
+  truncated path marker. A hidden or silent cap is never allowed.
 - Query and workbench surfaces page or slice large lineage graphs for display;
   display pagination never removes records from the generated model.
 

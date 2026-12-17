@@ -1,0 +1,7 @@
+{
+  "name": "ambiguous-ownership",
+  "private": true,
+  "bin": {
+    "ambiguous-ownership": "./bin/cli.ts"
+  }
+}

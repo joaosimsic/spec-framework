@@ -79,13 +79,15 @@ Decision records [0016](docs/design-decisions/0016-generated-spec-product.md),
 [0055](docs/design-decisions/0055-lineage-path-contract.md),
 [0056](docs/design-decisions/0056-review-finding-contract.md), and
 [0057](docs/design-decisions/0057-runtime-capture-contracts.md)
-define the product boundary. The workbench has four human surfaces: Map for
+define the product boundary. The workbench has five human surfaces: Map for
 architecture, behavior/type dossiers, and optional source evidence; Pipeline
 for generated branch-aware entry-point flows and source→system→sink lineage
-presentation; Review for proposals, gaps, and actionable findings; and
-Run for explicit sandboxed runtime capture from decision 0052. Evidence classes, provenance strings, and analyzer
-bookkeeping stay behind explicit drill-down. Machine-facing data stays
-reachable through the CLI and plugin.
+presentation; Review for proposals, gaps, and actionable findings; Run for
+explicit sandboxed runtime capture from decision 0052; and Checklist for
+attached autonomous checklist runs, live progress, logs, accepted commits, and
+blocked items. Evidence classes, provenance strings, and analyzer bookkeeping
+stay behind explicit drill-down. Machine-facing data stays reachable through
+the CLI and plugin.
 
 ## What it does
 
@@ -119,7 +121,7 @@ reachable through the CLI and plugin.
   symbols, components, flows, lineage paths, and boundary crossings, and
   unmatched inputs produce scenario-scoped divergence findings. Broker-native
   transports, internal callable linkage, dead-behavior/resolved-unknown
-  reconciliation, and static-model overlays remain target direction, and
+  reconciliation, and deeper internal static-model overlays remain target direction, and
   unobserved behavior stays inferred or unknown.
 - Runs deterministic architectural and review diagnostics, including duplicated
   or scattered behavior, unresolved boundary access, unresolved lineage paths,
@@ -342,17 +344,22 @@ checkout, with the opencode plugin loaded:
 ```
 
 The command refines the current working directory and accepts no subject path.
-An optional positive integer after `/spec` sets the maximum accepted candidate
-revisions; the default is 1. A second optional integer sets gate retries after
-a failed candidate gate; the default is 1. A third optional integer sets
-verification retries after a judged candidate rejection; the default is 1.
-Workbench assets are built automatically on first use. A baseline preflight runs
-before the first model role; a failing analyzer stops the run immediately. The
-command starts `spec-refine`, which delegates to `spec-blind-reader`,
-`spec-judge`, `spec-refiner`, and `spec-reviser`. Each candidate revision is
-built in an isolated worktree from the last accepted candidate. Gate checks run
-on the candidate, and a full blind judgment verifies it before promotion. The
-reviser runs targeted checks; the gate owns the full suite and determinism.
+By default it runs autonomously without a revision cap until the representation
+passes or the run reaches a handoff stop. An optional positive integer after
+`/spec` sets a maximum accepted candidate revision cap. A second optional
+integer sets gate retries after a failed candidate gate; the default is 1. A
+third optional integer sets verification retries after a judged candidate
+rejection; the default is 1. Workbench assets are built automatically on first
+use. A baseline preflight runs before the first model role; a failing analyzer
+stops the run immediately. The command starts `spec-refine`, which calls
+`spec_refine_start`. A deterministic driver in the plugin owns the loop and
+runs each of `spec-blind-reader`, `spec-judge`, `spec-refiner`, and
+`spec-reviser` in a fresh opencode session. Each role records its own validated
+output, and the driver removes the session after every step, so model context
+does not accumulate across revisions. Each candidate revision is built in an
+isolated worktree from the last accepted candidate. Gate checks run on the
+candidate, and a full blind judgment verifies it before promotion. The reviser
+runs targeted checks; the gate owns the full suite and determinism.
 Output tests are product-quality evaluations, not integration or e2e tests;
 decision [0053](docs/design-decisions/0053-output-quality-tests.md) refactors
 the legacy blind judgment and comprehension checks into reviewer tasks over
@@ -396,17 +403,20 @@ Two primary modes handle the loop:
 | `spec-refine`            | Starts and runs the loop after `/spec`                                 |
 | `spec-refine-maintainer` | Runs `/spec-refine-*` control and check commands from a second session |
 
-Keep the loop session running. Open a second opencode session, select
-`spec-refine-maintainer`, and control the run there. `/spec-status` is
-generated-spec status, not refinement-run status.
+The loop runs in the plugin while opencode is running. Open a second opencode
+session, select `spec-refine-maintainer`, and control the run there.
+`/spec-refine-status` is refinement-run status; `/spec-status` is generated-spec
+status.
 
 A candidate that regresses the accepted representation or does not improve it is
 discarded. Up to the verification-retry budget, the refiner gets the rejected
 judgment, blind analysis, and candidate patch, then tries another isolated
-candidate from the accepted commit. Repeated blockers and blockers that require
-out-of-scope work stop for handoff. A gate failure discards the candidate; up to
-the gate-retry budget, the refiner gets the gate report and tries another
-isolated candidate. Before blind judgment, the candidate delta must change at
+candidate from the accepted commit. When an issue exhausts its retry budget, the
+run defers that planned issue and continues with the remaining actionable issues
+from the current judgment. Repeated blockers, blockers that require out-of-scope
+work, and runs with no plannable issues left stop for handoff. A gate failure
+discards the candidate; up to the gate-retry budget, the refiner gets the gate
+report and tries another isolated candidate. Before blind judgment, the candidate delta must change at
 least one packet section the plan declared as `expected_delta`. A no-op
 candidate is rejected before blind/judge and consumes a verification retry. An
 empty blind analysis is rejected and keeps the run in the blind phase. A
@@ -430,6 +440,30 @@ working tree, unstaged. It never stages or commits. See decision records
 [0026](docs/design-decisions/0026-gate-only-check-and-retry-budget.md),
 [0027](docs/design-decisions/0027-refinement-verification-retries.md), and
 [0028](docs/design-decisions/0028-candidate-delta-guard.md).
+
+## Checklist implementation loop
+
+`bun run checklist` runs an attached autonomous development loop over unchecked
+items in `CHECKLIST.md` with a live terminal dashboard; the workbench Checklist
+surface shows the same live run state and can start runs attached to the
+workbench server. The run snapshots the current working tree into an isolated
+local branch and worktree. For each eligible item, fresh short-lived triager,
+worker, and reviewer processes run in separate contexts; the driver gates the
+work, blocks items that need human decisions, fail twice, or make no progress
+across two worker windows, checks the item only after review, and commits
+accepted items on the run branch. Worker context windows carry only
+deterministic handoff data, and timeouts, crashes, and OpenCode unavailability
+retry in fresh processes without consuming attempts while preserving partial
+work. Each role writes bounded logs and every transition is recorded in a
+durable event journal. Role processes and gate commands run in memory-bounded
+user scopes when systemd-run is available, and lineage analysis uses explicit
+configurable scale limits with `cutoff-limit` unknowns. When no eligible item
+remains it waits for checklist changes or an explicit unblock instead of
+stopping. Ctrl-C stops an attached run and kills active role groups. Control
+commands are `/checklist-status [run]`, `/checklist-review [run]`,
+`/checklist-cancel [run]`, and `/checklist-unblock [run] [item]`. See decisions
+[0088](docs/design-decisions/0088-autonomous-checklist-loop.md) and
+[0089](docs/design-decisions/0089-lineage-scale-limits-and-process-guard.md).
 
 ## Interview and validation pipeline
 

@@ -7,7 +7,13 @@ Directional boundary endpoints and crossings from decision
 in generated spec v7+ as a separate `boundaries` section, with branch-aware
 lineage paths in the `lineage` section from decision
 [0055](../design-decisions/0055-lineage-path-contract.md). Workbench lineage
-overlay and runtime observation remain target direction from decision
+presentation is implemented in the Pipeline panel and Map node dossiers from
+decisions
+[0079](../design-decisions/0079-pipeline-lineage-panel.md) and
+[0080](../design-decisions/0080-map-boundary-lineage-evidence.md), and the
+runtime entry-surface overlay from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md); Map-wide directional
+geometry and deeper internal overlays remain target direction from decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md); see
 [data lineage](data-lineage.md).
 
@@ -39,7 +45,7 @@ The Map becomes a concentric boundary model:
 Files, symbols, directories, packages, and runtime built-ins never become Map
 nodes.
 
-## Source-system-sink roles (target)
+## Source-system-sink roles
 
 Decision [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds direction to the same boundary model:
@@ -58,9 +64,11 @@ external point or store can be a source role for reads and a sink role for
 writes. Crossing edges are directed and evidence-bound, with resolved target or
 explicit unresolved marker, confidence, and unknowns. The concentric geometry
 stays: internal components inside, interfaces/crossings on the boundary,
-external points outside. Target direction from decision
+external points outside. Runtime capture from decision
 [0052](../design-decisions/0052-interactive-runtime-capture.md) overlays
-observed runtime crossings on the same roles; observation never turns a source
+observed entry-surface crossings on the same roles from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md); deeper internal
+overlays remain target direction. Observation never turns a source
 or sink into an internal component or claims completeness.
 
 ## External point taxonomy

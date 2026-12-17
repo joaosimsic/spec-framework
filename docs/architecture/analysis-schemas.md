@@ -444,9 +444,11 @@ crossings from decision
 
 Rules:
 
-- lineage paths are deterministic and branch-aware with no initial configured
-  budgets; unresolved calls, branches, and targets are explicit unknowns, and
-  any later limit cutoff is also an explicit unknown;
+- lineage paths are deterministic and branch-aware with configurable scale
+  limits under `analysis.lineage` from decision
+  [0089](../design-decisions/0089-lineage-scale-limits-and-process-guard.md);
+  unresolved calls, branches, and targets are explicit unknowns, and every limit
+  cutoff is also an explicit `cutoff-limit` unknown on a truncated path;
 - paths start at source crossings and end at sink crossings or explicit
   unknowns, and reverse queries walk the same graph without duplicated reverse
   paths;
@@ -458,8 +460,11 @@ Rules:
   record the cycle explicitly;
 - state steps record variable or store identity and operation, never raw
   values or secrets;
-- static analysis emits `inferred` confidence; runtime observation overlays on
-  the same graph remain target direction from decision 0057.
+- static analysis emits `inferred` confidence; the entry-surface runtime
+  observation overlay is implemented on the same graph from decision
+  [0070](../design-decisions/0070-capture-trace-overlay.md); deeper internal
+  overlays remain target direction from decision
+  [0057](../design-decisions/0057-runtime-capture-contracts.md).
 
 ## Finding (implemented in v8)
 

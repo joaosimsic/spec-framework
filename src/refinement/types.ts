@@ -389,14 +389,14 @@ export interface CandidateRejection {
 }
 
 export interface RefinementManifest {
-  version: 3
+  version: 4
   startedAt: string
   toolRoot: string
   subjectSource: string
   subjectName: string
   subjectCommit: string
   toolBaseCommit: string
-  maxRevisions: number
+  maxRevisions: number | null
   maxGateRetries: number
   maxVerificationRetries: number
 }
@@ -405,7 +405,7 @@ export interface RefinementStatusView {
   run_id: string
   phase: RefinementPhase
   revision: number
-  max_revisions: number
+  max_revisions: number | null
   attempt: number
   max_gate_retries: number
   verification_retries: number
@@ -420,9 +420,11 @@ export interface RefinementStatusView {
   minors: number
   criteria: Record<string, number>
   gate_failures: number
+  deferred_issues: string[]
   worktree: string
   report_path: string | null
   diff_path: string | null
+  finalized: boolean
   message?: string
   started_at?: string
   updated_at?: string
@@ -465,11 +467,11 @@ export interface RefinementArtifactPaths {
 }
 
 export interface PersistedRefinementState {
-  version: 3
+  version: 4
   run_id: string
   phase: RefinementPhase
   revision: number
-  max_revisions: number
+  max_revisions: number | null
   attempt: number
   max_gate_retries: number
   verification_retries: number
@@ -484,6 +486,7 @@ export interface PersistedRefinementState {
   minors: number
   criteria: Record<string, number>
   gate_failures: number
+  deferred_issues: string[]
   worktree: string
   report_path: string | null
   diff_path: string | null
@@ -499,7 +502,7 @@ export interface RefinementRunSummary {
   run_id: string
   phase: RefinementPhase
   revision: number
-  max_revisions: number
+  max_revisions: number | null
   attempt: number
   max_gate_retries: number
   verification_retries: number

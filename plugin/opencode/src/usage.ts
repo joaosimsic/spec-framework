@@ -30,6 +30,7 @@ interface UsageSessionInfo {
 }
 
 export interface UsageSessionSource {
+  get?(input: { sessionID: string }): Promise<UsageSessionInfo>
   list(input: { parentID: string; limit?: number; cursor?: string }): Promise<{
     data: readonly UsageSessionInfo[]
     cursor?: {
@@ -70,12 +71,22 @@ export class RefinementUsageReader {
 
   private async captureTotal(sessionID: string): Promise<UsageTotals | null> {
     const descendants = await this.descendants(sessionID)
+    const own = await this.own(sessionID)
     let total = { ...ZERO }
+    if (own !== null) total = this.add(total, this.usageOf(own))
     for (const session of descendants) {
       total = this.add(total, this.usageOf(session))
     }
 
     return total
+  }
+
+  private async own(sessionID: string): Promise<UsageSessionInfo | null> {
+    const get = this.session.get
+    if (get === undefined) return null
+    const [session, error] = await attemptAsync(() => get({ sessionID }))
+    if (error !== null || session === null) return null
+    return session
   }
 
   private async descendants(sessionID: string): Promise<UsageSessionInfo[]> {

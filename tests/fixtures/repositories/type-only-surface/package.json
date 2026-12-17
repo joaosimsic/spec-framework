@@ -1,0 +1,7 @@
+{
+  "name": "type-only-surface",
+  "private": true,
+  "exports": {
+    ".": "./src/types.ts"
+  }
+}

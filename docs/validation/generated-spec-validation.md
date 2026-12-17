@@ -40,13 +40,15 @@ generated-spec v8 output must pass:
 The historical validation results below remain evidence for earlier versions
 and do not satisfy the source-free gate or the output-quality evaluation.
 
-## Review and source-system-sink gate (target direction)
+## Review and source-system-sink gate (target direction for the evaluation gate)
 
 Decision record
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
 the gate toward reviewing AI-generated codebases. These checks are quality
 dimensions for the refactored output-quality evaluation from decision 0053,
-target direction and not yet satisfied by generated-spec v8:
+target direction and not yet satisfied as an evaluation gate by generated-spec
+v8 (static lineage paths, directional boundary roles, and deterministic review
+findings themselves are implemented in v8 output):
 
 - output-only reviewers identify seeded duplicated/scattered behavior, bad or
   bypassed boundaries, inefficient/accidental logic, and inconsistent handling

@@ -4,6 +4,8 @@ export interface ProcessOptions {
   cwd: string
   environment?: Record<string, string | undefined>
   timeoutMs: number
+  killProcessGroup?: boolean
+  wrapCommand?: (command: string[]) => string[]
 }
 
 export interface ProcessResult {
@@ -17,8 +19,11 @@ export class ChildProcess {
     command: string[],
     options: ProcessOptions,
   ): Promise<Result<ProcessResult, string>> {
+    const groupedCommand = options.killProcessGroup === true ? ["setsid", ...command] : command
+    const spawnedCommand =
+      options.wrapCommand === undefined ? groupedCommand : options.wrapCommand(groupedCommand)
     const [child, spawnError] = attempt(() =>
-      Bun.spawn(command, {
+      Bun.spawn(spawnedCommand, {
         cwd: options.cwd,
         env: { ...process.env, ...options.environment },
         stdout: "pipe",
@@ -29,7 +34,16 @@ export class ChildProcess {
     let timedOut = false
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill()
+      if (options.killProcessGroup === true) {
+        attempt(() => {
+          process.kill(-child.pid, "SIGKILL")
+          return true
+        })
+      }
+      attempt(() => {
+        child.kill()
+        return true
+      })
     }, options.timeoutMs)
     const [exitCode, output] = await Promise.all([
       child.exited,

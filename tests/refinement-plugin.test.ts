@@ -148,17 +148,17 @@ describe("opencode refinement surface", () => {
     expect(allows(agents["spec-equivalence"], "subagent")).toBe(true)
   })
 
-  test("starts refinement for the current working directory", async () => {
+  test("starts autonomous refinement for the current working directory", async () => {
     const starts: Array<{
       subject: string
-      maxRevisions: number
+      maxRevisions: number | null
       maxGateRetries: number
       maxVerificationRetries: number
     }> = []
     const fake = {
       async start(
         subject: string,
-        maxRevisions: number,
+        maxRevisions: number | null,
         maxGateRetries: number,
         maxVerificationRetries: number,
       ) {
@@ -200,7 +200,7 @@ describe("opencode refinement surface", () => {
 
     expect(result).not.toBeUndefined()
     expect(starts).toEqual([
-      { subject: "/tmp", maxRevisions: 1, maxGateRetries: 1, maxVerificationRetries: 1 },
+      { subject: "/tmp", maxRevisions: null, maxGateRetries: 1, maxVerificationRetries: 1 },
       { subject: "/tmp", maxRevisions: 2, maxGateRetries: 0, maxVerificationRetries: 3 },
     ])
   })

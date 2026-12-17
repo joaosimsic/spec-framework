@@ -20,7 +20,17 @@ describe("spec-framework config", () => {
       JSON.stringify({
         version: 2,
         project: { name: "sample" },
-        analysis: { roots: ["."], exclude: ["dist"], flow_analysis: false },
+        analysis: {
+          roots: ["."],
+          exclude: ["dist"],
+          flow_analysis: false,
+          lineage: {
+            max_expansions_per_entry: 300,
+            max_paths_per_entry: 20,
+            max_steps_per_path: 40,
+            max_paths_total: 400,
+          },
+        },
         diagnostics: { "ARC-002": { threshold: 3 } },
         checks: [{ id: "typecheck", kind: "typecheck", command: ["bun", "run", "typecheck"] }],
         runtime: { scenarios: [{ id: "tests", coverage: "coverage/lcov.info" }] },
@@ -30,6 +40,12 @@ describe("spec-framework config", () => {
     expect(error).toBeNull()
     expect(config?.project.name).toBe("sample")
     expect(config?.analysis.flowAnalysis).toBe(false)
+    expect(config?.analysis.lineageLimits).toEqual({
+      maxExpansionsPerEntry: 300,
+      maxPathsPerEntry: 20,
+      maxStepsPerPath: 40,
+      maxPathsTotal: 400,
+    })
     expect(config?.checks[0]?.id).toBe("typecheck")
     expect(config?.runtime.scenarios[0]?.id).toBe("tests")
   })

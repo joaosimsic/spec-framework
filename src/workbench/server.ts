@@ -17,6 +17,7 @@ import {
 import { WorkbenchCaptureLaunchAuthority } from "./capture-launch-authority"
 import { RuntimeCaptureStaticIndexFactory } from "./runtime-capture-static-index"
 import { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
+import { ChecklistHostService, type ChecklistHostServiceOptions } from "../checklist"
 
 export interface WorkbenchLogger {
   log(message: string): void
@@ -36,6 +37,7 @@ export interface WorkbenchServerOptions {
   launchEnvironment?: Record<string, string | undefined>
   captureSnapshot?: () => RuntimeCaptureSnapshotRef | null
   captureStaticIndex?: (snapshot: RuntimeCaptureSnapshotRef) => RuntimeCaptureStaticIndex | null
+  checklistHostOptions?: ChecklistHostServiceOptions
 }
 
 export interface WorkbenchServerHandle {
@@ -57,6 +59,7 @@ export class WorkbenchServer {
   private readonly assetDirectory: string
   private analysis: AnalysisRuntime | null = null
   private capture: WorkbenchRuntimeCaptureLaunch | null = null
+  private checklist: ChecklistHostService | null = null
 
   constructor(private readonly options: WorkbenchServerOptions) {
     this.host = options.host ?? "127.0.0.1"
@@ -102,11 +105,16 @@ export class WorkbenchServer {
       token: this.token,
     })
     this.capture = this.isLoopback(this.host) ? this.captureRuntime(analysis) : null
+    this.checklist = new ChecklistHostService(
+      this.options.target,
+      this.options.checklistHostOptions ?? {},
+    )
     this.router = new WorkbenchRouter({
       security: this.security,
       assetReady: this.assetReady,
       analysis,
       capture: this.capture,
+      checklist: this.checklist,
     })
 
     return ok({
@@ -119,6 +127,8 @@ export class WorkbenchServer {
   close(): void {
     void this.capture?.close()
     this.capture = null
+    void this.checklist?.close()
+    this.checklist = null
     this.server?.stop(true)
     this.server = null
     this.analysis?.close()

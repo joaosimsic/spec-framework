@@ -200,9 +200,11 @@ leaves.
   components; a store or channel can play both roles when read and written.
 - Compose branch-aware lineage paths from source crossings through processing
   steps (calls, declarations, conditions, state mutations, and callable
-  contracts) to sink crossings, with no initial configured budgets.
-- Record unresolved calls, branches, and targets as explicit unknowns; any
-  future cutoffs must also be explicit unknowns.
+  contracts) to sink crossings, bounded by configurable scale limits from
+  decision [0089](../design-decisions/0089-lineage-scale-limits-and-process-guard.md).
+- Record unresolved calls, branches, and targets as explicit unknowns; every
+  scale-limit cutoff is also an explicit `cutoff-limit` unknown on a truncated
+  path.
 - Emit review signals for duplicated or scattered processing, boundary bypasses,
   direct boundary access from the wrong owner, and unexpected source-to-sink
   reachability.
@@ -276,8 +278,7 @@ Deleting the database is safe. Re-analysis rebuilds it.
 - entry point detection;
 - data access classification;
 - behavior extraction for branches, returns, throws, side effects, and anchors;
-- source-system-sink lineage extraction and boundary-crossing unknowns (target
-  direction);
+- source-system-sink lineage extraction and boundary-crossing unknowns;
 - secret-like literal redaction;
 - deterministic behavior output;
 - fixture repositories.
@@ -287,6 +288,7 @@ Deleting the database is safe. Re-analysis rebuilds it.
 - analyzing every language in the first release;
 - complete runtime reconstruction;
 - executing repository code during static analysis or workbench rendering;
-  runtime capture is a separate explicit step (decision 0052, target direction);
+  runtime capture is a separate explicit, partially implemented step
+  (decisions 0052 and 0057–0070);
 - inferring intent or approval;
 - replacing compilers or build systems.

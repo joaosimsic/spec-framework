@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import ts from "typescript"
 import { DataAccessClassifier } from "../src/analysis/adapters/typescript/data-access"
-import type { IrDataAccess } from "../src/analysis/ir"
+import { BoundaryAnalyzer } from "../src/analysis/boundary-analyzer"
+import type { IrDataAccess, IrElement } from "../src/analysis/ir"
 
 function classify(source: string): IrDataAccess[] {
   const file = ts.createSourceFile("sample.ts", source, ts.ScriptTarget.Latest, true)
@@ -16,6 +17,17 @@ function classify(source: string): IrDataAccess[] {
 }
 
 describe("analyzer boundary evidence", () => {
+  test("does not emit module-level boundary crossings without a behavior owner", () => {
+    const moduleElement = {
+      id: "FILE-scripts/dev.ts",
+      type: "module",
+      filePath: "scripts/dev.ts",
+      dataAccess: [{ kind: "write", channel: "stdout", source: "console.error", line: 1 }],
+    } as unknown as IrElement
+
+    expect(BoundaryAnalyzer.analyze([moduleElement])).toEqual({ endpoints: [], crossings: [] })
+  })
+
   test("does not treat arbitrary query properties or regex exec calls as database access", () => {
     expect(classify("args.query(value)")).toEqual([])
     expect(classify("/^prefix/.exec(value)")).toEqual([])

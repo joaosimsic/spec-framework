@@ -31,6 +31,12 @@ const config = {
     exclude: [],
     entryPoints: { include: [], exclude: [] },
     flowAnalysis: true,
+    lineageLimits: {
+      maxExpansionsPerEntry: 1000,
+      maxPathsPerEntry: 50,
+      maxStepsPerPath: 64,
+      maxPathsTotal: 5000,
+    },
   },
   diagnostics: {},
   checks: [],

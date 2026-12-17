@@ -1,7 +1,8 @@
 # System workspace
 
-Status: implemented as the Map, Pipeline, Review, and Run surfaces of the
-workbench. Fail-closed Linux sandbox launch, loopback-only launch authority, the
+Status: implemented as the Map, Pipeline, Review, Run, and Checklist surfaces
+of the workbench. Fail-closed Linux sandbox launch, loopback-only launch
+authority, the
 CLI live input adapter, active-session artifact persistence, artifact-backed
 session routes, and the Run surface from decisions
 [0058](../design-decisions/0058-linux-sandbox-backend-and-launch-authority.md)
@@ -15,9 +16,11 @@ adapter from decision
 [0065](../design-decisions/0065-queue-event-capture-adapter.md), and
 entry-surface static linkage from decision
 [0067](../design-decisions/0067-capture-static-linkage.md) are implemented;
-broker-native queue transports, internal callable linkage, and observed trace
-overlay remain target direction from decision
-[0052](../design-decisions/0052-interactive-runtime-capture.md).
+broker-native queue transports, internal callable linkage, and deeper internal
+observed trace overlays remain target direction from decision
+[0052](../design-decisions/0052-interactive-runtime-capture.md); the
+entry-surface overlay from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md) is implemented.
 
 ## Purpose
 
@@ -30,20 +33,25 @@ answers two questions together:
 
 The Review surface handles judgment and decisions: target-design proposals, gaps,
 and evidence-bound findings about duplicated behavior, bad boundaries,
-inefficient logic, and inconsistencies. Target direction from decision
+inefficient logic, and inconsistencies. Decision
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) adds
-directional source-system-sink lineage across these surfaces.
+directional source-system-sink lineage across these surfaces (implemented in
+the Pipeline panel and Map node dossiers from decisions
+[0079](../design-decisions/0079-pipeline-lineage-panel.md) and
+[0080](../design-decisions/0080-map-boundary-lineage-evidence.md)); Map-wide
+geometry remains target direction.
 
 ## Navigation
 
-The rail has three implemented destinations and one target destination:
+The rail has five implemented destinations:
 
-| Surface      | Purpose                                                                |
-| ------------ | ---------------------------------------------------------------------- |
-| Map          | Derived architecture tree, map, node dossier, repository, and source.  |
-| Pipeline     | Branch-aware entry flows and target source-system-sink lineage.        |
-| Review       | Pending proposals, gap findings, and actionable findings.              |
-| Run (target) | Explicit sandboxed runtime capture console and observed trace overlay. |
+| Surface   | Purpose                                                               |
+| --------- | --------------------------------------------------------------------- |
+| Map       | Derived architecture tree, map, node dossier, repository, and source. |
+| Pipeline  | Branch-aware entry flows and source-system-sink lineage.              |
+| Review    | Pending proposals, gap findings, and actionable findings.             |
+| Run       | Explicit sandboxed runtime capture console and entry-surface overlay. |
+| Checklist | Attached autonomous checklist runs and live progress.                 |
 
 The legacy System, Flows, Findings, Target, Gap, Architecture, Code Map,
 Overview, Compose, Rework, Verification, Interpretations, Evolution, and
@@ -51,13 +59,13 @@ Generated documents workbench views are retired.
 
 ## Layout
 
-- **Rail**: Map, Pipeline, Review, Run.
+- **Rail**: Map, Pipeline, Review, Run, Checklist.
 - **Navigator**: project search, architecture tree, repository files, the
   Review queue, or the Run scenario and capture session list.
 - **Workspace**: top bar plus map, node split, source reader, pipeline, review
   reader, or Run console with scenario launch, CLI/HTTP input controls, session
-  observations, stop, and promotion; target direction adds the observed trace
-  overlay.
+  observations, stop, and promotion. The entry-surface observed trace overlay
+  is implemented; deeper internal overlays remain target direction.
 
 The map is the primary surface. The node dossier and source reader preserve the
 same selection as the tree and the graph.
@@ -80,7 +88,7 @@ The node dossier shows:
 
 - incoming and outgoing relations;
 - behavior outlines, type/value definitions, data access, and tests;
-- owned source/sink crossings and lineage context (target direction);
+- owned source/sink crossings and lineage context;
 - mapped implementation files.
 
 Selecting a file opens the source reader as optional evidence verification. The
@@ -90,7 +98,7 @@ pinned map keeps the selected element and its neighborhood in view.
 
 - full derived architecture by default;
 - internal components inside the boundary, with source and sink crossings and
-  external points outside as directional roles (target direction);
+  external points outside as directional roles;
 - filters for element kinds;
 - selected node halo and edge labels;
 - warning treatment for nodes mentioned by gap and review findings;
@@ -146,7 +154,8 @@ pinned map keeps the selected element and its neighborhood in view.
 - Review handles proposals, gaps, generated findings, and recomputed current
   runtime capture findings from one snapshot and one design, with local
   status/rationale annotations.
-- Target direction: Run drives a declared scenario through the console, shows
-  observed evidence with explicit unknowns, and writes only capture artifacts.
+- Run drives a declared scenario through the console, shows observed
+  entry-surface evidence with explicit unknowns, and writes only capture
+  artifacts; deeper internal overlays remain target direction.
 - No directory-derived conceptual node exists in the primary graph.
 - No curated model or approval path exists in the workbench.

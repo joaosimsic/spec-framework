@@ -55,6 +55,7 @@ export class TypeScriptAnalysisExecutor implements AnalysisExecutor {
       request.project.repositoryPath,
       sourceFiles,
       config.analysis.entryPoints,
+      config.analysis.lineageLimits,
     )
     if (irError !== null || ir === null) return fail(irError ?? "TypeScript analysis failed")
     if (request.signal.aborted) return fail("analysis cancelled")

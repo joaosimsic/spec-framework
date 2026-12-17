@@ -10,14 +10,20 @@ import { FlowAnalyzer } from "../src/flows/analyzer"
 import { GeneratedSpecBuilder } from "../src/generation"
 import type { ProjectRecord, SnapshotRecord } from "../src/persistence"
 import { GENERATED_SPEC_VERSION, GeneratedSpecValidator, type GeneratedSpec } from "../src/spec"
+import type { LineageScaleLimits } from "../src/analysis/lineage-types"
 
 const fixture = join(import.meta.dir, "fixtures", "repositories", "lineage-basic")
 
-async function analyze(root: string) {
+async function analyze(root: string, lineageLimits?: LineageScaleLimits) {
   const [scan, scanError] = await new RepositoryScanner().scan(root)
   expect(scanError).toBeNull()
   if (scan === null) throw new Error("scan unavailable")
-  const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(root, scan.files)
+  const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(
+    root,
+    scan.files,
+    undefined,
+    lineageLimits,
+  )
   expect(snapshotError).toBeNull()
   if (snapshot === null) throw new Error("analysis unavailable")
 
@@ -98,6 +104,22 @@ async function generateSpec(root: string, name: string): Promise<GeneratedSpec> 
 }
 
 describe("branch-aware lineage model", () => {
+  test("emits explicit cutoff-limit truncated paths when configured lineage limits are reached", async () => {
+    const { snapshot } = await analyze(fixture, {
+      maxExpansionsPerEntry: 1,
+      maxPathsPerEntry: 1,
+      maxStepsPerPath: 2,
+      maxPathsTotal: 2,
+    })
+    const truncated = snapshot.lineage.paths.filter((path) => path.status === "truncated")
+    expect(truncated.length).toBeGreaterThan(0)
+    expect(truncated.length).toBeLessThanOrEqual(8)
+    for (const path of truncated) {
+      expect(path.unknowns.some((unknown) => unknown.kind === "cutoff-limit")).toBe(true)
+      expect(path.steps.length).toBeGreaterThan(0)
+    }
+  })
+
   test("derives branch-aware source to sink paths with state and explicit unknowns", async () => {
     const { snapshot } = await analyze(fixture)
     const { nodes, paths } = snapshot.lineage

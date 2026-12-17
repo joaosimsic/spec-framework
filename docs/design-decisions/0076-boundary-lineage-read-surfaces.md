@@ -7,7 +7,9 @@ the generated spec records from decisions
 [0055](0055-lineage-path-contract.md). Decision
 [0077](0077-review-packet-boundary-lineage.md) adds packet inclusion, and
 decision [0079](0079-pipeline-lineage-panel.md) adds Pipeline lineage
-presentation; Map boundary/lineage context remains target direction.
+presentation, and decision
+[0080](0080-map-boundary-lineage-evidence.md) adds Map node boundary/lineage
+evidence; Map-wide geometry remains target direction.
 
 ## Context
 

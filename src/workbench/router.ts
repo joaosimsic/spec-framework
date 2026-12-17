@@ -4,6 +4,8 @@ import { GeneratedSpecFreshness } from "../spec"
 import { WorkbenchStaleness } from "./staleness"
 import { AnalysisApiRouter } from "./api/v1-router"
 import { CaptureApiRouter } from "./api/capture-router"
+import { ChecklistApiRouter } from "./api/checklist-router"
+import type { ChecklistHostService } from "../checklist"
 import type { AnalysisRuntime } from "./analysis-runtime"
 import type { WorkbenchRuntimeCaptureLaunch } from "./runtime-capture-launch"
 import { WorkbenchFailureFactory, type WorkbenchFailure } from "./failure"
@@ -15,6 +17,7 @@ export interface WorkbenchRouterOptions {
   assetReady: boolean
   analysis: AnalysisRuntime
   capture: WorkbenchRuntimeCaptureLaunch | null
+  checklist?: ChecklistHostService | null
 }
 
 export class WorkbenchRouter {
@@ -29,6 +32,15 @@ export class WorkbenchRouter {
 
     if (segments[0] !== "api") return fail(WorkbenchFailureFactory.notFound("unknown endpoint"))
     if (segments[1] === "v1") {
+      if (segments[2] === "checklist") {
+        if (this.options.checklist === undefined || this.options.checklist === null) {
+          return fail(WorkbenchFailureFactory.unavailable("checklist host is unavailable"))
+        }
+        return new ChecklistApiRouter(
+          this.options.analysis.currentPath,
+          this.options.checklist,
+        ).handle(request, url, segments)
+      }
       const capture = await new CaptureApiRouter(
         this.options.analysis,
         this.options.capture,
@@ -66,7 +78,7 @@ export class WorkbenchRouter {
       stale,
       spec_state: spec.state,
       spec_reason: spec.reason,
-      views: ["map", "pipeline", "review", "run"],
+      views: ["map", "pipeline", "review", "run", "checklist"],
       asset_ready: this.options.assetReady,
     }
 

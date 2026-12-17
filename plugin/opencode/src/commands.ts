@@ -41,13 +41,13 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
       template: ["Open the architecture Map.", "Call spec_workbench."].join("\n\n"),
     },
     spec: {
-      description: "Run closed-loop analyzer refinement for the current repository",
+      description: "Run autonomous closed-loop analyzer refinement for the current repository",
       agent: "spec-refine",
       template: [
-        "Refine generated output for the current working directory.",
+        "Start autonomous refinement of generated output for the current working directory.",
         "Arguments: $ARGUMENTS",
-        "If the first argument is a positive integer, call spec_refine_start with that max_revisions value; if a second non-negative integer is present, use it as max_gate_retries; if a third non-negative integer is present, use it as max_verification_retries. Otherwise call spec_refine_start without arguments.",
-        "Then follow the refinement workflow using the four subagents and the spec_refine_* tools.",
+        "If the first argument is a positive integer, call spec_refine_start with that max_revisions cap; if a second non-negative integer is present, use it as max_gate_retries; if a third non-negative integer is present, use it as max_verification_retries. Otherwise call spec_refine_start without arguments and continue without a revision cap.",
+        "The deterministic driver runs each role in a fresh session. After spec_refine_start returns, report the run id and stop; do not orchestrate roles yourself.",
       ].join("\n\n"),
     },
     "spec-interview": {
@@ -74,6 +74,47 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
         "Validate interview reports for the current repository: $ARGUMENTS",
         "Call spec_validate_start. For each pending report, read its context, frozen equivalence matrix, source review, frozen packet sections, and source evidence; use spec_behavior for current behavior/type definitions. Gate concrete behavior/type/state/error/flow coverage and reject source-dependent answers or aggregate-only questioning. Record validated or rejected with the packet and matrix hashes.",
         "Never edit files or implement suggestions. Report statuses, reasons, and artifact paths.",
+      ].join("\n\n"),
+    },
+    checklist: {
+      description: "Show how to launch the attached checklist runner",
+      agent: "spec-checklist",
+      template: [
+        "Checklist runs are attached to a terminal or workbench page, not detached background processes.",
+        "Tell the user to run `bun run checklist` in a terminal or open the workbench Checklist page and press Start.",
+        "You may call spec_checklist_status to show the latest run.",
+      ].join("\n\n"),
+    },
+    "checklist-status": {
+      description: "Show the latest or selected checklist run",
+      agent: "spec-checklist-maintainer",
+      template: [
+        "Show checklist run status: $ARGUMENTS",
+        "Call spec_checklist_status. Omit the run id to use the latest run.",
+      ].join("\n\n"),
+    },
+    "checklist-review": {
+      description: "Show accepted commits and blocked checklist items",
+      agent: "spec-checklist-maintainer",
+      template: [
+        "Review checklist run: $ARGUMENTS",
+        "Call spec_checklist_review. Omit the run id to use the latest run.",
+      ].join("\n\n"),
+    },
+    "checklist-cancel": {
+      description: "Cancel an active checklist run",
+      agent: "spec-checklist-maintainer",
+      template: [
+        "Cancel checklist run: $ARGUMENTS",
+        "Call spec_checklist_status to confirm the active run, then call spec_checklist_cancel.",
+      ].join("\n\n"),
+    },
+    "checklist-unblock": {
+      description: "Unblock checklist items for the supervisor",
+      agent: "spec-checklist-maintainer",
+      template: [
+        "Unblock checklist items for run: $ARGUMENTS",
+        "Call spec_checklist_unblock with the run id and optional item id or hash. Omit both to unblock every blocked item.",
       ].join("\n\n"),
     },
     "spec-refine-list": {

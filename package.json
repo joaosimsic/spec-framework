@@ -9,6 +9,7 @@
   },
   "scripts": {
     "spec": "bun run bin/spec.ts",
+    "checklist": "bun run scripts/checklist.ts",
     "dev": "bun run scripts/dev.ts",
     "dev:web": "vite dev src/workbench/web --config src/workbench/web/vite.config.ts",
     "build:workbench": "vite build src/workbench/web --config src/workbench/web/vite.config.ts",

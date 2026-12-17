@@ -3,6 +3,7 @@ import { BoundaryAnalyzer } from "../../boundary-analyzer"
 import { LineageAnalyzer } from "../../lineage-analyzer"
 import { IR_VERSION, type IrSnapshot } from "../../ir"
 import { IrValidator } from "../../ir-validator"
+import { DEFAULT_LINEAGE_SCALE_LIMITS, type LineageScaleLimits } from "../../lineage-types"
 import type { ScannedFile } from "../../types"
 import { TypeScriptCallableCensus } from "./callables"
 import { ElementIndex } from "./element-index"
@@ -20,6 +21,7 @@ export class TypeScriptAdapter {
     root: string,
     files: ScannedFile[],
     entryPointOptions: EntryPointOptions = { include: [], exclude: [] },
+    lineageLimits: LineageScaleLimits = DEFAULT_LINEAGE_SCALE_LIMITS,
   ): Promise<Result<IrSnapshot, string>> {
     if (files.length === 0) {
       return ok({
@@ -80,6 +82,7 @@ export class TypeScriptAdapter {
       entryPoints,
       behaviors,
       boundaries,
+      lineageLimits,
     )
 
     return IrValidator.validate({

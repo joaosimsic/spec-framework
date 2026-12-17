@@ -27,8 +27,9 @@ entry-surface static linkage from decision
 [0067](../design-decisions/0067-capture-static-linkage.md); the CLI, HTTP, and
 queue/event adapters, network broker/readiness, artifact-backed session routes,
 Run surface, and entry-surface static linkage are implemented while
-broker-native queue transports, internal callable linkage, and static trace
-overlays remain target direction.
+broker-native queue transports, internal callable linkage, and deeper internal
+static trace overlays remain target direction (the entry-surface overlay is
+implemented from decision [0070](../design-decisions/0070-capture-trace-overlay.md)).
 
 The generated spec is one deterministic artifact produced from one analysis
 snapshot.
@@ -383,9 +384,12 @@ Generated spec contains a separate `lineage` section with `LN-` nodes and
 `LIN-` paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md). Paths start at source
 crossings and end at sink crossings or explicit unresolved unknowns, carry
-ordered processing, branch, loop, and state steps, and use cycle detection and
-repeated-state deduplication with no initial configured budgets. One lineage
-graph supports both trace directions; reverse paths are not duplicated.
+ordered processing, branch, loop, and state steps, and use cycle detection,
+repeated-state deduplication, and configurable scale limits with explicit
+`cutoff-limit` truncated paths from decision
+[0089](../design-decisions/0089-lineage-scale-limits-and-process-guard.md). One
+lineage graph supports both trace directions; reverse paths are not
+duplicated.
 
 The record model separates:
 

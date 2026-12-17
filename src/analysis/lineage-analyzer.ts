@@ -14,12 +14,14 @@ import {
   type LineageGraph,
   type LineageNodeMapping,
 } from "./lineage-graph"
-import type {
-  IrLineage,
-  IrLineageBranch,
-  IrLineagePath,
-  IrLineageStep,
-  IrLineageUnknown,
+import {
+  DEFAULT_LINEAGE_SCALE_LIMITS,
+  type IrLineage,
+  type IrLineageBranch,
+  type IrLineagePath,
+  type IrLineageStep,
+  type IrLineageUnknown,
+  type LineageScaleLimits,
 } from "./lineage-types"
 
 interface ActiveSource {
@@ -51,9 +53,25 @@ interface TraversalState {
 const EMPTY_BRANCH: IrLineageBranch = { condition: null, case: null, edge: null }
 const BRANCH_KINDS = new Set<IrBehaviorNode["kind"]>(["if", "switch", "loop", "try", "catch"])
 
+interface EntryBudget {
+  expansions: number
+  paths: number
+  pathCutoff: boolean
+  totalCutoff: boolean
+}
+
 export class LineageAnalyzer {
   private readonly graph: LineageGraph
   private readonly paths = new Map<string, IrLineagePath>()
+  private readonly crossingNodeIds = new Map<string, string>()
+  private readonly sourceCrossingIds: string[]
+  private totalPaths = 0
+  private entryBudget: EntryBudget = {
+    expansions: 0,
+    paths: 0,
+    pathCutoff: false,
+    totalCutoff: false,
+  }
 
   constructor(
     elements: IrElement[],
@@ -61,6 +79,7 @@ export class LineageAnalyzer {
     private readonly entryPoints: IrEntryPoint[],
     behaviors: IrBehaviorContract[],
     boundaries: IrBoundaries,
+    private readonly limits: LineageScaleLimits = DEFAULT_LINEAGE_SCALE_LIMITS,
   ) {
     this.graph = new LineageGraphBuilder(
       elements,
@@ -69,6 +88,13 @@ export class LineageAnalyzer {
       behaviors,
       boundaries,
     ).build()
+    this.sourceCrossingIds = boundaries.crossings
+      .filter((crossing) => crossing.role === "source")
+      .map((crossing) => crossing.id)
+      .sort((left, right) => left.localeCompare(right))
+    for (const node of this.graph.nodes.values()) {
+      if (node.kind === "crossing" && node.ref !== null) this.crossingNodeIds.set(node.ref, node.id)
+    }
   }
 
   static analyze(
@@ -77,6 +103,7 @@ export class LineageAnalyzer {
     entryPoints: IrEntryPoint[],
     behaviors: IrBehaviorContract[],
     boundaries: IrBoundaries,
+    limits: LineageScaleLimits = DEFAULT_LINEAGE_SCALE_LIMITS,
   ): IrLineage {
     const analyzer = new LineageAnalyzer(
       elements,
@@ -84,6 +111,7 @@ export class LineageAnalyzer {
       entryPoints,
       behaviors,
       boundaries,
+      limits,
     )
     return analyzer.run()
   }
@@ -101,6 +129,16 @@ export class LineageAnalyzer {
   }
 
   private traceEntry(entry: IrEntryPoint): void {
+    this.entryBudget = {
+      expansions: 0,
+      paths: 0,
+      pathCutoff: false,
+      totalCutoff: false,
+    }
+    if (this.totalPaths >= this.limits.maxPathsTotal) {
+      this.emitEntryCutoff(entry, "total lineage path limit reached")
+      return
+    }
     const behaviors = [...this.graph.behaviors.values()].filter(
       (behavior) => behavior.behavior.symbolId === entry.nodeId,
     )
@@ -136,11 +174,24 @@ export class LineageAnalyzer {
     while (pending.length > 0) {
       const state = pending.pop()
       if (state === undefined) continue
+      if (this.entryBudget.expansions >= this.limits.maxExpansionsPerEntry) {
+        this.emitCutoff(
+          entry,
+          state,
+          `lineage expansion limit ${this.limits.maxExpansionsPerEntry} reached`,
+        )
+        break
+      }
+      this.entryBudget.expansions++
       this.process(entry, state, pending)
     }
   }
 
   private process(entry: IrEntryPoint, state: TraversalState, pending: TraversalState[]): void {
+    if (state.trace.length >= this.limits.maxStepsPerPath) {
+      this.emitCutoff(entry, state, `lineage step limit ${this.limits.maxStepsPerPath} reached`)
+      return
+    }
     if (state.moduleEntryId !== null) {
       this.processModule(entry, state, pending)
       return
@@ -245,6 +296,10 @@ export class LineageAnalyzer {
     state: TraversalState,
     pending: TraversalState[],
   ): void {
+    if (state.trace.length + 1 > this.limits.maxStepsPerPath) {
+      this.emitCutoff(entry, state, `lineage step limit ${this.limits.maxStepsPerPath} reached`)
+      return
+    }
     const module = this.graph.modules.get(state.moduleEntryId ?? "")
     if (module === undefined) return
     const branch = state.pendingBranch ?? EMPTY_BRANCH
@@ -556,15 +611,128 @@ export class LineageAnalyzer {
     steps: IrLineageStep[],
     unknowns: IrLineageUnknown[],
   ): void {
-    const nodeRefs = steps.map((step) => this.stepRef(step))
-    const id = IrIdentity.lineagePath(
-      entryPointId,
-      source.sourceCrossingId,
-      sinkCrossingId,
-      nodeRefs,
-    )
+    const id = this.pathId(entryPointId, source, sinkCrossingId, steps)
     if (this.paths.has(id)) return
-    const status = sinkCrossingId !== null && unknowns.length === 0 ? "complete" : "unresolved"
+    const cutoff = unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+    if (!cutoff) {
+      if (this.entryBudget.paths >= this.limits.maxPathsPerEntry) {
+        const detail = `lineage path limit ${this.limits.maxPathsPerEntry} reached per entry`
+        if (!this.entryBudget.pathCutoff) {
+          this.entryBudget.pathCutoff = true
+          this.recordCutoffPath(entryPointId, source, sinkCrossingId, steps, unknowns, detail)
+        }
+        return
+      }
+      if (this.totalPaths >= this.limits.maxPathsTotal) {
+        const detail = `lineage total path limit ${this.limits.maxPathsTotal} reached`
+        if (!this.entryBudget.totalCutoff) {
+          this.entryBudget.totalCutoff = true
+          this.recordCutoffPath(entryPointId, source, sinkCrossingId, steps, unknowns, detail)
+        }
+        return
+      }
+    }
+    if (!this.storePath(id, entryPointId, source, sinkCrossingId, steps, unknowns)) return
+    if (!cutoff) {
+      this.entryBudget.paths++
+      this.totalPaths++
+    }
+  }
+
+  private emitCutoff(entry: IrEntryPoint, state: TraversalState, detail: string): void {
+    if (this.entryBudget.paths >= this.limits.maxPathsPerEntry) {
+      if (this.entryBudget.pathCutoff) return
+      this.entryBudget.pathCutoff = true
+      const source = state.active[0] ?? this.fallbackSource()
+      if (source === null) return
+      this.recordCutoffPath(
+        entry.id,
+        source,
+        null,
+        this.stepsForSource(source, state.trace),
+        source.unknowns,
+        detail,
+      )
+      return
+    }
+    if (state.active.length > 0) {
+      for (const source of state.active) {
+        this.recordCutoffPath(
+          entry.id,
+          source,
+          null,
+          this.stepsForSource(source, state.trace),
+          source.unknowns,
+          detail,
+        )
+      }
+      return
+    }
+    const source = this.fallbackSource()
+    if (source === null) return
+    this.recordCutoffPath(
+      entry.id,
+      source,
+      null,
+      state.trace.map((step) => this.cloneStep(step)),
+      [],
+      detail,
+    )
+  }
+
+  private emitEntryCutoff(entry: IrEntryPoint, detail: string): void {
+    const source = this.fallbackSource()
+    if (source === null) return
+    this.recordCutoffPath(entry.id, source, null, [], [], detail)
+  }
+
+  private recordCutoffPath(
+    entryPointId: string,
+    source: ActiveSource,
+    sinkCrossingId: string | null,
+    steps: IrLineageStep[],
+    unknowns: IrLineageUnknown[],
+    detail: string,
+  ): void {
+    const lastNode =
+      steps.at(-1)?.node_id ??
+      source.prefixSteps.at(-1)?.node_id ??
+      this.crossingNodeIds.get(source.sourceCrossingId) ??
+      null
+    if (lastNode === null) return
+    const cutoffStep = this.step(
+      lastNode,
+      { condition: null, case: null, edge: "cutoff-limit" },
+      null,
+    )
+    const allSteps = [...steps.map((step) => this.cloneStep(step)), cutoffStep]
+    const allUnknowns = this.uniqueUnknowns([
+      ...unknowns.map((unknown) => ({ ...unknown })),
+      { kind: "cutoff-limit", node_id: lastNode, detail },
+    ])
+    const id = this.pathId(entryPointId, source, sinkCrossingId, allSteps)
+    if (this.paths.has(id)) return
+    if (this.storePath(id, entryPointId, source, sinkCrossingId, allSteps, allUnknowns)) {
+      this.entryBudget.paths++
+      this.totalPaths++
+    }
+  }
+
+  private storePath(
+    id: string,
+    entryPointId: string,
+    source: ActiveSource,
+    sinkCrossingId: string | null,
+    steps: IrLineageStep[],
+    unknowns: IrLineageUnknown[],
+  ): boolean {
+    if (this.paths.has(id)) return false
+    const truncated = unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+    const status = truncated
+      ? "truncated"
+      : sinkCrossingId !== null && unknowns.length === 0
+        ? "complete"
+        : "unresolved"
     const evidence = this.pathEvidence(steps, source.sourceCrossingId, sinkCrossingId)
     this.paths.set(id, {
       id,
@@ -577,6 +745,36 @@ export class LineageAnalyzer {
       evidence,
       confidence: this.pathConfidence(steps, unknowns),
     })
+    return true
+  }
+
+  private pathId(
+    entryPointId: string,
+    source: ActiveSource,
+    sinkCrossingId: string | null,
+    steps: IrLineageStep[],
+  ): string {
+    const nodeRefs = steps.map((step) => this.stepRef(step))
+    return IrIdentity.lineagePath(entryPointId, source.sourceCrossingId, sinkCrossingId, nodeRefs)
+  }
+
+  private stepsForSource(source: ActiveSource, trace: IrLineageStep[]): IrLineageStep[] {
+    return [
+      ...source.prefixSteps.map((step) => this.cloneStep(step)),
+      ...trace.slice(source.traceStartIndex).map((step) => this.cloneStep(step)),
+    ]
+  }
+
+  private fallbackSource(): ActiveSource | null {
+    const crossing = this.sourceCrossingIds[0]
+    if (crossing === undefined) return null
+    return {
+      sourceCrossingId: crossing,
+      prefixSteps: [],
+      traceStartIndex: 0,
+      unknowns: [],
+      hasSink: false,
+    }
   }
 
   private pathConfidence(

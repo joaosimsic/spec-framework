@@ -97,7 +97,7 @@ describe("plan ownership", () => {
     const architecture = await analyze(root)
     const components = architecture.architecture.components
     const componentById = new Map(components.map((component) => [component.id, component]))
-    const shared = components.find((component) => component.label === "Shared utilities")
+    const shared = components.find((component) => component.label === "Unclassified behavior")
     const web = components.find((component) => component.label === "Web UI app")
     expect(shared).toBeDefined()
     expect(web).toBeDefined()

@@ -3,9 +3,12 @@
 ## Direction — derive, design, compare, review
 
 Status: derive, design, and compare are implemented and validated on real
-repositories. The review direction and source-system-sink lineage are target
-direction from decision
-[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md).
+repositories. Review and source-system-sink lineage are partially implemented
+from decision
+[0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
+(directional boundaries, branch-aware lineage paths, review findings, and
+deterministic detectors through `REV-022`); remaining review categories and
+seeded-fixture validation remain target direction.
 Interactive runtime capture from the workbench is partially implemented from
 decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md),
@@ -17,8 +20,9 @@ decisions
 [0067](design-decisions/0067-capture-static-linkage.md):
 capture launch, CLI/HTTP/queue inputs, active-session artifacts, read routes,
 the Run surface, and entry-surface observation static linkage exist;
-broker-native queue transports, internal callable linkage, and static trace
-overlays remain target direction. Output-quality
+broker-native queue transports, internal callable linkage, and deeper internal
+static trace overlays remain target direction (the entry-surface overlay is
+implemented). Output-quality
 evaluation of what reviewers can understand and judge from output is target
 direction from decision
 [0053](design-decisions/0053-output-quality-tests.md).
@@ -30,8 +34,8 @@ Decision records
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md),
 [0052](design-decisions/0052-interactive-runtime-capture.md), and
 [0053](design-decisions/0053-output-quality-tests.md) define a
-tool with three implemented capabilities, target runtime capture, and one
-audience, the human engineer.
+tool with three implemented capabilities, partially implemented runtime
+capture, and one audience, the human engineer.
 
 - **derive**: deterministic repository analysis into a generated,
   evidence-bound spec;
@@ -42,9 +46,11 @@ audience, the human engineer.
 - **review**: judge an AI-generated codebase through source-free behavior, type,
   flow, and source-system-sink evidence for duplicated behavior, bad boundaries,
   inefficient or accidental logic, and inconsistencies;
-- **capture (target)**: launch a declared scenario from the workbench console,
-  record observed calls, branches, state, and sink crossings, and overlay them
-  on the static model with explicit unknowns.
+- **capture (partial)**: launch a declared scenario from the workbench console,
+  record entry-surface observations linked to uniquely matched static entry
+  surfaces, and overlay them on the static model with explicit unknowns;
+  internal callable/branch/state/sink observation and deeper overlays remain
+  target direction.
 
 Curated LikeC4, StrictDoc, Quint, contract sidecars, mapping curation, and
 hash-locked approval stay retired.
@@ -66,14 +72,14 @@ The product consists of:
   broker-native queue transports, deeper internal trace overlays,
   dead-behavior/resolved-unknown reconciliation, and deeper divergence
   findings;
-- the human workbench: Map, Pipeline, Review, and Run;
+- the human workbench: Map, Pipeline, Review, Run, and Checklist;
 - typed design records and the proposal flow in `design/`;
 - a generated audit bundle.
 
 Detailed phase gates live in
 [Architecture intelligence roadmap](roadmap/architecture-intelligence.md).
 
-## Next direction (target) — review and lineage
+## Review and lineage — implemented slices, remaining target direction
 
 Status: directional boundaries, branch-aware lineage paths, review finding
 records, comparative snapshot fields, and deterministic review signal detectors
@@ -113,8 +119,8 @@ lineage, and review finding contracts are defined by decisions
 - [x] Directional source, system, and sink boundary endpoints and crossings in
       analysis IR and generated spec v6.
 - [x] Branch-aware source → processing/state → sink lineage paths with explicit
-      unresolved markers and no initial configured budgets in analysis IR and
-      generated spec v7.
+      unresolved markers in analysis IR and generated spec v7; configurable
+      scale limits with explicit `cutoff-limit` truncated paths from decision 0089.
 - [x] Review finding records with categories, stable identities, enum
       confidence, family separation, local annotations, and comparative
       snapshot fields.
@@ -138,10 +144,12 @@ lineage, and review finding contracts are defined by decisions
 - [x] Directional boundary and lineage evidence in Map node dossiers.
 - [ ] Map-wide directional boundary geometry and lineage path highlighting.
 - [ ] Source-free review validation on seeded AI-generated code fixtures.
-- [ ] Query, packet, and API surfaces for sources, sinks, lineage, and review
-      findings.
+- [x] Query, packet, and API surfaces for boundaries, lineage, and review
+      findings (decisions 0076 and 0077); dedicated `sources`/`sinks` query
+      sections and per-item `/lineage/:id` and `/review-findings` endpoints
+      remain target direction.
 
-## Next direction (target) — interactive runtime capture
+## Interactive runtime capture — implemented slices, remaining target direction
 
 Status: contracts from decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md) and
@@ -195,8 +203,9 @@ direction.
       `runtime_unexpected_path` findings (`REV-004`) with explicit unknowns.
 - [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
       findings.
-- [ ] Observation overlay on Map and Pipeline with observed, inferred, and
-      unknown labels kept distinct.
+- [x] Entry-surface observation overlay on Map and Pipeline with observed,
+      inferred, and unknown labels kept distinct (decision 0070).
+- [ ] Deeper internal callable/branch/state/sink trace overlay.
 - [x] Promoted scenario artifact validation, deterministic replay without a live
       process, and the local workbench promotion action.
 - [ ] Deferred proxied-UI input adapter on the same contract.

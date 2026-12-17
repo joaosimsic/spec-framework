@@ -86,7 +86,9 @@ export class GeneratedBoundaryValidator {
     ) {
       return "generated boundary crossing direction does not match role"
     }
-    if (!this.ownerValid(value["owner"])) return "generated boundary crossing has invalid owner"
+    if (!this.ownerValid(value["owner"])) {
+      return `generated boundary crossing has invalid owner: ${String(value["id"])}`
+    }
     if (!OPERATIONS.has(String(value["operation"]))) {
       return "generated boundary crossing has invalid operation"
     }

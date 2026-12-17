@@ -79,7 +79,16 @@ Components are seeded from:
 Behavior anchors are traversed through resolved calls and imports. Reached
 implementation receives a mapping to the anchor group.
 
-Code not reachable from an anchor remains unassigned implementation.
+Only behavior-bearing package exports anchor a library API surface. A package
+whose surface exports only types produces no entry point, flow, component, or
+interface; its declarations remain type records and its files stay visible in
+coverage until behavior claims them.
+
+Code not reachable from an anchor remains unassigned implementation. It never
+becomes an invented component. Implementation tied between components at equal
+ownership distance becomes one ambiguous `Unclassified behavior` component,
+marked ambiguous in coverage, mappings, and its summary, and recorded as an
+ownership unknown on the component.
 
 ## Component discovery
 
@@ -93,6 +102,8 @@ Code not reachable from an anchor remains unassigned implementation.
 4. Merge groups with high implementation overlap.
 5. Keep unresolved mapping explicit.
 6. Never create a component from a directory alone.
+7. A command with no capability evidence covering it remains a top-level
+   component and owns the implementation it reaches.
 
 ## Subsystem clustering
 

@@ -88,7 +88,7 @@ async function patch(root: string, path: string, before: string, after: string):
 
 function state(runId: string, updatedAt: string): PersistedRefinementState {
   return {
-    version: 3,
+    version: 4,
     run_id: runId,
     phase: "finished",
     revision: 1,
@@ -107,6 +107,7 @@ function state(runId: string, updatedAt: string): PersistedRefinementState {
     minors: 0,
     criteria: { "component-model": 4 },
     gate_failures: 0,
+    deferred_issues: [],
     worktree: "/tmp/worktree",
     report_path: null,
     diff_path: null,
@@ -336,7 +337,7 @@ describe("refinement run catalog", () => {
     const [run, error] = await new RunCatalog(root).read("RUN-v2")
 
     expect(error).toBeNull()
-    expect(run?.state.version).toBe(3)
+    expect(run?.state.version).toBe(4)
     expect(run?.state.verification_retries).toBe(0)
     expect(run?.state.max_verification_retries).toBe(0)
   })
@@ -377,7 +378,7 @@ describe("refinement run catalog", () => {
     )
     const [run, error] = await new RunCatalog(root).read("RUN-legacy")
     expect(error).toBeNull()
-    expect(run?.state.version).toBe(3)
+    expect(run?.state.version).toBe(4)
     expect(run?.state.phase).toBe("finished")
     expect(run?.state.revision).toBe(2)
     expect(run?.state.max_revisions).toBe(3)

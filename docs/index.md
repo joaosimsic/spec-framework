@@ -89,39 +89,42 @@ lineage, review finding, and runtime capture contracts.
 
 ## Depth
 
-| Document                                                                                                | Question it answers                                                                                 |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [Non-web projects](non-web.md)                                                                          | How does this work without HTTP APIs?                                                               |
-| [Tooling](tooling.md)                                                                                   | Which tools are required and optional?                                                              |
-| [Security](security.md)                                                                                 | What are the trust boundaries and threats?                                                          |
-| [Presentation and identity](ux/presentation.md)                                                         | What do humans see, and what stays internal?                                                        |
-| [Evaluation](evaluation.md)                                                                             | How will the framework be judged?                                                                   |
-| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)                         | What must output make understandable without source?                                                |
-| [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md)   | Why does the tool review code, and how is data lineage modeled?                                     |
-| [Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)                     | How does explicit sandboxed runtime capture work from the workbench?                                |
-| [Output quality tests](design-decisions/0053-output-quality-tests.md)                                   | How does the app evaluate reviewer understanding, displayed information, and remaining refinements? |
-| [Directional boundary model](design-decisions/0054-directional-boundary-model.md)                       | What are source/sink endpoints and directed crossings?                                              |
-| [Lineage path contract](design-decisions/0055-lineage-path-contract.md)                                 | How are source → processing/state → sink paths recorded?                                            |
-| [Review finding contract](design-decisions/0056-review-finding-contract.md)                             | How are review findings identified, calibrated, and compared?                                       |
-| [Evidence labels and counts](design-decisions/0082-evidence-labels.md)                                  | How are observed, static-inferred, unknown, and AI hypothesis labels normalized and counted?        |
-| [Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md) | How are policy-free mixed, bypassed, and leaked boundaries detected?                                |
-| [Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)   | How are pass-through wrappers, repeated conditions, and redundant branches detected?                |
-| [Consistency drift detectors](design-decisions/0085-consistency-drift-detectors.md)                     | How are inconsistent error, state, type, configuration, and data handling detected?                 |
-| [Behavior and implementation ownership detectors](design-decisions/0086-ownership-detectors.md)         | How are unclear behavior and implementation ownership detected?                                     |
-| [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                         | How are capture sandbox, artifacts, observations, and authority defined?                            |
-| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                               | How can output and code be compared?                                                                |
-| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                       | How is source truth bound to the matrix and review?                                                 |
-| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                                 | When does a stale interview report become valid again?                                              |
-| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)                   | Which packet sections must the validator read?                                                      |
-| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                             | Which packet totals and rankings answer the report?                                                 |
-| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)                       | Which behavior totals answer the summary?                                                           |
-| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)           | When can output claim operational completeness?                                                     |
-| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                       | How does runtime evidence enter without executing code?                                             |
-| [Generated spec validation](validation/generated-spec-validation.md)                                    | What happened on real repositories?                                                                 |
-| [Interview pipeline](workflow/opencode-plugin.md)                                                       | How are legacy comprehension reports gated?                                                         |
-| [Roadmap](roadmap.md)                                                                                   | What is built, in what order?                                                                       |
-| [Open questions](open-questions.md)                                                                     | What is still undecided?                                                                            |
-| [References](references.md)                                                                             | Where do the underlying ideas come from?                                                            |
+| Document                                                                                                  | Question it answers                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Non-web projects](non-web.md)                                                                            | How does this work without HTTP APIs?                                                               |
+| [Tooling](tooling.md)                                                                                     | Which tools are required and optional?                                                              |
+| [Security](security.md)                                                                                   | What are the trust boundaries and threats?                                                          |
+| [Presentation and identity](ux/presentation.md)                                                           | What do humans see, and what stays internal?                                                        |
+| [Evaluation](evaluation.md)                                                                               | How will the framework be judged?                                                                   |
+| [Source-free comprehension](design-decisions/0050-source-free-comprehension.md)                           | What must output make understandable without source?                                                |
+| [AI-generated code review and lineage](design-decisions/0051-ai-generated-code-review-and-lineage.md)     | Why does the tool review code, and how is data lineage modeled?                                     |
+| [Interactive runtime capture](design-decisions/0052-interactive-runtime-capture.md)                       | How does explicit sandboxed runtime capture work from the workbench?                                |
+| [Output quality tests](design-decisions/0053-output-quality-tests.md)                                     | How does the app evaluate reviewer understanding, displayed information, and remaining refinements? |
+| [Directional boundary model](design-decisions/0054-directional-boundary-model.md)                         | What are source/sink endpoints and directed crossings?                                              |
+| [Lineage path contract](design-decisions/0055-lineage-path-contract.md)                                   | How are source → processing/state → sink paths recorded?                                            |
+| [Review finding contract](design-decisions/0056-review-finding-contract.md)                               | How are review findings identified, calibrated, and compared?                                       |
+| [Evidence labels and counts](design-decisions/0082-evidence-labels.md)                                    | How are observed, static-inferred, unknown, and AI hypothesis labels normalized and counted?        |
+| [Mixed, bypassed, and leaked boundary detectors](design-decisions/0083-boundary-violation-detectors.md)   | How are policy-free mixed, bypassed, and leaked boundaries detected?                                |
+| [Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)     | How are pass-through wrappers, repeated conditions, and redundant branches detected?                |
+| [Consistency drift detectors](design-decisions/0085-consistency-drift-detectors.md)                       | How are inconsistent error, state, type, configuration, and data handling detected?                 |
+| [Behavior and implementation ownership detectors](design-decisions/0086-ownership-detectors.md)           | How are unclear behavior and implementation ownership detected?                                     |
+| [Autonomous refinement driver](design-decisions/0087-autonomous-refinement-driver.md)                     | How does refinement continue across revisions without accumulating context?                         |
+| [Autonomous checklist loop](design-decisions/0088-autonomous-checklist-loop.md)                           | How are CHECKLIST.md items implemented and verified without accumulating context?                   |
+| [Lineage scale limits and process guard](design-decisions/0089-lineage-scale-limits-and-process-guard.md) | How is whole-repo lineage bounded and how are checklist processes memory-limited?                   |
+| [Runtime capture contracts](design-decisions/0057-runtime-capture-contracts.md)                           | How are capture sandbox, artifacts, observations, and authority defined?                            |
+| [Behavioral equivalence](design-decisions/0038-behavioral-equivalence.md)                                 | How can output and code be compared?                                                                |
+| [Source-derived equivalence](design-decisions/0039-source-derived-equivalence.md)                         | How is source truth bound to the matrix and review?                                                 |
+| [Stale report recovery](design-decisions/0040-stale-report-recovery.md)                                   | When does a stale interview report become valid again?                                              |
+| [Validator packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)                     | Which packet sections must the validator read?                                                      |
+| [Interview packet counts](design-decisions/0042-interview-packet-counts.md)                               | Which packet totals and rankings answer the report?                                                 |
+| [Global behavior totals](design-decisions/0046-behavior-summary-global-totals.md)                         | Which behavior totals answer the summary?                                                           |
+| [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)             | When can output claim operational completeness?                                                     |
+| [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                         | How does runtime evidence enter without executing code?                                             |
+| [Generated spec validation](validation/generated-spec-validation.md)                                      | What happened on real repositories?                                                                 |
+| [Interview pipeline](workflow/opencode-plugin.md)                                                         | How are legacy comprehension reports gated?                                                         |
+| [Roadmap](roadmap.md)                                                                                     | What is built, in what order?                                                                       |
+| [Open questions](open-questions.md)                                                                       | What is still undecided?                                                                            |
+| [References](references.md)                                                                               | Where do the underlying ideas come from?                                                            |
 
 ## Decision records
 
@@ -167,6 +170,9 @@ lineage, review finding, and runtime capture contracts.
 - [0040 Stale interview report recovery](design-decisions/0040-stale-report-recovery.md)
 - [0041 Validator cites packet evidence](design-decisions/0041-validator-cited-packet-evidence.md)
 - [0042 Interview packet completeness counts](design-decisions/0042-interview-packet-counts.md)
+- [0043 Interview consistency evidence](design-decisions/0043-interview-consistency-evidence.md)
+- [0044 Paged, complete packets](design-decisions/0044-paged-complete-packets.md)
+- [0045 Verifiable source review and answer-budgeted questions](design-decisions/0045-verifiable-source-review-and-answer-budget.md)
 - [0046 Global behavior totals in the interview summary](design-decisions/0046-behavior-summary-global-totals.md)
 - [0047 Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)
 - [0048 Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)
@@ -208,3 +214,6 @@ lineage, review finding, and runtime capture contracts.
 - [0084 Inefficiency and indirection detectors](design-decisions/0084-inefficiency-indirection-detectors.md)
 - [0085 Consistency drift detectors](design-decisions/0085-consistency-drift-detectors.md)
 - [0086 Behavior and implementation ownership detectors](design-decisions/0086-ownership-detectors.md)
+- [0087 Autonomous refinement driver](design-decisions/0087-autonomous-refinement-driver.md)
+- [0088 Autonomous checklist loop](design-decisions/0088-autonomous-checklist-loop.md)
+- [0089 Lineage scale limits and process guard](design-decisions/0089-lineage-scale-limits-and-process-guard.md)

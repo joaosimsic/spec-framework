@@ -9,6 +9,8 @@ import type {
   WorkbenchCaptureScenario,
   WorkbenchCaptureSessionDetail,
   WorkbenchCaptureSessionSummary,
+  WorkbenchChecklistRunDetail,
+  WorkbenchChecklistRunSummary,
   WorkbenchDesignGap,
   WorkbenchDesignProposal,
   WorkbenchDesignProposalPreview,
@@ -276,6 +278,62 @@ export async function promoteCaptureSession(
   return requestV1<WorkbenchCaptureSessionDetail>(
     `/api/v1/capture/sessions/${encodeURIComponent(sessionId)}/promote`,
     { method: "POST", body: JSON.stringify({ confirmed: true }) },
+  )
+}
+
+export async function getChecklistRuns(): Promise<ApiResult<WorkbenchChecklistRunSummary[]>> {
+  return requestV1<WorkbenchChecklistRunSummary[]>("/api/v1/checklist/runs")
+}
+
+export async function getChecklistRun(
+  runId: string,
+): Promise<ApiResult<WorkbenchChecklistRunDetail>> {
+  return requestV1<WorkbenchChecklistRunDetail>(
+    `/api/v1/checklist/runs/${encodeURIComponent(runId)}`,
+  )
+}
+
+export async function startChecklistRun(): Promise<ApiResult<WorkbenchChecklistRunDetail>> {
+  return requestV1<WorkbenchChecklistRunDetail>("/api/v1/checklist/runs", {
+    method: "POST",
+    body: "{}",
+  })
+}
+
+export async function attachChecklistRun(
+  runId: string,
+): Promise<ApiResult<WorkbenchChecklistRunDetail>> {
+  return requestV1<WorkbenchChecklistRunDetail>(
+    `/api/v1/checklist/runs/${encodeURIComponent(runId)}/attach`,
+    { method: "POST", body: "{}" },
+  )
+}
+
+export async function cancelChecklistRun(
+  runId: string,
+): Promise<ApiResult<WorkbenchChecklistRunDetail>> {
+  return requestV1<WorkbenchChecklistRunDetail>(
+    `/api/v1/checklist/runs/${encodeURIComponent(runId)}/cancel`,
+    { method: "POST", body: "{}" },
+  )
+}
+
+export async function unblockChecklistItem(
+  runId: string,
+  item: string,
+): Promise<ApiResult<WorkbenchChecklistRunDetail>> {
+  return requestV1<WorkbenchChecklistRunDetail>(
+    `/api/v1/checklist/runs/${encodeURIComponent(runId)}/unblock`,
+    { method: "POST", body: JSON.stringify({ item }) },
+  )
+}
+
+export async function getChecklistLog(
+  runId: string,
+  name: string,
+): Promise<ApiResult<{ name: string; text: string }>> {
+  return requestV1<{ name: string; text: string }>(
+    `/api/v1/checklist/runs/${encodeURIComponent(runId)}/logs/${encodeURIComponent(name)}`,
   )
 }
 

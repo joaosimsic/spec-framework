@@ -19,7 +19,7 @@ decision
 
 The answer is generated. The workbench reads generated analysis only. Every
 generated conceptual element links to files and symbols. Every flow links to
-the behavior it produces. Target source-system-sink lineage answers where
+the behavior it produces. Source-system-sink lineage answers where
 information comes from, how it is processed, and where it leaves.
 
 ## Source-system-sink lineage and review
@@ -29,7 +29,8 @@ adds:
 
 - implemented directional source, system, and sink boundary roles;
 - implemented branch-aware source → processing/state → sink lineage paths with
-  explicit unresolved markers and no initial configured budgets;
+  explicit unresolved markers and configurable scale limits from decision 0089
+  that emit truncated `cutoff-limit` paths;
 - implemented review finding records with categories, stable `FIND-`/`HYP-`
   identities, enum confidence, evidence references, local human annotations,
   comparative snapshot fields, and a Review snapshot comparison view spanning
@@ -59,11 +60,13 @@ adds:
   boundary/lineage files and sections, a Pipeline source-to-sink lineage
   panel, and Map node boundary/lineage evidence; target direction: Map-wide
   boundary/lineage geometry and comparative runtime-capture views;
-- target direction from decision
+- implemented from decision
   [0052](../design-decisions/0052-interactive-runtime-capture.md): explicit
   human-launched sandboxed runtime capture from the workbench console, sessions
   and observations bound to snapshots, static/runtime reconciliation (first
-  rule implemented), and replayable scenarios (UI proxy deferred).
+  rule implemented), and replayable scenarios; broker-native queue transports,
+  internal callable linkage, deeper internal trace overlays, remaining
+  reconciliation, and the deferred proxied-UI adapter remain target direction.
 
 ## Locked decisions
 

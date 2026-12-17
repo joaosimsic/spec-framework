@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { Plugin } from "@opencode/plugin"
 import {
+  attemptAsync,
   fail,
   formatContextBlock,
   guardCommand,
@@ -14,6 +15,8 @@ import {
   type Result,
 } from "@spec-framework/cli/plugin"
 import { applyPluginAgents } from "./agents"
+import { AutonomousRefinementDriver, type RoleSessionHost } from "./autonomous-driver"
+import { ChecklistCoordinator, checklistTools } from "./checklist-tools"
 import { applyPluginCommands } from "./commands"
 import { pluginSkills } from "./skills"
 import { specTools } from "./tools"
@@ -25,6 +28,7 @@ export default Plugin.define({
     const directory = context.location.directory
     const services = new Map<string, SpecPluginService>()
     const refinements = new Map<string, RefinementService>()
+    const drivers = new Map<string, AutonomousRefinementDriver>()
     const interviews = new Map<string, InterviewService>()
     const interviewGates = new Map<string, InterviewGateService>()
     const workbench = new PluginWorkbenchRegistry()
@@ -86,14 +90,45 @@ export default Plugin.define({
       })
     }
 
-    const tools = specTools({
-      service: serviceFor,
-      refinement: refinementFor,
-      interview: interviewFor,
-      interviewGate: interviewGateFor,
-      usage: (runId, sessionID) => usage.capture(runId, sessionID),
-      workbench,
-    })
+    const roleSessions: RoleSessionHost = {
+      create: async (title) => {
+        const session = await context.session.create({ title })
+        return { id: session.id }
+      },
+      switchAgent: async (sessionID, agent) => {
+        await context.session.switchAgent({ sessionID, agent })
+      },
+      prompt: async (sessionID, text) => {
+        await context.session.prompt({ sessionID, text })
+      },
+      wait: async (sessionID) => {
+        await context.session.wait({ sessionID })
+      },
+      remove: async (sessionID) => {
+        await context.session.remove({ sessionID })
+      },
+    }
+    const checklist = new ChecklistCoordinator(directory)
+    const startAutonomous = (directory: string, runId: string): void => {
+      const driver = new AutonomousRefinementDriver(refinementFor(directory), roleSessions)
+      drivers.set(runId, driver)
+      void attemptAsync(() => driver.run(runId)).then(() => {
+        drivers.delete(runId)
+      })
+    }
+
+    const tools = {
+      ...specTools({
+        service: serviceFor,
+        refinement: refinementFor,
+        interview: interviewFor,
+        interviewGate: interviewGateFor,
+        usage: (runId, sessionID) => usage.capture(runId, sessionID),
+        workbench,
+        startAutonomous,
+      }),
+      ...checklistTools({ coordinator: checklist }),
+    }
     await context.tool.transform((editor) => {
       for (const [name, definition] of Object.entries(tools)) {
         editor.add({
@@ -130,6 +165,8 @@ export default Plugin.define({
     })
 
     return async () => {
+      for (const driver of drivers.values()) driver.stop()
+      drivers.clear()
       await Promise.all([...refinements.values()].map((service) => service.dispose()))
       refinements.clear()
       interviews.clear()

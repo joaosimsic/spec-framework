@@ -7,8 +7,8 @@ reconciliation rule over the runtime capture contracts from decisions
 [0057](0057-runtime-capture-contracts.md),
 [0064](0064-workbench-run-surface.md), and
 [0067](0067-capture-static-linkage.md). Dead-behavior and resolved-unknown
-reconciliation, internal callable/sink observation evidence, Map/Pipeline
-overlays, comparative runtime findings, and deeper reconciliation remain
+reconciliation, internal callable/sink observation evidence, deeper internal
+Map/Pipeline overlays, comparative runtime findings, and deeper reconciliation remain
 target direction; Review, query, and plugin access to recomputed findings is
 implemented by decision
 [0069](0069-runtime-findings-review-query.md).

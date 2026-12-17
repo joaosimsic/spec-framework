@@ -111,12 +111,15 @@ export class RefinementService {
 
   async start(
     subjectSource: string,
-    maxRevisions = 1,
+    maxRevisions: number | null = null,
     maxGateRetries = 1,
     maxVerificationRetries = 1,
   ): Promise<Result<RefinementStatusView, string>> {
-    if (!Number.isInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 20) {
-      return fail("max revisions must be an integer between 1 and 20")
+    if (
+      maxRevisions !== null &&
+      (!Number.isInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 20)
+    ) {
+      return fail("max revisions must be an integer between 1 and 20, or null for autonomous")
     }
     if (!Number.isInteger(maxGateRetries) || maxGateRetries < 0 || maxGateRetries > 5) {
       return fail("max gate retries must be an integer between 0 and 5")
@@ -196,6 +199,8 @@ export class RefinementService {
       message: "started",
       evaluations: [],
       rejections: [],
+      deferredIssueIds: [],
+      plannedIssueIds: [],
       expectedDelta: [],
       packet: null,
       acceptedPacket: null,
@@ -587,7 +592,7 @@ export class RefinementService {
       run[0].message = "candidate passed the representation"
       return this.runState.persist(run[0])
     }
-    if (run[0].revision >= run[0].maxRevisions) {
+    if (run[0].maxRevisions !== null && run[0].revision >= run[0].maxRevisions) {
       run[0].phase = "exhausted"
       run[0].message = "revision budget exhausted after an accepted improvement"
       return this.runState.persist(run[0])
@@ -595,10 +600,12 @@ export class RefinementService {
     run[0].revision++
     run[0].attempt = 1
     run[0].verificationRetries = 0
+    run[0].deferredIssueIds = []
     run[0].expectedDelta = []
     run[0].usage = {}
     run[0].gateFile = null
     run[0].planFile = null
+    run[0].plannedIssueIds = []
     run[0].revisionFile = null
     run[0].candidatePatchFile = null
     run[0].gateReport = null
@@ -659,10 +666,12 @@ export class RefinementService {
     const validated = this.validation.validatePlan(parsed[0], {
       judgment: run[0].judgment,
       allowGate: run[0].gateReport !== null && !run[0].gateReport.passed,
+      deferred: run[0].deferredIssueIds,
     })
     if (validated[1] !== null || validated[0] === null)
       return fail(validated[1] ?? "plan schema invalid")
     run[0].expectedDelta = [...new Set(validated[0].issues.flatMap((item) => item.expected_delta))]
+    run[0].plannedIssueIds = validated[0].issues.map((item) => item.judgment_id)
     const path = join(this.runState.evaluationDirectory(run[0]), "refine", "plan.json")
     const written = await this.runState.writeJson(path, validated[0])
     if (written[1] !== null) return fail(written[1] ?? "plan was not written")
@@ -803,10 +812,7 @@ export class RefinementService {
       await this.discardCandidate(run[0])
       run[0].gateFailures++
       if (run[0].gateFailures > run[0].maxGateRetries) {
-        run[0].phase = "failed"
-        run[0].message = `gate failure: ${result[0].failures.join("; ")}`
-        run[0].phaseStartedAt = this.now()
-        return this.runState.persist(run[0])
+        return this.resumeAfterDeferred(run[0], `gate failure: ${result[0].failures.join("; ")}`)
       }
       run[0].attempt++
       run[0].usage = {}
@@ -859,6 +865,23 @@ export class RefinementService {
     this.active.clear()
   }
 
+  async stop(runId: string, message: string): Promise<Result<RefinementStatusView, string>> {
+    const run = this.active.get(runId)
+    if (run === undefined) return fail(`unknown refinement run: ${runId}`)
+    if (run.finalized || run.phase === "finished") {
+      return fail(`refinement run is already finished: ${runId}`)
+    }
+    await this.discardCandidate(run)
+    run.phase = "failed"
+    run.message = message
+    run.phaseStartedAt = this.now()
+    const finalized = await this.finalizeRun(run, false)
+    if (finalized[1] !== null) return fail(finalized[1] ?? "stop failed")
+    run.finalized = true
+
+    return this.runState.persist(run)
+  }
+
   async finish(runId: string, keepWorktree = false): Promise<Result<RefinementStatusView, string>> {
     const run = this.active.get(runId)
     if (run === undefined) return fail(`unknown refinement run: ${runId}`)
@@ -904,16 +927,50 @@ export class RefinementService {
     return this.retryOrStopCandidate(run, reason)
   }
 
+  private deferIssues(run: ActiveRun, issueIds: string[]): void {
+    run.deferredIssueIds = [...new Set([...run.deferredIssueIds, ...issueIds])]
+  }
+
+  private async resumeAfterDeferred(
+    run: ActiveRun,
+    reason: string,
+  ): Promise<Result<RefinementStatusView, string>> {
+    this.deferIssues(run, run.plannedIssueIds)
+    const deferred = new Set(run.deferredIssueIds)
+    const remaining =
+      run.judgment === null
+        ? []
+        : RefinementPolicy.actionable(run.judgment).filter((issue) => !deferred.has(issue.id))
+    if (remaining.length === 0) {
+      run.phase = "stopped"
+      run.message = `${reason}; no plannable issues remain`
+      run.phaseStartedAt = this.now()
+      return this.runState.persist(run)
+    }
+    run.attempt++
+    run.gateFailures = 0
+    run.verificationRetries = 0
+    run.expectedDelta = []
+    run.usage = {}
+    run.planFile = null
+    run.plannedIssueIds = []
+    run.revisionFile = null
+    run.candidatePatchFile = null
+    run.gateReport = null
+    run.gateFile = null
+    run.phase = "refiner"
+    run.message = `${reason}; planning remaining issues`
+    run.phaseStartedAt = this.now()
+    return this.runState.persist(run)
+  }
+
   private async retryOrStopCandidate(
     run: ActiveRun,
     reason: string,
   ): Promise<Result<RefinementStatusView, string>> {
     await this.discardCandidate(run)
     if (run.verificationRetries >= run.maxVerificationRetries) {
-      run.phase = "stopped"
-      run.message = `${reason}; verification retries exhausted`
-      run.phaseStartedAt = this.now()
-      return this.runState.persist(run)
+      return this.resumeAfterDeferred(run, `${reason}; verification retries exhausted`)
     }
     run.verificationRetries++
     run.attempt++

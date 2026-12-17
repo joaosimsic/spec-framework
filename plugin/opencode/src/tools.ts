@@ -30,6 +30,7 @@ export interface SpecToolDependencies {
   interview(target: string): InterviewService
   interviewGate(target: string): InterviewGateService
   usage?: (runId: string, sessionID: string) => Promise<RefinementUsage | null>
+  startAutonomous?: (directory: string, runId: string) => void
   workbench: PluginWorkbenchRegistry
 }
 
@@ -408,6 +409,9 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     ...refinementTools({
       service: (target) => dependencies.refinement(target),
       ...(dependencies.usage === undefined ? {} : { usage: dependencies.usage }),
+      ...(dependencies.startAutonomous === undefined
+        ? {}
+        : { startAutonomous: dependencies.startAutonomous }),
     }),
 
     ...interviewTools({

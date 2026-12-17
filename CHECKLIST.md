@@ -28,7 +28,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Resolve open questions for sandbox implementation, replay determinism,
       session state reset, and graph scale in decisions 0054–0057.
 - [ ] Resolve open questions: provider calibration and capture base rates.
-- [ ] Audit docs for stale claims and status as implementation starts.
+- [x] Audit docs for stale claims and status as implementation starts.
 
 ## 1. Shared spec and evidence model
 
@@ -47,7 +47,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 ## 2. Derive — verify and close static comprehension gaps
 
-- [ ] Audit behavior-derived conceptual architecture against decisions
+- [x] Audit behavior-derived conceptual architecture against decisions
       0017/0029/0049/0050 on fixtures.
 - [ ] Confirm callable behavior contracts are complete: parameters, bindings,
       control flow, branches and loops, calls, data access, returns, throws,

@@ -159,7 +159,10 @@ output-quality gate.
 
 Decision [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds a review gate over AI-generated fixtures with seeded defects and known
-source-system-sink paths. The output-only reviewer sees generated output, query
+source-system-sink paths. Static lineage paths, boundary classification, and
+deterministic review findings are implemented in generated output; the
+seeded-fixture evaluation gate and its precision/recall metrics remain target
+direction. The output-only reviewer sees generated output, query
 surfaces, and frozen packets; source-only readers verify answers and findings.
 
 | Metric                          | Meaning                                                                                      |
@@ -191,7 +194,10 @@ Suggested target thresholds:
 
 Decision
 [0052](design-decisions/0052-interactive-runtime-capture.md) adds scenario-scoped
-runtime capture. Measure it separately from static comprehension:
+runtime capture. Entry-surface capture, static linkage, the first `REV-004`
+divergence rule, and read routes are implemented; seeded-fixture precision and
+recall for divergence and the deeper internal metrics below remain target
+direction. Measure it separately from static comprehension:
 
 | Metric                   | Meaning                                                                                        |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -212,7 +218,7 @@ reported as complete runtime behavior.
 - Every generated node cites provenance.
 - Unknowns are visible rather than hidden.
 - Source → processing → sink questions are answerable from generated output
-  with directional boundary labels (target direction).
+  with directional boundary labels.
 - Review findings expose concrete quality risks with evidence rather than
   analyzer noise.
 - Snapshot comparison shows meaningful architecture, boundary, lineage, and

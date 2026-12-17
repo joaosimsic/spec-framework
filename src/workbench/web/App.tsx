@@ -23,6 +23,9 @@ import { useRunData } from "./state/run-data"
 import { useRuntimeReviewFindings } from "./state/review-data"
 import { useRuntimeCaptureOverlay } from "./state/capture-overlay-data"
 import { useWorkbenchData } from "./state/workbench-data"
+import { useChecklistData } from "./state/checklist-data"
+import { ChecklistNavigator } from "./checklist/ChecklistNavigator"
+import { ChecklistSurface } from "./checklist/ChecklistSurface"
 import type { WorkbenchSession } from "../types"
 
 export function App() {
@@ -37,6 +40,7 @@ export function App() {
   const [status, setStatus] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
   const workspace = useWorkbenchData(session?.snapshot_id ?? null)
+  const checklistData = useChecklistData(surface === "checklist")
   const runData = useRunData(session?.project_id ?? null, surface === "run")
   const reviewData = useRuntimeReviewFindings(session?.project_id ?? null, surface === "review")
   const captureOverlay = useRuntimeCaptureOverlay(
@@ -186,7 +190,16 @@ export function App() {
       </a>
       <div className="app-shell">
         <AppRail surface={surface} onChange={setSurface} />
-        {workspace.data === null ? (
+        {surface === "checklist" ? (
+          <ChecklistNavigator
+            runs={checklistData.runs}
+            selectedRunId={checklistData.selectedRunId}
+            busy={checklistData.busy}
+            loading={checklistData.loading}
+            onSelect={checklistData.select}
+            onStart={() => void checklistData.start()}
+          />
+        ) : workspace.data === null ? (
           <NavigatorPlaceholder />
         ) : surface === "map" ? (
           <MapNavigator
@@ -239,9 +252,11 @@ export function App() {
             </div>
           )}
           <WorkbenchErrorBoundary
-            key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}-${resolvedPipelineId ?? ""}-${activeRunSelection?.kind ?? ""}-${activeRunSelection?.id ?? ""}`}
+            key={`${surface}-${mapView.kind}-${resolvedReview?.id ?? ""}-${resolvedPipelineId ?? ""}-${activeRunSelection?.kind ?? ""}-${activeRunSelection?.id ?? ""}-${checklistData.selectedRunId ?? ""}`}
           >
-            {workspace.data === null ? (
+            {surface === "checklist" ? (
+              <ChecklistSurface data={checklistData} />
+            ) : workspace.data === null ? (
               <FallbackSurface
                 session={session}
                 failure={workspace.failure}

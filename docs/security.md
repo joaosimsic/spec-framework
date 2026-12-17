@@ -171,8 +171,11 @@ Mitigations:
   unlinked, worker-unknown markers, and
   `queue-event-headers`/`queue-event-body` redaction markers; broker-native
   transports are not connected by the workbench;
-- secrets, headers, bodies, environment values, and sink payloads are redacted
-  at capture before persistence or AI delivery;
+- secrets, CLI/HTTP/queue headers and bodies, and observed output summaries
+  are redacted at capture before persistence or AI delivery; environment-value
+  and sink-payload redaction at capture remain target direction (capture
+  records reject raw values and redaction helpers exist, but capture-time
+  wiring for them is not yet complete);
 - local capture artifacts live under `.spec/runtime/`; promoted redacted
   scenarios are committed under `scenarios/`; both are hash-bound to commit,
   snapshot, analyzer version, scenario, and session, and stale or tampered

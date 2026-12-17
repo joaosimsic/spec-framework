@@ -28,8 +28,8 @@ The description is produced by deterministic analysis:
 - generated type/value definitions for interfaces, aliases, classes, enums, and
   exported values;
 - branch-aware bounded flows and diagnostics generated from the analysis graph;
-- target direction: branch-aware source → system → sink data-lineage paths and
-  directional boundary crossings with explicit unknowns;
+- branch-aware source → system → sink data-lineage paths and directional
+  boundary crossings with explicit unknowns;
 - partial: review diagnostics for duplicated or scattered behavior, unresolved
   boundary access, unresolved lineage paths, configured boundary ownership
   violations, configured unexpected source-to-sink paths, repeated boundary
@@ -107,8 +107,12 @@ are reproducible.
   scenario without claiming completeness outside it.
 - A reviewer can launch a declared scenario from the workbench, drive it through
   the console, and overlay observed paths on the static model with explicit
-  unknowns; capture is target direction from decision
-  [0052](design-decisions/0052-interactive-runtime-capture.md).
+  unknowns. Capture is partially implemented from decisions
+  [0052](design-decisions/0052-interactive-runtime-capture.md) and
+  [0057](design-decisions/0057-runtime-capture-contracts.md)–
+  [0070](design-decisions/0070-capture-trace-overlay.md) at entry-surface scope;
+  internal callable/branch/state/sink observation, broker-native queue
+  transports, and deeper overlays remain target direction.
 - The reviewer launches only declared scenarios, not arbitrary commands, in a
   sandbox; unobserved behavior stays labeled inferred or unknown.
 - Output-quality tests show a real reviewer can understand and review the

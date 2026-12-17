@@ -6,9 +6,15 @@ branch-aware lineage nodes and paths from decision
 [0055](../design-decisions/0055-lineage-path-contract.md) are implemented in
 generated spec v7+ and analysis IR v7+. Snapshot comparison covers lineage
 endpoint, crossing, and path changes from decision
-[0056](../design-decisions/0056-review-finding-contract.md). Review queries,
-workbench lineage presentation and runtime overlays remain target direction;
-captured inputs link to matched static entry-point symbols and lineage path IDs
+[0056](../design-decisions/0056-review-finding-contract.md). Review queries and
+workbench lineage presentation (Pipeline panel and Map node dossiers) are
+implemented from decisions
+[0076](../design-decisions/0076-boundary-lineage-read-surfaces.md)–
+[0080](../design-decisions/0080-map-boundary-lineage-evidence.md), and the
+entry-surface runtime overlay from decision
+[0070](../design-decisions/0070-capture-trace-overlay.md); Map-wide geometry,
+comparative runtime-capture views, and deeper internal overlays remain target
+direction. Captured inputs link to matched static entry-point symbols and lineage path IDs
 from decision
 [0067](../design-decisions/0067-capture-static-linkage.md); current v8 output
 also exposes data access and entry-point source/sink reachability through
@@ -64,11 +70,13 @@ A record carries:
 - evidence anchors, confidence, and unknowns;
 - explicit unresolved call, branch, and target markers.
 
-The initial contract has no configured depth, step, or path budgets. Traversal
-terminates deterministically through cycle detection and repeated-state
-deduplication. If a later decision adds limits, every cutoff must be an
-explicit, configurable unknown; a silent cap is never allowed. Branching itself
-is not a traversal limit. Exact record shapes live in
+Traversal is bounded by configurable expansion, step, per-entry path, and total
+path limits under `analysis.lineage` from decision
+[0089](../design-decisions/0089-lineage-scale-limits-and-process-guard.md).
+Traversal terminates deterministically through cycle detection,
+repeated-state deduplication, and those explicit cutoffs. Every cutoff emits a
+truncated path carrying a `cutoff-limit` unknown; a silent cap is never
+allowed. Branching itself is not a traversal limit. Exact record shapes live in
 [0055](../design-decisions/0055-lineage-path-contract.md).
 
 ## Trace directions
@@ -119,8 +127,11 @@ become boundary facts or verdicts.
   never emitted.
 - Static analysis never executes repository code and never claims complete
   runtime behavior.
-- Target direction from decision
+- Runtime capture from decisions
   [0052](../design-decisions/0052-interactive-runtime-capture.md) and
-  [0057](../design-decisions/0057-runtime-capture-contracts.md): runtime
-  capture adds scenario-scoped observed evidence to lineage paths; unresolved
-  and unobserved steps stay explicit unknowns, never completeness.
+  [0057](../design-decisions/0057-runtime-capture-contracts.md) adds
+  scenario-scoped observed evidence to lineage paths at entry-surface scope
+  from decision
+  [0067](../design-decisions/0067-capture-static-linkage.md); internal callable
+  observation and deeper overlays remain target direction. Unresolved and
+  unobserved steps stay explicit unknowns, never completeness.

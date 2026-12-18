@@ -131,7 +131,7 @@ export class PacketPresenter {
     return ok({ version: 1, sections, attachments })
   }
 
-  static async presentInterview(
+  static async presentEvaluation(
     packet: BlindPacket,
     questions: PresentedQuestion[],
   ): Promise<Result<PresentedPacket, string>> {
@@ -141,7 +141,7 @@ export class PacketPresenter {
 
     return ok({
       version: 1,
-      sections: this.interviewSections(
+      sections: this.evaluationSections(
         questions,
         data.graph,
         data.findings,
@@ -340,7 +340,7 @@ export class PacketPresenter {
     return sections
   }
 
-  private static interviewSections(
+  private static evaluationSections(
     questions: PresentedQuestion[],
     graph: GraphData,
     findings: Finding[],
@@ -359,8 +359,8 @@ export class PacketPresenter {
     const byId = new Map(graph.nodes.map((node) => [node.id, node]))
     const sections: PresentedPacketSection[] = [
       this.presentedSection(
-        "questions",
-        "Questions To Answer",
+        "tasks",
+        "Reviewer Tasks",
         questions.map((question) => `- ${question.id}: ${question.prompt}`),
         false,
       ),
@@ -382,7 +382,7 @@ export class PacketPresenter {
         this.systemPurposeLines(graph.nodes.find((node) => node.kind === "system")),
         true,
       ),
-      this.presentedSection("census", "Element Census", this.interviewCensusLines(graph), true),
+      this.presentedSection("census", "Element Census", this.evaluationCensusLines(graph), true),
       this.presentedSection("coverage", "Coverage", this.coverageLines(architecture, false), true),
       this.presentedSection(
         "entry-points",
@@ -843,7 +843,7 @@ export class PacketPresenter {
     return `- [${node.kind}] ${node.label} id=${node.id} (${node.confidence})${parent}${summary}`
   }
 
-  private static interviewCensusLines(graph: GraphData): string[] {
+  private static evaluationCensusLines(graph: GraphData): string[] {
     const nodeCounts = new Map<string, number>()
     for (const node of graph.nodes) {
       nodeCounts.set(node.kind, (nodeCounts.get(node.kind) ?? 0) + 1)

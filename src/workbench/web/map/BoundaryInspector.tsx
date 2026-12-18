@@ -64,7 +64,9 @@ export function ExternalPointInspector({
                 <div className="boundary-reached-row">
                   <span className="boundary-row-dot" aria-hidden="true" />
                   <span>{row.componentLabel}</span>
-                  <span className="boundary-row-types">{row.types.join(", ")}</span>
+                  <span className="boundary-row-types">
+                    {row.types.map((type) => type.replaceAll("_", " ")).join(", ")}
+                  </span>
                   {row.evidence[0] === undefined ? null : (
                     <button
                       type="button"

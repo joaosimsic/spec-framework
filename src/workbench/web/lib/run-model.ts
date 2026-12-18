@@ -6,6 +6,7 @@ import type {
   WorkbenchCaptureScenario,
   WorkbenchCaptureSessionSummary,
 } from "../../types"
+import { HumanLabel } from "./human-label"
 
 export type RunSelection = { kind: "scenario"; id: string } | { kind: "session"; id: string }
 
@@ -240,6 +241,10 @@ export class RunModel {
 
   static confidenceLabel(confidence: string): string {
     return EvidenceLabels.displayConfidence(confidence)
+  }
+
+  static unknownLabel(unknown: string): string {
+    return HumanLabel.unknown(unknown)
   }
 
   static linkLabels(link: WorkbenchCaptureObservationLink): string[] {

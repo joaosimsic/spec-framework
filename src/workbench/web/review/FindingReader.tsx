@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { EvidenceLabels } from "../../../evidence"
 import { ActionButton } from "../components/ActionButton"
+import { ReviewPresentation } from "../lib/review-presentation"
 import type { WorkbenchFinding } from "../../types"
 
 export function FindingReader({
@@ -13,20 +14,15 @@ export function FindingReader({
   onDecide(status: "confirmed" | "rejected" | "needs_investigation", annotation: string): void
 }) {
   const [annotation, setAnnotation] = useState(finding.annotation ?? "")
-  const evidence = finding.evidence[0] ?? null
   const capture = finding.capture ?? null
   const evidenceLabel =
     capture === null
       ? EvidenceLabels.display(EvidenceLabels.forFinding(finding.family, finding.confidence))
       : EvidenceLabels.display(EvidenceLabels.forObservation())
-  const location =
-    capture !== null
-      ? null
-      : evidence === null
-        ? null
-        : evidence.anchor !== null
-          ? `${evidence.anchor.file}:${evidence.anchor.line}`
-          : evidence.ref
+  const evidenceRows = ReviewPresentation.findingEvidence(finding)
+  const primaryEvidenceRows = ReviewPresentation.findingPrimaryEvidence(finding)
+  const primaryUnknowns = ReviewPresentation.findingUnknowns(finding)
+  const evidenceNotes = ReviewPresentation.findingEvidenceNotes(finding)
 
   useEffect(() => {
     setAnnotation(finding.annotation ?? "")
@@ -47,16 +43,36 @@ export function FindingReader({
       </header>
       <section className="reader-card">
         {capture === null ? (
-          location === null ? null : (
+          primaryEvidenceRows.length === 0 ? null : (
             <>
               <h2 className="card-label">Where</h2>
-              <code className="evidence-path">{location}</code>
+              <ul className="finding-evidence-list">
+                {primaryEvidenceRows.map((row, index) => (
+                  <li key={`${row.location ?? "note"}-${index}`}>
+                    {row.location === null ? null : (
+                      <code className="evidence-path">{row.location}</code>
+                    )}
+                    {row.note.trim() === "" || row.note === row.location ? null : (
+                      <span className="finding-evidence-note">{row.note}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </>
           )
         ) : (
           <>
             <h2 className="card-label">Capture</h2>
             <p className="reader-card-copy">Observed in the {capture.scenario_name} scenario.</p>
+            {evidenceNotes.length === 0 ? null : (
+              <ul className="finding-evidence-list">
+                {evidenceNotes.map((note) => (
+                  <li key={note}>
+                    <span className="finding-evidence-note">{note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
         <h2 className="card-label">Suggestion</h2>
@@ -65,11 +81,11 @@ export function FindingReader({
             ? "Inspect the finding and decide."
             : finding.recommendation}
         </p>
-        {finding.unknowns.length === 0 ? null : (
+        {primaryUnknowns.length === 0 ? null : (
           <>
             <h2 className="card-label">Unknowns</h2>
             <ul className="finding-unknowns">
-              {finding.unknowns.map((unknown) => (
+              {primaryUnknowns.map((unknown) => (
                 <li key={unknown}>{unknown}</li>
               ))}
             </ul>
@@ -104,19 +120,27 @@ export function FindingReader({
                 <dd>{capture.session_id}</dd>
               </>
             )}
-            {finding.evidence.length === 0 ? null : (
+            {evidenceRows.length === 0 ? null : (
               <>
                 <dt>Evidence</dt>
                 <dd>
-                  {finding.evidence
-                    .map((item) =>
-                      item.ref === null
-                        ? item.note
-                        : item.anchor === null
-                          ? item.ref
-                          : `${item.anchor.file}:${item.anchor.line}`,
-                    )
-                    .join(", ")}
+                  <ul className="finding-evidence-details">
+                    {evidenceRows.map((row, index) => (
+                      <li key={`${row.detail}-${index}`}>{row.detail}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+            {finding.unknowns.length === 0 ? null : (
+              <>
+                <dt>Unknowns</dt>
+                <dd>
+                  <ul className="finding-evidence-details">
+                    {finding.unknowns.map((unknown) => (
+                      <li key={unknown}>{unknown}</li>
+                    ))}
+                  </ul>
                 </dd>
               </>
             )}

@@ -5,6 +5,7 @@ import type {
   WorkbenchLineage,
   WorkbenchSystemImplementation,
 } from "../../types"
+import { HumanLabel } from "./human-label"
 import { PipelineLineageModel, type PipelineLineagePath } from "./pipeline-lineage-model"
 
 export interface MapBoundaryEvidence {
@@ -14,10 +15,12 @@ export interface MapBoundaryEvidence {
   target: string
   role: string
   resolution: string
+  resolutionLabel: string
   basis: string
   confidence: string
   evidenceLabel: string
   unknowns: string[]
+  technicalUnknowns: string[]
 }
 
 export interface MapReviewEvidence {
@@ -26,6 +29,13 @@ export interface MapReviewEvidence {
 }
 
 export class MapReviewEvidenceModel {
+  static resolutionLabel(resolution: string): string {
+    if (resolution === "resolved") return "Resolved"
+    if (resolution === "unresolved") return "Unresolved"
+
+    return "Unknown resolution"
+  }
+
   static build(input: {
     nodeId: string
     boundaries: WorkbenchBoundaries
@@ -51,12 +61,16 @@ export class MapReviewEvidenceModel {
             target: endpoint.target.identity ?? endpoint.target.reason ?? "unknown",
             role: crossing.role,
             resolution: crossing.resolution,
+            resolutionLabel: MapReviewEvidenceModel.resolutionLabel(crossing.resolution),
             basis: crossing.basis,
             confidence: crossing.confidence,
             evidenceLabel: EvidenceLabels.display(
               EvidenceLabels.forBoundaryCrossing(crossing.basis, crossing.confidence),
             ),
-            unknowns: [...new Set([...crossing.unknowns, ...endpoint.unknowns])].sort(),
+            unknowns: [
+              ...new Set([...crossing.unknowns, ...endpoint.unknowns].map(HumanLabel.unknown)),
+            ].sort(),
+            technicalUnknowns: [...new Set([...crossing.unknowns, ...endpoint.unknowns])].sort(),
           },
         ]
       })

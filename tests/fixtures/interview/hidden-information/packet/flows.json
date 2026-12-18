@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "FLOW-hidden",
+      "entryPointId": "ENTRY-library_api-hidden-ingest",
+      "steps": [
+        {
+          "nodeId": "IMP-1",
+          "filePath": "src/io.ts",
+          "line": 1,
+          "kind": "entry"
+        }
+      ],
+      "sources": [],
+      "sinks": [],
+      "unknowns": []
+    }
+  ]
+}

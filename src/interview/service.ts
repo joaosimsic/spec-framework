@@ -1,14 +1,6 @@
 import { createHash } from "node:crypto"
 import { basename, join } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
-import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
-import { RuntimeStore } from "../runtime"
-import type { GeneratedSpec } from "../spec"
-import {
-  COMPREHENSION_PROMPTS,
-  COMPREHENSION_QUESTIONS,
-  type ComprehensionQuestion,
-} from "../comprehension"
 import {
   ChromeViewCapture,
   PacketPresenter,
@@ -24,30 +16,21 @@ import {
   type SubjectAnalysis,
   type WorkbenchAssetManager,
 } from "../refinement"
-import { InterviewConsistency } from "./consistency"
 import { PacketViewStore } from "../refinement/packet-view"
+import { QualityMetricsCalculator } from "./metrics"
 import { InterviewReportWriter } from "./report-writer"
-import { SourceAgreement } from "./source-agreement"
 import { InterviewStore } from "./store"
 import type {
   ActiveInterview,
   InterviewArtifactView,
-  InterviewAssessmentPayload,
-  InterviewGrade,
-  InterviewGradingContextView,
-  InterviewMetrics,
-  InterviewEquivalenceRef,
-  InterviewPhase,
-  InterviewQuestion,
-  InterviewQuestionPayload,
+  InterviewAssessmentContextView,
   InterviewPacketManifest,
   InterviewPacketSectionView,
   InterviewReport,
   InterviewReportView,
   InterviewServiceOptions,
-  InterviewSourceReviewRef,
-  InterviewSourceRowView,
   InterviewStatusView,
+  SourceVerificationTarget,
 } from "./types"
 import { InterviewValidation } from "./validation"
 
@@ -89,25 +72,6 @@ export class InterviewService {
     if (analyzed[1] !== null) return fail(analyzed[1])
     const [source, sourceError] = await SourceBrowser.create(this.baseDirectory)
     if (sourceError !== null || source === null) return fail(sourceError ?? "source is unavailable")
-    const [spec, specError] = await this.readSpec()
-    if (specError !== null || spec === null)
-      return fail(specError ?? "generated spec is unavailable")
-    const [equivalenceSource, equivalenceError] = await EquivalenceSourceReader.read(
-      this.baseDirectory,
-    )
-    if (equivalenceError !== null || equivalenceSource === null) {
-      return fail(equivalenceError ?? "analysis export is unavailable")
-    }
-    const [runtimeEvidence, runtimeError] = await RuntimeStore.read(this.baseDirectory)
-    if (runtimeError !== null) return fail(runtimeError)
-    if (
-      runtimeEvidence !== null &&
-      (runtimeEvidence.source_hash !== equivalenceSource.hash ||
-        runtimeEvidence.inventory_hash !== equivalenceSource.inventory_hash)
-    ) {
-      return fail("runtime evidence is stale; rerun spec runtime collect")
-    }
-    const matrix = EquivalenceMatrix.build(spec, equivalenceSource, runtimeEvidence)
     const subjectName = basename(this.baseDirectory)
     const directory = this.store.reportDirectory(reportId)
     const packet = await this.packetBuilder.build({
@@ -119,22 +83,20 @@ export class InterviewService {
       outputDirectory: join(directory, "packet"),
     })
     if (packet[1] !== null || packet[0] === null) return fail(packet[1] ?? "packet failed")
-    const matrixWritten = await this.store.writeJson(join(directory, "matrix.json"), matrix)
-    if (matrixWritten[1] !== null) return fail(matrixWritten[1])
     const interview: ActiveInterview = {
       reportId,
       directory,
       subjectName,
+      scope: "",
       outputHash: packet[0].specHash,
       packet: packet[0],
-      matrix,
-      sourceReview: null,
+      sourceVerification: null,
       packetManifest: null,
       sectionsRead: [],
       source,
-      phase: "questions",
-      questions: [],
-      answers: [],
+      phase: "tasks",
+      tasks: [],
+      responses: [],
       report: null,
       reportPath: null,
     }
@@ -147,49 +109,42 @@ export class InterviewService {
     return ok(this.view(interview))
   }
 
-  async recordQuestions(
+  async recordTasks(
     reportId: string,
     payload: unknown,
   ): Promise<Result<InterviewStatusView, string>> {
-    const interview = await this.require(reportId, ["questions"])
-    if (interview[1] !== null || interview[0] === null)
-      return fail(interview[1] ?? "questions failed")
+    const interview = await this.require(reportId, ["tasks"])
+    if (interview[1] !== null || interview[0] === null) return fail(interview[1] ?? "tasks failed")
     const unchanged = await this.ensureOutputUnchanged(interview[0])
     if (unchanged[1] !== null) return fail(unchanged[1])
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null) {
-      return fail(parsed[1] ?? "questions payload is invalid")
+      return fail(parsed[1] ?? "tasks payload is invalid")
     }
-    const validated = await this.validation.validateQuestions(
-      parsed[0],
-      interview[0].source,
-      interview[0].matrix,
-    )
+    const validated = await this.validation.validateTasks(parsed[0], interview[0].source)
     if (validated[1] !== null || validated[0] === null) {
-      return fail(validated[1] ?? "questions are invalid")
+      return fail(validated[1] ?? "tasks are invalid")
     }
-    const built = this.buildQuestions(validated[0])
-    if (built[1] !== null || built[0] === null) return fail(built[1] ?? "questions are invalid")
-    const questions = built[0]
     const written = await this.store.writeJson(
-      join(interview[0].directory, "questions.json"),
-      questions,
+      join(interview[0].directory, "tasks.json"),
+      validated[0],
     )
     if (written[1] !== null) return fail(written[1])
-    interview[0].questions = questions
+    interview[0].tasks = validated[0].tasks
+    interview[0].scope = validated[0].scope
     const presented = await this.presentPacket(interview[0])
     if (presented[1] !== null || presented[0] === null) {
       return fail(presented[1] ?? "packet presentation failed")
     }
     interview[0].packetManifest = presented[0]
-    interview[0].phase = "answers"
+    interview[0].phase = "responses"
     const persisted = await this.persist(interview[0])
     if (persisted[1] !== null) return fail(persisted[1])
     return ok(this.view(interview[0]))
   }
 
   async packetManifest(reportId: string): Promise<Result<InterviewPacketManifest, string>> {
-    const interview = await this.require(reportId, ["answers", "assessment"])
+    const interview = await this.require(reportId, ["responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) return fail(interview[1] ?? "packet failed")
     if (interview[0].packetManifest !== null) return ok(interview[0].packetManifest)
     const presented = await this.presentPacket(interview[0])
@@ -203,24 +158,24 @@ export class InterviewService {
   async packetIndex(
     reportId: string,
   ): Promise<
-    Result<{ manifest: InterviewPacketManifest; questions: InterviewQuestion[] }, string>
+    Result<{ manifest: InterviewPacketManifest; tasks: ActiveInterview["tasks"] }, string>
   > {
     const manifest = await this.packetManifest(reportId)
     if (manifest[1] !== null || manifest[0] === null) {
       return fail(manifest[1] ?? "packet manifest is unavailable")
     }
-    const interview = await this.require(reportId, ["answers"])
+    const interview = await this.require(reportId, ["responses"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "interview is unavailable")
     }
-    return ok({ manifest: manifest[0], questions: interview[0].questions })
+    return ok({ manifest: manifest[0], tasks: interview[0].tasks })
   }
 
   async packetSection(
     reportId: string,
     ids: string[],
   ): Promise<Result<InterviewPacketSectionView[], string>> {
-    const interview = await this.require(reportId, ["answers"])
+    const interview = await this.require(reportId, ["responses"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "packet failed")
     }
@@ -237,10 +192,12 @@ export class InterviewService {
     return ok(sections[0])
   }
 
-  async gradingContext(reportId: string): Promise<Result<InterviewGradingContextView, string>> {
+  async assessmentContext(
+    reportId: string,
+  ): Promise<Result<InterviewAssessmentContextView, string>> {
     const interview = await this.require(reportId, ["assessment"])
     if (interview[1] !== null || interview[0] === null) {
-      return fail(interview[1] ?? "grading context failed")
+      return fail(interview[1] ?? "assessment context failed")
     }
     const manifest = await this.packetManifest(reportId)
     if (manifest[1] !== null || manifest[0] === null) {
@@ -250,44 +207,44 @@ export class InterviewService {
       report_id: reportId,
       packet_view_hash: manifest[0].hash,
       manifest: manifest[0],
-      questions: interview[0].questions,
-      answers: interview[0].answers,
+      tasks: interview[0].tasks,
+      responses: interview[0].responses,
     })
   }
 
-  async gradingSection(
+  async assessmentSection(
     reportId: string,
     ids: string[],
   ): Promise<Result<InterviewPacketSectionView[], string>> {
     const interview = await this.require(reportId, ["assessment"])
     if (interview[1] !== null || interview[0] === null) {
-      return fail(interview[1] ?? "grading section failed")
+      return fail(interview[1] ?? "assessment section failed")
     }
-    const cited = new Set(interview[0].answers.flatMap((answer) => answer.evidence_sections ?? []))
+    const cited = new Set(interview[0].responses.flatMap((response) => response.evidence_sections))
     for (const id of ids) {
       if (!cited.has(id)) {
-        return fail(`packet section was not cited by an answer: ${id}`)
+        return fail(`packet section was not cited by a response: ${id}`)
       }
     }
     return new PacketViewStore(this.presentedDirectory(interview[0])).read(ids)
   }
 
-  async recordAnswers(
+  async recordResponses(
     reportId: string,
     payload: unknown,
   ): Promise<Result<InterviewStatusView, string>> {
-    const interview = await this.require(reportId, ["answers"])
+    const interview = await this.require(reportId, ["responses"])
     if (interview[1] !== null || interview[0] === null)
-      return fail(interview[1] ?? "answers failed")
+      return fail(interview[1] ?? "responses failed")
     const unchanged = await this.ensureOutputUnchanged(interview[0])
     if (unchanged[1] !== null) return fail(unchanged[1])
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null) {
-      return fail(parsed[1] ?? "answers payload is invalid")
+      return fail(parsed[1] ?? "responses payload is invalid")
     }
-    const validated = this.validation.validateAnswers(parsed[0], interview[0].questions)
+    const validated = this.validation.validateResponses(parsed[0], interview[0].tasks)
     if (validated[1] !== null || validated[0] === null) {
-      return fail(validated[1] ?? "answers are invalid")
+      return fail(validated[1] ?? "responses are invalid")
     }
     const receipts = await this.packetReceipts(interview[0])
     if (receipts[1] !== null || receipts[0] === null) {
@@ -298,82 +255,86 @@ export class InterviewService {
       .filter((section) => section.required && !receipts[0].served.includes(section.id))
       .map((section) => section.id)
     if (missing.length > 0) {
-      return fail(`answers require every packet section; missing: ${missing.join(", ")}`)
+      return fail(`responses require every packet section; missing: ${missing.join(", ")}`)
     }
     const known = new Set(receipts[0].manifest.sections.map((section) => section.id))
-    for (const answer of validated[0].answers) {
-      const cited = answer.evidence_sections ?? []
+    for (const response of validated[0].responses) {
+      const cited = response.evidence_sections
       if (cited.length === 0) {
-        return fail(`answer for ${answer.question_id} cites no packet sections`)
+        return fail(`response for ${response.task_id} cites no packet sections`)
       }
       for (const id of cited) {
         if (!known.has(id) || !receipts[0].served.includes(id)) {
-          return fail(`answer for ${answer.question_id} cites an unread packet section: ${id}`)
+          return fail(`response for ${response.task_id} cites an unread packet section: ${id}`)
+        }
+      }
+      for (const claim of response.claims) {
+        if (!cited.includes(claim.section_id)) {
+          return fail(
+            `response for ${response.task_id} claim ${claim.id} cites an uncited packet section: ${claim.section_id}`,
+          )
         }
       }
     }
-    const [spec, specError] = await this.readSpec()
-    if (specError !== null || spec === null) {
-      return fail(specError ?? "generated spec is unavailable")
-    }
-    const consistent = InterviewConsistency.verify(validated[0].answers, spec)
-    if (consistent[1] !== null) return fail(consistent[1])
     const written = await this.store.writeJson(
-      join(interview[0].directory, "answers.json"),
+      join(interview[0].directory, "responses.json"),
       validated[0],
     )
     if (written[1] !== null) return fail(written[1])
-    interview[0].answers = validated[0].answers
+    interview[0].responses = validated[0].responses
     interview[0].phase = "assessment"
     const persisted = await this.persist(interview[0])
     if (persisted[1] !== null) return fail(persisted[1])
     return ok(this.view(interview[0]))
   }
 
-  async sourceReviewRows(reportId: string): Promise<Result<InterviewSourceRowView[], string>> {
-    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
+  async sourceVerificationTargets(
+    reportId: string,
+  ): Promise<Result<SourceVerificationTarget[], string>> {
+    const interview = await this.require(reportId, ["responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
-      return fail(interview[1] ?? "source review is unavailable")
+      return fail(interview[1] ?? "source verification is unavailable")
     }
     return ok(
-      this.sourceSample(interview[0]).map((row) => ({
-        row_id: row.id,
-        level: row.level,
-        category: row.category,
-        expected: row.expected,
-        source_anchor: row.source_anchor,
-        scope: row.scope,
-      })),
+      interview[0].responses.flatMap((response) =>
+        response.claims.map((claim) => ({
+          claim_id: claim.id,
+          task_id: response.task_id,
+          claim_text: claim.text,
+          section_id: claim.section_id,
+        })),
+      ),
     )
   }
 
-  async recordSourceReview(
+  async recordSourceVerification(
     reportId: string,
     payload: unknown,
   ): Promise<Result<InterviewStatusView, string>> {
-    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
+    const interview = await this.require(reportId, ["responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
-      return fail(interview[1] ?? "source review is unavailable")
+      return fail(interview[1] ?? "source verification is unavailable")
     }
     const unchanged = await this.ensureOutputUnchanged(interview[0])
     if (unchanged[1] !== null) return fail(unchanged[1])
     const parsed = PayloadParser.parse(payload)
     if (parsed[1] !== null || parsed[0] === null) {
-      return fail(parsed[1] ?? "source review payload is invalid")
+      return fail(parsed[1] ?? "source verification payload is invalid")
     }
-    const sample = this.sourceSample(interview[0])
-    const validated = await this.validation.validateSourceReview(
+    const validated = await this.validation.validateSourceVerification(
       parsed[0],
-      interview[0].matrix,
-      sample.map((row) => row.id),
+      interview[0].responses,
       interview[0].source,
     )
     if (validated[1] !== null || validated[0] === null) {
-      return fail(validated[1] ?? "source review is invalid")
+      return fail(validated[1] ?? "source verification is invalid")
     }
-    const written = await this.store.writeJson(this.sourceReviewPath(interview[0]), validated[0])
+    const written = await this.store.writeJson(
+      this.sourceVerificationPath(interview[0]),
+      validated[0],
+    )
     if (written[1] !== null) return fail(written[1])
-    interview[0].sourceReview = validated[0]
+    interview[0].sourceVerification = validated[0]
     const persisted = await this.persist(interview[0])
     if (persisted[1] !== null) return fail(persisted[1])
     return ok(this.view(interview[0]))
@@ -381,24 +342,19 @@ export class InterviewService {
 
   async artifact(
     reportId: string,
-    kind: "questions" | "answers",
+    kind: "tasks" | "responses",
   ): Promise<Result<InterviewArtifactView, string>> {
-    const interview = await this.require(reportId, [
-      "questions",
-      "answers",
-      "assessment",
-      "reported",
-    ])
+    const interview = await this.require(reportId, ["tasks", "responses", "assessment", "reported"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "artifact is unavailable")
     }
-    if (kind === "questions") {
-      return ok({ kind, text: JSON.stringify(interview[0].questions, null, 2) })
+    if (kind === "tasks") {
+      return ok({ kind, text: JSON.stringify(interview[0].tasks, null, 2) })
     }
-    if (interview[0].phase === "questions" || interview[0].phase === "answers") {
-      return fail("answers are not available yet")
+    if (interview[0].phase === "tasks" || interview[0].phase === "responses") {
+      return fail("responses are not available yet")
     }
-    return ok({ kind, text: JSON.stringify(interview[0].answers, null, 2) })
+    return ok({ kind, text: JSON.stringify(interview[0].responses, null, 2) })
   }
 
   async recordAssessment(
@@ -414,26 +370,24 @@ export class InterviewService {
     if (parsed[1] !== null || parsed[0] === null) {
       return fail(parsed[1] ?? "assessment payload is invalid")
     }
-    if (interview[0].sourceReview === null) {
-      if (this.sourceSample(interview[0]).length > 0) {
-        return fail("source review is required before assessment")
+    const claimCount = interview[0].responses.reduce(
+      (total, response) => total + response.claims.length,
+      0,
+    )
+    if (interview[0].sourceVerification === null) {
+      if (claimCount > 0) {
+        return fail("source verification is required before assessment")
       }
-      interview[0].sourceReview = {
-        version: 1,
-        matrix_hash: this.matrixHash(interview[0].matrix),
-        sample_policy: "bounded-discrepancies-and-area-sample",
-        rows: [],
-      }
+      interview[0].sourceVerification = { version: 2, rows: [] }
       const written = await this.store.writeJson(
-        this.sourceReviewPath(interview[0]),
-        interview[0].sourceReview,
+        this.sourceVerificationPath(interview[0]),
+        interview[0].sourceVerification,
       )
       if (written[1] !== null) return fail(written[1])
     }
     const validated = await this.validation.validateAssessment(
       parsed[0],
-      interview[0].questions,
-      interview[0].answers,
+      interview[0].tasks,
       interview[0].packetManifest?.sections ?? [],
       interview[0].source,
     )
@@ -470,7 +424,7 @@ export class InterviewService {
   }
 
   async sourceList(reportId: string, query = ""): Promise<Result<SourceListView, string>> {
-    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
+    const interview = await this.require(reportId, ["tasks", "responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) return fail(interview[1] ?? "source failed")
     return ok(interview[0].source.list(query))
   }
@@ -481,7 +435,7 @@ export class InterviewService {
     startLine = 1,
     endLine?: number,
   ): Promise<Result<SourceReadView, string>> {
-    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
+    const interview = await this.require(reportId, ["tasks", "responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "source failed")
     }
@@ -489,148 +443,106 @@ export class InterviewService {
   }
 
   async sourceSearch(reportId: string, query: string): Promise<Result<SourceSearchView, string>> {
-    const interview = await this.require(reportId, ["questions", "answers", "assessment"])
+    const interview = await this.require(reportId, ["tasks", "responses", "assessment"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "source failed")
     }
     return interview[0].source.search(query)
   }
 
-  async equivalence(reportId: string): Promise<Result<EquivalenceReport, string>> {
-    const interview = await this.require(reportId, [
-      "questions",
-      "answers",
-      "assessment",
-      "reported",
-    ])
-    if (interview[1] !== null || interview[0] === null) {
-      return fail(interview[1] ?? "equivalence is unavailable")
-    }
-    return ok(interview[0].matrix)
-  }
-
   async status(reportId: string): Promise<Result<InterviewStatusView, string>> {
-    const interview = await this.require(reportId, [
-      "questions",
-      "answers",
-      "assessment",
-      "reported",
-    ])
+    const interview = await this.require(reportId, ["tasks", "responses", "assessment", "reported"])
     if (interview[1] !== null || interview[0] === null) {
       return fail(interview[1] ?? "interview is unavailable")
     }
     return ok(this.view(interview[0]))
   }
 
-  private buildQuestions(payload: InterviewQuestionPayload): Result<InterviewQuestion[], string> {
-    const anchors = COMPREHENSION_QUESTIONS.map((question) => ({
-      id: question,
-      kind: "anchor" as const,
-      category: question,
-      prompt: COMPREHENSION_PROMPTS[question as ComprehensionQuestion],
-      evidence: [],
-      matrix_row_ids: [],
-    }))
-    const dynamic = payload.questions.map((question) => ({
-      ...question,
-      kind: "dynamic" as const,
-    }))
-    const ids = [...anchors, ...dynamic].map((question) => question.id)
-    if (new Set(ids).size !== ids.length) return fail("question ids are duplicated")
-    return ok([...anchors, ...dynamic])
-  }
-
   private buildReport(
     interview: ActiveInterview,
-    assessment: InterviewAssessmentPayload,
+    assessment: {
+      assessments: InterviewReport["assessments"]
+      suggestions: InterviewReport["suggestions"]
+    },
   ): InterviewReport {
-    return {
-      version: 1,
+    const sourceVerification = interview.sourceVerification ?? { version: 2 as const, rows: [] }
+    const baseMetrics = QualityMetricsCalculator.compute({
+      tasks: interview.tasks,
+      responses: interview.responses,
+      assessments: assessment.assessments,
+      sourceVerification,
+      suggestions: assessment.suggestions,
+      reproducible: false,
+    })
+    const provisional: InterviewReport = {
+      version: 2,
       report_id: interview.reportId,
       created_at: this.now(),
       subject_name: interview.subjectName,
+      scope: interview.scope,
       output_hash: interview.outputHash,
-      packet: interview.packet,
+      packet: {
+        spec_hash: interview.packet.specHash,
+        subject_name: interview.packet.subjectName,
+        subject_commit: interview.packet.subjectCommit,
+        tool_commit: interview.packet.toolCommit,
+      },
       packet_view:
         interview.packetManifest === null
           ? undefined
           : {
               hash: interview.packetManifest.hash,
-              manifest_path: join(this.presentedDirectory(interview), "manifest.json"),
+              manifest_path: join(
+                ".spec",
+                "interviews",
+                interview.reportId,
+                "packet",
+                "presented",
+                "manifest.json",
+              ),
               total_bytes: interview.packetManifest.total_bytes,
               sections_read: interview.sectionsRead,
             },
-      equivalence: this.equivalenceRef(interview),
-      source_review: this.sourceReviewRef(interview),
-      status: "interviewed",
-      questions: interview.questions,
-      answers: interview.answers,
-      grades: assessment.grades,
+      source_verification: {
+        path: join(".spec", "interviews", interview.reportId, "source-verification.json"),
+        hash: this.hashValue(JSON.stringify(sourceVerification)),
+        rows: sourceVerification.rows.length,
+        unsupported_claims: baseMetrics.unsupported_claims,
+      },
+      status: "evaluated",
+      tasks: interview.tasks,
+      responses: interview.responses,
+      assessments: assessment.assessments,
       suggestions: assessment.suggestions,
-      metrics: this.metrics(interview.answers, assessment.grades),
+      metrics: baseMetrics,
     }
-  }
-
-  private metrics(answers: ActiveInterview["answers"], grades: InterviewGrade[]): InterviewMetrics {
-    const outputScores = grades
-      .filter((grade) => grade.fair)
-      .map((grade) => this.correctnessScore(grade.correctness))
-    const questionScores = grades.map((grade) => (grade.fair ? 4 : 0))
-    const clear = answers.filter((answer) => answer.clear).length
-    const outputAwareness = this.average(outputScores)
-    const questionAwareness = this.average(questionScores)
-    const coverage = answers.length === 0 ? 0 : (clear / answers.length) * 4
-    return {
-      output_awareness: outputAwareness,
-      question_awareness: questionAwareness,
-      coverage: this.round(coverage),
-      overall: this.round((outputAwareness + questionAwareness + coverage) / 3),
-    }
-  }
-
-  private correctnessScore(correctness: InterviewGrade["correctness"]): number {
-    if (correctness === "correct") return 4
-    if (correctness === "partial") return 2
-    return 0
-  }
-
-  private average(values: number[]): number {
-    if (values.length === 0) return 0
-    return this.round(values.reduce((total, value) => total + value, 0) / values.length)
-  }
-
-  private round(value: number): number {
-    return Math.round(value * 100) / 100
+    const roundTripped = JSON.parse(JSON.stringify(provisional)) as InterviewReport
+    const reproducible =
+      InterviewReportWriter.markdown(provisional) === InterviewReportWriter.markdown(roundTripped)
+    return { ...provisional, metrics: { ...baseMetrics, report_reproducible: reproducible } }
   }
 
   private view(interview: ActiveInterview): InterviewStatusView {
-    const review = interview.sourceReview ?? {
-      version: 1 as const,
-      matrix_hash: this.matrixHash(interview.matrix),
-      sample_policy: "bounded-discrepancies-and-area-sample" as const,
-      rows: [],
-    }
-    const agreement = SourceAgreement.compute(interview.matrix, review)
+    const rows = interview.sourceVerification?.rows ?? []
     return {
       report_id: interview.reportId,
       phase: interview.phase,
       output_hash: interview.outputHash,
       subject_name: interview.subjectName,
-      questions: interview.questions.length,
-      answers: interview.answers.length,
-      grades: interview.report?.grades.length ?? 0,
+      scope: interview.scope,
+      tasks: interview.tasks.length,
+      responses: interview.responses.length,
+      assessments: interview.report?.assessments.length ?? 0,
       suggestions: interview.report?.suggestions.length ?? 0,
       packet_view_hash: interview.packetManifest?.hash ?? null,
-      matrix_rows: interview.matrix.rows.length,
-      matrix_required_areas: this.coverage(interview).required_areas,
-      matrix_covered_areas: this.coverage(interview).covered_areas,
-      matrix_percent: this.coverage(interview).percent,
-      source_review_rows: interview.sourceReview?.rows.length ?? 0,
-      source_review_required: this.sourceSample(interview).length,
-      source_agreement: agreement.agreement,
-      source_matched: agreement.matched_rows,
-      source_mismatched: agreement.mismatched_rows,
-      source_unknown: agreement.unknown_rows,
+      source_verification_rows: rows.length,
+      source_verification_required: interview.responses.reduce(
+        (total, response) => total + response.claims.length,
+        0,
+      ),
+      unsupported_claims: rows.filter(
+        (row) => row.verdict === "unsupported" || row.verdict === "contradicted",
+      ).length,
       sections: interview.packetManifest?.sections.length ?? 0,
       sections_read: interview.sectionsRead.length,
       report_path: interview.reportPath,
@@ -644,9 +556,9 @@ export class InterviewService {
   private async presentPacket(
     interview: ActiveInterview,
   ): Promise<Result<InterviewPacketManifest, string>> {
-    const presented = await PacketPresenter.presentInterview(
+    const presented = await PacketPresenter.presentEvaluation(
       interview.packet,
-      interview.questions.map((question) => ({ id: question.id, prompt: question.prompt })),
+      interview.tasks.map((task) => ({ id: task.id, prompt: task.prompt })),
     )
     if (presented[1] !== null || presented[0] === null) {
       return fail(presented[1] ?? "packet presentation failed")
@@ -670,16 +582,16 @@ export class InterviewService {
 
   private async persist(interview: ActiveInterview): Promise<Result<true, string>> {
     return this.store.writeState({
-      version: 1,
+      version: 2,
       report_id: interview.reportId,
       subject_name: interview.subjectName,
+      scope: interview.scope,
       output_hash: interview.outputHash,
       packet: interview.packet,
-      matrix: interview.matrix,
-      source_review: interview.sourceReview,
+      source_verification: interview.sourceVerification,
       phase: interview.phase,
-      questions: interview.questions,
-      answers: interview.answers,
+      tasks: interview.tasks,
+      responses: interview.responses,
       report_path: interview.reportPath,
     })
   }
@@ -693,7 +605,7 @@ export class InterviewService {
     const packetView = new PacketViewStore(join(directory, "packet", "presented"))
     let manifest: InterviewPacketManifest | null = null
     let served: string[] = []
-    if (state[0].phase !== "questions") {
+    if (state[0].phase !== "tasks") {
       const stored = await packetView.manifest()
       if (stored[1] !== null || stored[0] === null) {
         return fail(stored[1] ?? "packet view is unavailable")
@@ -717,16 +629,16 @@ export class InterviewService {
       reportId: state[0].report_id,
       directory,
       subjectName: state[0].subject_name,
+      scope: state[0].scope ?? "",
       outputHash: state[0].output_hash,
       packet: state[0].packet,
-      matrix: state[0].matrix,
-      sourceReview: state[0].source_review ?? null,
+      sourceVerification: state[0].source_verification ?? null,
       packetManifest: manifest,
       sectionsRead: served,
       source,
       phase: state[0].phase,
-      questions: state[0].questions,
-      answers: state[0].answers,
+      tasks: state[0].tasks,
+      responses: state[0].responses,
       report,
       reportPath: state[0].report_path,
     }
@@ -734,62 +646,12 @@ export class InterviewService {
     return ok(interview)
   }
 
-  private sourceSample(interview: ActiveInterview): EquivalenceReport["rows"] {
-    return EquivalenceMatrix.reviewRows(interview.matrix)
-  }
-
-  private sourceReviewPath(interview: ActiveInterview): string {
-    return join(interview.directory, "source-review.json")
-  }
-
-  private sourceReviewRef(interview: ActiveInterview): InterviewSourceReviewRef {
-    const review = interview.sourceReview ?? {
-      version: 1 as const,
-      matrix_hash: this.matrixHash(interview.matrix),
-      sample_policy: "bounded-discrepancies-and-area-sample" as const,
-      rows: [],
-    }
-    const required = this.sourceSample(interview).length
-    return {
-      path: this.sourceReviewPath(interview),
-      hash:
-        interview.sourceReview === null
-          ? this.hashValue("")
-          : this.hashValue(JSON.stringify(review)),
-      sample_policy: review.sample_policy,
-      required_rows: required,
-      ...SourceAgreement.compute(interview.matrix, review),
-    }
+  private sourceVerificationPath(interview: ActiveInterview): string {
+    return join(interview.directory, "source-verification.json")
   }
 
   private hashValue(value: string): string {
     return createHash("sha256").update(value).digest("hex")
-  }
-
-  private coverage(interview: ActiveInterview) {
-    return EquivalenceMatrix.coverage(
-      interview.matrix,
-      interview.questions.flatMap((question) => question.matrix_row_ids),
-    )
-  }
-
-  private equivalenceRef(interview: ActiveInterview): InterviewEquivalenceRef {
-    return {
-      matrix_path: join(interview.directory, "matrix.json"),
-      hash: this.matrixHash(interview.matrix),
-      source_hash: interview.matrix.source_hash,
-      inventory_hash: interview.matrix.inventory_hash,
-      snapshot_id: interview.matrix.snapshot_id,
-      commit: interview.matrix.commit,
-      spec_version: interview.matrix.spec_version,
-      metrics: interview.matrix.metrics,
-      coverage: this.coverage(interview),
-      thresholds: interview.matrix.thresholds,
-    }
-  }
-
-  private matrixHash(matrix: EquivalenceReport): string {
-    return createHash("sha256").update(JSON.stringify(matrix)).digest("hex")
   }
 
   private async outputHash(): Promise<Result<string, string>> {
@@ -812,25 +674,9 @@ export class InterviewService {
     return ok(true)
   }
 
-  private async readSpec(): Promise<Result<GeneratedSpec, string>> {
-    return this.readJson<GeneratedSpec>(
-      join(this.baseDirectory, "spec", "generated", "spec.gen.json"),
-    )
-  }
-
-  private async readJson<T>(path: string): Promise<Result<T, string>> {
-    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
-    if (readError !== null || text === null) return fail(readError ?? `${path} is unavailable`)
-    try {
-      return ok(JSON.parse(text) as T)
-    } catch {
-      return fail(`${path} is invalid JSON`)
-    }
-  }
-
   private async require(
     reportId: string,
-    phases: InterviewPhase[],
+    phases: ActiveInterview["phase"][],
   ): Promise<Result<ActiveInterview, string>> {
     const active = this.active.get(reportId)
     let interview = active

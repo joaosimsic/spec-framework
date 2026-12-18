@@ -12,14 +12,26 @@ source; a separate source-only verifier checks correctness; the report records
 whether key information is displayed or discoverable, any missing or hidden
 information, unsupported claims, explicit unknowns, and remaining refinements.
 
-The existing interview, equivalence, and validation pipeline below measures the
-earlier source-free comprehension goal and is legacy evidence pending refactor.
-Its reports and gates do not satisfy the output-quality evaluation for the
-review, lineage, and runtime-capture goal. The repository checklist tracks the
-harness refactor, quality tasks, hidden-information fixtures, metrics, and
-refinement feedback loop.
+The legacy interview, equivalence, and validation pipeline that measured the
+earlier source-free comprehension goal was replaced by the output-quality
+harness in checklist 7.2: frozen output binding, an output-only reviewer, a
+separate source-only verifier, quality-dimension reports, and the computed
+gate (zero source-dependent fair answers, zero unsupported claims, complete
+fair tasks, explicit gaps and unknowns, deterministic reproduction). Its
+stored reports and gates are legacy evidence and do not satisfy the
+output-quality evaluation. The elaborated real-reviewer task rubric is defined
+in checklist 7.3 (`src/interview/quality.ts`, documented in
+`docs/evaluation.md`); seeded reviewer and hidden-information fixtures
+landed in checklist 7.7, while the display/discoverability measurement method
+(7.5), refinement tracking ledger (7.6), tracked quality gates and metrics,
+real-repository runs, and numeric calibration thresholds (7.8) remain
+pending.
 
-## Source-free comprehension gate (legacy, pending refactor)
+## Source-free comprehension gate (legacy, retired)
+
+The gate described below was deleted with the legacy pipeline in checklist
+7.2. It is retained only as the historical validation record; it is not a
+current gate and does not count toward output-quality evaluation.
 
 Decision record [0050](../design-decisions/0050-source-free-comprehension.md)
 makes source-free comprehension the enabling validation target. Current
@@ -40,7 +52,7 @@ generated-spec v8 output must pass:
 The historical validation results below remain evidence for earlier versions
 and do not satisfy the source-free gate or the output-quality evaluation.
 
-## Review and source-system-sink gate (deterministic seeded-fixture gate implemented; reviewer gate target direction)
+## Review and source-system-sink gate (deterministic seeded-fixture gate and output-quality harness implemented; live real-repository reviewer runs and numeric calibration pending)
 
 Decision record
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
@@ -57,9 +69,19 @@ deterministic review findings, and zero deterministic review findings on the
 explicit unknowns, zero overclaim failures, and identical findings across
 repeated and reversed-file analysis. This scoped gate does not satisfy the
 output-only reviewer evaluation from decision
-[0053](../design-decisions/0053-output-quality-tests.md), which remains target
-direction; it claims no complete codebase quality, runtime completeness, or
-approval. The remaining checks are quality dimensions for that refactored
+[0053](../design-decisions/0053-output-quality-tests.md); it claims no
+complete codebase quality, runtime completeness, or approval. The companion
+`expected-reviewer-inventory.json` beside the expected-defect inventory
+(checklist 7.7) binds every seeded defect to its 7.3 rubric topic, expected
+packet surface, and cited evidence sections, and inventories the
+directional crossings, lineage statuses, and unresolved paths (including the
+dynamic fetch/dispatch ingestion path, which stays an explicit unknown).
+That binding is exercised deterministically by the interview quality,
+packet, and service tests through the frozen-packet harness, including the
+frozen hidden-information packet whose hidden facts are present in
+structured output but absent from the presented packet surface; it is
+stored fixture evidence for the reviewer harness, not a live reviewer run
+and not a substitute for one. The remaining checks are quality dimensions for that refactored
 output-quality evaluation:
 
 - output-only reviewers identify seeded duplicated/scattered behavior, bad or
@@ -120,7 +142,14 @@ remain target direction:
   claims no internal callable, branch, state, or sink observation, no codebase
   or runtime completeness, and does not satisfy the output-only reviewer
   harness from decision
-  [0053](../design-decisions/0053-output-quality-tests.md);
+  [0053](../design-decisions/0053-output-quality-tests.md) by itself. The
+  companion `expected-reviewer-inventory.json` (checklist 7.7) binds its
+  five defects — including the scenario-scoped `REV-004` runtime task — to
+  the 7.3 rubric topics, packet surfaces, and evidence sections, and
+  cross-checks the inventoried crossings and lineage statuses against the
+  generated spec during the promoted read-only replay; live output-only
+  reviewer evaluation over the same frozen output remains the harness's
+  separate concern;
 - capture artifact writers target only `.spec/runtime/` and `scenarios/`,
   never generated output, source files, or `design/`;
 - static analysis and workbench rendering never execute repository code;
@@ -149,7 +178,15 @@ covered by `tests/ai-diagnostics.test.ts` with a fake provider. Verification-run
 persistence is covered by `tests/verification-runs.test.ts`, including the
 assertion that `spec check` does not modify the canonical spec. Contract
 coverage is covered by `tests/contracts.test.ts`; derived interpretations by
-`tests/interpretations.test.ts`.
+`tests/interpretations.test.ts`. `spec check` additionally validates runtime
+capture bindings against the current generated snapshot (decisions
+[0057](../design-decisions/0057-runtime-capture-contracts.md) and
+[0059](../design-decisions/0059-cli-capture-adapter-and-session-persistence.md)):
+tampered, missing, incomplete, or manifest-mismatched local/promoted captures
+are errors that fail the verification run and exit 1, integrity-valid captures
+bound to another snapshot are visible warnings that do not fail the run, and
+current captures are silent; `tests/generated-check.test.ts` covers these
+cases together with invalid boundary, lineage, and finding records.
 
 ## Repositories
 

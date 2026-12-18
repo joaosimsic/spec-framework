@@ -491,7 +491,7 @@ describe("packet evidence labels", () => {
       toolCommit: "tool",
       specHash: "hash",
     }
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, [
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, [
       { id: "Q1", prompt: "What is the system?" },
     ])
     expect(presentError).toBeNull()

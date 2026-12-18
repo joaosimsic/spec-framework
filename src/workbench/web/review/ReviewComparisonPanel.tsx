@@ -48,6 +48,11 @@ export function ReviewComparisonPanel({
     ...row.ids.removed.map((id) => `${row.label} removed: ${id}`),
     ...row.ids.changed.map((id) => `${row.label} changed: ${id}`),
   ])
+  const evidenceReferences = rows.flatMap((row) =>
+    row.evidence.flatMap((item) =>
+      item.reference === null ? [] : [`${row.title}: ${item.reference}`],
+    ),
+  )
 
   return (
     <section className="review-comparison-panel" aria-label="Snapshot comparison">
@@ -121,7 +126,7 @@ export function ReviewComparisonPanel({
           </ul>
         </div>
       )}
-      {changedIds.length === 0 && rows.length === 0 ? null : (
+      {changedIds.length === 0 && rows.length === 0 && evidenceReferences.length === 0 ? null : (
         <details className="finding-details">
           <summary>Technical details</summary>
           <dl>
@@ -129,6 +134,12 @@ export function ReviewComparisonPanel({
               <>
                 <dt>Finding IDs</dt>
                 <dd>{rows.map((row) => row.id).join(", ")}</dd>
+              </>
+            )}
+            {evidenceReferences.length === 0 ? null : (
+              <>
+                <dt>Evidence references</dt>
+                <dd>{evidenceReferences.join(", ")}</dd>
               </>
             )}
             {changedIds.length === 0 ? null : (

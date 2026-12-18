@@ -31,8 +31,14 @@ design, not a compatibility contract.
   a real reviewer, not integration or e2e tests. They use frozen generated
   output and workbench surfaces, an output-only reviewer, a separate source
   verifier, key-information display and discoverability checks, and remaining
-  refinement reporting. The existing interview/equivalence pipeline is legacy
-  pending refactor under decision [0053](docs/design-decisions/0053-output-quality-tests.md).
+  refinement reporting. The legacy comprehension interview/equivalence
+  pipeline was refactored into the output-quality harness under decision
+  [0053](docs/design-decisions/0053-output-quality-tests.md) (checklist 7.2);
+  its reviewer-task rubric was elaborated in checklist 7.3, its reviewer/verifier
+  roles, prompts, tools, commands, and report writers were polished in
+  checklist 7.4 (evaluation never grants approval or a verdict), and its
+  seeded reviewer and hidden-information fixtures landed in checklist 7.7;
+  calibration thresholds remain pending (7.8).
 
 ## Direction
 

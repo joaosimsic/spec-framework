@@ -1,4 +1,5 @@
 import type { WorkbenchDesignProposal, WorkbenchTargetDesign } from "../../types"
+import { HumanLabel } from "./human-label"
 import type { ProposalChange, TargetDesignElement } from "./review-types"
 
 const KIND_LABELS: Record<string, string> = {
@@ -32,6 +33,7 @@ export class ProposalChanges {
               designElements,
             ),
             detail: relation.note,
+            reference: relation.id,
           },
         ]
       }
@@ -48,6 +50,7 @@ export class ProposalChanges {
               designElements,
             ),
             detail: relation.note,
+            reference: proposal.operation.relation_id,
           },
         ]
       }
@@ -56,8 +59,9 @@ export class ProposalChanges {
           {
             action: "REMOVE",
             kind: "Relation",
-            label: proposal.operation.relation_id,
+            label: HumanLabel.fromId(proposal.operation.relation_id, "Unknown relation"),
             detail: "Remove this relation from the target design.",
+            reference: proposal.operation.relation_id,
           },
         ]
     }
@@ -69,9 +73,10 @@ export class ProposalChanges {
   ): ProposalChange {
     return {
       action,
-      kind: KIND_LABELS[element.kind] ?? element.kind,
+      kind: KIND_LABELS[element.kind] ?? element.kind.replaceAll("_", " "),
       label: element.name,
       detail: element.responsibility,
+      reference: element.id,
     }
   }
 
@@ -83,9 +88,13 @@ export class ProposalChanges {
 
     return {
       action: "REMOVE",
-      kind: element === undefined ? "Element" : (KIND_LABELS[element.kind] ?? element.kind),
-      label: element?.name ?? elementId,
+      kind:
+        element === undefined
+          ? "Element"
+          : (KIND_LABELS[element.kind] ?? element.kind.replaceAll("_", " ")),
+      label: element?.name ?? HumanLabel.fromId(elementId, "Unknown element"),
       detail: "Remove this element from the target design.",
+      reference: elementId,
     }
   }
 
@@ -95,9 +104,11 @@ export class ProposalChanges {
     targetId: string,
     designElements: Map<string, TargetDesignElement>,
   ): string {
-    const source = designElements.get(sourceId)?.name ?? sourceId
-    const target = designElements.get(targetId)?.name ?? targetId
+    const source =
+      designElements.get(sourceId)?.name ?? HumanLabel.fromId(sourceId, "Unknown element")
+    const target =
+      designElements.get(targetId)?.name ?? HumanLabel.fromId(targetId, "Unknown element")
 
-    return `${source} ${kind} ${target}`
+    return `${source} ${kind.replaceAll("_", " ")} ${target}`
   }
 }

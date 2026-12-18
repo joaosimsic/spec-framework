@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "FIND-REV-002-hiddenfixture",
+      "rule_id": "REV-002",
+      "category": "unknown_boundary",
+      "family": "deterministic",
+      "title": "Unresolved boundary access",
+      "severity": "warning",
+      "status": "open",
+      "confidence": "unknown",
+      "scope": {
+        "entry_point_id": null,
+        "component_id": "CMP-1",
+        "symbol_id": null,
+        "lineage_path_id": null,
+        "scenario_id": null,
+        "session_id": null
+      },
+      "affected_ids": ["CMP-1"],
+      "evidence": [{ "ref": "CMP-1", "anchor": null, "note": "dynamic boundary" }],
+      "explanation": "Displayed explanation marker: the dynamic target is not resolved.",
+      "recommendation": "Record the unresolved target as an explicit unknown.",
+      "unknowns": ["dynamic fetch target remains unresolved: hidden-finding-unknown-marker"],
+      "comparative": null
+    }
+  ]
+}

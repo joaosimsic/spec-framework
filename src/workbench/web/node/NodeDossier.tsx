@@ -6,7 +6,7 @@ import type {
   WorkbenchSystemNode,
   WorkbenchTypeDefinition,
 } from "../../types"
-import { BehaviorOutline } from "../../../comprehension"
+import { BehaviorOutlinePresentation } from "../lib/behavior-outline-presentation"
 import { CaptureOverlayModel } from "../lib/capture-overlay-model"
 import { HumanLabel } from "../lib/human-label"
 import type { MapReviewEvidence } from "../lib/map-review-evidence"
@@ -112,12 +112,39 @@ export function NodeDossier({
               <li key={crossing.id}>
                 <code>{crossing.label}</code>
                 <div className="dossier-empty">
-                  {crossing.role} · {crossing.channel} · {crossing.resolution} ·{" "}
+                  {crossing.role} · {crossing.channel} · {crossing.resolutionLabel} ·{" "}
                   {crossing.evidenceLabel} · {crossing.target}
                 </div>
                 {crossing.unknowns.length === 0 ? null : (
                   <div className="dossier-empty">{crossing.unknowns.join(" · ")}</div>
                 )}
+                <details className="finding-details">
+                  <summary>Technical details</summary>
+                  <dl>
+                    <dt>Crossing</dt>
+                    <dd>
+                      <code>{crossing.id}</code>
+                    </dd>
+                    <dt>Resolution</dt>
+                    <dd>{crossing.resolution}</dd>
+                    <dt>Basis</dt>
+                    <dd>{crossing.basis}</dd>
+                    <dt>Confidence</dt>
+                    <dd>{crossing.confidence}</dd>
+                    {crossing.technicalUnknowns.length === 0 ? null : (
+                      <>
+                        <dt>Unknowns</dt>
+                        <dd>
+                          <ul className="finding-evidence-details">
+                            {crossing.technicalUnknowns.map((unknown) => (
+                              <li key={unknown}>{unknown}</li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                </details>
               </li>
             ))}
           </ul>
@@ -166,6 +193,34 @@ export function NodeDossier({
                 {path.unknowns.length === 0 ? null : (
                   <div className="dossier-empty">{path.unknowns.join(" · ")}</div>
                 )}
+                <details className="finding-details">
+                  <summary>Technical details</summary>
+                  <dl>
+                    <dt>Path</dt>
+                    <dd>
+                      <code>{path.id}</code>
+                    </dd>
+                    <dt>Confidence</dt>
+                    <dd>{path.confidence}</dd>
+                  </dl>
+                  {path.steps.length === 0 ? null : (
+                    <ul className="finding-evidence-details">
+                      {path.steps.map((step) => (
+                        <li key={step.id}>
+                          {step.nodeId} · {step.kind}
+                          {step.ref === null ? "" : ` · ${step.ref}`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {path.technicalUnknowns.length === 0 ? null : (
+                    <ul className="finding-evidence-details">
+                      {path.technicalUnknowns.map((unknown) => (
+                        <li key={unknown}>{unknown}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
               </li>
             ))}
           </ul>
@@ -234,7 +289,9 @@ export function NodeDossier({
                 <div className="dossier-empty">{definition.title}</div>
                 <pre className="dossier-outline">{definition.surface.join("\n")}</pre>
                 {definition.unknowns === undefined || definition.unknowns.length === 0 ? null : (
-                  <div className="dossier-empty">{definition.unknowns.join(" · ")}</div>
+                  <div className="dossier-empty">
+                    {definition.unknowns.map(HumanLabel.unknown).join(" · ")}
+                  </div>
                 )}
               </li>
             ))}
@@ -261,7 +318,7 @@ export function NodeDossier({
           <ul className="implementation-list">
             {visibleBehaviors.map((behavior) => (
               <li key={behavior.id}>
-                <code>{behavior.symbol_id}</code>
+                <code>{BehaviorOutlinePresentation.label(behavior)}</code>
                 <div className="dossier-empty">
                   {behavior.parameters.length} params · {behavior.returns.length} returns ·{" "}
                   {behavior.throws.length} throws · {behavior.unknowns.length} unknowns
@@ -275,7 +332,25 @@ export function NodeDossier({
                       .join(" | ")}
                   </div>
                 )}
-                <pre className="dossier-outline">{BehaviorOutline.text(behavior)}</pre>
+                <pre className="dossier-outline">
+                  {BehaviorOutlinePresentation.outline(behavior)}
+                </pre>
+                <details className="finding-details">
+                  <summary>Technical details</summary>
+                  <dl>
+                    {BehaviorOutlinePresentation.technicalDetails(behavior).map((detail) => (
+                      <div key={detail.label}>
+                        <dt>{detail.label}</dt>
+                        <dd>
+                          <code>{detail.value}</code>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <pre className="dossier-outline">
+                    {BehaviorOutlinePresentation.rawOutline(behavior)}
+                  </pre>
+                </details>
                 <button
                   type="button"
                   className="dossier-more"

@@ -1,4 +1,5 @@
 export { RuntimeCollector } from "./collector"
+export { AnalysisSourceReader, type AnalysisSource, type AnalysisSourceArtifact } from "./source"
 export { RuntimeCaptureArtifacts, type RuntimeCaptureFiles } from "./capture-artifacts"
 export { RuntimeCaptureArtifactValidator } from "./capture-artifact-validator"
 export { RuntimeCaptureChain, type RuntimeCaptureChainResult } from "./capture-chain"

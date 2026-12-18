@@ -125,13 +125,15 @@ describe("comparison presentation", () => {
         change: "added",
         label: "Added evidence",
         detail: "src/a.ts:12 — new evidence",
+        reference: "CMP-1",
       },
     ])
     expect(rows[3]?.evidence).toEqual([
       {
         change: "removed",
         label: "Removed evidence",
-        detail: "CMP-2 — old evidence",
+        detail: "old evidence",
+        reference: "CMP-2",
       },
     ])
     const detailsOnly = comparison()

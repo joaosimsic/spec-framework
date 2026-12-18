@@ -23,7 +23,7 @@ export interface AnalysisSourceArtifact {
   behaviors: IrBehaviorContract[]
 }
 
-export interface EquivalenceSource {
+export interface AnalysisSource {
   hash: string
   inventory_hash: string
   snapshot_id: string
@@ -35,8 +35,8 @@ export interface EquivalenceSource {
   behaviors: IrBehaviorContract[]
 }
 
-export class EquivalenceSourceReader {
-  static async read(root: string): Promise<Result<EquivalenceSource, string>> {
+export class AnalysisSourceReader {
+  static async read(root: string): Promise<Result<AnalysisSource, string>> {
     const path = join(root, "spec", "generated", "analysis.gen.json")
     const [text, readError] = await attemptAsync(() => Bun.file(path).text())
     if (readError !== null || text === null) {
@@ -45,7 +45,7 @@ export class EquivalenceSourceReader {
     return this.parse(text)
   }
 
-  static parse(text: string): Result<EquivalenceSource, string> {
+  static parse(text: string): Result<AnalysisSource, string> {
     let value: unknown
     try {
       value = JSON.parse(text)

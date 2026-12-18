@@ -175,14 +175,14 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       source evidence, and target directional boundary and lineage context.
 - [x] Pipeline: verify and extend branch-aware flows and target
       source-system-sink lineage presentation.
-- [ ] Review: verify and extend proposals, gaps, actionable findings with
+- [x] Review: verify and extend proposals, gaps, actionable findings with
       evidence and confidence, and local annotations.
 - [x] Add the Run surface from section 4.
-- [ ] Keep evidence classes, provenance, internal IDs, and analyzer bookkeeping
+- [x] Keep evidence classes, provenance, internal IDs, and analyzer bookkeeping
       out of the primary surface; keep them behind drill-down.
 - [ ] Cover empty, loading, error, stale, and partial states; validate
       large-graph performance and interaction.
-- [ ] Run `bun run build:workbench` after UI changes.
+- [x] Run `bun run build:workbench` after UI changes.
 
 ## 7. Output quality tests and evaluation
 
@@ -192,22 +192,22 @@ workbench surfaces, with a separate source-only oracle. The current
 interview, equivalence, and validation pipeline measures the old comprehension
 goal and is legacy pending refactor.
 
-- [ ] Inventory current output tests, interview/equivalence/validation
+- [x] Inventory current output tests, interview/equivalence/validation
       tooling, agent roles, prompts, criteria, report schemas, matrix rows,
       thresholds, fixtures, and stored reports; classify keep, rewrite, or
       delete for the new goal.
-- [ ] Refactor the harness: keep frozen output/packet bindings, hashes,
+- [x] Refactor the harness: keep frozen output/packet bindings, hashes,
       staleness, bounded evidence access, output-only reviewer and source-only
       verifier separation, and the refinement-suggestion loop; replace old
       comprehension questions, matrix rows, criteria, report fields, and
       thresholds.
-- [ ] Define real-reviewer quality tasks and rubric: understand architecture,
+- [x] Define real-reviewer quality tasks and rubric: understand architecture,
       behavior, state, types/config, errors, data, and flows; judge duplicated
       or scattered behavior, bad boundaries, inefficient logic, and
       inconsistent handling; trace source → processing/state → sink; interpret
       observed, inferred, and unknown runtime capture; complete tasks without
       source.
-- [ ] Refactor output-only reviewer and source-only verifier roles, prompts,
+- [x] Refactor output-only reviewer and source-only verifier roles, prompts,
       tools, commands, and report writers; evaluation never grants approval or
       a verdict.
 - [ ] Measure whether key information is displayed and discoverable in the
@@ -216,7 +216,7 @@ goal and is legacy pending refactor.
       gap.
 - [ ] Report remaining refinements with evidence and track when a refinement
       closes the gap; feed actionable refinements into the refinement loop.
-- [ ] Refactor seeded fixtures: AI-generated codebases with seeded review
+- [x] Refactor seeded fixtures: AI-generated codebases with seeded review
       defects, hidden or unresolved paths, directional boundaries and lineage,
       runtime capture scenarios, and hidden-information presentation failures.
 - [ ] Replace old comprehension gates with quality gates: zero source-dependent
@@ -231,7 +231,7 @@ goal and is legacy pending refactor.
       run stability.
 - [ ] Run output-quality evaluations on real repositories, seeded fixtures,
       repeated snapshots, and capture scenario sets where available.
-- [ ] Mark legacy interview and equivalence reports as old-goal evidence;
+- [x] Mark legacy interview and equivalence reports as old-goal evidence;
       delete superseded comprehension matrix, criteria, report code, and tests
       instead of maintaining dual paths.
 - [ ] Update docs, plugin commands, agent prompts, validation/evaluation
@@ -244,27 +244,27 @@ goal and is legacy pending refactor.
       `spec_runtime_findings`.
 - [ ] Extend `spec query` for deeper lineage, review, runtime observation, and
       divergence questions.
-- [ ] Extend `spec check` for new generated records and runtime bindings.
+- [x] Extend `spec check` for new generated records and runtime bindings.
 - [ ] Align `spec runtime ...` read, validate, collect, and export commands for
       captures and promoted scenarios; CLI never launches capture.
 - [ ] Include new artifacts with hashes and manifest entries in `spec export`,
       `spec bundle`, and the audit bundle.
 - [ ] Add API and SSE endpoints for capture sessions, observations, replay,
       lineage, and review findings.
-- [ ] Extend opencode plugin tools to expose remaining lineage and review
+- [x] Extend opencode plugin tools to expose remaining lineage and review
       evidence read-only; recomputed runtime findings are exposed read-only.
 
 ## 9. Security, privacy, and reproducibility
 
 - [ ] Harden and document the sandbox execution boundary.
-- [ ] Redact secrets in lineage, review evidence, and capture artifacts.
-- [ ] Enforce path containment, localhost binding, CSRF and origin checks, and
+- [x] Redact secrets in lineage, review evidence, and capture artifacts.
+- [x] Enforce path containment, localhost binding, CSRF and origin checks, and
       allowed origins.
 - [ ] Enforce artifact hashing, stale and tamper detection, and read-only
       generated output.
 - [ ] Bind captured session sets to reproducible snapshots and verify bundle
       hashes.
-- [ ] Keep the security, privacy, and reproducibility docs aligned with the
+- [x] Keep the security, privacy, and reproducibility docs aligned with the
       implemented boundary.
 
 ## 10. Documentation and status
@@ -281,8 +281,8 @@ goal and is legacy pending refactor.
 - [x] Update architecture, workflow, API, UX, non-web, and adoption docs.
 - [x] Update roadmap, open questions, evaluation, validation, README, and docs
       index.
-- [ ] Keep all unimplemented work marked target direction in docs.
-- [ ] Link new decision records and docs from `docs/index.md` as work lands.
+- [x] Keep all unimplemented work marked target direction in docs.
+- [x] Link new decision records and docs from `docs/index.md` as work lands.
 - [ ] Run formatting, lint, typecheck, tests, and workbench build for future
       changes.
 
@@ -302,5 +302,5 @@ goal and is legacy pending refactor.
       refinements are reported and tracked.
 - [ ] Legacy comprehension output tests, gates, and reports are retired; no
       old-goal evaluation counts toward the new goal.
-- [ ] Snapshots are reproducible, stale artifacts rejected, authority and
+- [x] Snapshots are reproducible, stale artifacts rejected, authority and
       security invariants hold, and docs match implementation.

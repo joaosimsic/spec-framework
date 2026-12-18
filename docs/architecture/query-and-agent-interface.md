@@ -138,10 +138,22 @@ Agents may:
 - answer comprehension and review questions without source reads;
 - inspect source-system-sink lineage, boundaries, captured runtime
   observations, and review findings when available, including read-only
-  `spec_boundaries`, `spec_lineage`, and `spec_runtime_findings`, citing their
-  evidence and unknowns;
-- page the A/B2/C equivalence matrix, frozen interview matrices, and source-only
-  review rows when acting as the independent source-review role;
+  `spec_boundaries`, `spec_lineage`, `spec_findings`, `spec_snapshot_compare`,
+  and `spec_runtime_findings`, citing their evidence and unknowns.
+  `spec_findings` accepts an optional `name` filter matching finding id, rule,
+  category, title, explanation, and recommendation, exactly as the
+  `review-findings` query section does; absent or empty returns all findings.
+  `spec_runtime_findings` accepts the same optional `name` filter as the
+  `runtime-findings` section (source, scenario, session, finding id, rule,
+  category, and title) over recomputed catalog findings only, with no
+  annotation access. `spec_snapshot_compare` takes `from`/`to` snapshot ids
+  and returns comparative findings — including resolved entries, which appear
+  only in the comparative view — plus boundary endpoint/crossing and lineage
+  path changes; missing or cross-project snapshots fail read-only. Only
+  `spec-reviewer` may call these tools; `spec-validate` and other agents remain
+  denied, and comparative runtime-capture views are not exposed;
+- page the recorded source verification when acting as the independent
+  source-verifier role;
 - ask evidence-bound questions;
 - cite generated IDs and source locations;
 - annotate findings locally.

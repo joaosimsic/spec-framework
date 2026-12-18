@@ -188,9 +188,10 @@ Proposal detail shows the title, rationale, and a line diff against
 `design/architecture.json`. Accept applies the typed operation after schema
 validation; reject closes the proposal.
 
-Finding detail shows severity, deterministic or AI-assisted origin, location
-(when anchored in generated evidence), confidence, explanation, suggestion,
-explicit unknowns, and a local note field. Humans can confirm, reject, or mark
+Finding detail shows severity, deterministic or AI-assisted origin, every
+evidence anchor and note in its primary body (evidence references stay behind
+technical details), confidence, explanation, suggestion, explicit unknowns, and
+a local note field. Humans can confirm, reject, or mark
 a finding as needing investigation; saved notes stay in local metadata and are
 never written to generated spec or capture artifacts. Recomputed runtime
 findings from stopped, current captures appear in the same queue and reader

@@ -286,18 +286,58 @@ describe("node dossier models", () => {
     expect(groups[0]?.rows[0]?.otherLabel).toBe("Database")
     expect(NodeDossierModel.totals(groups)).toEqual({ incoming: 0, outgoing: 2 })
   })
+
+  test("humanizes relation fallbacks without leaking internal ids", () => {
+    const sourceNode = node({ id: "source", label: "Workbench" })
+    const groups = NodeDossierModel.relationGroups(
+      "source",
+      [
+        {
+          id: "edge-external",
+          sourceId: "source",
+          targetId: "CMP-ghost",
+          type: "uses_external",
+          label: "uses_external",
+          resolution: "resolved",
+          confidence: "observed",
+          provenance: "test",
+          evidence: [],
+        },
+      ],
+      new Map([["source", sourceNode]]),
+    )
+
+    expect(groups[0]?.label).toBe("uses external")
+    expect(groups[0]?.rows[0]?.otherLabel).toBe("ghost")
+    expect(groups[0]?.rows[0]?.otherLabel).not.toContain("CMP-")
+    expect(groups[0]?.rows[0]?.otherId).toBe("CMP-ghost")
+  })
 })
 
 describe("review models", () => {
-  test("keeps pending proposals and open findings in the queue", () => {
+  test("keeps only pending proposals and open or investigating findings in the queue", () => {
     const queue = ReviewQueueModel.build(
-      [proposal({}), proposal({ id: "PROP-2", status: "accepted" })],
+      [
+        proposal({}),
+        proposal({ id: "PROP-2", status: "accepted" }),
+        proposal({ id: "PROP-3", status: "rejected" }),
+      ],
       [gap({})],
-      [finding({}), finding({ id: "FIND-2", status: "confirmed" })],
+      [
+        finding({}),
+        finding({ id: "FIND-2", status: "confirmed" }),
+        finding({ id: "FIND-3", status: "rejected" }),
+        finding({ id: "FIND-4", status: "needs_investigation" }),
+      ],
     )
     expect(queue.proposals.map((item) => item.id)).toEqual(["PROP-1"])
-    expect(queue.findings.map((item) => item.id)).toEqual(["FIND-1"])
+    expect(queue.gaps.map((item) => item.id)).toEqual(["GAP-1"])
+    expect(queue.findings.map((item) => item.id)).toEqual(["FIND-1", "FIND-4"])
     expect(ReviewQueueModel.firstSelection(queue)).toEqual({ kind: "proposal", id: "PROP-1" })
+    expect(ReviewQueueModel.resolveSelection(queue, { kind: "finding", id: "FIND-2" })).toEqual({
+      kind: "proposal",
+      id: "PROP-1",
+    })
   })
 
   test("searches rows and summarizes proposal changes", () => {
@@ -326,8 +366,52 @@ describe("review models", () => {
       design,
     )
     expect(changes).toEqual([
-      { action: "ADD", kind: "Component", label: "Workspace", detail: "One surface." },
+      {
+        action: "ADD",
+        kind: "Component",
+        label: "Workspace",
+        detail: "One surface.",
+        reference: "element:workspace",
+      },
     ])
+    const removedRelation = ProposalChanges.of(
+      proposal({
+        operation: {
+          kind: "remove_relation",
+          relation_id: "REL-orders-uses-db",
+        },
+      }),
+      design,
+    )
+    expect(removedRelation[0]?.label).toBe("orders-uses-db")
+    expect(removedRelation[0]?.label).not.toContain("REL-")
+    expect(removedRelation[0]?.reference).toBe("REL-orders-uses-db")
+    const removedElement = ProposalChanges.of(
+      proposal({
+        operation: { kind: "remove_element", element_id: "element:legacy-orders" },
+      }),
+      design,
+    )
+    expect(removedElement[0]?.label).toBe("legacy-orders")
+    expect(removedElement[0]?.reference).toBe("element:legacy-orders")
+    const addedRelation = ProposalChanges.of(
+      proposal({
+        operation: {
+          kind: "add_relation",
+          relation: {
+            id: "REL-new",
+            source_id: "element:orders",
+            target_id: "element:db",
+            kind: "uses",
+            note: "Reads orders.",
+          },
+        },
+      }),
+      design,
+    )
+    expect(addedRelation[0]?.label).toBe("orders uses db")
+    expect(addedRelation[0]?.label).not.toContain("element:")
+    expect(addedRelation[0]?.reference).toBe("REL-new")
   })
 
   test("labels runtime capture findings without observation identifiers", () => {
@@ -377,6 +461,77 @@ describe("review models", () => {
     expect(findingRows.map((row) => row.subtitle)).toEqual([
       "Static-inferred · error",
       "AI hypothesis · error",
+    ])
+  })
+
+  test("keeps every finding evidence anchor, reference, and note reachable", () => {
+    const multiEvidence = finding({
+      evidence: [
+        {
+          ref: "BEH-SYM-src/a.ts#repeat",
+          anchor: { file: "src/a.ts", line: 4 },
+          note: "first duplicate",
+        },
+        {
+          ref: "BEH-SYM-src/a.ts#repeat",
+          anchor: { file: "src/a.ts", line: 5 },
+          note: "second duplicate",
+        },
+        { ref: "CMP-orders", anchor: null, note: "owning component" },
+        { ref: null, anchor: null, note: "note-only evidence" },
+      ],
+    })
+    const rows = ReviewPresentation.findingEvidence(multiEvidence)
+    expect(rows.map((row) => row.location)).toEqual(["src/a.ts:4", "src/a.ts:5", null, null])
+    expect(rows.map((row) => row.reference)).toEqual([
+      "BEH-SYM-src/a.ts#repeat",
+      "BEH-SYM-src/a.ts#repeat",
+      "CMP-orders",
+      null,
+    ])
+    expect(rows.map((row) => row.note)).toEqual([
+      "first duplicate",
+      "second duplicate",
+      "owning component",
+      "note-only evidence",
+    ])
+    expect(rows.map((row) => row.detail)).toEqual([
+      "src/a.ts:4 — BEH-SYM-src/a.ts#repeat — first duplicate",
+      "src/a.ts:5 — BEH-SYM-src/a.ts#repeat — second duplicate",
+      "CMP-orders — owning component",
+      "note-only evidence",
+    ])
+    expect(ReviewPresentation.findingEvidenceNotes(multiEvidence)).toEqual([
+      "first duplicate",
+      "second duplicate",
+      "owning component",
+      "note-only evidence",
+    ])
+    expect(ReviewPresentation.findingEvidence(finding({ evidence: [] }))).toEqual([])
+  })
+
+  test("shows runtime evidence notes in the primary surface without observation identifiers", () => {
+    const runtimeFinding = finding({
+      id: "FIND-REV-004-runtime",
+      category: "runtime_unexpected_path",
+      evidence: [
+        { ref: "OBS-0123456789abcdef", anchor: null, note: "no static http route matches" },
+        { ref: "OBS-fedcba9876543210", anchor: null, note: "no static http route matches" },
+      ],
+      capture: {
+        source: "local",
+        scenario_id: "SCN-review",
+        scenario_name: "Review capture",
+        session_id: "CAP-0123456789abcdef",
+      },
+    })
+    const notes = ReviewPresentation.findingEvidenceNotes(runtimeFinding)
+    expect(notes).toEqual(["no static http route matches"])
+    expect(notes.join(" ")).not.toContain("OBS-")
+    const rows = ReviewPresentation.findingEvidence(runtimeFinding)
+    expect(rows.map((row) => row.detail)).toEqual([
+      "OBS-0123456789abcdef — no static http route matches",
+      "OBS-fedcba9876543210 — no static http route matches",
     ])
   })
 

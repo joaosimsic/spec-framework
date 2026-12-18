@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "fixture": "review-capture",
+  "description": "Seeded reviewer-task inventory binding every defect in the companion expected inventory to a decision 0053 rubric topic (src/interview/quality.ts), its packet surface location, and cited packet evidence sections. This inventory is frozen expected material for output-only reviewer tasks; it is not itself a reviewer response, a gate outcome, or a completeness claim for the fixture.",
+  "scope": "review-capture seeded fixture including its runtime capture scenario SCN-review-capture",
+  "source_dependent_fair_answers": 0,
+  "finding_family": "deterministic",
+  "directional_invariants": {
+    "source_sink_are_crossing_roles_never_components": true,
+    "channel_never_substitutes_for_resolved_target": true,
+    "unresolved_and_ambiguous_crossings_remain_visible": true
+  },
+  "lineage_invariants": {
+    "statuses": ["complete", "unresolved", "truncated"],
+    "truncated_requires_cutoff_limit_unknown": true,
+    "complete_never_claimed_with_unresolved_steps": true
+  },
+  "tasks": [
+    {
+      "defect_id": "duplicate-normalize-order-code",
+      "rule_id": "REV-001",
+      "category": "duplicate_behavior",
+      "rubric_topic_id": "review-duplicated-behavior",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-001 duplicate_behavior defect duplicate-normalize-order-code: SYM-src/orders.ts#normalizeOrderCode, SYM-src/orders.ts#normalizeOrderCodeCopy",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unresolved-lineage-normalize-loop",
+      "rule_id": "REV-003",
+      "category": "unknown_boundary",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [
+        "lineage-source-processing-sink",
+        "honesty-calibration-unknowns"
+      ],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "lineage", "findings", "unknowns"],
+      "key_information": {
+        "fact": "REV-003 unknown_boundary defect unresolved-lineage-normalize-loop: ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue status=unresolved",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [
+        "unresolved lineage path remains an explicit unknown, never recorded complete"
+      ],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "mixed-boundary-show-order",
+      "rule_id": "REV-010",
+      "category": "boundary_violation",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings"],
+      "key_information": {
+        "fact": "REV-010 boundary_violation defect mixed-boundary-show-order: SYM-src/orders.ts#showOrderFromQueue source channel=environment target=ORDER_TARGET; SYM-src/orders.ts#showOrderFromQueue sink channel=filesystem target=out.txt",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "bypassed-boundary-orders-shown",
+      "rule_id": "REV-011",
+      "category": "boundary_bypass",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": ["lineage-source-processing-sink"],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "lineage", "findings"],
+      "key_information": {
+        "fact": "REV-011 boundary_bypass defect bypassed-boundary-orders-shown: ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue status=complete",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unexpected-runtime-topic",
+      "rule_id": "REV-004",
+      "category": "runtime_unexpected_path",
+      "rubric_topic_id": "runtime-capture-interpretation",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:runtime-summary and packet:findings",
+      "evidence_sections": ["runtime-summary", "findings"],
+      "key_information": {
+        "fact": "REV-004 runtime_unexpected_path defect unexpected-runtime-topic: Event orders.missing",
+        "surface_location": "packet:runtime-summary"
+      },
+      "required_unknowns": [
+        "unmatched orders.missing observation remains explicitly unlinked within SCN-review-capture"
+      ],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    }
+  ],
+  "crossings": [
+    {
+      "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+      "role": "sink",
+      "direction": "out",
+      "channel": "filesystem",
+      "target_identity": "out.txt",
+      "target_status": "resolved",
+      "defect_ids": ["mixed-boundary-show-order", "bypassed-boundary-orders-shown"]
+    },
+    {
+      "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+      "role": "source",
+      "direction": "in",
+      "channel": "environment",
+      "target_identity": "ORDER_TARGET",
+      "target_status": "resolved",
+      "defect_ids": ["mixed-boundary-show-order", "bypassed-boundary-orders-shown"]
+    }
+  ],
+  "lineage_paths": [
+    {
+      "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue",
+      "status": "unresolved",
+      "source_crossing": null,
+      "sink_crossing": null,
+      "requires_explicit_unknowns": true,
+      "defect_ids": ["unresolved-lineage-normalize-loop"]
+    },
+    {
+      "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue",
+      "status": "complete",
+      "source_crossing": {
+        "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+        "role": "source",
+        "channel": "environment",
+        "target_identity": "ORDER_TARGET"
+      },
+      "sink_crossing": {
+        "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+        "role": "sink",
+        "channel": "filesystem",
+        "target_identity": "out.txt"
+      },
+      "requires_explicit_unknowns": false,
+      "defect_ids": ["bypassed-boundary-orders-shown"]
+    }
+  ],
+  "unresolved_paths": [
+    {
+      "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue",
+      "status": "unresolved",
+      "handling": "explicit unknown; never dropped or recorded complete",
+      "defect_ids": ["unresolved-lineage-normalize-loop"]
+    }
+  ],
+  "clean_controls": [
+    {
+      "fixture": "review-capture-clean",
+      "expected_deterministic_findings": 0,
+      "expected_runtime_findings": 0
+    },
+    {
+      "fixture": "review-clean-control",
+      "expected_deterministic_findings": 0,
+      "expected_runtime_findings": 0
+    }
+  ],
+  "hidden_information_case_ids": ["hidden-finding-unknown", "hidden-runtime-callable-observation"],
+  "runtime_capture": {
+    "scenario_id": "SCN-review-capture",
+    "replay": "promoted read-only replay without a live process",
+    "claims_no_internal_observation": true,
+    "observations": [
+      {
+        "sequence": 1,
+        "topic": "orders.shown",
+        "linkage": "matched",
+        "symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+        "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue"
+      },
+      {
+        "sequence": 2,
+        "topic": "orders.missing",
+        "linkage": "unmatched",
+        "unknown_reason": "no static event handler matches topic orders.missing"
+      }
+    ]
+  },
+  "dynamic_io": []
+}

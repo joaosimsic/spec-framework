@@ -109,6 +109,50 @@ function PipelineLineageCard({
           ))}
         </ul>
       )}
+      <details className="finding-details">
+        <summary>Technical details</summary>
+        <dl>
+          <dt>Path</dt>
+          <dd>
+            <code>{path.id}</code>
+          </dd>
+          <dt>Confidence</dt>
+          <dd>{path.confidence}</dd>
+          {path.source === null ? null : (
+            <>
+              <dt>Source</dt>
+              <dd>
+                <code>{path.source.id}</code>
+              </dd>
+            </>
+          )}
+          {path.sink === null ? null : (
+            <>
+              <dt>Sink</dt>
+              <dd>
+                <code>{path.sink.id}</code>
+              </dd>
+            </>
+          )}
+        </dl>
+        {path.steps.length === 0 ? null : (
+          <ul className="finding-evidence-details">
+            {path.steps.map((step) => (
+              <li key={step.id}>
+                {step.nodeId} · {step.kind}
+                {step.ref === null ? "" : ` · ${step.ref}`}
+              </li>
+            ))}
+          </ul>
+        )}
+        {path.technicalUnknowns.length === 0 ? null : (
+          <ul className="finding-evidence-details">
+            {path.technicalUnknowns.map((unknown) => (
+              <li key={unknown}>{unknown}</li>
+            ))}
+          </ul>
+        )}
+      </details>
     </article>
   )
 }
@@ -131,7 +175,7 @@ function LineageStepRow({
   const content = (
     <>
       <span className="pipeline-lineage-step-index">{String(index + 1).padStart(2, "0")}</span>
-      <span className="pipeline-lineage-step-kind">{step.kind}</span>
+      <span className="pipeline-lineage-step-kind">{step.kindLabel}</span>
       <span className="pipeline-lineage-step-label">{step.label}</span>
       {step.branch === null ? null : (
         <span className="pipeline-lineage-step-branch">{step.branch}</span>

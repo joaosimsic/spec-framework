@@ -97,10 +97,16 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
     }),
 
     spec_findings: defineTool({
-      description: "List generated architectural findings.",
-      input: {},
-      async execute(_args, context) {
-        const [view, error] = await service(context.directory).findings()
+      description:
+        "List generated architectural findings, optionally filtered by id, rule, category, title, explanation, or recommendation.",
+      input: {
+        name: z
+          .string()
+          .optional()
+          .describe("Finding id, rule, category, title, explanation, or recommendation fragment"),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).findings(args)
         if (error !== null || view === null) return failure(error)
         return { content: JSON.stringify(view, null, 2) }
       },
@@ -163,6 +169,20 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
       },
     }),
 
+    spec_snapshot_compare: defineTool({
+      description:
+        "Compare two snapshots read-only: comparative review findings including resolved entries, boundary endpoint/crossing changes, and lineage path changes.",
+      input: {
+        from: z.string().describe("Base snapshot id"),
+        to: z.string().describe("Comparison snapshot id"),
+      },
+      async execute(args, context) {
+        const [view, error] = await service(context.directory).snapshotCompare(args)
+        if (error !== null || view === null) return failure(error)
+        return { content: JSON.stringify(view, null, 2) }
+      },
+    }),
+
     spec_runtime_list: defineTool({
       description:
         "List redacted local and promoted runtime capture sessions with integrity and staleness.",
@@ -198,82 +218,15 @@ export function specTools(dependencies: SpecToolDependencies): Record<string, To
 
     spec_runtime_findings: defineTool({
       description:
-        "List read-only deterministic runtime reconciliation findings from valid, current local and promoted capture artifacts. Does not launch capture or change annotations.",
-      input: {},
-      async execute(_args, context) {
-        const [view, error] = await service(context.directory).runtimeFindings()
-        if (error !== null || view === null) return failure(error)
-        return { content: JSON.stringify(view, null, 2) }
-      },
-    }),
-
-    spec_equivalence: defineTool({
-      description: "Build the deterministic A/B2/C equivalence matrix for the generated spec.",
+        "List read-only deterministic runtime reconciliation findings from valid, current local and promoted capture artifacts, optionally filtered by source, scenario, session, rule, category, or title. Does not launch capture or change annotations.",
       input: {
-        offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(200).optional(),
+        name: z
+          .string()
+          .optional()
+          .describe("Source, scenario, session, finding id, rule, category, or title fragment"),
       },
       async execute(args, context) {
-        const [view, error] = await service(context.directory).equivalence()
-        if (error !== null || view === null) return failure(error)
-        const offset = args.offset ?? 0
-        const limit = args.limit ?? 50
-        const rows = view.rows.slice(offset, offset + limit)
-        return {
-          content: JSON.stringify(
-            {
-              snapshot_id: view.snapshot_id,
-              commit: view.commit,
-              spec_version: view.spec_version,
-              metrics: view.metrics,
-              offset,
-              total: view.rows.length,
-              next_offset: offset + rows.length < view.rows.length ? offset + rows.length : null,
-              rows,
-            },
-            null,
-            2,
-          ),
-        }
-      },
-    }),
-
-    spec_equivalence_source_list: defineTool({
-      description: "List snapshot source files for the source-only equivalence reader.",
-      input: { query: z.string().optional() },
-      async execute(args, context) {
-        const [view, error] = await service(context.directory).equivalenceSourceList(
-          args.query ?? "",
-        )
-        if (error !== null || view === null) return failure(error)
-        return { content: JSON.stringify(view, null, 2) }
-      },
-    }),
-
-    spec_equivalence_source_read: defineTool({
-      description:
-        "Read redacted snapshot source for the source-only equivalence reader. Page when truncated.",
-      input: {
-        path: z.string(),
-        start_line: z.number().int().positive().optional(),
-        end_line: z.number().int().positive().optional(),
-      },
-      async execute(args, context) {
-        const [view, error] = await service(context.directory).equivalenceSourceRead(
-          args.path,
-          args.start_line ?? 1,
-          args.end_line,
-        )
-        if (error !== null || view === null) return failure(error)
-        return { content: JSON.stringify(view, null, 2) }
-      },
-    }),
-
-    spec_equivalence_source_search: defineTool({
-      description: "Search redacted snapshot source for the source-only equivalence reader.",
-      input: { query: z.string() },
-      async execute(args, context) {
-        const [view, error] = await service(context.directory).equivalenceSourceSearch(args.query)
+        const [view, error] = await service(context.directory).runtimeFindings(args)
         if (error !== null || view === null) return failure(error)
         return { content: JSON.stringify(view, null, 2) }
       },

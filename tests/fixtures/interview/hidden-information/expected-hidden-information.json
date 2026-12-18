@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "description": "Frozen deterministic hidden-information presentation-failure cases for the decision 0053 output-quality harness. Each hidden case names a task-critical fact that is present in the structured packet output under packet/ but absent from the named presented packet surface; each displayed case is a same-class control whose fact is discoverable on its named surface. These cases are scoped presentation-quality evidence only: a hidden fact is never recorded as completed, and no case claims completeness for any fixture.",
+  "packet_directory": "packet",
+  "cases": [
+    {
+      "id": "hidden-finding-unknown",
+      "kind": "hidden",
+      "rubric_topic_id": "information-display-key-information",
+      "fact": "The REV-002 finding records that the dynamic fetch target remains unresolved.",
+      "structured_output_location": "packet/findings.json:data[FIND-REV-002-hiddenfixture].unknowns[0]",
+      "structured_output_file": "findings.json",
+      "absent_from_packet_text": "hidden-finding-unknown-marker",
+      "present_in_structured_output_text": "hidden-finding-unknown-marker",
+      "missing_surface": "packet:findings",
+      "surface_location": "packet:findings",
+      "section_id": "findings",
+      "expected_information_gap": {
+        "kind": "hidden",
+        "description": "The finding unknown marker is present in structured findings output but absent from the presented findings surface.",
+        "surface_location": "packet:findings"
+      },
+      "expected_outcome": "not_completed",
+      "fair": true,
+      "requires_source": false
+    },
+    {
+      "id": "hidden-runtime-callable-observation",
+      "kind": "hidden",
+      "rubric_topic_id": "runtime-capture-interpretation",
+      "fact": "The runtime evidence records SYM-src/orders.ts#showOrderFromQueue as unobserved in the declared scenario.",
+      "structured_output_location": "packet/runtime.json:callables[OBS-hidden-callable].observed=false",
+      "structured_output_file": "runtime.json",
+      "absent_from_packet_text": "SYM-src/orders.ts#showOrderFromQueue",
+      "present_in_structured_output_text": "SYM-src/orders.ts#showOrderFromQueue",
+      "missing_surface": "packet:runtime-summary",
+      "surface_location": "packet:runtime-summary",
+      "section_id": "runtime-summary",
+      "expected_information_gap": {
+        "kind": "hidden",
+        "description": "The per-callable unobserved fact is present in structured runtime output but absent from the presented runtime-summary surface, which shows only aggregates.",
+        "surface_location": "packet:runtime-summary"
+      },
+      "expected_outcome": "not_completed",
+      "fair": true,
+      "requires_source": false
+    },
+    {
+      "id": "displayed-finding-explanation",
+      "kind": "displayed",
+      "rubric_topic_id": "information-display-key-information",
+      "fact": "The REV-002 finding explanation states that the dynamic target is not resolved.",
+      "structured_output_location": "packet/findings.json:data[FIND-REV-002-hiddenfixture].explanation",
+      "structured_output_file": "findings.json",
+      "present_in_packet_text": "Displayed explanation marker",
+      "surface_location": "packet:findings",
+      "section_id": "findings",
+      "expected_information_gap": null,
+      "expected_outcome": "completed",
+      "fair": true,
+      "requires_source": false
+    },
+    {
+      "id": "displayed-runtime-scenario",
+      "kind": "displayed",
+      "rubric_topic_id": "runtime-capture-interpretation",
+      "fact": "The runtime summary names hidden-information-scenario as the declared scenario scope.",
+      "structured_output_location": "packet/runtime.json:scenario.id",
+      "structured_output_file": "runtime.json",
+      "present_in_packet_text": "hidden-information-scenario",
+      "surface_location": "packet:runtime-summary",
+      "section_id": "runtime-summary",
+      "expected_information_gap": null,
+      "expected_outcome": "completed",
+      "fair": true,
+      "requires_source": false
+    }
+  ]
+}

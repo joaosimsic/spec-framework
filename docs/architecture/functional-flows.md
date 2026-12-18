@@ -150,8 +150,8 @@ contract per first-party callable.
   are normalized with `file:line:column` anchors.
 - Secret-like literals are redacted before persistence and delivery.
 - Every unresolved or dynamic behavior is an explicit unknown.
-- The equivalence matrix compares contracts against source-only and output-only
-  readers.
+- Output-quality evaluations compare reviewer claims against source-only
+  verification; the retired A/B2/C equivalence matrix no longer exists.
 
 ## Evidence classes
 

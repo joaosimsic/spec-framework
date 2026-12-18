@@ -10,6 +10,7 @@ import { AnalyzeButton, TopBar } from "../components/TopBar"
 import { CaptureOverlayBanner } from "../components/CaptureOverlayBanner"
 import { CaptureOverlayControl } from "../components/CaptureOverlayControl"
 import { CaptureOverlayModel } from "../lib/capture-overlay-model"
+import { HumanLabel } from "../lib/human-label"
 import { PipelineLineageModel } from "../lib/pipeline-lineage-model"
 import { PipelineModel } from "../lib/pipeline-model"
 import type { PipelineItem } from "../lib/pipeline-types"
@@ -232,7 +233,7 @@ function PipelineUnknowns({ item }: { item: PipelineItem }) {
       </div>
       {open ? (
         <ul className="pipeline-unknowns-list">
-          {[...item.unknowns, ...item.limits].map((value) => (
+          {[...item.unknowns, ...item.limits.map(HumanLabel.limit)].map((value) => (
             <li key={value}>{value}</li>
           ))}
         </ul>

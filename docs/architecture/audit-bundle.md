@@ -39,10 +39,12 @@ dead-behavior/resolved-unknown findings remain target.
 
 ## Rules
 
-- Deterministic for the same snapshot and renderer version unless a derived
-  verification run is included; `spec.gen.json`, standalone boundaries, lineage,
-  flows, findings, evidence, and evidence-label files use canonical record
-  ordering and key-sorted JSON serialization.
+- Deterministic for the same commit, analyzer, schema, rule, prompt, model,
+  and renderer versions unless a derived verification run is included;
+  `spec.gen.json`, standalone boundaries, lineage, flows, findings, evidence,
+  and evidence-label files use canonical record ordering and key-sorted JSON
+  serialization. Timestamps are metadata, not identity. A captured session set
+  is not an input to snapshot or bundle determinism.
 - No approval lock.
 - No proposal change report.
 - No hand-edited content.

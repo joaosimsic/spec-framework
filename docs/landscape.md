@@ -8,9 +8,10 @@ verification. The generated spec product composes source analysis with a
 generated architecture, observed behavior records, contracts, verification
 records, flows, diagnostics, and an evidence-bound AI layer.
 
-The differentiator is not a new modeling language. It is the generated,
-reproducible spec product and the workbench that consumes it without a curated
-model.
+The differentiator is not a new modeling language. It is the generated spec
+product — deterministic for the same commit and analyzer, schema, rule, and
+renderer versions with canonical ordering — and the workbench that consumes it
+without a curated model.
 
 ## Tool comparison
 
@@ -30,14 +31,20 @@ model.
 
 ## Chosen composition
 
+The comparison tools above (including LikeC4, StrictDoc, and Quint) are
+landscape references, not composed dependencies: curated LikeC4, StrictDoc,
+and Quint inputs and exports are retired under decision
+[0016](design-decisions/0016-generated-spec-product.md) and are absent from
+`package.json`.
+
 - TypeScript compiler for syntax, types, symbols, references, and calls.
 - Package manifests and directory structure for generated architecture.
 - The analysis IR for files, symbols, imports, calls, entry points, and data
   access.
 - `bun:sqlite` for local snapshots.
 - React/Vite for the Map and Review workbench.
-- Optional LikeC4 and StrictDoc exports.
-- Configured external checks for verification evidence.
+- Configured external checks for verification evidence, recorded as derived
+  evidence rather than snapshot content.
 - Optional AI for hypotheses over generated context.
 
 ## What changed in 2025–2026

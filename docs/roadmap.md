@@ -2,16 +2,19 @@
 
 ## Direction — derive, design, compare, review
 
-Status: derive, design, and compare are implemented and validated on real
-repositories. Review and source-system-sink lineage are partially implemented
-from decision
+Status: derive, design, and compare are implemented; checklist verification of
+the gap engine remains pending. Review and source-system-sink lineage are
+partially implemented from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
 (directional boundaries, branch-aware lineage paths, review findings, and
 deterministic detectors through `REV-022`); remaining review categories remain
 target direction, the scoped deterministic seeded-fixture validation gate is
 implemented (`tests/seeded-review-validation.test.ts`), and the decision
-[0053](design-decisions/0053-output-quality-tests.md) output-only reviewer
-harness remains target direction.
+[0053](design-decisions/0053-output-quality-tests.md) output-quality harness
+slices are implemented (checklist 7.2–7.4, 7.7, and 7.11); the
+display/discoverability measurement method (7.5), refinement tracking ledger
+(7.6), quality gates and metrics tracking, real-repository runs, and numeric
+calibration thresholds (7.8) remain pending.
 Interactive runtime capture from the workbench is partially implemented from
 decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md),
@@ -26,9 +29,13 @@ the Run surface, and entry-surface observation static linkage exist;
 broker-native queue transports, internal callable linkage, and deeper internal
 static trace overlays remain target direction (the entry-surface overlay is
 implemented). Output-quality
-evaluation of what reviewers can understand and judge from output is target
-direction from decision
-[0053](design-decisions/0053-output-quality-tests.md).
+evaluation of what reviewers can understand and judge from output is
+implemented for the harness, rubric, role, seeded-fixture, and legacy-retirement
+slices from decision
+[0053](design-decisions/0053-output-quality-tests.md) (checklist 7.2–7.4, 7.7,
+and 7.11); its discoverability measurement, refinement tracking, quality
+gates and metrics tracking, real-repository runs, and numeric calibration
+remain pending.
 
 Decision records
 [0016](design-decisions/0016-generated-spec-product.md),
@@ -142,17 +149,19 @@ lineage, and review finding contracts are defined by decisions
       (`REV-016`–`REV-020`).
 - [x] Poorly organized behavior and ownership (`REV-021`–`REV-022`).
 - [ ] Remaining review diagnostics for unconfigured unexpected lineage and
-      remaining broader inefficiency.
+      remaining broader inefficiency (target direction).
 - [x] Source/sink boundary and lineage presentation in Pipeline.
 - [x] Directional boundary and lineage evidence in Map node dossiers.
-- [ ] Map-wide directional boundary geometry and lineage path highlighting.
+- [ ] Map-wide directional boundary geometry and lineage path highlighting
+      (target direction).
 - [x] Deterministic seeded-fixture validation: defect detection,
       precision/recall against the committed expected-defect inventory
       (`review-signals/expected-review-defects.json`), evidence quality,
       overclaim failures, and determinism, plus a clean control fixture with
       zero deterministic review findings
       (`tests/seeded-review-validation.test.ts`). The output-only reviewer
-      harness remains target direction below.
+      harness slices are implemented below; only its pending items remain
+      target direction.
 - [x] Query, packet, and API surfaces for boundaries, lineage, and review
       findings (decisions 0076 and 0077); dedicated `sources`/`sinks` query
       sections and per-item `/lineage/:id` and `/review-findings` endpoints
@@ -239,28 +248,46 @@ direction.
       deterministic and runtime findings. This scoped gate does not satisfy
       the decision 0053 output-only reviewer harness.
 
-## Next direction (target) — output-quality test refactor
+## Output-quality test refactor — implemented slices, remaining target direction
 
-Status: target direction from decision
-[0053](design-decisions/0053-output-quality-tests.md); not started. Output
+Status: partially implemented from decision
+[0053](design-decisions/0053-output-quality-tests.md). Implemented: the
+harness refactor (7.2), the real-reviewer task rubric (7.3), the output-only
+reviewer and source-only verifier roles, prompts, tools, commands, and report
+writers (7.4), seeded reviewer and hidden-information fixtures (7.7), and
+legacy report retirement and marking (7.11). Pending, target direction:
+display/discoverability measurement (7.5), the refinement tracking ledger
+(7.6), replacement quality gates and metric tracking, real-repository and
+repeated-snapshot runs, and numeric calibration thresholds beyond the
+zero/complete/deterministic rules (7.8). Output
 tests are product-quality evaluations of what the app communicates to a real
 reviewer, not integration or e2e tests.
 
-- [ ] Inventory and classify existing output tests, interview/equivalence
-      pipeline, prompts, criteria, reports, and fixtures.
-- [ ] Replace comprehension questions, matrices, criteria, thresholds, report
-      fields, and agent roles with reviewer tasks for review, lineage, and
-      runtime capture.
-- [ ] Track key information displayed or discoverable in workbench, query,
-      packet, and bundle; record missing or hidden information as output gaps.
-- [ ] Report remaining refinements with evidence and feed them to the
-      refinement loop.
-- [ ] Refactor seeded fixtures for defects, lineage, capture, and hidden
-      information; retire legacy comprehension reports and gates.
+- [x] Inventory and classify existing output tests, interview/equivalence
+      pipeline, prompts, criteria, reports, and fixtures (7.1).
+- [x] Replace comprehension questions, matrices, criteria, report fields, and
+      agent roles with reviewer tasks for review, lineage, and runtime
+      capture (7.2–7.4).
+- [ ] Measure key information displayed or discoverable in workbench, query,
+      packet, and bundle; record missing or hidden information as output gaps
+      (7.5, pending).
+- [ ] Report remaining refinements with evidence, track them in a ledger, and
+      feed them to the refinement loop (7.6, pending).
+- [ ] Replace old comprehension gates with tracked quality gates and metrics,
+      run evaluations on real repositories and repeated snapshots, and set
+      numeric calibration thresholds (pending).
+- [x] Refactor seeded fixtures for defects, lineage, capture, and hidden
+      information (7.7).
+- [x] Retire legacy comprehension reports and gates (7.11): stored pre-v2
+      interview reports/registries and legacy equivalence reports are marked
+      as old-goal evidence and excluded from listing and gating.
 
 ## Implemented baseline
 
-Status: complete for analysis, design, and the human workbench.
+Status: implemented for analysis, design, compare, and the human workbench;
+checklist verification of the gap engine (section 5) and the Map extension
+(section 6) remains pending, as do large-graph performance validation and the
+pending output-quality items above.
 
 - TypeScript scanner, analysis IR, and compiler-based symbol/call extraction.
 - Local SQLite persistence, migrations, projects, jobs, cancellation, and SSE.

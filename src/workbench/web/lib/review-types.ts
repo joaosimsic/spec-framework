@@ -32,11 +32,19 @@ export interface GapDetail {
   derivedElementId: string | null
 }
 
+export interface FindingEvidenceRow {
+  location: string | null
+  reference: string | null
+  note: string
+  detail: string
+}
+
 export interface ProposalChange {
   action: "ADD" | "UPDATE" | "REMOVE"
   kind: string
   label: string
   detail: string
+  reference: string | null
 }
 
 export type TargetDesignElement = WorkbenchTargetDesign["elements"][number]

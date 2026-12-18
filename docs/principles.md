@@ -48,7 +48,12 @@ lineage, and runtime-capture evidence are clear, whether key information is
 displayed or discoverable, and which refinements remain. They are not
 integration or end-to-end tests and never approve the codebase. Legacy
 comprehension reports and gates do not count toward the new goal; see
-[0053](design-decisions/0053-output-quality-tests.md).
+[0053](design-decisions/0053-output-quality-tests.md). The harness, rubric,
+roles, seeded fixtures, and legacy retirement are implemented (checklist
+7.2–7.4, 7.7, and 7.11); the discoverability measurement method, refinement
+tracking ledger, quality-gate and metric tracking, real-repository runs, and
+numeric calibration thresholds remain pending and must not be presented as
+available.
 
 ## 4c. Source-system-sink boundaries are directional
 
@@ -62,8 +67,9 @@ an explicit unknown and a truncated path.
 
 ## 5. Confidence is mandatory
 
-Generated records are `observed`, `inferred`, `ambiguous`, or `unknown`.
-Incomplete analysis never claims completeness.
+Generated records carry the canonical evidence labels from decision
+[0082](design-decisions/0082-evidence-labels.md): `observed`, `static-inferred`,
+`unknown`, and `ai-hypothesis`. Incomplete analysis never claims completeness.
 
 ## 6. Unknowns stay visible
 
@@ -88,7 +94,10 @@ never runs implicitly during analysis or rendering.
 ## 9. Deterministic tools decide mechanical facts
 
 The scanner, TypeScript compiler, graph builder, flow analyzer, diagnostics,
-schema validation, and configured checks are reproducible. AI is not a verdict.
+and schema validation are reproducible for the same commit and analyzer,
+schema, rule, and renderer versions with canonical ordering. Configured
+build/test checks and AI outputs are derived evidence, not byte-reproducible
+snapshot content. AI is not a verdict.
 
 ## 10. AI is evidence-bound
 
@@ -109,9 +118,15 @@ diagnostics, and workbench projection.
 
 ## 13. Reproducibility
 
-The same commit, analyzer version, rules, prompt version, model version, and
-captured session set produce the same generated output. Timestamps are metadata
-only.
+The same commit, analyzer version, schema version, rule version, prompt
+version, model version, and renderer version, with canonical record ordering,
+produce the same generated snapshot and audit-bundle output. Timestamps are
+metadata only, not identity, and input/output hashes are recorded in the audit
+manifest. A captured session set is not an input to generated snapshot output
+and does not change it; including capture artifacts in the bundle remains
+target direction. Derived verification runs and AI interpretations are derived
+evidence, not byte-reproducible snapshot content, and promoted capture replay
+validates artifact hashes without a live process.
 
 ## 14. Local-first
 
@@ -122,7 +137,15 @@ and optional exports. No hosted service is required.
 
 Localhost binding, registered roots, path containment, secret redaction, and
 read-only static analysis are product requirements. Runtime capture adds an
-explicit sandbox and authorization boundary; it is never silent execution.
+explicit sandbox and authorization boundary; it is never silent execution. The
+implemented boundary is a Linux bubblewrap sandbox that fails closed when
+unavailable, with non-Linux platforms unsupported, no container runtime, and
+no unsandboxed fallback; human-only launch from the loopback workbench with a
+one-time scenario-scoped token; read-only CLI, plugin, and agent access; an
+environment allowlist by variable name whose values are never persisted, with
+dynamic-loader variables rejected; deny-by-default networking with the
+pasta/nftables broker for allowlisted TCP/TCP-HTTP readiness; and bounded
+concurrency, resource limits, and cleanup. See [security](security.md).
 
 ## 16. Delete superseded surfaces
 

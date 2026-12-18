@@ -1,0 +1,13 @@
+{
+  "data": {
+    "coverage": {
+      "mapped": ["CMP-1"],
+      "unassigned": []
+    },
+    "summary": {
+      "components": 1,
+      "flows": 1
+    },
+    "unknowns": []
+  }
+}

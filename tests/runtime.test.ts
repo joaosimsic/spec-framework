@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import type { EquivalenceSource } from "../src/equivalence"
-import { LcovParser, RuntimeCollector, RuntimeStore } from "../src/runtime"
+import { LcovParser, RuntimeCollector, RuntimeStore, type AnalysisSource } from "../src/runtime"
 
-function source(): EquivalenceSource {
+function source(): AnalysisSource {
   return {
     hash: "source-hash",
     inventory_hash: "inventory-hash",

@@ -1,6 +1,4 @@
-import { EquivalenceMatrix } from "@spec-framework/cli/plugin"
 import type {
-  EquivalenceReport,
   InterviewGateService,
   InterviewService,
   InterviewStatusView,
@@ -24,7 +22,7 @@ export function interviewTools(
 
   return {
     spec_interview_start: defineTool({
-      description: "Start an interview run for the current repository.",
+      description: "Start an output-quality evaluation run for the current repository.",
       input: {},
       async execute(_args, context) {
         const [view, error] = await interview(context.directory).start()
@@ -34,7 +32,7 @@ export function interviewTools(
     }),
 
     spec_interview_status: defineTool({
-      description: "Show the interview phase and counts for a report.",
+      description: "Show the evaluation phase and counts for a report.",
       input: { report_id: z.string() },
       async execute(args, context) {
         const [view, error] = await interview(context.directory).status(args.report_id)
@@ -95,80 +93,45 @@ export function interviewTools(
       },
     }),
 
-    spec_interview_source_matrix: defineTool({
-      description: "Page source-only equivalence rows for an interview review.",
-      input: {
-        report_id: z.string(),
-        offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-      },
+    spec_interview_source_claims: defineTool({
+      description: "List reviewer claims for source-only verification.",
+      input: { report_id: z.string() },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).sourceReviewRows(args.report_id)
+        const [view, error] = await interview(context.directory).sourceVerificationTargets(
+          args.report_id,
+        )
         if (error !== null || view === null) return failure(error)
-        const [matrix, matrixError] = await interview(context.directory).equivalence(args.report_id)
-        if (matrixError !== null || matrix === null) return failure(matrixError)
-        const offset = args.offset ?? 0
-        const limit = args.limit ?? 50
-        const rows = view.slice(offset, offset + limit)
-        return {
-          content: JSON.stringify(
-            {
-              matrix_hash: EquivalenceMatrix.fingerprint(matrix),
-              sample_policy: "bounded-discrepancies-and-area-sample",
-              offset,
-              total: view.length,
-              next_offset: offset + rows.length < view.length ? offset + rows.length : null,
-              rows,
-            },
-            null,
-            2,
-          ),
-        }
+        return { content: JSON.stringify(view, null, 2) }
       },
     }),
 
-    spec_interview_record_source_review: defineTool({
-      description: "Record source-only verdicts for the frozen equivalence sample.",
+    spec_interview_record_source_verification: defineTool({
+      description:
+        "Record one source-only verification row per reviewer claim; rows are scoped verification evidence, not a verdict on the codebase.",
       input: {
         report_id: z.string(),
-        review: z.unknown(),
+        verification: z.unknown(),
       },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).recordSourceReview(
+        const [view, error] = await interview(context.directory).recordSourceVerification(
           args.report_id,
-          args.review,
+          args.verification,
         )
         if (error !== null || view === null) return failure(error)
         return { content: formatStatus(view) }
       },
     }),
 
-    spec_interview_equivalence: defineTool({
-      description: "Page the frozen A/B2/C equivalence matrix for an interview.",
+    spec_interview_record_tasks: defineTool({
+      description: "Record reviewer tasks and the declared scope for an evaluation.",
       input: {
         report_id: z.string(),
-        offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(100).optional(),
+        tasks: z.unknown(),
       },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).equivalence(args.report_id)
-        if (error !== null || view === null) return failure(error)
-        return {
-          content: formatEquivalence(view, args.offset ?? 0, args.limit ?? 50),
-        }
-      },
-    }),
-
-    spec_interview_record_questions: defineTool({
-      description: "Record 3-5 dynamic questions for an interview.",
-      input: {
-        report_id: z.string(),
-        questions: z.unknown(),
-      },
-      async execute(args, context) {
-        const [view, error] = await interview(context.directory).recordQuestions(
+        const [view, error] = await interview(context.directory).recordTasks(
           args.report_id,
-          args.questions,
+          args.tasks,
         )
         if (error !== null || view === null) return failure(error)
         return { content: formatStatus(view) }
@@ -176,7 +139,8 @@ export function interviewTools(
     }),
 
     spec_interview_packet: defineTool({
-      description: "Return the interview packet table of contents and questions.",
+      description:
+        "Return the frozen-packet index and reviewer tasks for the output-only reviewer.",
       input: {
         report_id: z.string(),
         offset: z.number().int().min(0).optional(),
@@ -191,18 +155,18 @@ export function interviewTools(
         const next = offset + sections.length
         return {
           content: [
-            "# Interview packet",
+            "# Output-quality packet",
             "",
             `Report: ${args.report_id}`,
             `Packet view: ${view.manifest.hash}`,
             `Total bytes: ${view.manifest.total_bytes}`,
             "",
-            "Fetch every section marked required with spec_interview_packet_section before answering.",
+            "Fetch every section marked required with spec_interview_packet_section before responding.",
             "Batch sections so each call stays under 24000 bytes.",
             "",
-            "## Questions",
+            "## Reviewer tasks",
             "",
-            ...view.questions.map((question) => `- ${question.id}: ${question.prompt}`),
+            ...view.tasks.map((task) => `- ${task.id}: ${task.prompt}`),
             "",
             `## Sections ${offset + 1}-${next} of ${view.manifest.sections.length}`,
             "",
@@ -221,7 +185,7 @@ export function interviewTools(
     }),
 
     spec_interview_packet_section: defineTool({
-      description: "Return one or more frozen interview packet sections.",
+      description: "Return frozen evaluation packet sections for the output-only reviewer.",
       input: {
         report_id: z.string(),
         section_ids: z.array(z.string()).min(1),
@@ -242,41 +206,41 @@ export function interviewTools(
       },
     }),
 
-    spec_interview_record_answers: defineTool({
-      description: "Record one answer for every interview question.",
+    spec_interview_record_responses: defineTool({
+      description: "Record one output-only reviewer response for every reviewer task.",
       input: {
         report_id: z.string(),
-        answers: z.unknown(),
+        responses: z.unknown(),
       },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).recordAnswers(
+        const [view, error] = await interview(context.directory).recordResponses(
           args.report_id,
-          args.answers,
+          args.responses,
         )
         if (error !== null || view === null) return failure(error)
         return { content: formatStatus(view) }
       },
     }),
 
-    spec_interview_grading_context: defineTool({
+    spec_interview_assessment_context: defineTool({
       description:
-        "Return the frozen packet manifest and each answer's cited sections for grading.",
+        "Return the frozen packet manifest and each response's cited sections for assessment.",
       input: { report_id: z.string() },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).gradingContext(args.report_id)
+        const [view, error] = await interview(context.directory).assessmentContext(args.report_id)
         if (error !== null || view === null) return failure(error)
-        const cited = new Set(view.answers.flatMap((answer) => answer.evidence_sections ?? []))
+        const cited = new Set(view.responses.flatMap((response) => response.evidence_sections))
         return {
           content: [
-            "# Grading context",
+            "# Assessment context",
             "",
             `Report: ${view.report_id}`,
             `Packet view: ${view.packet_view_hash}`,
             "",
-            "## Answers and cited sections",
+            "## Responses and cited sections",
             "",
-            ...view.answers.map(
-              (answer) => `- ${answer.question_id}: ${(answer.evidence_sections ?? []).join(", ")}`,
+            ...view.responses.map(
+              (response) => `- ${response.task_id}: ${response.evidence_sections.join(", ")}`,
             ),
             "",
             "## Cited sections",
@@ -288,21 +252,21 @@ export function interviewTools(
                   `- ${section.id} — ${section.title} — ${section.bytes} bytes — ${section.required ? "required" : "optional"}`,
               ),
             "",
-            "Fetch cited sections with spec_interview_grading_section before grading.",
+            "Fetch cited sections with spec_interview_assessment_section before assessing.",
             "",
           ].join("\n"),
         }
       },
     }),
 
-    spec_interview_grading_section: defineTool({
-      description: "Return frozen packet sections cited by an answer for grading.",
+    spec_interview_assessment_section: defineTool({
+      description: "Return frozen packet sections cited by a response for assessment.",
       input: {
         report_id: z.string(),
         section_ids: z.array(z.string()).min(1),
       },
       async execute(args, context) {
-        const [view, error] = await interview(context.directory).gradingSection(
+        const [view, error] = await interview(context.directory).assessmentSection(
           args.report_id,
           args.section_ids,
         )
@@ -318,15 +282,15 @@ export function interviewTools(
     }),
 
     spec_interview_artifact: defineTool({
-      description: "Read recorded questions or answers for grading.",
+      description: "Read recorded tasks or responses for assessment.",
       input: {
         report_id: z.string(),
-        kind: z.enum(["questions", "answers"]),
+        kind: z.enum(["tasks", "responses"]),
       },
       async execute(args, context) {
         const [view, error] = await interview(context.directory).artifact(
           args.report_id,
-          args.kind as "questions" | "answers",
+          args.kind as "tasks" | "responses",
         )
         if (error !== null || view === null) return failure(error)
         return { content: view.text }
@@ -334,7 +298,8 @@ export function interviewTools(
     }),
 
     spec_interview_record_assessment: defineTool({
-      description: "Record grades and improvement suggestions, then write the report.",
+      description:
+        "Record reviewer-task assessments and remaining-refinement suggestions, then write the quality-evidence report.",
       input: {
         report_id: z.string(),
         assessment: z.unknown(),
@@ -352,7 +317,7 @@ export function interviewTools(
     }),
 
     spec_interview_report: defineTool({
-      description: "Read an interview report by id.",
+      description: "Read an output-quality evidence report by id.",
       input: { report_id: z.string() },
       async execute(args, context) {
         const [view, error] = await interview(context.directory).report(args.report_id)
@@ -367,7 +332,8 @@ export function interviewTools(
     }),
 
     spec_validate_start: defineTool({
-      description: "Refresh generated output and list interview reports pending validation.",
+      description:
+        "Refresh generated output and list evaluation reports pending the scoped quality gate.",
       input: {},
       async execute(_args, context) {
         const [view, error] = await gate(context.directory).start()
@@ -377,7 +343,7 @@ export function interviewTools(
     }),
 
     spec_validate_source_list: defineTool({
-      description: "List files from the validation snapshot.",
+      description: "List files from the gate snapshot.",
       input: { query: z.string().optional() },
       async execute(args, context) {
         const [view, error] = gate(context.directory).sourceList(args.query ?? "")
@@ -387,7 +353,7 @@ export function interviewTools(
     }),
 
     spec_validate_source: defineTool({
-      description: "Read a source file while validating a report.",
+      description: "Read a source file while gating a report.",
       input: {
         path: z.string(),
         start_line: z.number().int().positive().optional(),
@@ -405,7 +371,7 @@ export function interviewTools(
     }),
 
     spec_validate_source_search: defineTool({
-      description: "Search the validation snapshot.",
+      description: "Search the gate snapshot.",
       input: { query: z.string() },
       async execute(args, context) {
         const [view, error] = await gate(context.directory).sourceSearch(args.query)
@@ -416,7 +382,7 @@ export function interviewTools(
 
     spec_validate_context: defineTool({
       description:
-        "Return the interview report counts, frozen packet manifest page, and packet view hash.",
+        "Return the evaluation report counts, quality metrics, frozen packet manifest page, and packet view hash.",
       input: {
         report_id: z.string(),
         offset: z.number().int().min(0).optional(),
@@ -429,33 +395,32 @@ export function interviewTools(
         const limit = args.limit ?? 200
         const sections = view.manifest.sections.slice(offset, offset + limit)
         const next = offset + sections.length
+        const metrics = view.report.metrics
         return {
           content: [
-            "# Validation context",
+            "# Quality gate context",
             "",
             `Report: ${view.report.report_id}`,
             `Status: ${view.report.status}`,
             `Packet view: ${view.manifest.hash}`,
-            `Equivalence matrix: ${view.report.equivalence.hash}`,
-            `Matrix rows: ${view.report.equivalence.metrics.total}`,
-            `Matrix coverage: ${view.report.equivalence.coverage.covered_areas}/${view.report.equivalence.coverage.required_areas} areas`,
-            `Matrix thresholds: ${view.report.equivalence.thresholds.passed ? "passed" : "failed"}`,
-            `Source review: ${view.report.source_review.reviewed_rows}/${view.report.source_review.required_rows} rows, ${view.report.source_review.agreement}% agreement (${view.report.source_review.matched_rows} matched, ${view.report.source_review.mismatched_rows} mismatched, ${view.report.source_review.unknown_rows} unknown verdicts)`,
+            `Source verification: ${view.report.source_verification.rows} claims checked, ${view.report.source_verification.unsupported_claims} unsupported`,
+            `Fair tasks completed: ${metrics.completed_fair_tasks}/${metrics.fair_tasks}`,
+            `Source-dependent fair answers: ${metrics.source_dependent_fair_answers}`,
+            `Unsupported claims: ${metrics.unsupported_claims}`,
+            `Missing information gaps: ${metrics.missing_information_gaps}`,
+            `Hidden information gaps: ${metrics.hidden_information_gaps}`,
             `Total bytes: ${view.manifest.total_bytes}`,
-            `Questions: ${view.report.questions.length}`,
-            `Answers: ${view.report.answers.length}`,
-            `Grades: ${view.report.grades.length}`,
+            `Tasks: ${view.report.tasks.length}`,
+            `Responses: ${view.report.responses.length}`,
+            `Assessments: ${view.report.assessments.length}`,
             `Suggestions: ${view.report.suggestions.length}`,
             "",
-            "## Questions",
+            "## Reviewer tasks",
             "",
-            ...view.report.questions.map(
-              (question) =>
-                `- ${question.id}: ${question.prompt} [matrix rows: ${question.matrix_row_ids.length}]`,
-            ),
+            ...view.report.tasks.map((task) => `- ${task.id}: ${task.prompt}`),
             "",
-            "Use spec_validate_report_section for answers, grades, and suggestions.",
-            "Read the stored answerer packet with spec_validate_packet_section.",
+            "Use spec_validate_report_section for responses, assessments, and suggestions.",
+            "Read the stored reviewer packet with spec_validate_packet_section.",
             "",
             `# Packet manifest sections ${offset + 1}-${next} of ${view.manifest.sections.length}`,
             "",
@@ -473,15 +438,16 @@ export function interviewTools(
       },
     }),
 
-    spec_validate_source_review: defineTool({
-      description: "Page the recorded source-only review for a report.",
+    spec_validate_source_verification: defineTool({
+      description:
+        "Page the recorded source-only verification rows for a report; rows are scoped verification evidence.",
       input: {
         report_id: z.string(),
         offset: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(100).optional(),
       },
       async execute(args, context) {
-        const [view, error] = await gate(context.directory).sourceReview(args.report_id)
+        const [view, error] = await gate(context.directory).sourceVerification(args.report_id)
         if (error !== null || view === null) return failure(error)
         const offset = args.offset ?? 0
         const limit = args.limit ?? 50
@@ -489,8 +455,7 @@ export function interviewTools(
         return {
           content: JSON.stringify(
             {
-              matrix_hash: view.matrix_hash,
-              sample_policy: view.sample_policy,
+              version: view.version,
               offset,
               total: view.rows.length,
               next_offset: offset + rows.length < view.rows.length ? offset + rows.length : null,
@@ -503,27 +468,11 @@ export function interviewTools(
       },
     }),
 
-    spec_validate_equivalence: defineTool({
-      description: "Page the frozen A/B2/C equivalence matrix for a report being validated.",
-      input: {
-        report_id: z.string(),
-        offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-      },
-      async execute(args, context) {
-        const [view, error] = await gate(context.directory).matrix(args.report_id)
-        if (error !== null || view === null) return failure(error)
-        return {
-          content: formatEquivalence(view, args.offset ?? 0, args.limit ?? 50),
-        }
-      },
-    }),
-
     spec_validate_report_section: defineTool({
-      description: "Return one paged section of the report being validated.",
+      description: "Return one paged section of the output-quality report being gated.",
       input: {
         report_id: z.string(),
-        part: z.enum(["questions", "answers", "grades", "suggestions"]),
+        part: z.enum(["tasks", "responses", "assessments", "suggestions"]),
         offset: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(10).optional(),
       },
@@ -531,12 +480,12 @@ export function interviewTools(
         const [view, error] = await gate(context.directory).context(args.report_id)
         if (error !== null || view === null) return failure(error)
         const items =
-          args.part === "questions"
-            ? view.report.questions
-            : args.part === "answers"
-              ? view.report.answers
-              : args.part === "grades"
-                ? view.report.grades
+          args.part === "tasks"
+            ? view.report.tasks
+            : args.part === "responses"
+              ? view.report.responses
+              : args.part === "assessments"
+                ? view.report.assessments
                 : view.report.suggestions
         const offset = args.offset ?? 0
         const limit = args.limit ?? 5
@@ -559,7 +508,7 @@ export function interviewTools(
     }),
 
     spec_validate_packet_section: defineTool({
-      description: "Return one or more frozen packet sections the answerer saw.",
+      description: "Return one or more frozen packet sections the reviewer saw.",
       input: {
         report_id: z.string(),
         section_ids: z.array(z.string()).min(1),
@@ -581,7 +530,8 @@ export function interviewTools(
     }),
 
     spec_validate_record: defineTool({
-      description: "Record the independent validation gate verdict for a report.",
+      description:
+        "Record only the computed scoped satisfied/not-satisfied quality-gate outcome for a report; the outcome is quality evidence only, not approval or a verdict on the codebase.",
       input: {
         report_id: z.string(),
         validation: z.unknown(),
@@ -602,7 +552,7 @@ export function interviewTools(
     }),
 
     spec_validate_report: defineTool({
-      description: "Read the validation report for an interview report.",
+      description: "Read the scoped quality-gate evidence for an evaluation report.",
       input: { report_id: z.string() },
       async execute(args, context) {
         const [view, error] = await gate(context.directory).report(args.report_id)
@@ -619,26 +569,6 @@ function formatStatus(view: InterviewStatusView): string {
 
 function formatValidationStart(view: ValidationStartView): string {
   return JSON.stringify(view, null, 2)
-}
-
-function formatEquivalence(report: EquivalenceReport, offset: number, limit: number): string {
-  const rows = report.rows.slice(offset, offset + limit)
-  return JSON.stringify(
-    {
-      version: report.version,
-      snapshot_id: report.snapshot_id,
-      commit: report.commit,
-      spec_version: report.spec_version,
-      metrics: report.metrics,
-      thresholds: report.thresholds,
-      areas: report.areas,
-      offset,
-      total_rows: report.rows.length,
-      rows,
-    },
-    null,
-    2,
-  )
 }
 
 function failure(error: string | null): {

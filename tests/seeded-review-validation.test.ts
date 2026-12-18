@@ -70,6 +70,41 @@ type ExpectedDefectInventory = {
   defects: ExpectedDefect[]
 }
 
+type ReviewerInventory = {
+  version: number
+  fixture: string
+  source_dependent_fair_answers: number
+  finding_family: string
+  tasks: Array<{
+    defect_id: string
+    rule_id: string
+    category: string
+    rubric_topic_id: string
+    required_unknowns: string[]
+    requires_source: boolean
+    finding_family: string
+  }>
+  crossings: Array<{
+    owner_symbol_id: string
+    role: string
+    channel: string
+    target_identity: string | null
+    target_status: string
+  }>
+  lineage_paths: Array<{
+    entry_point_id: string
+    status: string | null
+    source_crossing?: CrossingSelector | null
+    sink_crossing?: CrossingSelector | null
+  }>
+  dynamic_io: Array<{ id: string; symbol_id: string; entry_point_id: string; handling: string }>
+  clean_controls: Array<{
+    fixture: string
+    expected_deterministic_findings: number
+    expected_runtime_findings: number
+  }>
+}
+
 describe("seeded review fixture validation", () => {
   test("inventory covers every static deterministic review detector and category", async () => {
     const inventory = await loadInventory()
@@ -113,6 +148,26 @@ describe("seeded review fixture validation", () => {
     ])
     const defectIds = inventory.defects.map((defect) => defect.id)
     expect(new Set(defectIds).size).toBe(defectIds.length)
+    const reviewerInventory = await loadReviewerInventory()
+    expect(reviewerInventory.version).toBe(1)
+    expect(reviewerInventory.fixture).toBe("review-signals")
+    expect(reviewerInventory.source_dependent_fair_answers).toBe(0)
+    expect(reviewerInventory.finding_family).toBe("deterministic")
+    expect(reviewerInventory.tasks.map((task) => task.defect_id)).toEqual(defectIds)
+    expect(reviewerInventory.tasks.every((task) => !task.requires_source)).toBe(true)
+    expect(reviewerInventory.tasks.every((task) => task.finding_family === "deterministic")).toBe(
+      true,
+    )
+    expect(reviewerInventory.clean_controls).toEqual([
+      {
+        fixture: "review-clean-control",
+        expected_deterministic_findings: 0,
+        expected_runtime_findings: 0,
+      },
+    ])
+    expect(reviewerInventory.dynamic_io.map((entry) => entry.id)).toEqual([
+      "dynamic-fetch-dispatch-ingest",
+    ])
   })
 
   test("detects every inventoried defect at full precision with supported evidence", async () => {
@@ -161,6 +216,14 @@ describe("seeded review fixture validation", () => {
     )
     expect(reviewFindings.every((finding) => finding.family === "deterministic")).toBe(true)
     expect(reviewFindings.filter((finding) => finding.category.startsWith("runtime_"))).toEqual([])
+
+    const reviewerInventory = await loadReviewerInventory()
+    const reviewerViolations = reviewerInventoryViolations(
+      generatedSpec,
+      reviewerInventory,
+      inventory,
+    )
+    expect(reviewerViolations).toEqual([])
   }, 20000)
 
   test("clean control fixture produces zero deterministic review findings", async () => {
@@ -187,6 +250,145 @@ describe("seeded review fixture validation", () => {
 async function loadInventory(): Promise<ExpectedDefectInventory> {
   const inventoryText = await readFile(join(seededFixture, "expected-review-defects.json"), "utf8")
   return JSON.parse(inventoryText) as ExpectedDefectInventory
+}
+
+async function loadReviewerInventory(): Promise<ReviewerInventory> {
+  const inventoryText = await readFile(
+    join(seededFixture, "expected-reviewer-inventory.json"),
+    "utf8",
+  )
+  return JSON.parse(inventoryText) as ReviewerInventory
+}
+
+function reviewerInventoryViolations(
+  generatedSpec: GeneratedSpec,
+  reviewerInventory: ReviewerInventory,
+  inventory: ExpectedDefectInventory,
+): string[] {
+  const violations: string[] = []
+  const defectIds = new Set(inventory.defects.map((defect) => defect.id))
+  for (const task of reviewerInventory.tasks) {
+    if (!defectIds.has(task.defect_id)) {
+      violations.push(`${task.defect_id} reviewer task has no seeded defect`)
+    }
+    if (task.requires_source) {
+      violations.push(`${task.defect_id} reviewer task depends on source`)
+    }
+  }
+  const componentIds = new Set(
+    generatedSpec.architecture.components.map((component) => component.id),
+  )
+  const endpointsById = new Map(
+    generatedSpec.boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint]),
+  )
+  const crossingsById = new Map(
+    generatedSpec.boundaries.crossings.map((crossing) => [crossing.id, crossing]),
+  )
+  for (const crossingSelector of reviewerInventory.crossings) {
+    const crossingId = resolveCrossingId(generatedSpec, {
+      owner_symbol_id: crossingSelector.owner_symbol_id,
+      role: crossingSelector.role,
+      channel: crossingSelector.channel,
+      target_identity: crossingSelector.target_identity,
+    })
+    const crossing = crossingsById.get(crossingId)
+    const endpoint = crossing === undefined ? undefined : endpointsById.get(crossing.endpoint_id)
+    if (crossing === undefined || endpoint === undefined) {
+      violations.push(`${crossingSelector.owner_symbol_id} crossing is unavailable`)
+      continue
+    }
+    if (componentIds.has(endpoint.id) || componentIds.has(crossing.id)) {
+      violations.push(`${crossing.id} boundary role is recorded as an internal component`)
+    }
+    if (crossingSelector.target_identity === null && crossing.resolution === "resolved") {
+      violations.push(`${crossing.id} claims a resolved target for an unresolved channel`)
+    }
+    if (crossingSelector.target_identity !== null && endpoint.target.status !== "resolved") {
+      violations.push(`${crossing.id} resolved target identity is not recorded as resolved`)
+    }
+    if (
+      crossingSelector.target_status === "unresolved" &&
+      crossingSelector.target_identity === null &&
+      endpoint.target.identity !== null
+    ) {
+      violations.push(`${crossing.id} unresolved target invents a resolved identity`)
+    }
+  }
+  for (const lineageEntry of reviewerInventory.lineage_paths) {
+    const selector: LineageSelector = { entry_point_id: lineageEntry.entry_point_id }
+    if (lineageEntry.status !== null) selector.status = lineageEntry.status
+    if (lineageEntry.source_crossing !== undefined && lineageEntry.source_crossing !== null) {
+      selector.source_crossing = lineageEntry.source_crossing
+    }
+    if (lineageEntry.sink_crossing !== undefined && lineageEntry.sink_crossing !== null) {
+      selector.sink_crossing = lineageEntry.sink_crossing
+    }
+    const matchedIds = resolveLineagePathIds(generatedSpec, selector)
+    if (matchedIds.length === 0) {
+      violations.push(`${lineageEntry.entry_point_id} inventoried lineage path is unavailable`)
+      continue
+    }
+    for (const pathId of matchedIds) {
+      const path = generatedSpec.lineage.paths.find((candidate) => candidate.id === pathId)
+      if (path === undefined) continue
+      if (lineageEntry.status !== null && path.status !== lineageEntry.status) {
+        violations.push(`${path.id} status differs from the inventoried lineage status`)
+      }
+      if (path.status === "unresolved" && path.unknowns.length === 0) {
+        violations.push(`${path.id} is unresolved without an explicit unknown`)
+      }
+      if (
+        path.status === "truncated" &&
+        !path.unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+      ) {
+        violations.push(`${path.id} is truncated without a cutoff-limit unknown`)
+      }
+    }
+  }
+  for (const path of generatedSpec.lineage.paths) {
+    if (
+      path.status === "truncated" &&
+      !path.unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+    ) {
+      violations.push(`${path.id} is truncated without a cutoff-limit unknown`)
+    }
+    if (path.status === "unresolved" && path.unknowns.length === 0) {
+      violations.push(`${path.id} is unresolved without an explicit unknown`)
+    }
+  }
+  const dynamicEntry = reviewerInventory.dynamic_io[0]
+  if (dynamicEntry !== undefined) {
+    const dynamicCrossingId = resolveCrossingId(generatedSpec, {
+      owner_symbol_id: dynamicEntry.symbol_id,
+      role: "source",
+      channel: "unknown",
+      target_identity: null,
+    })
+    const dynamicPaths = generatedSpec.lineage.paths.filter(
+      (path) =>
+        path.entry_point_id === dynamicEntry.entry_point_id &&
+        path.source_crossing_id === dynamicCrossingId,
+    )
+    if (dynamicPaths.length === 0) {
+      violations.push(`${dynamicEntry.id} dynamic path is dropped from generated lineage`)
+    }
+    for (const dynamicPath of dynamicPaths) {
+      if (dynamicPath.status === "complete") {
+        violations.push(
+          `${dynamicPath.id} dynamic path is recorded complete over an unresolved target`,
+        )
+      }
+    }
+  }
+  const unresolvedTasks = reviewerInventory.tasks.filter(
+    (task) => task.rule_id === "REV-002" || task.rule_id === "REV-003",
+  )
+  for (const task of unresolvedTasks) {
+    if (task.required_unknowns.length === 0) {
+      violations.push(`${task.defect_id} unresolved task has no required explicit unknown`)
+    }
+  }
+  return violations
 }
 
 function deterministicReviewFindings(generatedSpec: GeneratedSpec): GeneratedFinding[] {

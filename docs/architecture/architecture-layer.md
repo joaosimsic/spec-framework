@@ -207,7 +207,10 @@ Implementation appears through:
 
 Files and symbols are never conceptual children in the primary graph.
 
-## LikeC4 export
+## LikeC4 export (retired)
 
-LikeC4 may be generated as an optional conceptual export. It is never an input
-and never determines conceptual identity.
+No LikeC4 export is generated. Curated LikeC4 inputs and exports are retired
+under decision
+[0016](../design-decisions/0016-generated-spec-product.md); LikeC4 is not a
+dependency in `package.json`, never an input, and never determines conceptual
+identity. This section is retained only as the historical record.

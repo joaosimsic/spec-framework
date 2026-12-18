@@ -40,6 +40,20 @@ export class SecretRedactor {
     )
   }
 
+  static redactText(value: string): string {
+    const marker = "\u0000redacted\u0000"
+    const protectedValue = value.replaceAll("[REDACTED]", marker)
+    const summarized = protectedValue
+      .replace(/(\bBearer\s+)(?:[^\s"']+|"[^"]*"|'[^']*')/gi, "$1[REDACTED]")
+      .replace(
+        /(--?(?:token|password|secret|api[_-]?key)\s+)(?:[^\s"']+|"[^"]*"|'[^']*')/gi,
+        "$1[REDACTED]",
+      )
+    const expressed = this.redactExpression(summarized)
+
+    return expressed.replaceAll(marker, "[REDACTED]")
+  }
+
   static redactFile(path: string, content: string): string {
     const name = path.split("/").at(-1) ?? path
     if (/^(?:\.env|\.npmrc|\.netrc|credentials|secrets)/i.test(name)) return ""

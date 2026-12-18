@@ -1,5 +1,6 @@
 import { EvidenceLabels } from "../../../evidence"
 import type { WorkbenchBoundaries, WorkbenchLineage } from "../../types"
+import { HumanLabel } from "./human-label"
 
 export interface PipelineLineageBoundary {
   id: string
@@ -13,6 +14,8 @@ export interface PipelineLineageStep {
   id: string
   label: string
   kind: string
+  kindLabel: string
+  nodeId: string
   ref: string | null
   branch: string | null
   state: string | null
@@ -27,6 +30,7 @@ export interface PipelineLineagePath {
   sink: PipelineLineageBoundary | null
   steps: PipelineLineageStep[]
   unknowns: string[]
+  technicalUnknowns: string[]
 }
 
 export class PipelineLineageModel {
@@ -67,18 +71,49 @@ export class PipelineLineageModel {
             : this.boundary(crossings.get(path.sink_crossing_id), endpoints, "sink"),
         steps: path.steps.map((step, index) => {
           const node = nodes.get(step.node_id)
+          const kind = node?.kind ?? "unknown"
           return {
             id: `${path.id}:${index}`,
-            label: node?.label ?? step.node_id,
-            kind: node?.kind ?? "unknown",
+            label: node?.label ?? "Unknown step",
+            kind,
+            kindLabel: this.kindLabel(kind),
+            nodeId: step.node_id,
             ref: node?.ref ?? null,
             branch: this.branch(step.branch),
             state: step.state === null ? null : `${step.state.operation} ${step.state.target}`,
           }
         }),
-        unknowns: path.unknowns.map((unknown) => `${unknown.kind}: ${unknown.detail}`),
+        unknowns: path.unknowns.map((unknown) =>
+          HumanLabel.unknown(`${unknown.kind}: ${unknown.detail}`),
+        ),
+        technicalUnknowns: path.unknowns.map((unknown) =>
+          unknown.node_id === null
+            ? `${unknown.kind}: ${unknown.detail}`
+            : `${unknown.kind}: ${unknown.detail} (${unknown.node_id})`,
+        ),
       }))
       .sort((left, right) => left.id.localeCompare(right.id))
+  }
+
+  static kindLabel(kind: string): string {
+    switch (kind) {
+      case "endpoint":
+        return "Source or sink"
+      case "crossing":
+        return "Crossing"
+      case "callable":
+        return "Callable"
+      case "condition":
+        return "Condition"
+      case "loop":
+        return "Loop"
+      case "state":
+        return "State"
+      case "unknown":
+        return "Unknown step"
+      default:
+        return "Step"
+    }
   }
 
   static statusLabel(status: string): string {
@@ -115,9 +150,15 @@ export class PipelineLineageModel {
     const parts = [
       branch.condition === null ? null : `if ${branch.condition}`,
       branch.case === null ? null : `case ${branch.case}`,
-      branch.edge === null ? null : `edge ${branch.edge}`,
+      branch.edge === null ? null : this.edgeLabel(branch.edge),
     ].filter((part): part is string => part !== null)
 
     return parts.length === 0 ? null : parts.join(" · ")
+  }
+
+  private static edgeLabel(edge: string): string {
+    if (edge === "cutoff-limit") return "limit reached"
+
+    return `edge ${edge.replaceAll("_", " ")}`
   }
 }

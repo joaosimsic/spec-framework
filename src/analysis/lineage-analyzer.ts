@@ -1,3 +1,4 @@
+import { SecretRedactor } from "../ai/redaction"
 import {
   IrIdentity,
   type IrBehaviorContract,
@@ -833,7 +834,7 @@ export class LineageAnalyzer {
     if (!BRANCH_KINDS.has(node.kind)) return null
     const condition =
       node.kind === "if" || node.kind === "switch" || node.kind === "loop"
-        ? (node.text?.text ?? null)
+        ? this.conditionText(node)
         : null
     if (node.kind === "switch") {
       if (label === "default") return { condition, case: "default", edge: "default" }
@@ -841,20 +842,32 @@ export class LineageAnalyzer {
         return { condition, case: this.caseValue(label.slice(5)), edge: "case" }
       }
     }
-    return { condition, case: null, edge: label }
+    return { condition, case: null, edge: this.edgeLabel(label) }
+  }
+
+  private conditionText(node: IrBehaviorNode): string | null {
+    const text = node.text?.text ?? null
+    if (text === null) return null
+
+    return SecretRedactor.redactText(text)
+  }
+
+  private edgeLabel(label: string | null): string | null {
+    if (label === null) return null
+
+    return SecretRedactor.redactText(label)
   }
 
   private caseValue(value: string): string {
     const trimmed = value.trim()
-    if (
+    const unquoted =
       trimmed.length >= 2 &&
       ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
         (trimmed.startsWith("'") && trimmed.endsWith("'")))
-    ) {
-      return trimmed.slice(1, -1)
-    }
+        ? trimmed.slice(1, -1)
+        : trimmed
 
-    return trimmed
+    return SecretRedactor.redactText(unquoted)
   }
 
   private edgeBranch(
@@ -864,9 +877,9 @@ export class LineageAnalyzer {
   ): IrLineageBranch | null {
     if (label === null) return null
     const target = info.nodes.get(targetId)
-    const condition = target?.kind === "loop" ? (target.text?.text ?? null) : null
+    const condition = target?.kind === "loop" ? this.conditionText(target) : null
 
-    return { condition, case: null, edge: label }
+    return { condition, case: null, edge: this.edgeLabel(label) }
   }
 
   private addUnknown(active: ActiveSource[], unknown: IrLineageUnknown): ActiveSource[] {
@@ -912,7 +925,7 @@ export class LineageAnalyzer {
   }
 
   private truncate(value: string): string {
-    const normalized = value.replace(/\s+/g, " ").trim()
+    const normalized = SecretRedactor.redactText(value).replace(/\s+/g, " ").trim()
     if (normalized.length <= 120) return normalized
     return `${normalized.slice(0, 117)}...`
   }

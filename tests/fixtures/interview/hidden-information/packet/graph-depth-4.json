@@ -1,0 +1,31 @@
+{
+  "data": {
+    "nodes": [
+      {
+        "id": "SYS",
+        "label": "Hidden Information System",
+        "kind": "system",
+        "parent_id": null,
+        "summary": "Frozen packet for a hidden-information presentation failure.",
+        "confidence": "observed"
+      },
+      {
+        "id": "SUB",
+        "label": "Ingestion Subsystem",
+        "kind": "subsystem",
+        "parent_id": "SYS",
+        "summary": null,
+        "confidence": "observed"
+      },
+      {
+        "id": "CMP-1",
+        "label": "Ingestion Capability",
+        "kind": "component",
+        "parent_id": "SUB",
+        "summary": "Ingests external input.",
+        "confidence": "observed"
+      }
+    ],
+    "edges": []
+  }
+}

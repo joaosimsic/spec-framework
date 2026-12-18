@@ -54,7 +54,9 @@ adds:
 - implemented first runtime reconciliation rule (`REV-004`
   `runtime_unexpected_path`) for captured inputs that match no static entry
   point, scoped to scenario/session;
-- target direction: source-free review validation on AI-generated code fixtures;
+- implemented scoped source-free review validation on AI-generated code
+  fixtures (`tests/seeded-review-validation.test.ts`); live output-quality
+  reviewer runs on real repositories remain pending (see Phase 12);
 - implemented filtered query sections, boundary/lineage API endpoints,
   read-only `spec_boundaries`/`spec_lineage` plugin tools, and review packet
   boundary/lineage files and sections, a Pipeline source-to-sink lineage
@@ -298,7 +300,7 @@ target direction.
 - [x] Capture-time redaction for CLI and HTTP adapters.
 - [x] Capture-time redaction for the CLI, HTTP, and queue/event adapters.
 - [x] Environment and sink-payload redaction at capture before persistence.
-- [ ] Broker-native queue transports.
+- [ ] Broker-native queue transports (target direction).
 - [x] Link captured HTTP, CLI, and queue inputs to uniquely matched static
       entry surfaces, symbols, components, flows, lineage paths, and boundary
       crossings with explicit unlinked reasons.
@@ -307,18 +309,21 @@ target direction.
 - [x] Recomputed runtime findings in Review with local annotations and
       read-only query/plugin exposure.
 - [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
-      diagnostics.
+      diagnostics (target direction).
 - [x] Workbench Run surface with scenario launch, CLI/HTTP console, session
       inspection, stop, and promotion.
 - [x] Observation evidence and recomputed runtime findings in Review with local
       annotations.
 - [x] Capture entry-surface overlay on Map and Pipeline with explicit
       unobserved-internal bounds.
-- [ ] Deeper internal callable/branch/state/sink trace overlay.
+- [ ] Deeper internal callable/branch/state/sink trace overlay (target
+      direction).
 - [x] Promoted scenario validation and deterministic replay without a live
       process (read-only CLI/store path).
 - [x] Workbench promotion action for stopped validated sessions.
-- [ ] Seeded validation/security fixtures for capture.
+- [x] Seeded validation/security fixtures for capture
+      (`tests/seeded-capture-review-validation.test.ts`,
+      `tests/runtime-security.test.ts`).
 - [x] Shared capture input-adapter contract and default registry for the CLI,
       HTTP, and queue adapters (decision 0091); session dispatch and
       static-link derivation go through the registry.
@@ -329,22 +334,34 @@ Exit criteria: the reviewer launches a declared scenario in the workbench,
 captures observations with explicit unknowns and redaction, overlays them on the
 static model, and repeats the same rendering from the captured session set.
 
-## Phase 12 — Output quality test refactor (target)
+## Phase 12 — Output quality test refactor (implemented slices; remaining items pending)
 
-Status: target direction from decision
-[0053](../design-decisions/0053-output-quality-tests.md); not started.
+Status: partially implemented from decision
+[0053](../design-decisions/0053-output-quality-tests.md). Implemented: the
+inventory (7.1), the harness refactor into product-quality evaluations (7.2),
+the real-reviewer task rubric (7.3), the output-only reviewer and
+source-only verifier roles, prompts, tools, commands, and report writers
+(7.4), seeded reviewer and hidden-information fixtures (7.7), and legacy
+report retirement and marking (7.11). Pending, target direction:
+display/discoverability measurement (7.5), the refinement tracking ledger
+(7.6), replacement quality gates and metric tracking, real-repository and
+repeated-snapshot runs, and numeric calibration thresholds beyond the
+zero/complete/deterministic rules (7.8).
 
-- [ ] Inventory and classify existing output tests, interview/equivalence
-      pipeline, prompts, criteria, reports, and fixtures.
-- [ ] Refactor into product-quality evaluations of what the app communicates,
-      not integration or e2e tests.
-- [ ] Replace comprehension questions, matrices, criteria, thresholds, report
-      fields, and agent roles with reviewer tasks for review, lineage, and
-      runtime capture.
-- [ ] Add key-information display and discoverability checks, explicit
-      missing/hidden-information gaps, and remaining-refinement reporting.
-- [ ] Refactor seeded fixtures for defects, lineage, capture, and hidden
-      information; retire legacy reports and gates.
+- [x] Inventory and classify existing output tests, interview/equivalence
+      pipeline, prompts, criteria, reports, and fixtures (7.1).
+- [x] Refactor into product-quality evaluations of what the app communicates,
+      not integration or e2e tests (7.2).
+- [x] Replace comprehension questions, matrices, criteria, report fields, and
+      agent roles with reviewer tasks for review, lineage, and runtime
+      capture (7.2–7.4).
+- [ ] Add key-information display and discoverability measurement, explicit
+      missing/hidden-information gaps, and remaining-refinement tracking
+      (7.5–7.6, pending).
+- [ ] Add tracked quality gates and metrics, real-repository runs, and
+      numeric calibration thresholds (pending).
+- [x] Refactor seeded fixtures for defects, lineage, capture, and hidden
+      information (7.7); retire legacy reports and gates (7.11).
 
 Exit criteria: output-quality evaluations show a real reviewer understands and
 judges the declared codebase scope from frozen output and workbench surfaces,

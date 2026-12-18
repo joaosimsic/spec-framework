@@ -51,28 +51,21 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
       ].join("\n\n"),
     },
     "spec-interview": {
-      description: "Run a source-free comprehension interview and write a report",
+      description: "Run an output-quality evaluation and write a report",
       agent: "spec-interview",
       template: [
-        "Interview the generated output for the current repository: $ARGUMENTS",
-        "Call spec_interview_start. Page the frozen equivalence matrix, write dynamic questions with matrix row ids from source that probe concrete behavior, state changes, branches, errors, types/config, data, and flows. Delegate packet answers to the output-only spec-answerer, source review to spec-source-answerer, grade every answer against source and frozen packet, and record improvement suggestions for any output gap.",
+        "Evaluate generated output quality for the current repository: $ARGUMENTS",
+        "Call spec_interview_start. Record reviewer tasks over the declared scope covering understanding, review judgment, lineage, runtime capture, information display, honesty, and refinement usefulness. Delegate packet responses to the output-only spec-answerer and claim verification to the source-only spec-source-answerer; never read the packet yourself. Verify the source verification covers every reviewer claim before assessment, assess every task against source and frozen packet, and record improvement suggestions for any output gap. The report is quality evidence only; not approval or a verdict on the codebase.",
         "Never edit files. Report the written report path and the full report.",
       ].join("\n\n"),
     },
-    "spec-equivalence": {
-      description: "Compare output and source with the A/B2/C equivalence matrix",
-      agent: "spec-equivalence",
-      template: [
-        "Evaluate output/code equivalence for the current repository.",
-        "Read the full spec_equivalence matrix in pages, delegate source rows to spec-equivalence-source, and report missing, wrong, unknown, and redacted-equivalent rows.",
-      ].join("\n\n"),
-    },
     "spec-validate": {
-      description: "Independently validate unaddressed interview reports",
+      description:
+        "Independently record the computed scoped quality-gate outcome for pending reports",
       agent: "spec-validate",
       template: [
-        "Validate interview reports for the current repository: $ARGUMENTS",
-        "Call spec_validate_start. For each pending report, read its context, frozen equivalence matrix, source review, frozen packet sections, and source evidence; use spec_behavior for current behavior/type definitions. Gate concrete behavior/type/state/error/flow coverage and reject source-dependent answers or aggregate-only questioning. Record validated or rejected with the packet and matrix hashes.",
+        "Gate output-quality reports for the current repository: $ARGUMENTS",
+        "Call spec_validate_start. For each pending report, independently recheck its quality metrics, packet read receipts, and byte-identical report reproduction; read its context, source verification, frozen packet sections, and source evidence; use spec_behavior for current behavior/type definitions. Gate zero source-dependent fair answers, zero unsupported claims, complete fair tasks for the declared scope, explicit gaps and unknowns, and deterministic reproduction. Record only the computed scoped satisfied/not-satisfied gate outcome with the packet view hash, as quality evidence only; not approval or a verdict on the codebase.",
         "Never edit files or implement suggestions. Report statuses, reasons, and artifact paths.",
       ].join("\n\n"),
     },

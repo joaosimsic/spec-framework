@@ -62,6 +62,7 @@ lineage, review finding, and runtime capture contracts.
 | [Generated spec model](architecture/spec-model.md)                        | What is a generated spec element, ID, and relation?     |
 | [Analysis engine](architecture/analysis-engine.md)                        | How does code become a language-neutral IR?             |
 | [Architecture graph](architecture/architecture-graph.md)                  | How is generated architecture linked to code?           |
+| [Architecture layer](architecture/architecture-layer.md)                  | How is conceptual architecture derived from behavior?   |
 | [Boundary model](architecture/boundary.md)                                | What is internal machinery, interface, or external?     |
 | [Source-system-sink lineage](architecture/data-lineage.md)                | Where does information enter, get processed, and leave? |
 | [Requirements](architecture/requirements-layer.md)                        | How is observed behavior recorded?                      |
@@ -124,7 +125,7 @@ lineage, review finding, and runtime capture contracts.
 | [Bounded operational completeness](design-decisions/0047-bounded-operational-completeness.md)                     | When can output claim operational completeness?                                                     |
 | [Runtime evidence ingestion](design-decisions/0048-runtime-evidence-ingestion.md)                                 | How does runtime evidence enter without executing code?                                             |
 | [Generated spec validation](validation/generated-spec-validation.md)                                              | What happened on real repositories?                                                                 |
-| [Interview pipeline](workflow/opencode-plugin.md)                                                                 | How are legacy comprehension reports gated?                                                         |
+| [Interview pipeline](workflow/opencode-plugin.md)                                                                 | How are legacy comprehension reports excluded from gating?                                          |
 | [Roadmap](roadmap.md)                                                                                             | What is built, in what order?                                                                       |
 | [Open questions](open-questions.md)                                                                               | What is still undecided?                                                                            |
 | [References](references.md)                                                                                       | Where do the underlying ideas come from?                                                            |

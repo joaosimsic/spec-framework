@@ -1,15 +1,10 @@
 import { fail, ok, type Result } from "../core/result"
 import { EvidenceLabels } from "../evidence"
 import { AnalysisRuntime } from "../workbench/analysis-runtime"
-import { SecretRedactor } from "../ai/redaction"
-import { SourceBrowser } from "../refinement"
-import type { SourceListView, SourceReadView, SourceSearchView } from "../refinement"
 import { conceptualElements } from "../query"
 import { BehaviorOutline } from "../comprehension"
 import { DesignService } from "../design"
 import { GapEngine } from "../gap"
-import { EquivalenceMatrix, EquivalenceSourceReader, type EquivalenceReport } from "../equivalence"
-import { RuntimeStore } from "../runtime"
 import { RuntimeCaptureFindingCatalog } from "../workbench/runtime-capture-findings"
 import {
   GeneratedSpecValidator,
@@ -35,6 +30,7 @@ import type {
   PluginRuntimeCaptureDetailView,
   PluginRuntimeCaptureListView,
   PluginRuntimeFindingsView,
+  PluginSnapshotComparisonView,
   PluginStatusView,
 } from "./types"
 import { PluginRuntimeCaptureReader } from "./runtime-capture"
@@ -178,12 +174,27 @@ export class SpecPluginService {
     return ok(spec.flows)
   }
 
-  async findings(): Promise<Result<unknown[], PluginFailure>> {
+  async findings(input: { name?: string } = {}): Promise<Result<unknown[], PluginFailure>> {
     const [spec, specError] = await this.spec()
     if (specError !== null || spec === null)
       return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
+    const query = (input.name ?? "").trim().toLowerCase()
+    if (query === "") return ok(spec.findings)
+    const matches = (...values: string[]): boolean =>
+      values.some((value) => value.toLowerCase().includes(query))
 
-    return ok(spec.findings)
+    return ok(
+      spec.findings.filter((finding) =>
+        matches(
+          finding.id,
+          finding.rule_id,
+          finding.category,
+          finding.title,
+          finding.explanation,
+          finding.recommendation,
+        ),
+      ),
+    )
   }
 
   async boundaries(
@@ -321,7 +332,9 @@ export class SpecPluginService {
     )
   }
 
-  async runtimeFindings(): Promise<Result<PluginRuntimeFindingsView, PluginFailure>> {
+  async runtimeFindings(
+    input: { name?: string } = {},
+  ): Promise<Result<PluginRuntimeFindingsView, PluginFailure>> {
     const [runtime, runtimeError] = await this.runtime()
     if (runtimeError !== null || runtime === null) {
       return fail({ code: "SPEC-PLUGIN-RUNTIME", message: runtimeError ?? "runtime unavailable" })
@@ -339,78 +352,42 @@ export class SpecPluginService {
     if (listed[1] !== null) {
       return fail({ code: "SPEC-PLUGIN-RUNTIME-CAPTURE", message: listed[1] })
     }
-    return ok({ snapshot_id: snapshot.id, findings: listed[0] })
+    const query = (input.name ?? "").trim().toLowerCase()
+    const findings =
+      query === ""
+        ? listed[0]
+        : listed[0].filter((entry) =>
+            [
+              entry.source,
+              entry.scenario_id,
+              entry.scenario_name,
+              entry.session_id,
+              entry.finding.id,
+              entry.finding.rule_id,
+              entry.finding.category,
+              entry.finding.title,
+            ].some((value) => value.toLowerCase().includes(query)),
+          )
+
+    return ok({ snapshot_id: snapshot.id, findings })
   }
 
-  async equivalenceSourceList(query = ""): Promise<Result<SourceListView, PluginFailure>> {
-    const [source, error] = await SourceBrowser.create(this.target)
-    if (error !== null || source === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
-    }
-
-    return ok(source.list(query))
-  }
-
-  async equivalenceSourceRead(
-    path: string,
-    startLine = 1,
-    endLine?: number,
-  ): Promise<Result<SourceReadView, PluginFailure>> {
-    const [source, error] = await SourceBrowser.create(this.target)
-    if (error !== null || source === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
-    }
-    const [view, readError] = await source.read(path, startLine, endLine)
-    if (readError !== null || view === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: readError ?? "source unavailable" })
-    }
-
-    return ok({ ...view, text: SecretRedactor.redact(view.text) })
-  }
-
-  async equivalenceSourceSearch(query: string): Promise<Result<SourceSearchView, PluginFailure>> {
-    const [source, error] = await SourceBrowser.create(this.target)
-    if (error !== null || source === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: error ?? "source unavailable" })
-    }
-    const [view, searchError] = await source.search(query)
-    if (searchError !== null || view === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: searchError ?? "search failed" })
-    }
-
-    return ok({
-      ...view,
-      matches: view.matches.map((match) => ({
-        ...match,
-        text: SecretRedactor.redact(match.text),
-      })),
-    })
-  }
-
-  async equivalence(): Promise<Result<EquivalenceReport, PluginFailure>> {
-    const [spec, specError] = await this.spec()
-    if (specError !== null || spec === null) {
-      return fail(specError ?? { code: "SPEC-PLUGIN-SPEC", message: "generated spec unavailable" })
-    }
-    const [source, sourceError] = await EquivalenceSourceReader.read(this.target)
-    if (sourceError !== null || source === null) {
-      return fail({ code: "SPEC-PLUGIN-SOURCE", message: sourceError ?? "source unavailable" })
-    }
-    const [runtime, runtimeError] = await RuntimeStore.read(this.target)
-    if (runtimeError !== null) {
-      return fail({ code: "SPEC-PLUGIN-RUNTIME", message: runtimeError })
-    }
-    if (
-      runtime !== null &&
-      (runtime.source_hash !== source.hash || runtime.inventory_hash !== source.inventory_hash)
-    ) {
+  async snapshotCompare(input: {
+    from: string
+    to: string
+  }): Promise<Result<PluginSnapshotComparisonView, PluginFailure>> {
+    const [runtime, runtimeError] = await this.runtime()
+    if (runtimeError !== null || runtime === null)
+      return fail({ code: "SPEC-PLUGIN-RUNTIME", message: runtimeError ?? "runtime unavailable" })
+    const comparison = runtime.compare(input.from, input.to)
+    if (comparison === null) {
       return fail({
-        code: "SPEC-PLUGIN-RUNTIME",
-        message: "runtime evidence is stale; rerun spec runtime collect",
+        code: "SPEC-PLUGIN-SNAPSHOT-COMPARE",
+        message: "snapshot comparison unavailable",
       })
     }
 
-    return ok(EquivalenceMatrix.build(spec, source, runtime))
+    return ok(comparison)
   }
 
   async validate(): Promise<Result<PluginCheckView, PluginFailure>> {

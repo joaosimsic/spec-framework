@@ -12,54 +12,59 @@ import type {
   WorkbenchAssetManager,
 } from "../refinement"
 import type {
-  EquivalenceCoverage,
-  EquivalenceMetrics,
-  EquivalenceReport,
-  EquivalenceThresholds,
-} from "../equivalence"
-import type {
-  AnswerCorrectness,
-  GateCriterionName,
-  QuestionCategory,
+  ReviewerTaskCategory,
+  ReviewerTaskTopicId,
   SuggestionEffort,
   SuggestionRisk,
   SuggestionTarget,
-} from "./criteria"
+} from "./quality"
 
-export type InterviewPhase = "questions" | "answers" | "assessment" | "reported"
+export type InterviewPhase = "tasks" | "responses" | "assessment" | "reported"
 
-export type InterviewStatus = "interviewed" | "validated" | "rejected" | "stale"
+export type InterviewStatus = "evaluated" | "satisfied" | "not-satisfied" | "stale"
 
-export type QuestionKind = "anchor" | "dynamic"
-
-export interface QuestionEvidence {
+export interface SourceEvidence {
   path: string
   start_line: number
   end_line: number
 }
 
-export interface InterviewQuestion {
+export interface KeyInformation {
+  fact: string
+  surface_location: string
+}
+
+export interface ReviewerTask {
   id: string
-  kind: QuestionKind
-  category: QuestionCategory
+  topic: ReviewerTaskTopicId
+  category: ReviewerTaskCategory
   prompt: string
-  evidence: QuestionEvidence[]
-  matrix_row_ids: string[]
+  evidence: SourceEvidence[]
+  key_information: KeyInformation[]
 }
 
 export interface InterviewClaim {
-  key: string
-  value: string
+  id: string
+  text: string
   section_id: string
 }
 
-export interface InterviewAnswer {
-  question_id: string
-  answer: string
-  clear: boolean
-  answerable_from_output: boolean
-  evidence_sections?: string[]
+export type InformationGapKind = "missing" | "hidden"
+
+export interface InformationGap {
+  kind: InformationGapKind
+  description: string
+  surface_location: string | null
+}
+
+export interface InterviewResponse {
+  task_id: string
+  summary: string
+  requires_source: boolean
+  evidence_sections: string[]
   claims: InterviewClaim[]
+  information_gaps: InformationGap[]
+  explicit_unknowns: string[]
 }
 
 export type InterviewPacketSection = PacketManifestSection
@@ -75,141 +80,137 @@ export interface InterviewPacketViewRef {
 
 export type InterviewPacketSectionView = PacketSectionView
 
-export interface InterviewGrade {
-  question_id: string
-  correctness: AnswerCorrectness
+export type TaskOutcome = "completed" | "not_completed" | "not_answerable_from_output"
+
+export interface InterviewAssessment {
+  task_id: string
+  outcome: TaskOutcome
   fair: boolean
-  score: number
   why: string
-  evidence: QuestionEvidence[]
+  evidence: SourceEvidence[]
   evidence_sections: string[]
 }
 
-export interface InterviewGradingContextView {
+export interface InterviewAssessmentContextView {
   report_id: string
   packet_view_hash: string
   manifest: InterviewPacketManifest
-  questions: InterviewQuestion[]
-  answers: InterviewAnswer[]
+  tasks: ReviewerTask[]
+  responses: InterviewResponse[]
 }
 
 export interface InterviewSuggestion {
   id: string
-  question_id: string
+  task_id: string
   title: string
   change: string
   expected_output: string
   target: SuggestionTarget
   effort: SuggestionEffort
   risk: SuggestionRisk
-  evidence: QuestionEvidence[]
+  evidence: SourceEvidence[]
 }
 
-export interface InterviewMetrics {
-  output_awareness: number
-  question_awareness: number
-  coverage: number
-  overall: number
+export type SourceVerificationVerdict = "supported" | "unsupported" | "contradicted" | "unknown"
+
+export interface SourceVerificationRow {
+  claim_id: string
+  verdict: SourceVerificationVerdict
+  excerpt: string
+  evidence: SourceEvidence[]
 }
 
-export type InterviewSourceVerdict =
-  "represented" | "missing" | "wrong" | "unknown" | "not_applicable"
-
-export type InterviewSourceComparison =
-  "match" | "mismatch" | "absent" | "unknown" | "not_applicable"
-
-export type InterviewSourceSamplePolicy = "bounded-discrepancies-and-area-sample"
-
-export interface InterviewSourceReviewRow {
-  row_id: string
-  verdict: InterviewSourceVerdict
-  expected_excerpt: string
-  observed_excerpt: string
-  comparison: InterviewSourceComparison
-  answer: string
-  evidence: QuestionEvidence[]
+export interface InterviewSourceVerification {
+  version: 2
+  rows: SourceVerificationRow[]
 }
 
-export interface InterviewSourceReview {
-  version: 1
-  matrix_hash: string
-  sample_policy: InterviewSourceSamplePolicy
-  rows: InterviewSourceReviewRow[]
+export interface SourceVerificationTarget {
+  claim_id: string
+  task_id: string
+  claim_text: string
+  section_id: string
 }
 
-export interface InterviewSourceAgreementMismatch {
-  row_id: string
-  expected: string
-  verdict: InterviewSourceVerdict
-}
-
-export interface InterviewSourceAgreement {
-  reviewed_rows: number
-  matched_rows: number
-  mismatched_rows: number
-  unknown_rows: number
-  agreement: number
-  mismatches: InterviewSourceAgreementMismatch[]
-}
-
-export interface InterviewSourceReviewRef extends InterviewSourceAgreement {
+export interface InterviewSourceVerificationRef {
   path: string
   hash: string
-  sample_policy: InterviewSourceSamplePolicy
-  required_rows: number
+  rows: number
+  unsupported_claims: number
 }
 
-export interface InterviewSourceRowView {
-  row_id: string
-  level: EquivalenceReport["rows"][number]["level"]
-  category: string
-  expected: string
-  source_anchor: EquivalenceReport["rows"][number]["source_anchor"]
-  scope: EquivalenceReport["rows"][number]["scope"]
+export interface QualityCategoryMetrics {
+  tasks: number
+  fair_tasks: number
+  completed_fair_tasks: number
+  completion_percent: number
 }
 
-export interface InterviewEquivalenceRef {
-  matrix_path: string
-  hash: string
-  source_hash: string
-  inventory_hash: string
-  snapshot_id: string
-  commit: string
-  spec_version: number
-  metrics: EquivalenceMetrics
-  coverage: EquivalenceCoverage
-  thresholds: EquivalenceThresholds
+export interface QualityMetrics {
+  fair_tasks: number
+  completed_fair_tasks: number
+  reviewer_task_completion: number
+  by_category: Record<ReviewerTaskCategory, QualityCategoryMetrics>
+  lineage_clarity: number
+  runtime_capture_clarity: number
+  source_dependent_fair_answers: number
+  unsupported_claims: number
+  unverified_claims: number
+  missing_information_gaps: number
+  hidden_information_gaps: number
+  information_gaps_total: number
+  explicit_unknowns: number
+  source_unknown_verdicts: number
+  unknown_calibration: number
+  refinement_actionability: number
+  report_reproducible: boolean
+}
+
+export interface QualityMetricsInput {
+  tasks: ReviewerTask[]
+  responses: InterviewResponse[]
+  assessments: InterviewAssessment[]
+  sourceVerification: InterviewSourceVerification
+  suggestions: InterviewSuggestion[]
+  reproducible: boolean
+}
+
+export interface InterviewPacketRef {
+  spec_hash: string
+  subject_name: string
+  subject_commit: string
+  tool_commit: string
 }
 
 export interface InterviewReport {
-  version: 1
+  version: 2
   report_id: string
   created_at: string
   subject_name: string
+  scope: string
   output_hash: string
-  packet: BlindPacket
+  packet: InterviewPacketRef
   packet_view?: InterviewPacketViewRef
-  equivalence: InterviewEquivalenceRef
-  source_review: InterviewSourceReviewRef
+  source_verification: InterviewSourceVerificationRef
   status: InterviewStatus
-  questions: InterviewQuestion[]
-  answers: InterviewAnswer[]
-  grades: InterviewGrade[]
+  tasks: ReviewerTask[]
+  responses: InterviewResponse[]
+  assessments: InterviewAssessment[]
   suggestions: InterviewSuggestion[]
-  metrics: InterviewMetrics
+  metrics: QualityMetrics
 }
 
 export interface InterviewState {
-  version: 1
+  version: 2
   report_id: string
   subject_name: string
+  scope: string
   output_hash: string
   packet: BlindPacket
-  matrix: EquivalenceReport
-  source_review: InterviewSourceReview | null
+  source_verification: InterviewSourceVerification | null
   phase: InterviewPhase
-  questions: InterviewQuestion[]
-  answers: InterviewAnswer[]
+  tasks: ReviewerTask[]
+  responses: InterviewResponse[]
   report_path: string | null
 }
 
@@ -220,65 +221,55 @@ export interface InterviewRegistryEntry {
   updated_at: string
   subject_name: string
   output_hash: string
-  packet_view_hash?: string | null
-  matrix_hash?: string | null
-  source_review_hash?: string | null
-  output_awareness: number
-  question_awareness: number
-  overall: number
-  verdict: string | null
+  packet_view_hash: string | null
+  source_verification_hash: string | null
+  fair_tasks: number
+  completed_fair_tasks: number
+  source_dependent_fair_answers: number
+  unsupported_claims: number
+  quality_gate: string | null
   message: string | null
 }
 
 export interface InterviewRegistry {
-  version: 1
+  version: 2
   reports: InterviewRegistryEntry[]
 }
 
-export interface InterviewQuestionPayload {
-  version: 1
-  questions: Array<{
-    id: string
-    category: QuestionCategory
-    prompt: string
-    evidence: QuestionEvidence[]
-    matrix_row_ids: string[]
-  }>
+export interface InterviewTaskPayload {
+  version: 2
+  scope: string
+  tasks: ReviewerTask[]
 }
 
-export interface InterviewAnswerPayload {
-  version: 1
-  answers: InterviewAnswer[]
+export interface InterviewResponsePayload {
+  version: 2
+  responses: InterviewResponse[]
 }
 
 export interface InterviewAssessmentPayload {
-  version: 1
-  grades: InterviewGrade[]
+  version: 2
+  assessments: InterviewAssessment[]
   suggestions: InterviewSuggestion[]
 }
 
-export interface ValidationCriterion {
-  name: GateCriterionName
-  score: number
-  note: string
-}
-
-export interface ValidationSuggestionReview {
+export interface QualityGateSuggestionReview {
   suggestion_id: string
-  improve: boolean
-  worth_implementing: boolean
+  actionable: boolean
   note: string
 }
 
-export interface ValidationGate {
-  version: 1
-  verdict: "validated" | "rejected"
+export type QualityGateOutcome = "satisfied" | "not-satisfied"
+
+export interface QualityGate {
+  version: 2
+  outcome: QualityGateOutcome
   packet_view_hash: string
-  matrix_hash: string
+  source_verification_hash: string
   summary: string
-  criteria: ValidationCriterion[]
   reasons: string[]
-  suggestions: ValidationSuggestionReview[]
+  failures: string[]
+  suggestion_reviews: QualityGateSuggestionReview[]
 }
 
 export interface InterviewStatusView {
@@ -286,21 +277,15 @@ export interface InterviewStatusView {
   phase: InterviewPhase
   output_hash: string
   subject_name: string
-  questions: number
-  answers: number
-  grades: number
+  scope: string
+  tasks: number
+  responses: number
+  assessments: number
   suggestions: number
   packet_view_hash: string | null
-  matrix_rows: number
-  matrix_required_areas: number
-  matrix_covered_areas: number
-  matrix_percent: number
-  source_review_rows: number
-  source_review_required: number
-  source_agreement: number
-  source_matched: number
-  source_mismatched: number
-  source_unknown: number
+  source_verification_rows: number
+  source_verification_required: number
+  unsupported_claims: number
   sections: number
   sections_read: number
   report_path: string | null
@@ -314,14 +299,27 @@ export interface InterviewReportView {
 }
 
 export interface InterviewArtifactView {
-  kind: "questions" | "answers"
+  kind: "tasks" | "responses"
   text: string
+}
+
+export type LegacyEvidenceKind =
+  "interview-registry" | "interview-report" | "interview-state" | "equivalence-report"
+
+export interface LegacyEvidence {
+  kind: LegacyEvidenceKind
+  identifier: string | null
+  path: string
+  version: number | null
+  classification: "legacy-old-goal-evidence"
+  message: string
 }
 
 export interface ValidationStartView {
   output_hash: string
   pending: InterviewRegistryEntry[]
   stale: InterviewRegistryEntry[]
+  legacy: LegacyEvidence[]
 }
 
 export interface ValidationContextView {
@@ -331,10 +329,10 @@ export interface ValidationContextView {
 
 export interface ValidationView {
   report_id: string
-  status: InterviewStatus
+  status: QualityGateOutcome
   summary: string
   path: string
-  gate: ValidationGate
+  gate: QualityGate
   actionable_suggestions: string[]
 }
 
@@ -342,16 +340,16 @@ export interface ActiveInterview {
   reportId: string
   directory: string
   subjectName: string
+  scope: string
   outputHash: string
   packet: BlindPacket
-  matrix: EquivalenceReport
-  sourceReview: InterviewSourceReview | null
+  sourceVerification: InterviewSourceVerification | null
   packetManifest: InterviewPacketManifest | null
   sectionsRead: string[]
   source: SourceBrowser
   phase: InterviewPhase
-  questions: InterviewQuestion[]
-  answers: InterviewAnswer[]
+  tasks: ReviewerTask[]
+  responses: InterviewResponse[]
   report: InterviewReport | null
   reportPath: string | null
 }

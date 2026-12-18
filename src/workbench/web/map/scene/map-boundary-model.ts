@@ -174,7 +174,7 @@ export class MapBoundaryModel {
 
       return {
         pointId: crossing.pointId,
-        pointLabel: point?.label ?? crossing.pointId,
+        pointLabel: point?.label ?? "Unknown external point",
         clusterLabel: crossing.clusterLabel,
         inCount: crossing.inCount,
         outCount: crossing.outCount,

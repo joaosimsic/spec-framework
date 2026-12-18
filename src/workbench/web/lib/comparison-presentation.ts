@@ -8,6 +8,7 @@ export interface ComparisonEvidenceLine {
   change: "added" | "removed"
   label: string
   detail: string
+  reference: string | null
 }
 
 export interface ComparisonFindingRow {
@@ -129,6 +130,7 @@ export class ComparisonPresentation {
       change: item.change,
       label: item.change === "added" ? "Added evidence" : "Removed evidence",
       detail: this.evidenceDetail(item.evidence),
+      reference: item.evidence.ref,
     }))
   }
 
@@ -136,9 +138,7 @@ export class ComparisonPresentation {
     evidence: NonNullable<ComparisonFinding["comparative"]>["evidence_delta"][number]["evidence"],
   ): string {
     const location =
-      evidence.anchor !== null
-        ? `${evidence.anchor.file}:${evidence.anchor.line}`
-        : (evidence.ref ?? "")
+      evidence.anchor !== null ? `${evidence.anchor.file}:${evidence.anchor.line}` : ""
     if (location === "") return evidence.note
     if (evidence.note === "") return location
     return `${location} — ${evidence.note}`

@@ -47,7 +47,7 @@ export class NodeDossierModel {
       const key = `${row.type}:${row.direction}`
       const group = groups.get(key) ?? {
         key,
-        label: HumanLabel.of(row.type),
+        label: HumanLabel.of(row.type.replaceAll("_", " ")),
         direction: row.direction,
         rows: [],
         count: 0,
@@ -87,6 +87,7 @@ export class NodeDossierModel {
   ): DossierRelation {
     const outgoing = edge.sourceId === nodeId
     const otherId = outgoing ? edge.targetId : edge.sourceId
+    const otherNode = nodeById.get(otherId)
 
     return {
       id: edge.id,
@@ -94,7 +95,7 @@ export class NodeDossierModel {
       type: edge.type,
       label: HumanLabel.of(edge.label),
       otherId,
-      otherLabel: HumanLabel.of(nodeById.get(otherId)?.label ?? otherId),
+      otherLabel: HumanLabel.of(otherNode?.label ?? HumanLabel.fromId(otherId, "Unknown element")),
     }
   }
 }

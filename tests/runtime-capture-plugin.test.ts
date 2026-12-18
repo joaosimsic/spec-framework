@@ -208,6 +208,32 @@ describe("plugin runtime capture read tools", () => {
     })
     expect(JSON.stringify(view)).not.toContain("hunter2")
 
+    const findingId = view?.findings[0]?.finding.id ?? ""
+    expect(findingId).not.toBe("")
+    for (const filterName of [
+      findingId,
+      "REV-004",
+      "runtime_unexpected_path",
+      "Unexpected runtime",
+      "plugin capture",
+      "SCN-plugin-capture",
+      sessionId,
+      "local",
+    ]) {
+      const [filtered, filteredError] = await service.runtimeFindings({ name: filterName })
+      expect(filteredError).toBeNull()
+      expect(filtered?.findings).toHaveLength(1)
+      expect(filtered?.findings[0]?.finding.id).toBe(findingId)
+    }
+    const [emptyFiltered, emptyFilteredError] = await service.runtimeFindings({ name: "  " })
+    expect(emptyFilteredError).toBeNull()
+    expect(emptyFiltered?.findings).toHaveLength(1)
+    const [unmatchedFiltered, unmatchedFilteredError] = await service.runtimeFindings({
+      name: "no-such-finding",
+    })
+    expect(unmatchedFilteredError).toBeNull()
+    expect(unmatchedFiltered?.findings).toHaveLength(0)
+
     const tools = specTools({
       service: () => service,
       refinement: (() => null) as never,
@@ -222,9 +248,46 @@ describe("plugin runtime capture read tools", () => {
     )
     expect(contentOf(result)).toContain("REV-004")
     expect(contentOf(result)).not.toContain("hunter2")
+    const filteredResult = await tools["spec_runtime_findings"]?.execute(
+      { name: "Unexpected runtime" },
+      { sessionID: "session", directory: root },
+    )
+    expect(contentOf(filteredResult)).toContain("REV-004")
+    const unmatchedResult = await tools["spec_runtime_findings"]?.execute(
+      { name: "no-such-finding" },
+      { sessionID: "session", directory: root },
+    )
+    const unmatchedToolView = JSON.parse(contentOf(unmatchedResult)) as { findings: unknown[] }
+    expect(unmatchedToolView.findings).toHaveLength(0)
 
     const agents = pluginAgents()
     expect(allows(agents["spec-reviewer"], "spec_runtime_findings")).toBe(true)
-    expect(allows(agents["spec-equivalence"], "spec_runtime_findings")).toBe(false)
+    expect(allows(agents["spec-validate"], "spec_runtime_findings")).toBe(false)
+    expect(allows(agents["spec-reviewer"], "spec_snapshot_compare")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_snapshot_compare")).toBe(false)
+  })
+
+  test("surfaces missing or cross-project snapshot comparisons as a plugin failure", async () => {
+    const root = await mkdtemp(join(tmpdir(), "runtime-capture-plugin-compare-"))
+    const runtime = { compare: () => null }
+    const service = new SpecPluginService(root, { runtime: runtime as never })
+    const [view, viewError] = await service.snapshotCompare({ from: "SNAP-a", to: "SNAP-b" })
+    expect(view).toBeNull()
+    expect(viewError?.code).toBe("SPEC-PLUGIN-SNAPSHOT-COMPARE")
+
+    const tools = specTools({
+      service: () => service,
+      refinement: (() => null) as never,
+      interview: (() => null) as never,
+      interviewGate: (() => null) as never,
+      workbench: {} as never,
+    })
+    expect(tools["spec_snapshot_compare"]).toBeDefined()
+    const result = await tools["spec_snapshot_compare"]?.execute(
+      { from: "SNAP-a", to: "SNAP-b" },
+      { sessionID: "session", directory: root },
+    )
+    expect(result?.metadata?.code).toBe("SPEC-PLUGIN-SNAPSHOT-COMPARE")
+    expect(contentOf(result)).toContain("snapshot comparison unavailable")
   })
 })

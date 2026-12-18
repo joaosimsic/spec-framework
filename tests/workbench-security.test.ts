@@ -78,6 +78,43 @@ describe("WorkbenchSecurity", () => {
     expect(failure).toBeNull()
   })
 
+  test("accepts a configured allowed origin and rejects an unconfigured origin", () => {
+    const configuredSecurity = new WorkbenchSecurity({
+      host: "127.0.0.1",
+      port: 4173,
+      allowedOrigins: ["http://localhost:5173/"],
+      token: "test-token",
+    })
+
+    const allowed = configuredSecurity.check(
+      request("/api/check", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:5173",
+          "sec-fetch-site": "same-origin",
+          "x-csrf-token": "test-token",
+        },
+      }),
+      true,
+    )
+    expect(allowed[1]).toBeNull()
+
+    const rejected = configuredSecurity.check(
+      request("/api/check", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:9999",
+          "x-csrf-token": "test-token",
+        },
+      }),
+      true,
+    )
+    expect(rejected[1]?.status).toBe(403)
+    expect(rejected[1]?.message).toBe("request origin is not allowed")
+  })
+
   test("rejects a cross-site mutation", () => {
     const [, failure] = security.check(
       request("/api/check", {

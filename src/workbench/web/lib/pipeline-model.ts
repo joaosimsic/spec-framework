@@ -4,6 +4,7 @@ import type {
   WorkbenchSystemImplementation,
   WorkbenchSystemNode,
 } from "../../types"
+import { HumanLabel } from "./human-label"
 import { PipelineAccessGroups } from "./pipeline-access"
 import type { PipelineBoundedPath, PipelineItem, PipelineStep } from "./pipeline-types"
 
@@ -60,7 +61,7 @@ export class PipelineModel {
           capabilityCount: new Set(steps.map((step) => step.nodeId)).size,
           inputs: PipelineAccessGroups.build(flow.sources),
           outputs: PipelineAccessGroups.build(flow.sinks),
-          unknowns: flow.unknowns,
+          unknowns: flow.unknowns.map(HumanLabel.unknown),
           limits: flow.limitsReached,
           entryPoint,
         }
@@ -157,8 +158,12 @@ export class PipelineModel {
     if (entryPoint !== null && entryPoint.label.trim() !== "") return entryPoint.label
     const separator = flow.entryPointId.indexOf("#")
     if (separator !== -1) return flow.entryPointId.slice(separator + 1)
+    const withoutKind = flow.entryPointId.replace(/^ENTRY-[^-]+-/, "")
+    if (withoutKind !== flow.entryPointId) {
+      return withoutKind === "" ? "Untitled pipeline" : withoutKind
+    }
 
-    return flow.entryPointId.replace(/^ENTRY-[^-]+-/, "") || flow.id
+    return HumanLabel.fromId(flow.entryPointId, "Untitled pipeline")
   }
 
   private static kindLabel(kind: PipelineItem["kind"]): string {
@@ -187,7 +192,7 @@ export class PipelineModel {
       index,
       nodeId: conceptual?.id ?? step.nodeId,
       symbolId: step.nodeId,
-      label: node?.label ?? step.nodeId,
+      label: node?.label ?? HumanLabel.fromId(step.nodeId, "Unknown capability"),
       kind: node?.kind ?? "symbol",
       kindLabel: node?.kind_label ?? "Symbol",
       filePath: step.filePath,

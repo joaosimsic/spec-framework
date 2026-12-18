@@ -275,7 +275,7 @@ export function RunSessionPanel({
                       <h3 className="card-label">Unknowns</h3>
                       <ul className="run-marker-list">
                         {finding.unknowns.map((unknown) => (
-                          <li key={unknown}>{unknown}</li>
+                          <li key={unknown}>{RunModel.unknownLabel(unknown)}</li>
                         ))}
                       </ul>
                     </div>
@@ -355,7 +355,9 @@ export function RunSessionPanel({
                               ) : null}
                             </div>
                             {step.unknown_reason === null ? null : (
-                              <p className="run-step-unknown">{step.unknown_reason}</p>
+                              <p className="run-step-unknown">
+                                {RunModel.unknownLabel(step.unknown_reason)}
+                              </p>
                             )}
                           </li>
                         ))}
@@ -365,7 +367,7 @@ export function RunSessionPanel({
                           <h3 className="card-label">Unknowns</h3>
                           <ul className="run-marker-list">
                             {observation.unknowns.map((unknown) => (
-                              <li key={unknown}>{unknown}</li>
+                              <li key={unknown}>{RunModel.unknownLabel(unknown)}</li>
                             ))}
                           </ul>
                         </div>

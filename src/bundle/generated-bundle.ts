@@ -3,14 +3,26 @@ import { mkdir, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { CanonicalJson } from "../core/canonical-json"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
-import { EvidenceLabelSummaryFactory, GeneratedSpecOrder, type GeneratedSpec } from "../spec"
+import {
+  EvidenceLabelSummaryFactory,
+  GENERATED_SPEC_VERSION,
+  GeneratedSpecOrder,
+  type GeneratedSpec,
+} from "../spec"
 import type { InterpretationRunDetails, VerificationRunDetails } from "../persistence"
+
+export const GENERATED_BUNDLE_RENDERER_VERSION = String(GENERATED_SPEC_VERSION)
 
 export interface GeneratedBundleOptions {
   output?: string
   force?: boolean
   verification?: VerificationRunDetails | null
   interpretations?: InterpretationRunDetails | null
+  ruleVersion?: string
+  promptVersion?: string
+  modelVersion?: string
+  rendererVersion?: string
+  inputHashes?: string[]
 }
 
 export interface GeneratedBundleResult {
@@ -74,6 +86,11 @@ export class GeneratedBundleWriter {
       schema_version: canonical.snapshot.schema_version,
       analyzer: canonical.snapshot.analyzer,
       analyzer_version: canonical.snapshot.analyzer_version,
+      rule_version: options.ruleVersion ?? "",
+      prompt_version: options.promptVersion ?? "",
+      model_version: options.modelVersion ?? "",
+      renderer_version: options.rendererVersion ?? GENERATED_BUNDLE_RENDERER_VERSION,
+      input_hashes: [...new Set(options.inputHashes ?? [])].sort(),
       generated: Object.fromEntries(files.map(([name, content]) => [name, this.hash(content)])),
     }
     files.push(["manifest.json", CanonicalJson.document(manifest)])

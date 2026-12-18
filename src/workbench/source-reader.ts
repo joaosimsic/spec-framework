@@ -1,5 +1,5 @@
 import { realpath, stat } from "node:fs/promises"
-import { isAbsolute, join, relative } from "node:path"
+import { isAbsolute, join, relative, sep } from "node:path"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import type { AnalysisRuntime } from "./analysis-runtime"
 
@@ -96,7 +96,9 @@ export class WorkbenchSourceReader {
 
   private contained(root: string, path: string): boolean {
     const difference = relative(root, path)
+    if (difference === "") return true
+    if (isAbsolute(difference)) return false
 
-    return difference === "" || (!difference.startsWith("..") && !isAbsolute(difference))
+    return difference !== ".." && !difference.startsWith(`..${sep}`)
   }
 }

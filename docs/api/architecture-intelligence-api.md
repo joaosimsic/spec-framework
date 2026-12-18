@@ -363,10 +363,14 @@ No stack traces, secrets, or absolute paths.
 
 ## Security
 
-- localhost-only default;
-- explicit allowed origins for non-local access;
+- localhost-only default; a non-loopback host refuses to start without at
+  least one explicitly configured allowed origin;
+- explicit allowed origins for non-local access; unconfigured origins are
+  rejected for mutations;
 - CSRF for mutation endpoints;
-- repository root allowlist;
+- repository root allowlist, with canonical (`realpath`) containment for
+  registered roots, latest-snapshot source reads, and static assets, so
+  symlink escapes outside the root are rejected;
 - static analysis and workbench rendering are read-only and execute no code;
 - runtime capture is an explicit human-confirmed, OS-level sandboxed step from
   decisions 0052, 0057, and 0058; local workbench routes accept CLI inputs and

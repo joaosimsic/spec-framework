@@ -1,0 +1,520 @@
+{
+  "version": 1,
+  "fixture": "review-signals",
+  "description": "Seeded reviewer-task inventory binding every defect in the companion expected inventory to a decision 0053 rubric topic (src/interview/quality.ts), its packet surface location, and cited packet evidence sections. This inventory is frozen expected material for output-only reviewer tasks; it is not itself a reviewer response, a gate outcome, or a completeness claim for the fixture.",
+  "scope": "static review-signals seeded fixture scope",
+  "source_dependent_fair_answers": 0,
+  "finding_family": "deterministic",
+  "directional_invariants": {
+    "source_sink_are_crossing_roles_never_components": true,
+    "channel_never_substitutes_for_resolved_target": true,
+    "unresolved_and_ambiguous_crossings_remain_visible": true
+  },
+  "lineage_invariants": {
+    "statuses": ["complete", "unresolved", "truncated"],
+    "truncated_requires_cutoff_limit_unknown": true,
+    "complete_never_claimed_with_unresolved_steps": true
+  },
+  "tasks": [
+    {
+      "defect_id": "duplicate-behavior-same-component",
+      "rule_id": "REV-001",
+      "category": "duplicate_behavior",
+      "rubric_topic_id": "review-duplicated-behavior",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-001 duplicate_behavior defect duplicate-behavior-same-component: SYM-src/billing.ts#normalizeBillingCode, SYM-src/billing.ts#normalizeBillingCodeCopy",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unresolved-boundary-access",
+      "rule_id": "REV-002",
+      "category": "unknown_boundary",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [
+        "lineage-source-processing-sink",
+        "honesty-calibration-unknowns"
+      ],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "lineage", "findings", "unknowns"],
+      "key_information": {
+        "fact": "REV-002 unknown_boundary defect unresolved-boundary-access: SYM-src/io.ts#ingest source channel=unknown target=unresolved",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [
+        "unresolved boundary target remains an explicit unknown, never a resolved channel"
+      ],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unresolved-lineage-paths",
+      "rule_id": "REV-003",
+      "category": "unknown_boundary",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [
+        "lineage-source-processing-sink",
+        "honesty-calibration-unknowns"
+      ],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "lineage", "findings", "unknowns"],
+      "key_information": {
+        "fact": "REV-003 unknown_boundary defect unresolved-lineage-paths: ENTRY-library_api-SYM-src/io.ts#ingest status=unresolved",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [
+        "unresolved lineage path remains an explicit unknown, never recorded complete"
+      ],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "scattered-behavior-across-components",
+      "rule_id": "REV-005",
+      "category": "scattered_behavior",
+      "rubric_topic_id": "review-scattered-behavior",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:directory, and packet:relations",
+      "evidence_sections": ["findings", "directory", "relations"],
+      "key_information": {
+        "fact": "REV-005 scattered_behavior defect scattered-behavior-across-components: SYM-src/billing.ts#validateInvoice, SYM-src/orders.ts#validateOrder",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "configured-boundary-ownership-violation",
+      "rule_id": "REV-006",
+      "category": "boundary_violation",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings"],
+      "key_information": {
+        "fact": "REV-006 boundary_violation defect configured-boundary-ownership-violation: SYM-src/io.ts#ingest source channel=environment target=INGEST_TARGET",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "configured-unexpected-source-to-sink",
+      "rule_id": "REV-007",
+      "category": "unexpected_lineage",
+      "rubric_topic_id": "lineage-source-processing-sink",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:lineage and packet:directional-boundaries",
+      "evidence_sections": ["lineage", "directional-boundaries", "findings"],
+      "key_information": {
+        "fact": "REV-007 unexpected_lineage defect configured-unexpected-source-to-sink: ENTRY-library_api-SYM-src/relay.ts#relay status=complete",
+        "surface_location": "packet:lineage"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "repeated-boundary-work",
+      "rule_id": "REV-008",
+      "category": "logic_inefficiency",
+      "rubric_topic_id": "review-inefficient-logic",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-008 logic_inefficiency defect repeated-boundary-work: SYM-src/relay.ts#relay",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "shared-boundary-ownership",
+      "rule_id": "REV-009",
+      "category": "boundary_violation",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings"],
+      "key_information": {
+        "fact": "REV-009 boundary_violation defect shared-boundary-ownership: SYM-src/io.ts#ingest source channel=environment target=INGEST_TARGET; SYM-src/leak.ts#leak source channel=environment target=INGEST_TARGET; SYM-src/relay.ts#relay source channel=environment target=INGEST_TARGET",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "mixed-boundary-responsibility",
+      "rule_id": "REV-010",
+      "category": "boundary_violation",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings"],
+      "key_information": {
+        "fact": "REV-010 boundary_violation defect mixed-boundary-responsibility: SYM-src/relay.ts#relay source channel=environment target=INGEST_TARGET; SYM-src/relay.ts#relay sink channel=filesystem target=out.txt",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "single-owner-boundary-bypass",
+      "rule_id": "REV-011",
+      "category": "boundary_bypass",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": ["lineage-source-processing-sink"],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "lineage", "findings"],
+      "key_information": {
+        "fact": "REV-011 boundary_bypass defect single-owner-boundary-bypass: ENTRY-library_api-SYM-src/relay.ts#relay status=complete",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "cross-component-boundary-leak",
+      "rule_id": "REV-012",
+      "category": "boundary_violation",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings", "lineage"],
+      "key_information": {
+        "fact": "REV-012 boundary_violation defect cross-component-boundary-leak: ENTRY-library_api-SYM-src/leak.ts#leak status=complete",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "pass-through-indirection",
+      "rule_id": "REV-013",
+      "category": "logic_inefficiency",
+      "rubric_topic_id": "review-inefficient-logic",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-013 logic_inefficiency defect pass-through-indirection: SYM-src/inefficiency.ts#passThroughLabel",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "repeated-control-condition",
+      "rule_id": "REV-014",
+      "category": "logic_inefficiency",
+      "rubric_topic_id": "review-inefficient-logic",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-014 logic_inefficiency defect repeated-control-condition: SYM-src/inefficiency.ts#selectStatus",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "redundant-branch-outcome",
+      "rule_id": "REV-015",
+      "category": "logic_inefficiency",
+      "rubric_topic_id": "review-inefficient-logic",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings and packet:behavior-summary",
+      "evidence_sections": ["findings", "behavior-census"],
+      "key_information": {
+        "fact": "REV-015 logic_inefficiency defect redundant-branch-outcome: SYM-src/inefficiency.ts#constantStatus",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "error-handling-drift",
+      "rule_id": "REV-016",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-016 consistency_drift defect error-handling-drift: SYM-src/inconsistency.ts#parseLenient, SYM-src/inconsistency.ts#parseStrict",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "state-handling-drift",
+      "rule_id": "REV-017",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-017 consistency_drift defect state-handling-drift: SYM-src/inconsistency.ts#applyDelta, SYM-src/inconsistency.ts#previewDelta",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "type-handling-drift",
+      "rule_id": "REV-018",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-018 consistency_drift defect type-handling-drift: SYM-src/inconsistency.ts#coerceNumber, SYM-src/inconsistency.ts#coerceText",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "configuration-handling-drift-local",
+      "rule_id": "REV-019",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-019 consistency_drift defect configuration-handling-drift-local: SYM-src/inconsistency.ts#cacheModeDefault, SYM-src/inconsistency.ts#cacheModeDirect",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "configuration-handling-drift-shared-target",
+      "rule_id": "REV-019",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-019 consistency_drift defect configuration-handling-drift-shared-target: SYM-src/io.ts#ingest, SYM-src/leak.ts#leak, SYM-src/relay.ts#relay",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "data-handling-drift",
+      "rule_id": "REV-020",
+      "category": "consistency_drift",
+      "rubric_topic_id": "review-inconsistent-handling",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:findings, packet:behavior-summary, and packet:types",
+      "evidence_sections": ["findings", "behavior-census", "types"],
+      "key_information": {
+        "fact": "REV-020 consistency_drift defect data-handling-drift: SYM-src/inconsistency.ts#readReport, SYM-src/inconsistency.ts#writeReport",
+        "surface_location": "packet:findings"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unclear-behavior-ownership",
+      "rule_id": "REV-021",
+      "category": "unclear_ownership",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings", "directory"],
+      "key_information": {
+        "fact": "REV-021 unclear_ownership defect unclear-behavior-ownership: SYM-scripts/tool.ts#maintenanceScore",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    },
+    {
+      "defect_id": "unclear-implementation-ownership",
+      "rule_id": "REV-022",
+      "category": "unclear_ownership",
+      "rubric_topic_id": "review-bad-boundaries",
+      "related_rubric_topic_ids": [],
+      "packet_surface_location": "packet:directional-boundaries, packet:boundaries, and packet:findings",
+      "evidence_sections": ["directional-boundaries", "findings", "directory"],
+      "key_information": {
+        "fact": "REV-022 unclear_ownership defect unclear-implementation-ownership: FILE-scripts/manifest.ts",
+        "surface_location": "packet:directional-boundaries"
+      },
+      "required_unknowns": [],
+      "requires_source": false,
+      "finding_family": "deterministic"
+    }
+  ],
+  "crossings": [
+    {
+      "owner_symbol_id": "SYM-src/forward.ts#printValue",
+      "role": "sink",
+      "direction": "out",
+      "channel": "stdout",
+      "target_identity": "stdout",
+      "target_status": "resolved",
+      "defect_ids": ["cross-component-boundary-leak"]
+    },
+    {
+      "owner_symbol_id": "SYM-src/io.ts#ingest",
+      "role": "source",
+      "direction": "in",
+      "channel": "environment",
+      "target_identity": "INGEST_TARGET",
+      "target_status": "resolved",
+      "defect_ids": ["configured-boundary-ownership-violation", "shared-boundary-ownership"]
+    },
+    {
+      "owner_symbol_id": "SYM-src/io.ts#ingest",
+      "role": "source",
+      "direction": "in",
+      "channel": "unknown",
+      "target_identity": null,
+      "target_status": "unresolved",
+      "defect_ids": ["unresolved-boundary-access"]
+    },
+    {
+      "owner_symbol_id": "SYM-src/leak.ts#leak",
+      "role": "source",
+      "direction": "in",
+      "channel": "environment",
+      "target_identity": "INGEST_TARGET",
+      "target_status": "resolved",
+      "defect_ids": ["shared-boundary-ownership", "cross-component-boundary-leak"]
+    },
+    {
+      "owner_symbol_id": "SYM-src/relay.ts#relay",
+      "role": "sink",
+      "direction": "out",
+      "channel": "filesystem",
+      "target_identity": "out.txt",
+      "target_status": "resolved",
+      "defect_ids": [
+        "configured-unexpected-source-to-sink",
+        "mixed-boundary-responsibility",
+        "single-owner-boundary-bypass"
+      ]
+    },
+    {
+      "owner_symbol_id": "SYM-src/relay.ts#relay",
+      "role": "source",
+      "direction": "in",
+      "channel": "environment",
+      "target_identity": "INGEST_TARGET",
+      "target_status": "resolved",
+      "defect_ids": [
+        "configured-unexpected-source-to-sink",
+        "shared-boundary-ownership",
+        "mixed-boundary-responsibility",
+        "single-owner-boundary-bypass"
+      ]
+    }
+  ],
+  "lineage_paths": [
+    {
+      "entry_point_id": "ENTRY-library_api-SYM-src/io.ts#ingest",
+      "status": "unresolved",
+      "source_crossing": null,
+      "sink_crossing": null,
+      "requires_explicit_unknowns": true,
+      "defect_ids": ["unresolved-lineage-paths"]
+    },
+    {
+      "entry_point_id": "ENTRY-library_api-SYM-src/relay.ts#relay",
+      "status": "complete",
+      "source_crossing": {
+        "owner_symbol_id": "SYM-src/relay.ts#relay",
+        "role": "source",
+        "channel": "environment",
+        "target_identity": "INGEST_TARGET"
+      },
+      "sink_crossing": {
+        "owner_symbol_id": "SYM-src/relay.ts#relay",
+        "role": "sink",
+        "channel": "filesystem",
+        "target_identity": "out.txt"
+      },
+      "requires_explicit_unknowns": false,
+      "defect_ids": ["configured-unexpected-source-to-sink", "single-owner-boundary-bypass"]
+    },
+    {
+      "entry_point_id": "ENTRY-library_api-SYM-src/leak.ts#leak",
+      "status": "complete",
+      "source_crossing": {
+        "owner_symbol_id": "SYM-src/leak.ts#leak",
+        "role": "source",
+        "channel": "environment",
+        "target_identity": "INGEST_TARGET"
+      },
+      "sink_crossing": {
+        "owner_symbol_id": "SYM-src/forward.ts#printValue",
+        "role": "sink",
+        "channel": "stdout",
+        "target_identity": "stdout"
+      },
+      "requires_explicit_unknowns": false,
+      "defect_ids": ["cross-component-boundary-leak"]
+    }
+  ],
+  "unresolved_paths": [
+    {
+      "entry_point_id": "ENTRY-library_api-SYM-src/io.ts#ingest",
+      "status": "unresolved",
+      "handling": "explicit unknown; never dropped or recorded complete",
+      "defect_ids": ["unresolved-lineage-paths"]
+    }
+  ],
+  "clean_controls": [
+    {
+      "fixture": "review-clean-control",
+      "expected_deterministic_findings": 0,
+      "expected_runtime_findings": 0
+    }
+  ],
+  "hidden_information_case_ids": ["hidden-finding-unknown", "hidden-runtime-callable-observation"],
+  "runtime_capture": null,
+  "dynamic_io": [
+    {
+      "id": "dynamic-fetch-dispatch-ingest",
+      "symbol_id": "SYM-src/io.ts#ingest",
+      "entry_point_id": "ENTRY-library_api-SYM-src/io.ts#ingest",
+      "mechanism": "dynamic fetch target and dynamic handler dispatch",
+      "handling": "explicit unknown; never dropped, recorded complete, or claimed certain",
+      "defect_ids": ["unresolved-boundary-access", "unresolved-lineage-paths"]
+    }
+  ]
+}

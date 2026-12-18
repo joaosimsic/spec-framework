@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { cp, mkdtemp } from "node:fs/promises"
+import { cp, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CanonicalJson } from "../src/core/canonical-json"
@@ -13,6 +13,45 @@ import { specTools } from "../plugin/opencode/src/tools"
 import { allows, contentOf } from "./plugin-test-helpers"
 
 const fixture = join(import.meta.dir, "fixtures", "repositories", "review-signals")
+
+interface ReviewFindingForTest {
+  id: string
+  rule_id: string
+  category: string
+  title: string
+  explanation: string
+  recommendation: string
+}
+
+function findingMatchesFilter(finding: ReviewFindingForTest, filterName: string): boolean {
+  const query = filterName.trim().toLowerCase()
+  if (query === "") return true
+
+  return [
+    finding.id,
+    finding.rule_id,
+    finding.category,
+    finding.title,
+    finding.explanation,
+    finding.recommendation,
+  ].some((value) => value.toLowerCase().includes(query))
+}
+
+async function analyzeCurrentSnapshot(runtime: AnalysisRuntime): Promise<string> {
+  const project = runtime.currentProject()
+  if (project === null) throw new Error("project unavailable")
+  const [job] = runtime.jobs.start(project)
+  if (job === null) throw new Error("job unavailable")
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const current = runtime.jobs.get(job.id)
+    if (current !== null && ["succeeded", "failed", "cancelled"].includes(current.state)) break
+    await Bun.sleep(50)
+  }
+  const snapshot = runtime.latest(project)
+  if (snapshot === null) throw new Error("snapshot unavailable")
+
+  return snapshot.id
+}
 
 describe("review read surfaces", () => {
   test("filters boundaries, lineage, and review findings through query, plugin, and tools", async () => {
@@ -92,8 +131,12 @@ describe("review read surfaces", () => {
     const agents = pluginAgents()
     expect(allows(agents["spec-reviewer"], "spec_boundaries")).toBe(true)
     expect(allows(agents["spec-reviewer"], "spec_lineage")).toBe(true)
-    expect(allows(agents["spec-equivalence"], "spec_boundaries")).toBe(false)
-    expect(allows(agents["spec-equivalence"], "spec_lineage")).toBe(false)
+    expect(allows(agents["spec-reviewer"], "spec_findings")).toBe(true)
+    expect(allows(agents["spec-reviewer"], "spec_snapshot_compare")).toBe(true)
+    expect(allows(agents["spec-validate"], "spec_boundaries")).toBe(false)
+    expect(allows(agents["spec-validate"], "spec_lineage")).toBe(false)
+    expect(allows(agents["spec-validate"], "spec_findings")).toBe(false)
+    expect(allows(agents["spec-validate"], "spec_snapshot_compare")).toBe(false)
 
     const [pluginFindings, pluginFindingsError] = await plugin.findings()
     expect(pluginFindingsError).toBeNull()
@@ -101,12 +144,55 @@ describe("review read surfaces", () => {
     expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-020-")
     expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-021-")
     expect(JSON.stringify(pluginFindings)).toContain("FIND-REV-022-")
+    const allFindings = pluginFindings as ReviewFindingForTest[]
+    const scatteredFinding = allFindings.find((finding) => finding.rule_id === "REV-005")
+    expect(scatteredFinding).toBeDefined()
+    if (scatteredFinding === undefined) return
+    for (const filterName of [
+      scatteredFinding.id,
+      scatteredFinding.rule_id,
+      scatteredFinding.category,
+      scatteredFinding.title,
+      scatteredFinding.explanation,
+      scatteredFinding.recommendation,
+    ]) {
+      const [filteredFindings, filteredFindingsError] = await plugin.findings({ name: filterName })
+      expect(filteredFindingsError).toBeNull()
+      const filtered = filteredFindings as ReviewFindingForTest[]
+      expect(filtered.some((finding) => finding.id === scatteredFinding.id)).toBe(true)
+      expect(filtered.every((finding) => findingMatchesFilter(finding, filterName))).toBe(true)
+    }
+    const [emptyFilteredFindings, emptyFilteredError] = await plugin.findings({ name: "  " })
+    expect(emptyFilteredError).toBeNull()
+    expect(emptyFilteredFindings).toHaveLength(allFindings.length)
+    const [unmatchedFindings, unmatchedFindingsError] = await plugin.findings({
+      name: "no-such-finding",
+    })
+    expect(unmatchedFindingsError).toBeNull()
+    expect(unmatchedFindings).toHaveLength(0)
+    const [scatteredFindings, scatteredFindingsError] = await plugin.findings({
+      name: "scattered",
+    })
+    expect(scatteredFindingsError).toBeNull()
+    const scatteredFilteredIds = (scatteredFindings as ReviewFindingForTest[])
+      .map((finding) => finding.id)
+      .sort()
     const findingsResult = await tools["spec_findings"]?.execute(
       {},
       { sessionID: "session", directory: target },
     )
     expect(contentOf(findingsResult)).toContain("Inconsistent error handling")
     expect(contentOf(findingsResult)).toContain("Inconsistent configuration handling")
+    const filteredFindingsResult = await tools["spec_findings"]?.execute(
+      { name: "scattered" },
+      { sessionID: "session", directory: target },
+    )
+    const toolFilteredFindings = JSON.parse(contentOf(filteredFindingsResult)) as Array<{
+      id: string
+      rule_id: string
+    }>
+    expect(toolFilteredFindings.map((finding) => finding.id).sort()).toEqual(scatteredFilteredIds)
+    expect(toolFilteredFindings.some((finding) => finding.rule_id === "REV-005")).toBe(true)
     runtime.close()
 
     const [findingsQuery, findingsError] = await new GeneratedQuery(target).run({
@@ -116,8 +202,9 @@ describe("review read surfaces", () => {
     })
     expect(findingsError).toBeNull()
     if (findingsQuery === null) return
-    const findings = JSON.parse(findingsQuery.output) as Array<{ rule_id: string }>
+    const findings = JSON.parse(findingsQuery.output) as Array<{ id: string; rule_id: string }>
     expect(findings.some((finding) => finding.rule_id === "REV-005")).toBe(true)
+    expect(findings.map((finding) => finding.id).sort()).toEqual(scatteredFilteredIds)
     expect(findingsQuery.output).toBe(CanonicalJson.indent(findings))
 
     const [leakQuery, leakQueryError] = await new GeneratedQuery(target).run({
@@ -225,4 +312,108 @@ describe("review read surfaces", () => {
     expect(humanQuery?.output).toMatch(/, (?:Observed|Static-inferred|Unknown)\)/)
     expect(humanQuery?.output).not.toContain("(inferred)")
   }, 20000)
+
+  test("compares snapshots through the plugin service and tool including resolved findings", async () => {
+    const target = await mkdtemp(join(tmpdir(), "review-snapshot-compare-"))
+    await cp(fixture, target, { recursive: true })
+    execFileSync("git", ["init"], { cwd: target, stdio: "ignore" })
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: target })
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: target })
+    execFileSync("git", ["add", "."], { cwd: target })
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: target, stdio: "ignore" })
+    const [runtime, runtimeError] = await AnalysisRuntime.create(target)
+    expect(runtimeError).toBeNull()
+    if (runtime === null) return
+    const plugin = new SpecPluginService(target, { runtime })
+    const firstSnapshotId = await analyzeCurrentSnapshot(runtime)
+    const [firstFindings, firstFindingsError] = await plugin.findings()
+    expect(firstFindingsError).toBeNull()
+    const errorHandlingFinding = (firstFindings as ReviewFindingForTest[]).find(
+      (finding) => finding.rule_id === "REV-016",
+    )
+    expect(errorHandlingFinding).toBeDefined()
+    if (errorHandlingFinding === undefined) return
+
+    await rm(join(target, "src", "inconsistency.ts"))
+    execFileSync("git", ["add", "."], { cwd: target })
+    execFileSync("git", ["commit", "-m", "remove inconsistency fixture"], {
+      cwd: target,
+      stdio: "ignore",
+    })
+    const secondSnapshotId = await analyzeCurrentSnapshot(runtime)
+    expect(secondSnapshotId).not.toBe(firstSnapshotId)
+
+    const [comparison, comparisonError] = await plugin.snapshotCompare({
+      from: firstSnapshotId,
+      to: secondSnapshotId,
+    })
+    expect(comparisonError).toBeNull()
+    expect(comparison?.from).toBe(firstSnapshotId)
+    expect(comparison?.to).toBe(secondSnapshotId)
+    expect(comparison?.findings.resolved).toContain(errorHandlingFinding.id)
+    const resolvedEntry = comparison?.findings.comparative.find(
+      (finding) => finding.id === errorHandlingFinding.id,
+    )
+    expect(resolvedEntry?.comparative?.change).toBe("resolved")
+    expect(resolvedEntry?.comparative?.evidence_delta.length).toBeGreaterThan(0)
+    expect(comparison?.boundaries.endpoints.added).toBeDefined()
+    expect(comparison?.boundaries.endpoints.removed).toBeDefined()
+    expect(comparison?.boundaries.crossings.added).toBeDefined()
+    expect(comparison?.boundaries.crossings.removed).toBeDefined()
+    expect(comparison?.lineage.paths.added).toBeDefined()
+    expect(comparison?.lineage.paths.removed).toBeDefined()
+
+    const [currentFindings, currentFindingsError] = await plugin.findings()
+    expect(currentFindingsError).toBeNull()
+    expect(
+      (currentFindings as ReviewFindingForTest[]).some(
+        (finding) => finding.id === errorHandlingFinding.id,
+      ),
+    ).toBe(false)
+
+    const [missingComparison, missingComparisonError] = await plugin.snapshotCompare({
+      from: firstSnapshotId,
+      to: "SNAP-missing",
+    })
+    expect(missingComparison).toBeNull()
+    expect(missingComparisonError?.code).toBe("SPEC-PLUGIN-SNAPSHOT-COMPARE")
+
+    const tools = specTools({
+      service: () => plugin,
+      refinement: (() => null) as never,
+      interview: (() => null) as never,
+      interviewGate: (() => null) as never,
+      workbench: {} as never,
+    })
+    expect(tools["spec_snapshot_compare"]).toBeDefined()
+    const comparisonResult = await tools["spec_snapshot_compare"]?.execute(
+      { from: firstSnapshotId, to: secondSnapshotId },
+      { sessionID: "session", directory: target },
+    )
+    const toolComparison = JSON.parse(contentOf(comparisonResult)) as {
+      from: string
+      to: string
+      findings: {
+        resolved: string[]
+        comparative: Array<{ id: string; comparative: { change: string } | null }>
+      }
+      boundaries: { endpoints: unknown; crossings: unknown }
+      lineage: { paths: unknown }
+    }
+    expect(toolComparison.from).toBe(firstSnapshotId)
+    expect(toolComparison.to).toBe(secondSnapshotId)
+    expect(toolComparison.findings.resolved).toContain(errorHandlingFinding.id)
+    expect(
+      toolComparison.findings.comparative.find((finding) => finding.id === errorHandlingFinding.id)
+        ?.comparative?.change,
+    ).toBe("resolved")
+    expect(toolComparison.boundaries.endpoints).toBeDefined()
+    expect(toolComparison.lineage.paths).toBeDefined()
+    const missingResult = await tools["spec_snapshot_compare"]?.execute(
+      { from: firstSnapshotId, to: "SNAP-missing" },
+      { sessionID: "session", directory: target },
+    )
+    expect(missingResult?.metadata?.code).toBe("SPEC-PLUGIN-SNAPSHOT-COMPARE")
+    runtime.close()
+  }, 60000)
 })

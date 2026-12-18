@@ -24,7 +24,8 @@ Generated identity includes:
 - element IDs such as `SYS-*`, `SUB-*`, `CMP-*`, `FILE-*`, `SYM-*`, `REQ-*`,
   `CON-*`, `VER-*`, `FIND-*`, and `EVD-*`;
 - runtime capture session and observation IDs;
-- confidence values: observed, inferred, ambiguous, unknown;
+- canonical evidence labels: observed, static-inferred, unknown,
+  AI hypothesis (decision [0082](../design-decisions/0082-evidence-labels.md));
 - diagnostic codes such as `ARC-001`;
 - snapshot, input, and output hashes.
 
@@ -43,7 +44,9 @@ bundle.
    query, packets, and workbench from decision
    [0082](../design-decisions/0082-evidence-labels.md).
 5. Generated output is never labeled approved.
-6. Source paths and line numbers are always available.
+6. Source paths and line numbers are shown for generated elements that cite
+   source evidence; elements without source evidence show an explicit unknown
+   instead.
 7. Unknowns and limits are visible; runtime observations are labeled
    “Observed in captured run” and scenario-scoped, never complete runtime
    behavior.
@@ -91,6 +94,9 @@ bundle is the technical record, not the default human interface.
 - Default workbench and chat output contains no internal ID prefix or diagnostic
   code.
 - Technical details reveal the complete generated identity record.
-- Source locations are available for every generated element.
+- Source locations are available for generated elements that cite source
+  evidence; other elements show an explicit unknown.
 - No presentation surface claims approval.
-- The audit bundle remains reproducible and complete.
+- The audit bundle is reproducible for the same snapshot and renderer version
+  with canonical ordering; inclusion of runtime capture artifacts in the bundle
+  remains target direction, so the bundle does not claim capture completeness.

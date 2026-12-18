@@ -1,3 +1,4 @@
+import { SecretRedactor } from "../ai/redaction"
 import type {
   IrBehaviorContract,
   IrFinding,
@@ -89,15 +90,17 @@ export class GeneratedFindingFactory {
       rule_id: finding.rule_id,
       category: finding.category,
       family: finding.family,
-      title: finding.title,
+      title: SecretRedactor.redactText(finding.title),
       severity: finding.severity,
       scope,
       affected_ids: affectedIds,
       evidence,
-      explanation: finding.explanation,
-      recommendation: finding.recommendation,
+      explanation: SecretRedactor.redactText(finding.explanation),
+      recommendation: SecretRedactor.redactText(finding.recommendation),
       confidence: finding.confidence,
-      unknowns: [...new Set(finding.unknowns)].sort(),
+      unknowns: [
+        ...new Set(finding.unknowns.map((unknown) => SecretRedactor.redactText(unknown))),
+      ].sort(),
       comparative,
     }
     if (finding.family === "ai_hypothesis") {
@@ -142,7 +145,7 @@ export class GeneratedFindingFactory {
     const anchor = item.anchor === null ? null : { ...item.anchor }
     if (ref === null && anchor === null) return null
 
-    return { ref, anchor, note: item.note }
+    return { ref, anchor, note: SecretRedactor.redactText(item.note) }
   }
 
   private static comparative(

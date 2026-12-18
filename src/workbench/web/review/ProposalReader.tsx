@@ -28,6 +28,9 @@ export function ProposalReader({
   }, [proposal.id])
   const preview = useApiResource(load)
   const changes = ProposalChanges.of(proposal, design)
+  const references = changes.flatMap((change) =>
+    change.reference === null ? [] : [`${change.label}: ${change.reference}`],
+  )
 
   return (
     <div className="review-reader">
@@ -52,6 +55,21 @@ export function ProposalReader({
             </li>
           ))}
         </ul>
+        <details className="finding-details">
+          <summary>Technical details</summary>
+          <dl>
+            <dt>Proposal</dt>
+            <dd>
+              <code>{proposal.id}</code>
+            </dd>
+            {references.length === 0 ? null : (
+              <>
+                <dt>References</dt>
+                <dd>{references.join(", ")}</dd>
+              </>
+            )}
+          </dl>
+        </details>
         <button
           type="button"
           className="proposal-diff-toggle"

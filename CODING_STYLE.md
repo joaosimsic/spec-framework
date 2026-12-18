@@ -196,8 +196,9 @@ if (err !== null) return fail(err)
   a real reviewer, not integration or e2e tests. They use frozen generated
   output and workbench surfaces, an output-only reviewer, a separate source
   verifier, key-information display checks, and refinement reporting. See
-  `docs/design-decisions/0053-output-quality-tests.md`; the existing
-  comprehension interview/equivalence pipeline is legacy pending refactor.
+  `docs/design-decisions/0053-output-quality-tests.md`; the legacy comprehension
+  interview/equivalence pipeline was replaced by the output-quality harness in
+  checklist 7.2.
 - Source-system-sink lineage is directional. Source boundaries are where
   external information enters, the system interior owns processing/state, and
   sink boundaries are where information leaves. Source and sink are boundary
@@ -246,8 +247,9 @@ if (err !== null) return fail(err)
   frozen output and workbench surfaces, output-only reviewer tasks without
   source, source-only verification, key-information display and discoverability
   checks, unsupported-claim and unknown calibration, remaining refinement
-  reporting, and deterministic report reproduction. Legacy comprehension
-  interview/equivalence gates do not count toward the new quality gate.
+  reporting, and deterministic report reproduction. The harness was refactored
+  in checklist 7.2; legacy comprehension interview/equivalence gates and
+  reports do not count toward the new quality gate.
 
 ## 9. No code comments
 

@@ -145,7 +145,7 @@ describe("opencode refinement surface", () => {
     expect(effectOf(agents["spec-judge"], "spec_refine_source")).toBe("allow")
     expect(effectOf(agents["spec-reviser"], "edit")).toBe("deny")
     expect(effectOf(agents["spec-reviser"], "spec_refine_worktree_edit")).toBe("allow")
-    expect(allows(agents["spec-equivalence"], "subagent")).toBe(true)
+    expect(allows(agents["spec-interview"], "subagent")).toBe(true)
   })
 
   test("starts autonomous refinement for the current working directory", async () => {

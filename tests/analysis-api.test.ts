@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EvidenceLabelSummaryFactory, type GeneratedSpec } from "../src/spec"
@@ -413,6 +413,62 @@ describe("analysis API", () => {
       expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
         architectureAfterAccept,
       )
+    } finally {
+      handle.close()
+    }
+  })
+
+  test("rejects a source symlink that escapes the repository", async () => {
+    const target = await createRepository()
+    const outsideRoot = await mkdtemp(join(tmpdir(), "analysis-api-outside-"))
+    const outsideSourcePath = join(outsideRoot, "secret.ts")
+    await writeFile(outsideSourcePath, 'export const sentinel = "outside-sentinel"\n')
+    const token = "test-token"
+    const server = new WorkbenchServer({
+      target,
+      port: 0,
+      token,
+      assetDirectory: join(target, "missing"),
+    })
+    const [handle, startError] = await server.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+
+    try {
+      const register = await fetch(`${origin}/api/v1/projects`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: JSON.stringify({ name: "sample", repository_path: target }),
+      })
+      expect(register.status).toBe(201)
+      const registered = (await register.json()) as { data: { id: string } }
+
+      const analyze = await fetch(`${origin}/api/v1/projects/${registered.data.id}/analyze`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: "{}",
+      })
+      expect(analyze.status).toBe(202)
+      const started = (await analyze.json()) as { data: { id: string } }
+      const events = await fetch(`${origin}/api/v1/jobs/${started.data.id}/events`)
+      expect(await events.text()).toContain("event: completed")
+
+      const sourcePath = "src/index.ts"
+      const readable = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/source?path=${encodeURIComponent(sourcePath)}`,
+      )
+      expect(readable.status).toBe(200)
+      expect(await readable.text()).toContain("export function value")
+
+      await rm(join(target, "src", "index.ts"))
+      await symlink(outsideSourcePath, join(target, "src", "index.ts"))
+
+      const escaped = await fetch(
+        `${origin}/api/v1/projects/${registered.data.id}/source?path=${encodeURIComponent(sourcePath)}`,
+      )
+      expect(escaped.status).toBe(404)
+      expect(await escaped.text()).not.toContain("outside-sentinel")
     } finally {
       handle.close()
     }

@@ -8,6 +8,7 @@ import type {
 } from "../../types"
 import { HumanLabel } from "./human-label"
 import type {
+  FindingEvidenceRow,
   GapCard,
   GapDetail,
   ReviewQueue,
@@ -54,6 +55,44 @@ export class ReviewPresentation {
         }
       }),
     ]
+  }
+
+  static findingEvidence(finding: WorkbenchFinding): FindingEvidenceRow[] {
+    return finding.evidence.map((item) => {
+      const location = item.anchor === null ? null : `${item.anchor.file}:${item.anchor.line}`
+      const parts = [location, item.ref, item.note].filter(
+        (part): part is string => part !== null && part.trim() !== "",
+      )
+      return {
+        location,
+        reference: item.ref,
+        note: item.note,
+        detail: [...new Set(parts)].join(" — "),
+      }
+    })
+  }
+
+  static findingPrimaryEvidence(finding: WorkbenchFinding): FindingEvidenceRow[] {
+    return finding.evidence.flatMap((item) => {
+      const location = item.anchor === null ? null : `${item.anchor.file}:${item.anchor.line}`
+      const note = item.note.trim() === "" ? "" : item.note
+      if (location === null && note === "") return []
+      const detail =
+        location !== null && note !== "" && note !== location
+          ? `${location} — ${note}`
+          : (location ?? note)
+
+      return [{ location, reference: null, note: item.note, detail }]
+    })
+  }
+
+  static findingUnknowns(finding: WorkbenchFinding): string[] {
+    return finding.unknowns.map(HumanLabel.unknown)
+  }
+
+  static findingEvidenceNotes(finding: WorkbenchFinding): string[] {
+    const notes = finding.evidence.map((item) => item.note).filter((note) => note.trim() !== "")
+    return [...new Set(notes)]
   }
 
   static proposalTitle(proposal: WorkbenchDesignProposal): string {
@@ -172,7 +211,6 @@ export class ReviewPresentation {
     const evidence = finding.evidence[0]
     if (evidence === undefined) return ""
     if (evidence.anchor !== null) return ` · ${evidence.anchor.file}`
-    if (evidence.ref !== null) return ` · ${evidence.ref}`
 
     return ""
   }

@@ -22,6 +22,16 @@ deterministic. Actual check outcomes are recorded as separate verification runs.
 - per-check command, working directory, exit code, timeout flag, duration,
   result, confidence, bounded output, output hash, and input hashes.
 
+`spec check` also validates generated boundaries, lineage, findings, and
+evidence labels through the generated-spec validator, and validates local
+(`.spec/runtime/`) and promoted (`scenarios/`) runtime captures against the
+current snapshot binding (commit, snapshot ID, analyzer version) without
+mutating capture artifacts or launching a sandbox: tampered, missing,
+incomplete, or manifest-mismatched captures are errors that fail the run and
+exit 1; integrity-valid captures bound to another snapshot are warnings shown
+in human and `--json` output and recorded with the run without failing it;
+current captures are silent.
+
 Runs are stored in `.spec/analysis.sqlite` and
 `spec/generated/verification.gen.json`. They never mutate `spec.gen.json` and
 never approve a requirement.

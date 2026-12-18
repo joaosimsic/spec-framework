@@ -4,8 +4,21 @@
 
 - TypeScript compiler API: [typescriptlang.org/docs/handbook/compiler-options](https://www.typescriptlang.org/docs/handbook/compiler-options.html)
 - Bun SQLite: [bun.sh/docs/api/sqlite](https://bun.sh/docs/api/sqlite)
-- LikeC4, optional export: [likec4.dev](https://likec4.dev/)
-- StrictDoc, optional export: [features](https://strictdoc-project.github.io/features)
+- React and Vite for the workbench, and Ajv for schema validation (see
+  `package.json`)
+
+The remaining tools in this document are landscape and research references,
+not composed dependencies or generated exports.
+
+### Retired tools (not composed)
+
+LikeC4, StrictDoc, and Quint are retired curated-spec tools under decision
+[0016](design-decisions/0016-generated-spec-product.md). They are absent from
+`package.json`, are not inputs or exports of the current product, and are kept
+here only as historical landscape references:
+
+- LikeC4: [likec4.dev](https://likec4.dev/)
+- StrictDoc: [features](https://strictdoc-project.github.io/features)
 - Quint: [quint.sh](https://quint.sh/), [FAQ and LLM kit](https://quint.sh/faq), [formal verification tool reference](https://quint.sh/guides/formal-verification-tools)
 - Structurizr: [structurizr.com](https://structurizr.com/), [AI and MCP](https://docs.structurizr.com/ai)
 - Doorstop: [doorstop.readthedocs.io](https://doorstop.readthedocs.io/)

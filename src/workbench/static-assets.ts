@@ -1,4 +1,5 @@
-import { resolve, sep } from "node:path"
+import { realpath, stat } from "node:fs/promises"
+import { isAbsolute, relative, resolve, sep } from "node:path"
 import { attempt, attemptAsync, type Result, ok, fail } from "../core/result"
 import { WorkbenchFailureFactory, type WorkbenchFailure } from "./failure"
 
@@ -43,15 +44,13 @@ export class WorkbenchStaticAssets {
     if (pathError !== null) return fail(pathError)
     if (path === null) return fail(WorkbenchFailureFactory.notFound("asset not found"))
 
-    const file = Bun.file(path)
-    const [exists, existsError] = await attemptAsync(() => file.exists())
-    if (existsError !== null) {
-      return fail(WorkbenchFailureFactory.internal("cannot read workbench assets"))
-    }
-    if (!exists) return fail(WorkbenchFailureFactory.notFound("asset not found"))
+    const [canonical, canonicalError] = await this.canonical(path)
+    if (canonicalError !== null) return fail(canonicalError)
+    if (canonical === null) return fail(WorkbenchFailureFactory.notFound("asset not found"))
+    const file = Bun.file(canonical)
 
     const headers = new Headers({
-      "content-type": CONTENT_TYPES[this.extension(path)] ?? "application/octet-stream",
+      "content-type": CONTENT_TYPES[this.extension(canonical)] ?? "application/octet-stream",
       "cache-control": "no-store",
     })
 
@@ -71,6 +70,34 @@ export class WorkbenchStaticAssets {
     }
 
     return ok(candidate)
+  }
+
+  private async canonical(path: string): Promise<Result<string, WorkbenchFailure>> {
+    const [root, rootError] = await attemptAsync(() => realpath(this.root))
+    if (rootError !== null || root === null) {
+      return fail(WorkbenchFailureFactory.notFound("asset not found"))
+    }
+    const [resolved, resolvedError] = await attemptAsync(() => realpath(path))
+    if (resolvedError !== null || resolved === null) {
+      return fail(WorkbenchFailureFactory.notFound("asset not found"))
+    }
+    if (!this.contained(root, resolved)) {
+      return fail(WorkbenchFailureFactory.forbiddenPath())
+    }
+    const [metadata, metadataError] = await attemptAsync(() => stat(resolved))
+    if (metadataError !== null || metadata === null || !metadata.isFile()) {
+      return fail(WorkbenchFailureFactory.notFound("asset not found"))
+    }
+
+    return ok(resolved)
+  }
+
+  private contained(root: string, path: string): boolean {
+    const difference = relative(root, path)
+    if (difference === "") return true
+    if (isAbsolute(difference)) return false
+
+    return difference !== ".." && !difference.startsWith(`..${sep}`)
   }
 
   private extension(path: string): string {

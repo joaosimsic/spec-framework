@@ -109,6 +109,47 @@ type ExpectedCaptureInventory = {
   observations: ExpectedObservation[]
 }
 
+type ReviewerCaptureInventory = {
+  version: number
+  fixture: string
+  scope: string
+  source_dependent_fair_answers: number
+  finding_family: string
+  tasks: Array<{
+    defect_id: string
+    rule_id: string
+    category: string
+    rubric_topic_id: string
+    required_unknowns: string[]
+    requires_source: boolean
+    finding_family: string
+  }>
+  crossings: Array<{
+    owner_symbol_id: string
+    role: string
+    channel: string
+    target_identity: string | null
+    target_status: string
+  }>
+  lineage_paths: Array<{
+    entry_point_id: string
+    status: string | null
+    source_crossing?: CrossingSelector | null
+    sink_crossing?: CrossingSelector | null
+  }>
+  clean_controls: Array<{
+    fixture: string
+    expected_deterministic_findings: number
+    expected_runtime_findings: number
+  }>
+  runtime_capture: {
+    scenario_id: string
+    replay: string
+    claims_no_internal_observation: boolean
+    observations: ExpectedObservation[]
+  } | null
+}
+
 interface UnifiedFinding {
   id: string
   rule_id: string
@@ -149,6 +190,32 @@ describe("seeded capture review fixture validation", () => {
       "matched",
       "unmatched",
     ])
+    const reviewerInventory = await loadReviewerInventory()
+    expect(reviewerInventory.version).toBe(1)
+    expect(reviewerInventory.fixture).toBe("review-capture")
+    expect(reviewerInventory.source_dependent_fair_answers).toBe(0)
+    expect(reviewerInventory.finding_family).toBe("deterministic")
+    expect(reviewerInventory.tasks.map((task) => task.defect_id)).toEqual(
+      inventory.defects.map((defect) => defect.id),
+    )
+    expect(reviewerInventory.tasks.every((task) => !task.requires_source)).toBe(true)
+    expect(
+      reviewerInventory.tasks.find((task) => task.rule_id === "REV-004")?.rubric_topic_id,
+    ).toBe("runtime-capture-interpretation")
+    expect(reviewerInventory.runtime_capture?.scenario_id).toBe(seededScenarioId)
+    expect(reviewerInventory.runtime_capture?.replay).toContain("without a live process")
+    expect(reviewerInventory.runtime_capture?.claims_no_internal_observation).toBe(true)
+    expect(reviewerInventory.runtime_capture?.observations).toEqual(inventory.observations)
+    expect(reviewerInventory.clean_controls.map((control) => control.fixture)).toEqual([
+      "review-capture-clean",
+      "review-clean-control",
+    ])
+    expect(
+      reviewerInventory.clean_controls.every(
+        (control) =>
+          control.expected_deterministic_findings === 0 && control.expected_runtime_findings === 0,
+      ),
+    ).toBe(true)
   })
 
   test("detects every inventoried defect at full precision from captured evidence", async () => {
@@ -267,6 +334,16 @@ describe("seeded capture review fixture validation", () => {
     expect(analysis.spec.hypotheses).toEqual([])
     expect(findings.every((finding) => finding.family === "deterministic")).toBe(true)
     expect(findings.filter((finding) => finding.rule_id === "REV-004")).toHaveLength(1)
+
+    const reviewerInventory = await loadReviewerInventory()
+    expect(reviewerInventoryViolations(analysis.spec, reviewerInventory, inventory)).toEqual([])
+    const runtimeTask = reviewerInventory.tasks.find((task) => task.rule_id === "REV-004")
+    expect(runtimeTask?.required_unknowns).toEqual([
+      "unmatched orders.missing observation remains explicitly unlinked within SCN-review-capture",
+    ])
+    const runtimeFinding = findings.find((finding) => finding.rule_id === "REV-004")
+    expect(runtimeFinding?.scope.scenario_id).toBe(seededScenarioId)
+    expect(runtimeFinding?.scope.session_id).toBe(loaded.session.id)
   }, 30000)
 
   test("clean capture and clean control produce zero review and runtime findings", async () => {
@@ -349,6 +426,94 @@ describe("seeded capture review fixture validation", () => {
 async function loadInventory(): Promise<ExpectedCaptureInventory> {
   const inventoryText = await readFile(join(seededFixture, "expected-capture-defects.json"), "utf8")
   return JSON.parse(inventoryText) as ExpectedCaptureInventory
+}
+
+async function loadReviewerInventory(): Promise<ReviewerCaptureInventory> {
+  const inventoryText = await readFile(
+    join(seededFixture, "expected-reviewer-inventory.json"),
+    "utf8",
+  )
+  return JSON.parse(inventoryText) as ReviewerCaptureInventory
+}
+
+function reviewerInventoryViolations(
+  generatedSpec: GeneratedSpec,
+  reviewerInventory: ReviewerCaptureInventory,
+  inventory: ExpectedCaptureInventory,
+): string[] {
+  const violations: string[] = []
+  const defectIds = new Set(inventory.defects.map((defect) => defect.id))
+  for (const task of reviewerInventory.tasks) {
+    if (!defectIds.has(task.defect_id)) {
+      violations.push(`${task.defect_id} reviewer task has no seeded defect`)
+    }
+  }
+  const componentIds = new Set(
+    generatedSpec.architecture.components.map((component) => component.id),
+  )
+  const endpointsById = new Map(
+    generatedSpec.boundaries.endpoints.map((endpoint) => [endpoint.id, endpoint]),
+  )
+  const crossingsById = new Map(
+    generatedSpec.boundaries.crossings.map((crossing) => [crossing.id, crossing]),
+  )
+  for (const crossingSelector of reviewerInventory.crossings) {
+    const crossingId = resolveCrossingId(generatedSpec, {
+      owner_symbol_id: crossingSelector.owner_symbol_id,
+      role: crossingSelector.role,
+      channel: crossingSelector.channel,
+      target_identity: crossingSelector.target_identity,
+    })
+    const crossing = crossingsById.get(crossingId)
+    const endpoint = crossing === undefined ? undefined : endpointsById.get(crossing.endpoint_id)
+    if (crossing === undefined || endpoint === undefined) {
+      violations.push(`${crossingSelector.owner_symbol_id} crossing is unavailable`)
+      continue
+    }
+    if (componentIds.has(endpoint.id) || componentIds.has(crossing.id)) {
+      violations.push(`${crossing.id} boundary role is recorded as an internal component`)
+    }
+    if (crossingSelector.target_identity !== null && endpoint.target.status !== "resolved") {
+      violations.push(`${crossing.id} resolved target identity is not recorded as resolved`)
+    }
+  }
+  for (const lineageEntry of reviewerInventory.lineage_paths) {
+    const selector: LineageSelector = { entry_point_id: lineageEntry.entry_point_id }
+    if (lineageEntry.status !== null) selector.status = lineageEntry.status
+    if (lineageEntry.source_crossing !== undefined && lineageEntry.source_crossing !== null) {
+      selector.source_crossing = lineageEntry.source_crossing
+    }
+    if (lineageEntry.sink_crossing !== undefined && lineageEntry.sink_crossing !== null) {
+      selector.sink_crossing = lineageEntry.sink_crossing
+    }
+    const matchedIds = resolveLineagePathIds(generatedSpec, selector)
+    if (matchedIds.length === 0) {
+      violations.push(`${lineageEntry.entry_point_id} inventoried lineage path is unavailable`)
+      continue
+    }
+    for (const pathId of matchedIds) {
+      const path = generatedSpec.lineage.paths.find((candidate) => candidate.id === pathId)
+      if (path === undefined) continue
+      if (path.status === "unresolved" && path.unknowns.length === 0) {
+        violations.push(`${path.id} is unresolved without an explicit unknown`)
+      }
+      if (
+        path.status === "truncated" &&
+        !path.unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+      ) {
+        violations.push(`${path.id} is truncated without a cutoff-limit unknown`)
+      }
+    }
+  }
+  for (const path of generatedSpec.lineage.paths) {
+    if (
+      path.status === "truncated" &&
+      !path.unknowns.some((unknown) => unknown.kind === "cutoff-limit")
+    ) {
+      violations.push(`${path.id} is truncated without a cutoff-limit unknown`)
+    }
+  }
+  return violations
 }
 
 async function loadPromotedCapture(

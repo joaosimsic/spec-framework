@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PacketViewStore } from "../src/refinement"
@@ -381,10 +381,30 @@ function joined(presented: PresentedPacket | null): string {
     .join("\n\n")
 }
 
+type HiddenInformationInventory = {
+  version: number
+  packet_directory: string
+  cases: Array<{
+    id: string
+    kind: string
+    structured_output_file: string
+    absent_from_packet_text?: string
+    present_in_structured_output_text?: string
+    present_in_packet_text?: string
+    section_id: string
+    expected_information_gap: {
+      kind: string
+      description: string
+      surface_location: string
+    } | null
+    expected_outcome: string
+  }>
+}
+
 describe("interview packet profile", () => {
   test("includes complete census, boundaries, findings, and pipeline summary", async () => {
     const packet = await createPacket()
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("## System Purpose")
@@ -474,7 +494,7 @@ describe("interview packet profile", () => {
       ],
       edges: [],
     })
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("- system: 1")
@@ -539,7 +559,7 @@ describe("interview packet profile", () => {
         evidence: [],
       },
     ])
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("Behavior Capability One: SYM-src/a.ts#run")
@@ -629,7 +649,7 @@ describe("interview packet profile", () => {
       contract("BEH-B", "SYM-src/b.ts#beta", "CMP-2", 3),
       contract("BEH-C", "SYM-src/z.ts#large", "CMP-2", 5),
     ])
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const summary = presented?.sections.find((section) => section.id === "behavior-summary")
     expect(summary?.title).toBe("Behavior Contracts")
@@ -749,7 +769,7 @@ describe("interview packet profile", () => {
         externalBoundaries: 2,
       }),
     ])
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const summary = presented?.sections.find((section) => section.id === "behavior-summary")
     expect(summary?.text).toContain("- contracts: 2")
@@ -792,7 +812,7 @@ describe("interview packet profile", () => {
         },
       }),
     )
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const summary = presented?.sections.find((section) => section.id === "runtime-summary")
     expect(summary?.title).toBe("Runtime Evidence")
@@ -806,7 +826,7 @@ describe("interview packet profile", () => {
 
   test("groups unknowns by source category and shared reason", async () => {
     const packet = await createPacket()
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("- total: 3")
@@ -817,7 +837,7 @@ describe("interview packet profile", () => {
 
   test("keeps every interview section inside the delivery budget", async () => {
     const packet = await createLargePacket()
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const built = PacketViewStore.build(presented ?? { version: 1, sections: [] })
     expect(built.manifest.sections.some((section) => section.id === "findings")).toBe(true)
@@ -829,7 +849,7 @@ describe("interview packet profile", () => {
 
   test("keeps priority sections and all findings inside the interview budget", async () => {
     const packet = await createLargePacket()
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, questions)
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, questions)
     expect(presentError).toBeNull()
     const output = joined(presented)
     expect(output).toContain("## System Purpose")
@@ -864,6 +884,80 @@ describe("interview packet profile", () => {
     expect(output).toContain("coverage.mapped: 30 ids")
     expect(output).toContain("components.Subsystem")
     expect(output).not.toContain("[packet truncated]\n\n## Findings")
+  })
+
+  test("keeps frozen hidden-information facts buried while displayed controls stay discoverable", async () => {
+    const fixtureRoot = join(import.meta.dir, "fixtures", "interview", "hidden-information")
+    const inventoryText = await readFile(
+      join(fixtureRoot, "expected-hidden-information.json"),
+      "utf8",
+    )
+    const inventory = JSON.parse(inventoryText) as HiddenInformationInventory
+    expect(inventory.version).toBe(1)
+    const packetDirectory = join(fixtureRoot, inventory.packet_directory)
+    const packet: BlindPacket = {
+      directory: packetDirectory,
+      manifestPath: join(packetDirectory, "packet.json"),
+      files: [],
+      subjectName: "hidden-information-fixture",
+      subjectCommit: "subject",
+      toolCommit: "tool",
+      specHash: "hidden-information-hash",
+    }
+    const [firstPresented, firstError] = await PacketPresenter.presentEvaluation(packet, questions)
+    expect(firstError).toBeNull()
+    if (firstPresented === null)
+      throw new Error("hidden-information packet presentation unavailable")
+    const [secondPresented, secondError] = await PacketPresenter.presentEvaluation(
+      packet,
+      questions,
+    )
+    expect(secondError).toBeNull()
+    expect(JSON.stringify(secondPresented)).toBe(JSON.stringify(firstPresented))
+    const presentedText = joined(firstPresented)
+    const hiddenCases = inventory.cases.filter((testCase) => testCase.kind === "hidden")
+    const displayedCases = inventory.cases.filter((testCase) => testCase.kind === "displayed")
+    expect(hiddenCases.length).toBeGreaterThan(0)
+    expect(displayedCases.length).toBeGreaterThan(0)
+    for (const hiddenCase of hiddenCases) {
+      if (hiddenCase.absent_from_packet_text === undefined) {
+        throw new Error(`hidden case ${hiddenCase.id} has no absent packet text`)
+      }
+      if (hiddenCase.present_in_structured_output_text === undefined) {
+        throw new Error(`hidden case ${hiddenCase.id} has no structured output text`)
+      }
+      const structuredText = await readFile(
+        join(packetDirectory, hiddenCase.structured_output_file),
+        "utf8",
+      )
+      expect(structuredText).toContain(hiddenCase.present_in_structured_output_text)
+      expect(presentedText).not.toContain(hiddenCase.absent_from_packet_text)
+      const section = firstPresented.sections.find(
+        (candidate) => candidate.id === hiddenCase.section_id,
+      )
+      if (section === undefined)
+        throw new Error(`hidden case section unavailable ${hiddenCase.section_id}`)
+      expect(section.text).not.toContain(hiddenCase.absent_from_packet_text)
+      expect(hiddenCase.expected_information_gap?.kind).toBe("hidden")
+      expect(hiddenCase.expected_information_gap?.surface_location).toBe(
+        `packet:${hiddenCase.section_id}`,
+      )
+      expect(hiddenCase.expected_outcome).toBe("not_completed")
+    }
+    for (const displayedCase of displayedCases) {
+      if (displayedCase.present_in_packet_text === undefined) {
+        throw new Error(`displayed case ${displayedCase.id} has no packet text`)
+      }
+      const section = firstPresented.sections.find(
+        (candidate) => candidate.id === displayedCase.section_id,
+      )
+      if (section === undefined) {
+        throw new Error(`displayed case section unavailable ${displayedCase.section_id}`)
+      }
+      expect(section.text).toContain(displayedCase.present_in_packet_text)
+      expect(displayedCase.expected_outcome).toBe("completed")
+      expect(displayedCase.expected_information_gap).toBeNull()
+    }
   })
 
   test("keeps the refinement profile complete and paged", async () => {

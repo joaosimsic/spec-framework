@@ -1,3 +1,4 @@
+import { SecretRedactor } from "../ai/redaction"
 import {
   IrIdentity,
   type IrBehaviorContract,
@@ -454,7 +455,7 @@ export class LineageGraphBuilder {
 
   private nodeLabel(node: IrBehaviorNode): string {
     const text = node.text?.text ?? node.kind
-    return this.truncate(text)
+    return this.truncate(SecretRedactor.redactText(text))
   }
 
   private behaviorProvenance(behavior: IrBehaviorContract): string {

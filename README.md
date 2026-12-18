@@ -198,7 +198,6 @@ spec runtime list [--json]
 spec runtime show <scenario-id> <session-id> [--json]
 spec runtime validate [--json]
 spec runtime replay <scenario-id> [--json]
-spec equivalence [--run <id>] [--json]
 spec check [--json]
 spec interpret [--kind contract|verification|all] [--json]
 spec bundle [--output <dir>] [--force] [--json]
@@ -363,11 +362,12 @@ does not accumulate across revisions. Each candidate revision is built in an
 isolated worktree from the last accepted candidate. Gate checks run on the
 candidate, and a full blind judgment verifies it before promotion. The reviser
 runs targeted checks; the gate owns the full suite and determinism.
-Output tests are product-quality evaluations, not integration or e2e tests;
-decision [0053](docs/design-decisions/0053-output-quality-tests.md) refactors
-the legacy blind judgment and comprehension checks into reviewer tasks over
-frozen output and workbench surfaces, including displayed-information gaps and
-remaining refinements.
+Output tests are product-quality evaluations, not integration or e2e tests.
+The separate output-quality harness of decision
+[0053](docs/design-decisions/0053-output-quality-tests.md) records reviewer
+tasks over frozen output instead of the legacy comprehension interview; the
+refinement loop's blind reader and judge above are unchanged. See
+[Output-quality evaluation pipeline](#output-quality-evaluation-pipeline).
 Select models per role in opencode config, for example:
 
 ```jsonc
@@ -471,80 +471,94 @@ commands are `/checklist-status [run]`, `/checklist-review [run]`,
 [0088](docs/design-decisions/0088-autonomous-checklist-loop.md) and
 [0089](docs/design-decisions/0089-lineage-scale-limits-and-process-guard.md).
 
-## Interview and validation pipeline
+## Output-quality evaluation pipeline
 
 Output tests are product-quality evaluations of what the app communicates to a
 real reviewer, not integration or end-to-end tests. Decision
-[0053](docs/design-decisions/0053-output-quality-tests.md) refactors the
-existing comprehension pipeline into reviewer tasks over frozen generated
-output and workbench surfaces for the review, lineage, and runtime-capture
-goal. The output-only reviewer records what it understood, where key
-information was displayed or discoverable, any missing or hidden information,
-unsupported claims, and remaining refinements; a separate source-only verifier
-checks correctness. The implemented pipeline below measures the legacy
-comprehension goal until that refactor lands.
-
-The development-only interview pipeline is the fast legacy comprehension signal
-before a full refinement run. It writes a report per interview and validates
-pending reports independently later.
+[0053](docs/design-decisions/0053-output-quality-tests.md) refactored the legacy
+comprehension interview/equivalence pipeline into this harness: an output-only
+reviewer performs reviewer tasks over frozen generated output, a separate
+source-only verifier checks every reviewer claim against source, and the report
+records quality evidence for a human decision. A report is never approval or a
+verdict on the codebase, and legacy comprehension reports and matrices never
+count toward the quality gate.
 
 ```text
 /spec-interview
 /spec-validate
 ```
 
-`/spec-interview` starts the source-aware `spec-interview` agent and the
-output-only `spec-answerer` agent. The interview freezes an A/B2 matrix built
-from the raw `analysis.gen.json` export and an independent callable census. The
-primary pages that matrix, writes three to five dynamic questions from the
-repository snapshot, and cites the tested matrix rows with `matrix_row_ids`; the
-five fixed anchors (purpose, composition, responsibilities, interactions,
-boundaries) are added automatically. The question set must cover every required
-matrix area, including callable, branch, return, error, data, external,
-public-contract, entry-point, and structural areas. The answerer sees the
-complete compact generated packet, fetches required sections in pages, and
-records its own answers. A source-only reviewer records verdicts and evidence
-for the frozen matrix sample without seeing generated output. The primary grades
-every answer against source and the frozen sections the answerer cited, and
-records improvement suggestions. The report includes the matrix and source-review
-hashes, coverage, thresholds, source agreement, all questions, answers, grades,
-suggestions, and awareness metrics.
+`/spec-interview` starts the source-aware `spec-interview` agent, which records
+reviewer tasks for a declared scope (understanding, review judgment of
+duplicated or scattered behavior, bad boundaries, inefficient logic and
+inconsistent handling, source-to-processing-to-sink lineage, runtime-capture
+interpretation, information display and discoverability, honesty and
+calibration, and refinement usefulness) instead of comprehension questions. The
+evaluation freezes the generated output hash and a bounded packet view built
+from `WorkbenchPacketBuilder`/`PacketViewStore`; every recording phase fails if
+the output changes, so an interrupted evaluation must restart.
 
-`/spec-validate` refreshes generated output, scans reports whose output, packet,
-matrix, and source-review hashes still match, and marks changed reports `stale`.
-Pending reports are gated against fixed criteria: gap presence, suggestion value,
-evidence, scope, novelty, structural coverage, behavior recall, claim precision,
-contract completeness, unknown calibration, output/source agreement, and run
-stability. Validation recomputes coverage from question-to-row mappings,
-recomputes matrix thresholds, and recomputes source agreement instead of
-trusting report summaries. A validated report must pass every matrix threshold,
-cover every required matrix area, and reach at least 95 percent source agreement.
-A passing report becomes `validated`; a failing report becomes `rejected` with
-reasons.
+The output-only `spec-answerer` reviewer reads only frozen packet sections
+(bounded section batches with read receipts) and records one response per task:
+a summary, cited packet sections, claims tied to those sections, explicit
+information gaps (missing, or hidden with a surface location), and explicit
+unknowns. It never reads source. The source-only `spec-source-answerer`
+verifier lists the reviewer claims and checks each against snapshot source
+only (bounded redacted list/read/search), recording supported, unsupported,
+contradicted, or unknown verdicts with cited source excerpts. The primary then
+fetches the frozen sections cited by each response and assesses every task
+against source plus that frozen evidence, recording improvement suggestions
+for fair tasks that are not completed.
 
-`/spec-equivalence` builds the A/B2 matrix, delegates source verification to the
-source-only reader, and reports represented, missing, wrong, unknown, and
-redacted-equivalent rows. The CLI equivalent is `spec equivalence`.
+The report under `.spec/interviews/<report-id>/` (`report.json` and
+`report.md`) records the output and packet-view hashes, the source-verification
+hash, task completion per quality dimension, lineage and runtime-capture
+clarity, source-dependent fair answers, unsupported and unverified claims,
+missing and hidden information gaps with their surface locations or explicit
+missing notes, unknown calibration, refinement actionability, and whether the
+report reproduces deterministically. Evaluation state persists in `state.json`
+and resumes after a restart.
 
-Artifacts live under `.spec/interviews/<report-id>/` with `matrix.json`,
-`source-review.json`, `report.md`, `report.json`, and later `validation.md` and
-`validation.json`. Interview state
-persists in `state.json`; reports persist across sessions. Validation never
-edits files, implements suggestions, or starts refinement. A validated report is
-evidence for a human decision, not approval.
-
-A validated report is not proof that output and code are equivalent. Decision
-[0039](docs/design-decisions/0039-source-derived-equivalence.md) defines the
-source-derived matrix for architecture/static-behavior equivalence and B2
-line-level behavior equivalence. B2 coverage includes every first-party callable,
-including anonymous callbacks, normalized conditions and returns with exact
-anchors, and redacted secret-like literals. Source and test/fixture scopes are
-labeled. Interview reports map questions to matrix rows, freeze a source-only
-review, and cannot validate with uncovered matrix areas or unverified source
-agreement. See also decision records
+`/spec-validate` is the independent quality gate. It refreshes generated output
+and marks a report `stale` when the output hash, packet view hash, or source
+verification changed since the evaluation. It recomputes the report metrics
+from the stored tasks, responses, assessments, and source verification,
+verifies the stored report files reproduce byte-for-byte, and checks the
+reviewer's and validator's packet read receipts. The gate outcome (`satisfied`
+or `not-satisfied`) is computed, not voted: it requires zero source-dependent
+fair answers, zero unsupported or contradicted claims, every fair task for the
+declared scope completed, missing or hidden information and unknowns explicit,
+every suggestion reviewed as actionable, and deterministic report reproduction.
+Validation never edits files, implements suggestions, or starts refinement, and
+its outcome is evaluation evidence only; see decision
+[0053](docs/design-decisions/0053-output-quality-tests.md), which amends
 [0032](docs/design-decisions/0032-interview-validation-pipeline.md),
 [0033](docs/design-decisions/0033-paged-frozen-interview-evidence.md), and
 [0037](docs/design-decisions/0037-interview-pipeline-hardening.md).
+
+The elaborated real-reviewer task rubric (checklist 7.3) is the topic catalog in
+`src/interview/quality.ts`: one source-free task per topic across understanding,
+review-judgment, lineage, runtime-capture, information-display,
+honesty-calibration, and refinement-usefulness, with coverage enforced when
+tasks are recorded.
+
+The output-only reviewer, source-only verifier, orchestrator, and validator
+roles, prompts, tool permissions, commands, and report writers were polished
+in checklist 7.4 so separation is enforced by permissions and no surface
+frames an evaluation or gate outcome as approval or a verdict. The seeded
+reviewer and hidden-information fixtures landed in checklist 7.7: each
+seeded defect inventory now carries a companion reviewer inventory mapping
+defects to the 7.3 rubric topics, packet surfaces, and evidence sections,
+and a frozen hidden-information packet records presentation failures where
+key facts exist in structured output but not on the presented surface.
+Stored pre-v2 interview reports and registries and legacy equivalence
+reports are marked as legacy old-goal evidence and excluded from report
+listing and gating in checklist 7.11; they are never deleted by the store
+and never count toward the quality gate. Still pending under the same
+decision: the display/discoverability measurement method (7.5), the
+refinement tracking ledger (7.6), tracked quality gates and metrics,
+real-repository runs, and numeric calibration thresholds
+beyond the zero/complete/deterministic gate rules above (7.8).
 
 ## Verification
 
@@ -564,8 +578,11 @@ bun run build:workbench
 - Static analysis is read-only; repository code is never executed during
   analysis or rendering.
 - Runtime capture executes only human-launched declared scenarios in a
-  fail-closed OS-level sandbox, redacts CLI and HTTP inputs/outputs at capture,
-  and writes only runtime capture artifacts under `.spec/`; observations link
+  fail-closed Linux bubblewrap sandbox (non-Linux platforms are unsupported
+  and fail closed; no container runtime or unsandboxed fallback), redacts
+  CLI, HTTP, and queue inputs/outputs, environment values, and sink payloads
+  at capture to summaries, hashes, counts, and redaction markers, and writes
+  only runtime capture artifacts under `.spec/`; observations link
   only to uniquely matched static entry surfaces, overlays entry-surface capture
   evidence on Map and Pipeline, while broker-native queue transports, internal
   callable linkage, and deeper internal trace overlays remain target

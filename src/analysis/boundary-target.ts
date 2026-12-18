@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { SecretRedactor } from "../ai/redaction"
 import type { IrDataAccess } from "./ir"
 import type {
   IrBoundaryChannel,
@@ -29,7 +30,7 @@ export interface ResolvedBoundaryAccess {
 export class BoundaryTargetResolver {
   static resolve(access: IrDataAccess): ResolvedBoundaryAccess {
     const channel = this.channel(access)
-    const target = this.target(access, channel.kind, channel.channel)
+    const target = this.redactTarget(this.target(access, channel.kind, channel.channel))
     const role: IrBoundaryRole = access.kind === "read" ? "source" : "sink"
     const operation = this.operation(access, channel.channel)
     const fingerprint = this.fingerprint(access.source)
@@ -45,6 +46,14 @@ export class BoundaryTargetResolver {
       fingerprint,
       unknowns: this.unknowns(channel.kind, channel.channel, target),
     }
+  }
+
+  private static redactTarget(target: IrBoundaryTarget): IrBoundaryTarget {
+    if (target.identity === null) return target
+    const identity = SecretRedactor.redactText(target.identity)
+    if (identity === target.identity) return target
+
+    return { ...target, identity }
   }
 
   private static channel(access: IrDataAccess): {

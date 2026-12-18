@@ -499,7 +499,7 @@ describe("source-free comprehension confirmation", () => {
       toolCommit: "tool",
       specHash: "hash",
     }
-    const [presented, presentError] = await PacketPresenter.presentInterview(packet, [
+    const [presented, presentError] = await PacketPresenter.presentEvaluation(packet, [
       { id: "Q1", prompt: "What does classify return for value 0?" },
     ])
     expect(presentError).toBeNull()

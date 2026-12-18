@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "snapshot_id": "SNAP-hidden-information",
+  "source_hash": "hidden-source-hash",
+  "inventory_hash": "hidden-inventory-hash",
+  "scenario": {
+    "id": "hidden-information-scenario",
+    "coverage_hash": "hidden-coverage-hash",
+    "hit_files": 1,
+    "hit_lines": 2
+  },
+  "files": [],
+  "callables": [
+    {
+      "id": "OBS-hidden-callable",
+      "symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+      "owner_id": "CMP-1",
+      "scope": "production",
+      "observed": false
+    }
+  ],
+  "behavior_nodes": [],
+  "metrics": {
+    "callables_total": 1,
+    "callables_observed": 0,
+    "callables_unobserved": 1,
+    "behavior_nodes_total": 0,
+    "behavior_nodes_observed": 0,
+    "behavior_nodes_unobserved": 0
+  }
+}

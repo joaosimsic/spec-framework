@@ -29,7 +29,7 @@ const boundaries: WorkbenchBoundaries = {
       label: "filesystem out.txt",
       evidence: ["EVD-2"],
       confidence: "inferred",
-      unknowns: ["write output is statically inferred"],
+      unknowns: ["unresolved-target: out.txt"],
     },
     {
       id: "BND-other",
@@ -236,16 +236,28 @@ describe("map review evidence", () => {
       ["environment TARGET", "source"],
       ["filesystem out.txt", "sink"],
     ])
-    expect(evidence.crossings[1]?.unknowns).toEqual(["write output is statically inferred"])
+    expect(evidence.crossings[1]?.unknowns).toEqual(["Unresolved target: out.txt"])
+    expect(evidence.crossings[1]?.technicalUnknowns).toEqual(["unresolved-target: out.txt"])
     expect(evidence.crossings.map((crossing) => crossing.evidenceLabel)).toEqual([
       "Static-inferred",
       "Static-inferred",
     ])
     expect(evidence.crossings[0]?.basis).toBe("static-inferred")
+    expect(evidence.crossings.map((crossing) => crossing.resolutionLabel)).toEqual([
+      "Resolved",
+      "Resolved",
+    ])
+    expect(evidence.crossings.map((crossing) => crossing.resolution)).toEqual([
+      "resolved",
+      "resolved",
+    ])
+    expect(MapReviewEvidenceModel.resolutionLabel("unresolved")).toBe("Unresolved")
+    expect(MapReviewEvidenceModel.resolutionLabel("mystery")).toBe("Unknown resolution")
     expect(evidence.lineagePaths.map((path) => path.id)).toEqual(["LIN-behavior", "LIN-cross"])
     const behaviorPath = evidence.lineagePaths[0]!
     expect(behaviorPath.steps[0]?.branch).toBe('if target === ""')
-    expect(behaviorPath.unknowns).toEqual(["unresolved-call: handler()"])
+    expect(behaviorPath.unknowns).toEqual(["Unresolved call: handler()"])
+    expect(behaviorPath.technicalUnknowns).toEqual(["unresolved-call: handler() (LN-call)"])
     const crossPath = evidence.lineagePaths[1]!
     expect(crossPath.source?.label).toBe("environment TARGET")
     expect(crossPath.sink?.label).toBe("filesystem out.txt")

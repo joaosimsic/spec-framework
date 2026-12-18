@@ -6,9 +6,9 @@ import { SpecFrameworkConfigLoader } from "./config"
 import { CanonicalJson } from "./core/canonical-json"
 import { attemptAsync } from "./core/result"
 import { InterpretationRunner } from "./interpretations"
-import { EquivalenceReportWriter, EquivalenceSourceReader } from "./equivalence"
 import { GeneratedQuery, conceptualElements } from "./query"
 import {
+  AnalysisSourceReader,
   LcovParser,
   RuntimeCaptureStore,
   RuntimeCollector,
@@ -36,7 +36,6 @@ Usage:
   spec runtime show <scenario-id> <session-id> [--json]
   spec runtime validate [--json]
   spec runtime replay <scenario-id> [--json]
-  spec equivalence [--run <id>] [--json]
   spec check [--json]
   spec interpret [--kind contract|verification|all] [--json]
   spec bundle [--output <dir>] [--force] [--json]
@@ -365,60 +364,6 @@ async function commandExport(args: string[]): Promise<number> {
   return 0
 }
 
-async function commandEquivalence(args: string[]): Promise<number> {
-  const [runtime, runtimeError] = await AnalysisRuntime.create(process.cwd(), {
-    analysisRoots: analysisRoots(args),
-  })
-  if (runtimeError !== null || runtime === null) {
-    console.error(`equivalence: ${runtimeError ?? "analysis runtime unavailable"}`)
-    return 1
-  }
-  const project = runtime.currentProject()
-  const spec = project === null ? null : runtime.spec(project)
-  if (project === null || spec === null) {
-    runtime.close()
-    console.error("equivalence: no generated snapshot is available")
-    return 1
-  }
-  const [source, sourceError] = await EquivalenceSourceReader.read(project.repositoryPath)
-  if (sourceError !== null || source === null) {
-    runtime.close()
-    console.error(`equivalence: ${sourceError ?? "analysis export is unavailable"}`)
-    return 1
-  }
-  const [runtimeEvidence, evidenceError] = await RuntimeStore.read(project.repositoryPath)
-  if (evidenceError !== null) {
-    runtime.close()
-    console.error(`equivalence: ${evidenceError}`)
-    return 1
-  }
-  if (
-    runtimeEvidence !== null &&
-    (runtimeEvidence.source_hash !== source.hash ||
-      runtimeEvidence.inventory_hash !== source.inventory_hash)
-  ) {
-    runtime.close()
-    console.error("equivalence: runtime evidence is stale; rerun spec runtime collect")
-    return 1
-  }
-  const runId = option(args, "--run") ?? "latest"
-  const [path, writeError] = await new EquivalenceReportWriter(project.repositoryPath).write(
-    spec,
-    source,
-    runId,
-    runtimeEvidence,
-  )
-  runtime.close()
-  if (writeError !== null || path === null) {
-    console.error(`equivalence: ${writeError ?? "write failed"}`)
-    return 1
-  }
-  if (hasFlag(args, "--json")) console.log(CanonicalJson.indent({ path }))
-  else console.log(`equivalence report ${path}`)
-
-  return 0
-}
-
 async function commandRuntime(args: string[]): Promise<number> {
   const [, subcommand] = withoutFlags(args)
   if (subcommand === "collect") return commandRuntimeCollect(args)
@@ -630,7 +575,7 @@ async function commandRuntimeCollect(args: string[]): Promise<number> {
     console.error(`runtime: ${readError ?? "coverage file is unavailable"}`)
     return 1
   }
-  const [source, sourceError] = await EquivalenceSourceReader.read(process.cwd())
+  const [source, sourceError] = await AnalysisSourceReader.read(process.cwd())
   if (sourceError !== null || source === null) {
     console.error(`runtime: ${sourceError ?? "analysis export is unavailable"}`)
     return 1
@@ -719,6 +664,7 @@ async function commandCheck(args: string[]): Promise<number> {
         `warnings: ${result.warnings}`,
         `verification: ${verification.run.id} (${verification.run.result})`,
         ...result.findings,
+        ...result.warningFindings.map((warning) => `warning: ${warning}`),
         ...result.output,
       ].join("\n"),
     )
@@ -809,11 +755,18 @@ async function commandBundle(args: string[]): Promise<number> {
     console.error("bundle: no generated spec is available")
     return 1
   }
+  const snapshot = runtime.latest(project)
+  const inputHashes =
+    snapshot === null ? [] : runtime.artifacts.list(snapshot.id).map((artifact) => artifact.hash)
   const [result, error] = await new GeneratedBundleWriter().write(project.repositoryPath, spec, {
     output: option(args, "--output"),
     force: hasFlag(args, "--force"),
     verification: runtime.latestVerification(project),
     interpretations: runtime.latestInterpretation(project),
+    ruleVersion: snapshot?.ruleVersion,
+    promptVersion: snapshot?.promptVersion,
+    modelVersion: snapshot?.modelVersion,
+    inputHashes,
   })
   runtime.close()
   if (error !== null || result === null) {
@@ -950,8 +903,6 @@ export async function main(args: string[]): Promise<number> {
       return commandQuery(args)
     case "runtime":
       return commandRuntime(args)
-    case "equivalence":
-      return commandEquivalence(args)
     case "check":
       return commandCheck(args)
     case "interpret":

@@ -2,20 +2,20 @@
 
 ## Core
 
-| Component        | Choice                              | Notes                                                     |
-| ---------------- | ----------------------------------- | --------------------------------------------------------- |
-| CLI              | TypeScript + Bun                    | Runs source directly and ships a bin entry                |
-| Analysis         | TypeScript compiler API             | Files, symbols, calls, imports, entry points, data access |
-| Persistence      | `bun:sqlite`                        | Local snapshots and jobs                                  |
-| Generated spec   | JSON                                | Canonical `spec/generated/spec.gen.json`                  |
-| Target design    | JSON + Ajv                          | Authored `design/architecture.json`, validated            |
-| Gap engine       | TypeScript rules                    | Deterministic plain-language findings                     |
-| Workbench        | React/Vite                          | Human surface: Map and Review                             |
-| Graph            | d3-force and canvas/SVG             | System expansion and flow highlighting                    |
-| Diagnostics      | TypeScript rules                    | Deterministic findings                                    |
-| AI               | Optional OpenAI-compatible provider | Evidence-bound and schema-validated                       |
-| Audit            | Generated HTML/JSON                 | No approval lock                                          |
-| Optional exports | LikeC4, StrictDoc, JSON Schema      | Generated output only                                     |
+| Component       | Choice                              | Notes                                                     |
+| --------------- | ----------------------------------- | --------------------------------------------------------- |
+| CLI             | TypeScript + Bun                    | Runs source directly and ships a bin entry                |
+| Analysis        | TypeScript compiler API             | Files, symbols, calls, imports, entry points, data access |
+| Persistence     | `bun:sqlite`                        | Local snapshots and jobs                                  |
+| Generated spec  | JSON                                | Canonical `spec/generated/spec.gen.json`                  |
+| Target design   | JSON + Ajv                          | Authored `design/architecture.json`, validated            |
+| Gap engine      | TypeScript rules                    | Deterministic plain-language findings                     |
+| Workbench       | React/Vite                          | Human surface: Map and Review                             |
+| Graph           | d3-force and canvas/SVG             | System expansion and flow highlighting                    |
+| Diagnostics     | TypeScript rules                    | Deterministic findings                                    |
+| AI              | Optional OpenAI-compatible provider | Evidence-bound and schema-validated                       |
+| Audit           | Generated HTML/JSON                 | No approval lock                                          |
+| Retired exports | LikeC4, StrictDoc                   | Retired by 0016; not dependencies or generated exports    |
 
 ## Development loop
 
@@ -45,8 +45,12 @@ bun run bin/spec.ts workbench
 - configured build or typecheck commands;
 - local OpenAI-compatible endpoint for AI hypotheses and design drafting.
 
-LikeC4, StrictDoc, and Quint are no longer required spec inputs. They may be
-used as optional renderers or external checkers.
+LikeC4, StrictDoc, and Quint are retired curated-spec tools under decision
+[0016](design-decisions/0016-generated-spec-product.md): they are not
+dependencies, spec inputs, or generated exports, and no exporter for them is
+composed by this repository. Configured external checks, when used, are
+recorded as derived verification evidence; how external-checker evidence is
+hashed remains an open question in [open-questions](open-questions.md).
 
 ## CI
 

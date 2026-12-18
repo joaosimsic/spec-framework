@@ -1,4 +1,4 @@
-import type { IrFinding } from "../analysis"
+import type { IrFinding, SnapshotComparison } from "../analysis"
 import type { GeneratedConceptualElement, GeneratedSpec } from "../spec"
 import type { DesignOperation, DesignProposal, TargetDesign } from "../design"
 import type { GapFinding, GapSummary } from "../gap"
@@ -84,6 +84,8 @@ export interface PluginRuntimeFindingsView {
   snapshot_id: string | null
   findings: PluginRuntimeFindingEntry[]
 }
+
+export type PluginSnapshotComparisonView = SnapshotComparison
 
 export interface PluginContextView {
   status: PluginStatusView

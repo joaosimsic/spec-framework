@@ -1,5 +1,5 @@
 import { realpath, stat } from "node:fs/promises"
-import { isAbsolute, relative, resolve } from "node:path"
+import { isAbsolute, relative, resolve, sep } from "node:path"
 import { attemptAsync, type Result, ok, fail } from "../core/result"
 
 export class AnalysisRootPolicy {
@@ -58,9 +58,14 @@ export class AnalysisRootPolicy {
   }
 
   private contained(path: string): boolean {
-    return this.roots.some((root) => {
-      const difference = relative(root, path)
-      return difference === "" || (!difference.startsWith("..") && !isAbsolute(difference))
-    })
+    return this.roots.some((root) => this.inside(root, path))
+  }
+
+  private inside(root: string, path: string): boolean {
+    const difference = relative(root, path)
+    if (difference === "") return true
+    if (isAbsolute(difference)) return false
+
+    return difference !== ".." && !difference.startsWith(`..${sep}`)
   }
 }

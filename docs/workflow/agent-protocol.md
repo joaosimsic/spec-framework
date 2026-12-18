@@ -20,20 +20,20 @@ understanding, review, lineage, and runtime-capture tasks from frozen generated
 output and rendered workbench surfaces; a separate source-only verifier checks
 correctness. Reports record where task-critical information appears, what is
 missing or hidden, unsupported claims, explicit unknowns, and remaining
-refinements. The existing interview/equivalence answerer and source-reviewer
-roles are legacy pending that refactor.
+refinements. The output-only reviewer (`spec-answerer`) and the source-only
+verifier (`spec-source-answerer`) implement that harness with permission-enforced
+separation (checklists 7.2 and 7.4); the retired equivalence pipeline is gone,
+and neither role, nor the orchestrators, ever grants approval or a verdict.
 
 ## Agent roles
 
-| Agent                            | Read generated spec |    Edit generated spec | Run analysis | Run checks |        Approve |
-| -------------------------------- | ------------------: | ---------------------: | -----------: | ---------: | -------------: |
-| default build                    |                 yes |                     no |          yes |        yes |             no |
-| generated-spec reviewer          |                 yes |                     no |           no |        yes |             no |
-| output-only answerer             |                 yes |                     no |           no |         no |             no |
-| source-only reviewer             |                  no |                     no |           no |         no |             no |
-| output-quality reviewer (target) |                 yes |                     no |           no |         no |             no |
-| source-only verifier (target)    |                  no |                     no |           no |         no |             no |
-| human                            |                 yes | no; regenerate instead |          yes |        yes | not applicable |
+| Agent                                         | Read generated spec |    Edit generated spec | Run analysis | Run checks |        Approve |
+| --------------------------------------------- | ------------------: | ---------------------: | -----------: | ---------: | -------------: |
+| default build                                 |                 yes |                     no |          yes |        yes |             no |
+| generated-spec reviewer                       |                 yes |                     no |           no |        yes |             no |
+| output-only reviewer (`spec-answerer`)        |                 yes |                     no |           no |         no |             no |
+| source-only verifier (`spec-source-answerer`) |                  no |                     no |           no |         no |             no |
+| human                                         |                 yes | no; regenerate instead |          yes |        yes | not applicable |
 
 Generated output is never approved. The approval role is retired.
 

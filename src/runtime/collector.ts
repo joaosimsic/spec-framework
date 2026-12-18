@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import type { IrBehaviorNode, IrCallable, IrCallableScope } from "../analysis/ir"
-import type { EquivalenceSource } from "../equivalence/source"
+import type { AnalysisSource } from "./source"
 import type {
   RuntimeCallableObservation,
   RuntimeEvidence,
@@ -10,7 +10,7 @@ import type {
 
 export class RuntimeCollector {
   static collect(
-    source: EquivalenceSource,
+    source: AnalysisSource,
     files: RuntimeCoverageFile[],
     scenarioId: string,
     coverageText: string,

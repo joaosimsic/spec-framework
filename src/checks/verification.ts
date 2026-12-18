@@ -55,7 +55,10 @@ export class VerificationRunRecorder {
       passedCount,
       failedCount,
       unknownCount,
-      findings: input.check.findings,
+      findings: [
+        ...input.check.findings,
+        ...input.check.warningFindings.map((warning) => `warning: ${warning}`),
+      ],
       createdAt,
     }
     const results: VerificationCheckResultRecord[] = input.check.executions.map((execution) => ({

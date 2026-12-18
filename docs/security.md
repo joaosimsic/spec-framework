@@ -38,7 +38,10 @@ Mitigations:
 
 - canonicalize registered roots;
 - reject paths outside allowed roots;
-- resolve or reject symlinks;
+- canonicalize candidate paths with `realpath` and require the resolved path to
+  stay inside its root, so symlink escapes are rejected for registered
+  repositories, latest-snapshot source reads, and static assets; the scanner
+  skips symlinks entirely;
 - exclude `.spec`, dependencies, build output, and generated trees;
 - never write source files during analysis.
 
@@ -54,6 +57,26 @@ Mitigations:
   persistence, packet delivery, and AI delivery;
 - redact source/sink lineage endpoints, crossing evidence, and normalized
   processing expressions before persistence, packet delivery, and AI delivery;
+- redact lineage branch conditions, switch-case values, and condition node
+  labels with the same secret policy before persistence, so token comparisons
+  and case literals never carry raw secret values into lineage paths, packets,
+  query/plugin reads, or workbench lineage views;
+- redact boundary endpoint identities and labels at target resolution
+  (network query strings and URL credentials are excluded from identity;
+  queue topics, environment targets, process commands, and database/filesystem
+  paths are replaced with `[REDACTED]` markers) before persistence; identities
+  without secret-like values are unchanged;
+- redact review finding titles, explanations, recommendations, unknowns, and
+  evidence notes when the generated spec is built, so packet, query/plugin,
+  and workbench Review surfaces show `[REDACTED]` instead of raw secrets while
+  exact source anchors are retained; deterministic detector text built from
+  labels and conditions is covered by the same boundary;
+- capture artifacts stay redacted before persistence and are re-verified by
+  sentinel tests over local `.spec/runtime/` and promoted `scenarios/`
+  session, observation, and manifest files plus read-back: no CLI input/output,
+  HTTP query/header/body/response, queue header/body, environment value, or
+  sink-payload sentinels persist (see `tests/runtime-capture-redaction.test.ts`
+  and `tests/runtime-security.test.ts`);
 - never store raw payloads, request bodies, or unredacted boundary values in
   lineage records;
 - keep exact source anchors so a human can inspect the original value;
@@ -67,27 +90,41 @@ Mitigations:
 
 A human or agent edits `spec/generated/`.
 
-Mitigations:
+Implemented mitigations:
 
-- mark generated trees ignored or read-only;
-- regenerate from the snapshot;
-- record input hashes and renderer versions;
-- audit bundle manifest hashes outputs;
-- CI regenerates and compares.
+- generated trees are ignored by Git and regenerated from the snapshot;
+- input hashes and renderer versions are recorded;
+- the audit bundle manifest hashes its outputs;
+- CI regenerates the snapshot and runs `check` and `bundle`.
 
-### Equivalence report tampering
+Target, not yet enforced: read-only filesystem mode for generated trees
+(CHECKLIST 9.4 covers artifact hashing and read-only generated output and
+remains unchecked for the read-only part). Hand-edited generated files are
+therefore detected by regeneration and hash comparison, not prevented by
+filesystem permissions.
 
-A report summary could claim matrix coverage, thresholds, or source agreement
-that the frozen evidence does not support.
+### Legacy equivalence report tampering (retired)
 
-Mitigations:
+The legacy comprehension interview/equivalence pipeline and its equivalence
+reports are retired under decision
+[0053](design-decisions/0053-output-quality-tests.md). No equivalence matrix,
+threshold, or report is a current gate, so report-tampering mitigations for
+that pipeline are not current mitigations. Stored legacy reports are marked
+old-goal evidence and excluded from gating; the current output-quality
+harness binds reviewer tasks to frozen output hashes instead.
 
-- bind the report to a frozen matrix and source-review hash;
-- recompute coverage from question-to-row mappings;
-- recompute matrix thresholds from the frozen matrix;
-- recompute source agreement from the frozen source review;
-- reject reports without a frozen source review;
-- mark changed matrix or source-review files stale.
+### Reproducibility boundary
+
+Snapshot and audit-bundle determinism is scoped to the same commit plus the
+same analyzer, schema, rule, prompt, model, and renderer versions, with
+canonical record ordering and key-sorted serialization; timestamps are metadata,
+not identity, and input/output hashes are recorded in the audit manifest.
+Derived verification runs and AI interpretations are derived evidence, not
+byte-reproducible snapshot content. A captured session set does not change
+generated snapshot output, and including capture artifacts in `spec bundle`
+or the audit bundle remains target direction (CHECKLIST 8/9.5). Promoted
+capture replay validates artifact hashes from the redacted fixture without a
+live process.
 
 ### Workbench abuse
 
@@ -95,8 +132,10 @@ A remote or cross-site client reads repository data or mutates analysis state.
 
 Mitigations:
 
-- localhost-only default;
-- explicit allowed origins for non-local access;
+- localhost-only default; a non-loopback host refuses to start without at
+  least one explicitly configured allowed origin;
+- explicit allowed origins for non-local access; unconfigured origins are
+  rejected for mutations;
 - same-origin and CSRF checks for mutation endpoints;
 - design-proposal decisions as the only design-mutating route;
 - runtime capture launch routes exist only on a loopback-bound workbench,
@@ -138,6 +177,8 @@ Mitigations:
   filters environment variables, enforces agent limits, cleans up the process
   tree and ephemeral workspace, and fails closed when unavailable; no container
   runtime is required and no unsandboxed child-process fallback exists;
+  non-Linux platforms are unsupported and fail closed (the backend probe
+  rejects non-Linux platforms and unavailable bubblewrap);
 - non-empty network allowlists and TCP/HTTP readiness use the fail-closed
   pasta/nftables network broker from decision
   [0060](design-decisions/0060-network-allowlist-and-readiness.md): an nftables
@@ -175,8 +216,10 @@ Mitigations:
   transports are not connected by the workbench;
 - secrets, CLI/HTTP/queue headers and bodies, environment values, and sink
   payloads are redacted at capture before persistence or AI delivery; only
-  declared environment names are recorded (`environment-values` marker) and
-  raw values pass only as the sandbox child environment; sandbox stdout/stderr
+  declared environment names are recorded (`environment-values` marker), raw
+  values pass only as the sandbox child environment, and dynamic-loader
+  variables (`LD_*`, `DYLD_*`, `GCONV_PATH`) are rejected from the allowlist;
+  sandbox stdout/stderr
   and HTTP response bodies persist only as character counts, status, and
   length/SHA-256 payload summaries (`sandbox-output`, `http-response-body`,
   and `sink-payload` markers), never as raw text; broker-native queue
@@ -208,8 +251,11 @@ Mitigations:
 
 ### Supply chain
 
-TypeScript, LikeC4, StrictDoc, Quint, Bun, React, Vite, and test tools are
-dependencies.
+The dependencies in `package.json` are the TypeScript compiler, Ajv, Bun,
+React, Vite, and the lint/format/test tooling. LikeC4, StrictDoc, and Quint
+are retired curated-spec tools under decision
+[0016](design-decisions/0016-generated-spec-product.md): they are not
+dependencies, inputs, or generated exports of the current product.
 
 Mitigations:
 

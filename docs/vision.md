@@ -82,8 +82,11 @@ The agent:
 ### Deterministic tools
 
 The scanner, TypeScript compiler, graph builder, flow analyzer, diagnostics,
-schema validators, configured build/test commands, and generated-spec renderer
-are reproducible.
+schema validators, and generated-spec renderer produce reproducible snapshot
+output for the same commit and analyzer, schema, rule, and renderer versions
+with canonical ordering. Configured build/test commands produce derived
+verification evidence, not byte-reproducible snapshot content, and AI output
+is likewise derived evidence rather than snapshot identity.
 
 ## What success looks like
 
@@ -99,7 +102,8 @@ are reproducible.
 - Every generated element cites source evidence or an explicit unknown.
 - Conceptual components are derived from observable behavior, not directory names.
 - Entry points are linked to flows and data access.
-- Findings are reproducible from a snapshot and carry evidence.
+- Findings are reproducible from the same snapshot and analyzer, schema, rule,
+  and renderer versions, and carry evidence.
 - Two snapshots can be compared by commit.
 - Removing AI does not change the generated architecture, flows, or findings.
 - Removing the LLM does not make the output unauditable.
@@ -117,8 +121,12 @@ are reproducible.
   sandbox; unobserved behavior stays labeled inferred or unknown.
 - Output-quality tests show a real reviewer can understand and review the
   declared codebase from displayed output, task-critical information is visible
-  or discoverable, and remaining refinements are explicit and tracked; they are
-  product-quality evaluations, not integration or e2e tests.
+  or discoverable, and remaining refinements are explicit; they are
+  product-quality evaluations, not integration or e2e tests. The harness,
+  rubric, roles, seeded fixtures, and legacy retirement are implemented
+  (checklist 7.2–7.4, 7.7, and 7.11); discoverability measurement, refinement
+  tracking, quality-gate and metric tracking, real-repository runs, and
+  numeric calibration remain pending.
 
 ## What success does not look like
 
@@ -152,6 +160,9 @@ contribute the same IR, architecture, flows, contracts, and findings without
 changing the workbench or audit contract; later real languages remain target
 direction until an adapter is registered.
 
-The spec product is reproducible for a commit, analyzer version, rule version,
-prompt version, and model version. Generated output remains evidence, never
-approval.
+The spec product is reproducible for the same commit, analyzer version, schema
+version, rule version, prompt version, model version, and renderer version,
+with canonical record ordering and timestamps as metadata, not identity.
+Derived verification and AI results are not byte-reproducible snapshot content,
+and a captured session set does not change generated snapshot output.
+Generated output remains evidence, never approval.

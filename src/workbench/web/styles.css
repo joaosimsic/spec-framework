@@ -1290,6 +1290,34 @@ kbd {
   line-height: 1.5;
 }
 
+.finding-evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.finding-evidence-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.finding-evidence-note {
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.finding-evidence-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
 .finding-note-field {
   display: flex;
   flex-direction: column;

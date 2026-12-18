@@ -128,6 +128,7 @@ describe("generated spec", () => {
       evidence: [],
       confidence: "observed",
       status: "observed",
+      unknowns: ["nested member type unresolved"],
     })
     target.behaviors.push({
       id: "BEH-1",
@@ -159,6 +160,7 @@ describe("generated spec", () => {
     const [definitions] = await service.behaviors({ name: "Input" })
     expect(definitions?.definitions).toHaveLength(1)
     expect(definitions?.definitions[0]?.surface[0]).toContain("interface Input")
+    expect(definitions?.definitions[0]?.unknowns).toContain("nested member type unresolved")
   })
 
   test("writes a generated audit bundle", async () => {

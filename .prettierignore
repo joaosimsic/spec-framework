@@ -9,3 +9,6 @@ node_modules
 /spec/evidence
 /spec/**/*.gen.*
 src/workbench/web/dist
+# Hash-bound canonical capture artifacts; reformatting would break artifact hashes
+tests/fixtures/repositories/review-capture/scenarios
+tests/fixtures/repositories/review-capture-clean/scenarios

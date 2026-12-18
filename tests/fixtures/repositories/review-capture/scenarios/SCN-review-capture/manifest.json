@@ -1,0 +1,29 @@
+{
+  "analyzer_version": "2",
+  "artifacts": {
+    "observations.ndjson": "sha256:02203fb9d3f825c60e6b80fda6d00ded49082d51b5430e940b51942f8865b1c8",
+    "scenario.json": "sha256:73cc149fa8be44f7ab455e7e8b60370590793729cb425bf3392f9b98d6ac0360"
+  },
+  "commit": "abc",
+  "hash_chain": [
+    {
+      "chain_hash": "sha256:ce435674251456fcee7c951d7ba5acbb2a8095d06fc3512151d6388b9f6331c7",
+      "observation_hash": "sha256:adb9584dff2c18ac666a0f95fb8c97c18253ef7cd1c87cf6db919d74a062c252",
+      "observation_id": "OBS-93067a1f382330a6",
+      "sequence": 1
+    },
+    {
+      "chain_hash": "sha256:3ac0874eeccdd637e13c4dd6fd8ca6c4899892e5a305e34b1c02c137dc6396b3",
+      "observation_hash": "sha256:fa6e135e757b3a9ba0f0131f6a4b729c7261cf95817e6c8a693f5341f631dc5e",
+      "observation_id": "OBS-1a2115c7dd1bc666",
+      "sequence": 2
+    }
+  ],
+  "scenario_hash": "sha256:3d6f2854ea1c6e1760ffe9416cf18b928ecf1dc9efb90a37e5c7ecac386b978a",
+  "scenario_id": "SCN-review-capture",
+  "schema_version": 1,
+  "session_hash": "sha256:3ac0874eeccdd637e13c4dd6fd8ca6c4899892e5a305e34b1c02c137dc6396b3",
+  "session_id": "CAP-1de7488787273a79",
+  "snapshot_id": "SNAP-1",
+  "version": 1
+}

@@ -40,15 +40,27 @@ generated-spec v8 output must pass:
 The historical validation results below remain evidence for earlier versions
 and do not satisfy the source-free gate or the output-quality evaluation.
 
-## Review and source-system-sink gate (target direction for the evaluation gate)
+## Review and source-system-sink gate (deterministic seeded-fixture gate implemented; reviewer gate target direction)
 
 Decision record
 [0051](../design-decisions/0051-ai-generated-code-review-and-lineage.md) extends
-the gate toward reviewing AI-generated codebases. These checks are quality
-dimensions for the refactored output-quality evaluation from decision 0053,
-target direction and not yet satisfied as an evaluation gate by generated-spec
-v8 (static lineage paths, directional boundary roles, and deterministic review
-findings themselves are implemented in v8 output):
+the gate toward reviewing AI-generated codebases. Static lineage paths,
+directional boundary roles, and deterministic review findings are implemented
+in generated-spec v8 output. The scoped deterministic seeded-fixture portion
+of the evaluation gate is implemented and checked in:
+`tests/seeded-review-validation.test.ts` runs the analyzer over the frozen
+`review-signals` fixture and consumes its committed expected-defect inventory
+(`tests/fixtures/repositories/review-signals/expected-review-defects.json`),
+requiring recall 1.0 and precision 1.0 against the inventory (zero unexpected
+deterministic review findings, and zero deterministic review findings on the
+`review-clean-control` fixture), supported evidence with enum confidence and
+explicit unknowns, zero overclaim failures, and identical findings across
+repeated and reversed-file analysis. This scoped gate does not satisfy the
+output-only reviewer evaluation from decision
+[0053](../design-decisions/0053-output-quality-tests.md), which remains target
+direction; it claims no complete codebase quality, runtime completeness, or
+approval. The remaining checks are quality dimensions for that refactored
+output-quality evaluation:
 
 - output-only reviewers identify seeded duplicated/scattered behavior, bad or
   bypassed boundaries, inefficient/accidental logic, and inconsistent handling
@@ -88,6 +100,27 @@ remain target direction:
   and remain scenario-scoped, never claiming complete runtime behavior;
 - promoted replay validates stored hashes without a live process and computes
   current-snapshot staleness separately;
+- the scoped seeded-capture gate
+  (`tests/seeded-capture-review-validation.test.ts`) pairs the frozen
+  `review-capture` fixture — duplicated behavior plus mixed and bypassed
+  boundary defects reachable through its `orders.shown` queue entry surface —
+  with the committed promoted capture under
+  `review-capture/scenarios/SCN-review-capture/`, validates and replays it
+  read-only, links its observations via `RuntimeCaptureStaticIndex` to the
+  matched entry point, symbol, component, flow, lineage paths, and boundary
+  crossings (explicit unlinked reason for the missing-match observation),
+  recomputes `REV-004` only for that concrete missing-match observation, and
+  requires scoped recall 1.0 and precision 1.0 against
+  `expected-capture-defects.json` using stable generated identities, with zero
+  unexpected deterministic or runtime findings, zero overclaim failures, and
+  identical findings, linkage, and runtime findings across repeated and
+  reversed-file analysis; the `review-capture-clean` fixture and the existing
+  `review-clean-control` fixture yield zero deterministic review findings and
+  zero `REV-004` findings. This gate covers entry-surface capture only: it
+  claims no internal callable, branch, state, or sink observation, no codebase
+  or runtime completeness, and does not satisfy the output-only reviewer
+  harness from decision
+  [0053](../design-decisions/0053-output-quality-tests.md);
 - capture artifact writers target only `.spec/runtime/` and `scenarios/`,
   never generated output, source files, or `design/`;
 - static analysis and workbench rendering never execute repository code;
@@ -96,8 +129,11 @@ remain target direction:
   limits, and fails closed on unsupported policy or unavailable backend;
 - CLI input and observed output summaries are redacted at capture before
   persistence; HTTP query, header, body, and response-payload redaction and
-  queue event header/body redaction are implemented; environment and
-  sink-payload redaction remains target direction.
+  queue event header/body redaction are implemented; environment values are
+  handled names-only with an `environment-values` marker and never persisted,
+  and sink payloads (sandbox stdout/stderr, HTTP response bodies) persist
+  only as counts/status plus length/SHA-256 summaries with `sink-payload`
+  markers.
 
 Date: 2026-11-13
 

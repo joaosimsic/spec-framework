@@ -39,6 +39,20 @@ describe("data access classifier", () => {
     expect(classify("Bun.serve({})")).toContain("write:network:Bun.serve")
   })
 
+  test("classifies socket connections as network writes without a URL target identity", () => {
+    expect(classify('socket.connect("localhost:9000")')).toContain("write:network:socket.connect")
+    expect(classify("this.connect(endpoint)")).toEqual([])
+  })
+
+  test("classifies queue registration and publish calls with topic targets", () => {
+    const found = classify('bus.on("orders.created", handler)')
+    expect(found).toContain("read:queue:bus.on")
+    expect(classify('bus.publish("orders.processed", payload)')).toContain(
+      "write:queue:bus.publish",
+    )
+    expect(classify('bus.emit("orders.processed", payload)')).toContain("write:queue:bus.emit")
+  })
+
   test("classifies database access through a member call", () => {
     const found = classify('this.database.connection.query("select 1")')
     expect(found.some((value) => value.startsWith("read:database:"))).toBe(true)

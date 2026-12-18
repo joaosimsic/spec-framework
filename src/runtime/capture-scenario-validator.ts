@@ -65,6 +65,12 @@ export class RuntimeCaptureScenarioValidator {
 
   private commandError(value: Record<string, unknown>): string | null {
     if (!this.nonEmptyString(value["command"])) return "runtime scenario has no command"
+    if (value["command"].startsWith("/") || value["command"].includes("\\")) {
+      return "runtime scenario command must not be an absolute path"
+    }
+    if (value["command"].split("/").includes("..")) {
+      return "runtime scenario command must not escape the repository"
+    }
     if (!this.stringArray(value["args"])) return "runtime scenario has invalid args"
     if (typeof value["cwd"] !== "string" || !this.safeRelativePath(value["cwd"])) {
       return "runtime scenario cwd must be a safe relative path"

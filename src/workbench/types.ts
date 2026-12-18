@@ -277,6 +277,7 @@ export interface WorkbenchTypeDefinition {
   evidence: string[]
   confidence: string
   status: string
+  unknowns?: string[]
 }
 
 export interface WorkbenchFlow {

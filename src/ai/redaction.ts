@@ -5,19 +5,24 @@ const SECRET_LITERAL_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
 ]
 const SECRET_PATTERNS = [
-  new RegExp(`(?:${SECRET_NAME})\\s*[:=]\\s*["']?[^"'\\s]+`, "gi"),
+  new RegExp(`["']?(?:${SECRET_NAME})["']?\\s*[:=]\\s*["']?[^"'\\s]+`, "gi"),
   ...SECRET_LITERAL_PATTERNS,
 ]
+const SECRET_NAME_PATTERN = new RegExp(`(?:${SECRET_NAME})`, "i")
 const QUOTED_EXPRESSION_VALUE = new RegExp(
-  `(\\b(?:${SECRET_NAME})\\b\\s*(?:===?|!==?|:|=)\\s*)(["'])(?:\\\\.|(?!\\2).)*\\2`,
+  `(["']?\\b(?:${SECRET_NAME})\\b["']?\\s*(?:===?|!==?|:|=)\\s*)(["'])(?:\\\\.|(?!\\2).)*\\2`,
   "gi",
 )
 const UNQUOTED_EXPRESSION_VALUE = new RegExp(
-  `(\\b(?:${SECRET_NAME})\\b\\s*(?:===?|!==?|:|=)\\s*)([^\\s,;)\\]}"']+)`,
+  `(["']?\\b(?:${SECRET_NAME})\\b["']?\\s*(?:===?|!==?|:|=)\\s*)(?!=)([^\\s,;)\\]}"']+)`,
   "gi",
 )
 
 export class SecretRedactor {
+  static isSecretName(name: string): boolean {
+    return SECRET_NAME_PATTERN.test(name.replaceAll('"', "").replaceAll("'", ""))
+  }
+
   static redact(value: string): string {
     return SECRET_PATTERNS.reduce(
       (current, pattern) => current.replace(pattern, "[REDACTED]"),

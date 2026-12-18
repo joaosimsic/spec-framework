@@ -875,7 +875,11 @@ describe("workbench capture launch API", () => {
         status: "unknown",
         summary: "Queue event delivered; worker outcome is not observable",
       })
-      expect(observationBody.data.redactions).toEqual(["queue-event-headers", "queue-event-body"])
+      expect(observationBody.data.redactions).toEqual([
+        "queue-event-headers",
+        "queue-event-body",
+        "environment-values",
+      ])
       expect(JSON.stringify(observationBody)).not.toContain("secret")
       const wire = backend.processes[0]?.writtenInputs[0] ?? ""
       expect(JSON.parse(wire)).toEqual({

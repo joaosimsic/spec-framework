@@ -1,0 +1,11 @@
+{
+  "name": "non-web-basic",
+  "private": true,
+  "bin": {
+    "non-web": "./bin/cli.ts"
+  },
+  "exports": {
+    ".": "./src/lib.ts",
+    "./events": "./src/events.ts"
+  }
+}

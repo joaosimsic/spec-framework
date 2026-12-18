@@ -65,8 +65,11 @@ adds:
   human-launched sandboxed runtime capture from the workbench console, sessions
   and observations bound to snapshots, static/runtime reconciliation (first
   rule implemented), and replayable scenarios; broker-native queue transports,
-  internal callable linkage, deeper internal trace overlays, remaining
-  reconciliation, and the deferred proxied-UI adapter remain target direction.
+  internal callable linkage, deeper internal trace overlays, and remaining
+  reconciliation remain target direction, while the shared input-adapter
+  seam from decision
+  [0091](../design-decisions/0091-capture-input-adapter-seam.md) is
+  implemented and the proxied-UI adapter itself remains deferred.
 
 ## Locked decisions
 
@@ -79,7 +82,7 @@ adds:
 | Outputs           | `spec/generated/spec.gen.json`, snapshots, audit bundle                                                                                                                                                                                                 |
 | Approval          | Retired; generated output never claims approval                                                                                                                                                                                                         |
 | AI                | Evidence-bound; hypotheses only; never a verdict                                                                                                                                                                                                        |
-| Languages         | TypeScript/JavaScript first; adapter contract for later languages                                                                                                                                                                                       |
+| Languages         | TypeScript/JavaScript first; adapter contract implemented and stub-proven (0090); later real languages target until an adapter is registered                                                                                                            |
 | Graph UX          | Phased force-directed graph with labels                                                                                                                                                                                                                 |
 | Workbench landing | Generated Map overview                                                                                                                                                                                                                                  |
 | Drill-down        | System to subsystem or component to file to function or class                                                                                                                                                                                           |
@@ -120,6 +123,10 @@ Status: implemented.
 - [x] Scanner with ignores, exclusions, symlink containment, and secret-file exclusion.
 - [x] Common IR with files, symbols, imports, calls, inheritance, entry points, and data access.
 - [x] TypeScript compiler adapter.
+- [x] Language-adapter registry and contract: scanner and executor dispatch by
+      registered adapter languages/extensions, deterministic merge, and a stub
+      second adapter proving the downstream boundary/lineage consumers need no
+      changes (decision 0090); later real languages remain target direction.
 - [x] Unresolved calls as findings.
 - [x] Deterministic IR validation.
 
@@ -290,7 +297,8 @@ target direction.
 - [x] Capture-time redaction for CLI inputs and observed output summaries.
 - [x] Capture-time redaction for CLI and HTTP adapters.
 - [x] Capture-time redaction for the CLI, HTTP, and queue/event adapters.
-- [ ] Environment and sink-payload redaction and broker-native queue transports.
+- [x] Environment and sink-payload redaction at capture before persistence.
+- [ ] Broker-native queue transports.
 - [x] Link captured HTTP, CLI, and queue inputs to uniquely matched static
       entry surfaces, symbols, components, flows, lineage paths, and boundary
       crossings with explicit unlinked reasons.
@@ -311,7 +319,11 @@ target direction.
       process (read-only CLI/store path).
 - [x] Workbench promotion action for stopped validated sessions.
 - [ ] Seeded validation/security fixtures for capture.
-- [ ] Deferred proxied-UI adapter on the same contract.
+- [x] Shared capture input-adapter contract and default registry for the CLI,
+      HTTP, and queue adapters (decision 0091); session dispatch and
+      static-link derivation go through the registry.
+- [ ] Deferred proxied-UI adapter on the same contract; the shared seam is
+      ready, the proxied-UI transport itself remains target direction.
 
 Exit criteria: the reviewer launches a declared scenario in the workbench,
 captures observations with explicit unknowns and redaction, overlays them on the

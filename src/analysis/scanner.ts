@@ -3,6 +3,10 @@ import { readdir, realpath } from "node:fs/promises"
 import { extname, join, sep } from "node:path"
 import { attemptAsync, type Result, ok, fail } from "../core/result"
 import { GitIgnoreMatcher } from "./gitignore"
+import {
+  LanguageAdapterRegistry,
+  type LanguageAdapterRegistryOptions,
+} from "./language-adapter-registry"
 import type {
   DirectoryEntry,
   PendingDirectory,
@@ -11,15 +15,8 @@ import type {
   ScanWarning,
 } from "./types"
 
-const LANGUAGES: Record<string, string> = {
-  ".ts": "typescript",
-  ".tsx": "typescript",
-  ".mts": "typescript",
-  ".cts": "typescript",
-  ".js": "javascript",
-  ".jsx": "javascript",
-  ".mjs": "javascript",
-  ".cjs": "javascript",
+export interface RepositoryScannerOptions extends LanguageAdapterRegistryOptions {
+  exclusions?: string[]
 }
 
 const SECRET_FILE = /^(?:\.env|\.npmrc|\.netrc|credentials|secrets)(?:\.|$)/i
@@ -43,9 +40,19 @@ const shouldIgnoreDirectory = (name: string): boolean =>
   name.startsWith(".") || IGNORED_DIRECTORIES.has(name)
 
 export class RepositoryScanner {
-  constructor(private readonly exclusions: string[] = []) {}
+  private readonly exclusions: string[]
+  private readonly extensionLanguages: ReadonlyMap<string, string>
+  private readonly registrationError: string | null
+
+  constructor(options: RepositoryScannerOptions = {}) {
+    this.exclusions = options.exclusions ?? []
+    const [registry, registryError] = LanguageAdapterRegistry.fromOptions(options)
+    this.registrationError = registryError
+    this.extensionLanguages = registry?.extensionLanguages() ?? new Map<string, string>()
+  }
 
   async scan(root: string): Promise<Result<ScanResult, string>> {
+    if (this.registrationError !== null) return fail(this.registrationError)
     const [canonical, canonicalError] = await attemptAsync(() => realpath(root))
     if (canonicalError !== null || canonical === null) {
       return fail(canonicalError ?? "repository root is unavailable")
@@ -103,7 +110,9 @@ export class RepositoryScanner {
         }
         if (!entry.isFile()) continue
         if (SECRET_FILE.test(entry.name) || EXCLUDED_FILES.has(entry.name)) continue
-        const language = LANGUAGES[extname(entry.name).toLowerCase()]
+        const language = /\.schema\.json$/i.test(entry.name)
+          ? "json"
+          : this.extensionLanguages.get(extname(entry.name).toLowerCase())
         if (language === undefined) continue
 
         const [file, fileError] = await this.readFile(

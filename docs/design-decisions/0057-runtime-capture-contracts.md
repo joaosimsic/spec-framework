@@ -28,7 +28,9 @@ static linkage is implemented by decision
 rule (`REV-004` unexpected entry-surface path) is implemented by decision
 [0068](0068-runtime-reconciliation.md), with Review/query/plugin exposure and
 local annotations implemented by decision
-[0069](0069-runtime-findings-review-query.md). Broker-native queue transports,
+[0069](0069-runtime-findings-review-query.md), with the shared input-adapter
+seam implemented by decision
+[0091](0091-capture-input-adapter-seam.md). Broker-native queue transports,
 internal callable-level linkage, static trace overlays, and remaining
 static/runtime reconciliation remain target direction. Amends
 [0052](0052-interactive-runtime-capture.md) by defining the sandbox boundary,
@@ -234,7 +236,10 @@ records:
 
 The HTTP request composer, CLI command runner, and queue/event injector are the
 reference adapters. A deferred proxied-UI adapter implements the same contract
-without changing graph, lineage, review, or observation schema.
+without changing graph, lineage, review, or observation schema. The shared
+contract and default registry behind this seam are implemented by decision
+[0091](0091-capture-input-adapter-seam.md); the proxied-UI adapter itself
+remains deferred.
 
 ### Replay and reconciliation
 

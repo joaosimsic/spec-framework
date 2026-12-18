@@ -219,6 +219,65 @@ describe("pipeline model", () => {
     expect(analyze?.sourcePath).toBe("src/cli.ts")
   })
 
+  test("retains bounded path alternatives with resolved labels and node ids in order", () => {
+    const items = PipelineModel.build(flows, entryPoints, implementation, graphNodes)
+    const analyze = items.find((item) => item.label === "analyze")
+
+    expect(analyze?.paths).toEqual([
+      { id: "ENTRY-cli-src/cli.ts#analyze#path-1", steps: [{ label: "CLI", nodeId: "CMP-cli" }] },
+      {
+        id: "ENTRY-cli-src/cli.ts#analyze#path-2",
+        steps: [
+          { label: "CLI", nodeId: "CMP-cli" },
+          { label: "Architecture", nodeId: "CMP-arch" },
+        ],
+      },
+    ])
+    expect(analyze?.steps.map((step) => step.label)).toEqual(["CLI", "Architecture"])
+  })
+
+  test("keeps primary chain behavior for flows without paths", () => {
+    const items = PipelineModel.build(flows, entryPoints, implementation, graphNodes)
+    const http = items.find((item) => item.label === "GET /api/source")
+
+    expect(http?.paths).toEqual([])
+    expect(http?.pathCount).toBe(1)
+    expect(http?.steps.map((step) => step.label)).toEqual(["HTTP"])
+  })
+
+  test("matches pipeline steps by exact node ref without guessing", () => {
+    const items = PipelineModel.build(flows, entryPoints, implementation, graphNodes)
+    const analyze = items.find((item) => item.label === "analyze")!
+    const firstStep = analyze.steps[0]!
+
+    expect(firstStep.symbolId).toBe("SYM-analyze")
+    expect(firstStep.nodeId).toBe("CMP-cli")
+    expect(PipelineModel.stepByNodeRef(analyze, "CMP-cli")?.id).toBe(firstStep.id)
+    expect(PipelineModel.stepByNodeRef(analyze, "SYM-analyze")?.id).toBe(firstStep.id)
+    expect(PipelineModel.stepByNodeRef(analyze, "SYM-source")).toBeNull()
+    expect(PipelineModel.stepByNodeRef(analyze, null)).toBeNull()
+  })
+
+  test("classifies event-handler flows without a resolved entry point", () => {
+    const eventFlow: WorkbenchFlow = {
+      id: "FLOW-ENTRY-event_handler-src/events.ts#orders.created:onOrderCreated",
+      entryPointId: "ENTRY-event_handler-src/events.ts#orders.created:onOrderCreated",
+      steps: [],
+      sources: [],
+      sinks: [],
+      returns: [],
+      errors: [],
+      evidence: "static",
+      confidence: "inferred",
+      unknowns: [],
+      limitsReached: [],
+    }
+    const items = PipelineModel.build([eventFlow], [], implementation, graphNodes)
+    expect(items[0]?.kind).toBe("event_handler")
+    expect(items[0]?.kindLabel).toBe("Event handler")
+    expect(PipelineModel.grouped(items).map((group) => group.key)).toEqual(["event_handler"])
+  })
+
   test("groups, searches, and resolves items", () => {
     const items = PipelineModel.build(flows, entryPoints, implementation, graphNodes)
     const groups = PipelineModel.grouped(items)

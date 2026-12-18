@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { SecretRedactor } from "../ai/redaction"
 import { ConceptualLabeler } from "../architecture/labeler"
 import { attemptAsync } from "../core/result"
 import type { IrBehaviorContract, IrElement, IrEntryPoint, IrFlow } from "../analysis/ir"
@@ -87,6 +88,8 @@ export class GeneratedRecordFactory {
           channel: access.channel,
           target: access.target ?? access.channel,
           evidence: [],
+          source: access.source,
+          line: access.line,
         })),
         external_calls: [...behavior.externalCalls],
         nodes: behavior.nodes.map((node) => ({
@@ -107,7 +110,7 @@ export class GeneratedRecordFactory {
           target_id: edge.targetId,
           label: edge.label,
         })),
-        tests: [],
+        tests: [...behavior.tests],
         unknowns: [...behavior.unknowns],
         confidence: behavior.confidence,
         evidence: item === null ? [] : [item.id],
@@ -206,18 +209,32 @@ export class GeneratedRecordFactory {
       const isValue = element.type === "constant" && element.exported
       if (!isType && !isValue) continue
       const signature = element.signature.trim()
-      if (signature === "") continue
       const item = GeneratedEvidenceFactory.fromProvenance(
         element.provenance,
         element.qualifiedName,
       )
       evidence.push(item)
+      if (signature === "") {
+        const reason = `empty definition signature for ${element.qualifiedName}`
+        records.push({
+          id: GeneratedSpecIdentity.contract(`definition:${element.id}`),
+          kind: isType ? "type_definition" : "value_definition",
+          title: `${isType ? "Type" : "Value"} ${element.qualifiedName}`,
+          owner: element.filePath,
+          surface: [`unknown: ${reason}`],
+          evidence: [item.id],
+          confidence: "unknown",
+          status: "unknown",
+          unknowns: [reason],
+        })
+        continue
+      }
       records.push({
         id: GeneratedSpecIdentity.contract(`definition:${element.id}`),
         kind: isType ? "type_definition" : "value_definition",
         title: `${isType ? "Type" : "Value"} ${element.qualifiedName}`,
         owner: element.filePath,
-        surface: [signature],
+        surface: [SecretRedactor.redactExpression(signature)],
         evidence: [item.id],
         confidence: "observed",
         status: "observed",
@@ -347,20 +364,30 @@ export class GeneratedRecordFactory {
       const item = GeneratedEvidenceFactory.fromProvenance(`json:${file.path}:1`, file.path)
       evidence.push(item)
       const [text] = await attemptAsync(() => Bun.file(join(this.root, file.path)).text())
-      const [parsed] = text === null ? [null] : await attemptAsync(async () => JSON.parse(text))
-      const record =
-        parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
-          ? (parsed as Record<string, unknown>)
-          : {}
-      const surface = [record["$id"], record["title"], record["$schema"]].filter(
-        (value): value is string => typeof value === "string" && value.trim() !== "",
-      )
+      if (text === null) {
+        records.push(this.unknownSchemaContract(file.path, item.id, "unavailable JSON schema"))
+        continue
+      }
+      const [parsed, parseError] = await attemptAsync(async () => JSON.parse(text) as unknown)
+      if (parseError !== null || parsed === null) {
+        records.push(this.unknownSchemaContract(file.path, item.id, "unparseable JSON schema"))
+        continue
+      }
+      if (typeof parsed !== "object" || Array.isArray(parsed)) {
+        records.push(this.unknownSchemaContract(file.path, item.id, "invalid JSON schema"))
+        continue
+      }
+      const record = parsed as Record<string, unknown>
+      if (Object.keys(record).length === 0) {
+        records.push(this.unknownSchemaContract(file.path, item.id, "empty JSON schema"))
+        continue
+      }
       records.push({
         id: GeneratedSpecIdentity.contract(`schema:${file.path}`),
         kind: "json_schema",
         title: `JSON Schema ${typeof record["title"] === "string" ? record["title"] : file.path}`,
         owner: file.path,
-        surface: surface.length === 0 ? [file.path] : [...new Set(surface)],
+        surface: this.schemaSurface(record),
         evidence: [item.id],
         confidence: "observed",
         status: "observed",
@@ -368,6 +395,197 @@ export class GeneratedRecordFactory {
     }
 
     return records
+  }
+
+  private unknownSchemaContract(
+    filePath: string,
+    evidenceId: string,
+    reason: string,
+  ): GeneratedContractRecord {
+    const detail = `${reason} for ${filePath}`
+
+    return {
+      id: GeneratedSpecIdentity.contract(`schema:${filePath}`),
+      kind: "json_schema",
+      title: `JSON Schema ${filePath}`,
+      owner: filePath,
+      surface: [filePath, `unknown: ${detail}`],
+      evidence: [evidenceId],
+      confidence: "unknown",
+      status: "unknown",
+      unknowns: [detail],
+    }
+  }
+
+  private schemaSurface(record: Record<string, unknown>): string[] {
+    const entries: string[] = []
+    for (const key of ["$id", "title", "$schema"] as const) {
+      const value = record[key]
+      if (typeof value === "string" && value.trim() !== "")
+        entries.push(SecretRedactor.redactExpression(value))
+    }
+    const typeDetail = this.schemaTypeDetail(record)
+    if (typeDetail !== "")
+      entries.push(typeDetail.startsWith("type ") ? typeDetail : `type: ${typeDetail}`)
+    entries.push(...this.schemaNodeDetails("", record, 0))
+
+    return [...new Set(entries)].sort()
+  }
+
+  private schemaNodeDetails(
+    prefix: string,
+    schema: Record<string, unknown>,
+    depth: number,
+  ): string[] {
+    if (depth >= 8) return []
+    const details: string[] = []
+    const required = this.schemaRequired(schema)
+    if (required.length > 0) {
+      details.push(
+        prefix === ""
+          ? `required: ${required.join(", ")}`
+          : `${prefix} required: ${required.join(", ")}`,
+      )
+    }
+    const properties = this.schemaRecord(schema["properties"])
+    if (Object.keys(properties).length > 0) {
+      const requiredSet = new Set(required)
+      for (const name of Object.keys(properties).sort()) {
+        const propertySchema = this.schemaRecord(properties[name])
+        const path = prefix === "" ? name : `${prefix}.${name}`
+        details.push(this.schemaPropertyEntry(path, name, propertySchema, requiredSet.has(name)))
+        details.push(...this.schemaNodeDetails(path, propertySchema, depth + 1))
+      }
+    }
+    const items = this.schemaRecord(schema["items"])
+    if (Object.keys(items).length > 0)
+      details.push(...this.schemaNodeDetails(prefix, items, depth + 1))
+    const additional = this.schemaRecord(schema["additionalProperties"])
+    if (Object.keys(additional).length > 0) {
+      details.push(...this.schemaNodeDetails(prefix, additional, depth + 1))
+    }
+    for (const key of ["$defs", "definitions"] as const) {
+      const definitions = this.schemaRecord(schema[key])
+      for (const name of Object.keys(definitions).sort()) {
+        details.push(
+          ...this.schemaNodeDetails(
+            `${key}.${name}`,
+            this.schemaRecord(definitions[name]),
+            depth + 1,
+          ),
+        )
+      }
+    }
+    for (const key of ["allOf", "anyOf", "oneOf"] as const) {
+      const variants = schema[key]
+      if (!Array.isArray(variants)) continue
+      variants.forEach((variant, index) => {
+        const variantSchema = this.schemaRecord(variant)
+        const label = prefix === "" ? `${key}[${index}]` : `${prefix}.${key}[${index}]`
+        const typeDetail = this.schemaTypeDetail(variantSchema)
+        details.push(typeDetail === "" ? label : `${label}: ${typeDetail}`)
+        details.push(...this.schemaNodeDetails(prefix, variantSchema, depth + 1))
+      })
+    }
+
+    return details
+  }
+
+  private schemaPropertyEntry(
+    path: string,
+    name: string,
+    schema: Record<string, unknown>,
+    required: boolean,
+  ): string {
+    const details: string[] = []
+    const typeDetail = this.schemaTypeDetail(schema)
+    if (typeDetail !== "") details.push(typeDetail)
+    if (required) details.push("required")
+    const enumValues = schema["enum"]
+    if (Array.isArray(enumValues) && enumValues.length > 0) {
+      details.push(`enum: ${enumValues.map((value) => this.schemaValue(name, value)).join(" | ")}`)
+    }
+    if ("const" in schema) details.push(`const: ${this.schemaValue(name, schema["const"])}`)
+    if ("default" in schema) details.push(`default: ${this.schemaValue(name, schema["default"])}`)
+
+    return details.length === 0 ? `property ${path}` : `property ${path}: ${details.join(", ")}`
+  }
+
+  private schemaTypeDetail(schema: Record<string, unknown>): string {
+    const parts: string[] = []
+    const typeValue = schema["type"]
+    if (typeof typeValue === "string" && typeValue.trim() !== "") parts.push(`type ${typeValue}`)
+    if (Array.isArray(typeValue)) {
+      const types = typeValue.filter(
+        (value): value is string => typeof value === "string" && value.trim() !== "",
+      )
+      if (types.length > 0) parts.push(`type ${types.join("|")}`)
+    }
+    const reference = schema["$ref"]
+    if (typeof reference === "string" && reference.trim() !== "") parts.push(`$ref ${reference}`)
+    const items = this.schemaRecord(schema["items"])
+    if (Object.keys(items).length > 0) {
+      const itemDetail = this.schemaTypeDetail(items)
+      parts.push(itemDetail === "" ? "items value" : `items ${itemDetail}`)
+    }
+    if (parts.length === 0 && "properties" in schema) parts.push("type object")
+
+    return parts.join(" ")
+  }
+
+  private schemaValue(name: string, value: unknown): string {
+    const rendered = this.schemaLiteral(name, value, 0)
+
+    return rendered.length > 240 ? `${rendered.slice(0, 240).trimEnd()}...` : rendered
+  }
+
+  private schemaLiteral(name: string, value: unknown, depth: number): string {
+    if (Array.isArray(value)) {
+      if (depth >= 8) return "[...]"
+
+      return `[${value.map((item) => this.schemaLiteral(name, item, depth + 1)).join(", ")}]`
+    }
+    if (typeof value === "object" && value !== null) {
+      if (depth >= 8) return "{...}"
+      const entries = Object.entries(value).map(
+        ([key, entryValue]) =>
+          `${JSON.stringify(key)}: ${this.schemaLiteral(key, entryValue, depth + 1)}`,
+      )
+
+      return `{${entries.join(", ")}}`
+    }
+    if (typeof value === "string") {
+      if (SecretRedactor.isSecretName(name)) return `"[REDACTED]"`
+      const candidate = SecretRedactor.redactExpression(`${name}: ${JSON.stringify(value)}`)
+      const prefix = `${name}: `
+
+      return candidate.startsWith(prefix) ? candidate.slice(prefix.length) : JSON.stringify(value)
+    }
+    if (typeof value === "number" && SecretRedactor.isSecretName(name)) return `"[REDACTED]"`
+    if (typeof value === "number" || typeof value === "boolean" || value === null) {
+      return JSON.stringify(value)
+    }
+
+    return "undefined"
+  }
+
+  private schemaRequired(schema: Record<string, unknown>): string[] {
+    const required = schema["required"]
+    if (!Array.isArray(required)) return []
+
+    return [
+      ...new Set(
+        required.filter(
+          (value): value is string => typeof value === "string" && value.trim() !== "",
+        ),
+      ),
+    ].sort()
+  }
+
+  private schemaRecord(value: unknown): Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {}
   }
 
   private packageContracts(

@@ -1,0 +1,383 @@
+{
+  "version": 1,
+  "fixture": "review-signals",
+  "description": "Known seeded deterministic review defects in the review-signals AI-generated-code fixture. Scope and affected identities are resolved through stable generated identities (symbol ids, component ownership, boundary crossing owner/channel/target, entry point and lineage selectors, file ids), never line numbers. REV-004 is a runtime-capture rule and is out of scope for this static seeded gate.",
+  "defects": [
+    {
+      "id": "duplicate-behavior-same-component",
+      "rule_id": "REV-001",
+      "category": "duplicate_behavior",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/billing.ts#validateInvoice"
+      },
+      "affected": {
+        "kind": "symbols",
+        "symbol_ids": [
+          "SYM-src/billing.ts#normalizeBillingCode",
+          "SYM-src/billing.ts#normalizeBillingCodeCopy"
+        ]
+      }
+    },
+    {
+      "id": "unresolved-boundary-access",
+      "rule_id": "REV-002",
+      "category": "unknown_boundary",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/io.ts#ingest"
+      },
+      "affected": {
+        "kind": "crossings",
+        "crossings": [
+          {
+            "owner_symbol_id": "SYM-src/io.ts#ingest",
+            "role": "source",
+            "channel": "unknown",
+            "target_identity": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "unresolved-lineage-paths",
+      "rule_id": "REV-003",
+      "category": "unknown_boundary",
+      "scope": {
+        "entry_point_id": "ENTRY-library_api-SYM-src/io.ts#ingest"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-library_api-SYM-src/io.ts#ingest",
+            "status": "unresolved"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scattered-behavior-across-components",
+      "rule_id": "REV-005",
+      "category": "scattered_behavior",
+      "scope": {},
+      "affected": {
+        "kind": "symbols",
+        "symbol_ids": ["SYM-src/billing.ts#validateInvoice", "SYM-src/orders.ts#validateOrder"]
+      }
+    },
+    {
+      "id": "configured-boundary-ownership-violation",
+      "rule_id": "REV-006",
+      "category": "boundary_violation",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/io.ts#ingest"
+      },
+      "affected": {
+        "kind": "crossings",
+        "crossings": [
+          {
+            "owner_symbol_id": "SYM-src/io.ts#ingest",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "INGEST_TARGET"
+          }
+        ]
+      }
+    },
+    {
+      "id": "configured-unexpected-source-to-sink",
+      "rule_id": "REV-007",
+      "category": "unexpected_lineage",
+      "scope": {
+        "entry_point_id": "ENTRY-library_api-SYM-src/relay.ts#relay"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-library_api-SYM-src/relay.ts#relay",
+            "status": "complete",
+            "source_crossing": {
+              "owner_symbol_id": "SYM-src/relay.ts#relay",
+              "role": "source",
+              "channel": "environment",
+              "target_identity": "INGEST_TARGET"
+            },
+            "sink_crossing": {
+              "owner_symbol_id": "SYM-src/relay.ts#relay",
+              "role": "sink",
+              "channel": "filesystem",
+              "target_identity": "out.txt"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "repeated-boundary-work",
+      "rule_id": "REV-008",
+      "category": "logic_inefficiency",
+      "scope": {
+        "symbol_id": "SYM-src/relay.ts#relay"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-src/relay.ts#relay"]
+      }
+    },
+    {
+      "id": "shared-boundary-ownership",
+      "rule_id": "REV-009",
+      "category": "boundary_violation",
+      "scope": {},
+      "affected": {
+        "kind": "crossings",
+        "crossings": [
+          {
+            "owner_symbol_id": "SYM-src/io.ts#ingest",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "INGEST_TARGET"
+          },
+          {
+            "owner_symbol_id": "SYM-src/leak.ts#leak",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "INGEST_TARGET"
+          },
+          {
+            "owner_symbol_id": "SYM-src/relay.ts#relay",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "INGEST_TARGET"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-boundary-responsibility",
+      "rule_id": "REV-010",
+      "category": "boundary_violation",
+      "scope": {
+        "symbol_id": "SYM-src/relay.ts#relay"
+      },
+      "affected": {
+        "kind": "crossings",
+        "crossings": [
+          {
+            "owner_symbol_id": "SYM-src/relay.ts#relay",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "INGEST_TARGET"
+          },
+          {
+            "owner_symbol_id": "SYM-src/relay.ts#relay",
+            "role": "sink",
+            "channel": "filesystem",
+            "target_identity": "out.txt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "single-owner-boundary-bypass",
+      "rule_id": "REV-011",
+      "category": "boundary_bypass",
+      "scope": {
+        "entry_point_id": "ENTRY-library_api-SYM-src/relay.ts#relay"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-library_api-SYM-src/relay.ts#relay",
+            "status": "complete",
+            "source_crossing": {
+              "owner_symbol_id": "SYM-src/relay.ts#relay",
+              "role": "source",
+              "channel": "environment",
+              "target_identity": "INGEST_TARGET"
+            },
+            "sink_crossing": {
+              "owner_symbol_id": "SYM-src/relay.ts#relay",
+              "role": "sink",
+              "channel": "filesystem",
+              "target_identity": "out.txt"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cross-component-boundary-leak",
+      "rule_id": "REV-012",
+      "category": "boundary_violation",
+      "scope": {
+        "entry_point_id": "ENTRY-library_api-SYM-src/leak.ts#leak"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-library_api-SYM-src/leak.ts#leak",
+            "status": "complete",
+            "source_crossing": {
+              "owner_symbol_id": "SYM-src/leak.ts#leak",
+              "role": "source",
+              "channel": "environment",
+              "target_identity": "INGEST_TARGET"
+            },
+            "sink_crossing": {
+              "owner_symbol_id": "SYM-src/forward.ts#printValue",
+              "role": "sink",
+              "channel": "stdout",
+              "target_identity": "stdout"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pass-through-indirection",
+      "rule_id": "REV-013",
+      "category": "logic_inefficiency",
+      "scope": {
+        "symbol_id": "SYM-src/inefficiency.ts#passThroughLabel"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-src/inefficiency.ts#passThroughLabel"]
+      }
+    },
+    {
+      "id": "repeated-control-condition",
+      "rule_id": "REV-014",
+      "category": "logic_inefficiency",
+      "scope": {
+        "symbol_id": "SYM-src/inefficiency.ts#selectStatus"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-src/inefficiency.ts#selectStatus"]
+      }
+    },
+    {
+      "id": "redundant-branch-outcome",
+      "rule_id": "REV-015",
+      "category": "logic_inefficiency",
+      "scope": {
+        "symbol_id": "SYM-src/inefficiency.ts#constantStatus"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-src/inefficiency.ts#constantStatus"]
+      }
+    },
+    {
+      "id": "error-handling-drift",
+      "rule_id": "REV-016",
+      "category": "consistency_drift",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/inconsistency.ts#parseStrict"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": [
+          "SYM-src/inconsistency.ts#parseLenient",
+          "SYM-src/inconsistency.ts#parseStrict"
+        ]
+      }
+    },
+    {
+      "id": "state-handling-drift",
+      "rule_id": "REV-017",
+      "category": "consistency_drift",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/inconsistency.ts#applyDelta"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": [
+          "SYM-src/inconsistency.ts#applyDelta",
+          "SYM-src/inconsistency.ts#previewDelta"
+        ]
+      }
+    },
+    {
+      "id": "type-handling-drift",
+      "rule_id": "REV-018",
+      "category": "consistency_drift",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/inconsistency.ts#coerceText"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": [
+          "SYM-src/inconsistency.ts#coerceNumber",
+          "SYM-src/inconsistency.ts#coerceText"
+        ]
+      }
+    },
+    {
+      "id": "configuration-handling-drift-local",
+      "rule_id": "REV-019",
+      "category": "consistency_drift",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/inconsistency.ts#cacheModeDefault"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": [
+          "SYM-src/inconsistency.ts#cacheModeDefault",
+          "SYM-src/inconsistency.ts#cacheModeDirect"
+        ]
+      }
+    },
+    {
+      "id": "configuration-handling-drift-shared-target",
+      "rule_id": "REV-019",
+      "category": "consistency_drift",
+      "scope": {},
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-src/io.ts#ingest", "SYM-src/leak.ts#leak", "SYM-src/relay.ts#relay"]
+      }
+    },
+    {
+      "id": "data-handling-drift",
+      "rule_id": "REV-020",
+      "category": "consistency_drift",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/inconsistency.ts#readReport"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": [
+          "SYM-src/inconsistency.ts#readReport",
+          "SYM-src/inconsistency.ts#writeReport"
+        ]
+      }
+    },
+    {
+      "id": "unclear-behavior-ownership",
+      "rule_id": "REV-021",
+      "category": "unclear_ownership",
+      "scope": {
+        "symbol_id": "SYM-scripts/tool.ts#maintenanceScore"
+      },
+      "affected": {
+        "kind": "behaviors",
+        "symbol_ids": ["SYM-scripts/tool.ts#maintenanceScore"]
+      }
+    },
+    {
+      "id": "unclear-implementation-ownership",
+      "rule_id": "REV-022",
+      "category": "unclear_ownership",
+      "scope": {},
+      "affected": {
+        "kind": "files",
+        "file_ids": ["FILE-scripts/manifest.ts"]
+      }
+    }
+  ]
+}

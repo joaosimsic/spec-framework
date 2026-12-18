@@ -18,12 +18,9 @@ async function analyze(root: string, lineageLimits?: LineageScaleLimits) {
   const [scan, scanError] = await new RepositoryScanner().scan(root)
   expect(scanError).toBeNull()
   if (scan === null) throw new Error("scan unavailable")
-  const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(
-    root,
-    scan.files,
-    undefined,
+  const [snapshot, snapshotError] = await new TypeScriptAdapter().analyze(root, scan.files, {
     lineageLimits,
-  )
+  })
   expect(snapshotError).toBeNull()
   if (snapshot === null) throw new Error("analysis unavailable")
 

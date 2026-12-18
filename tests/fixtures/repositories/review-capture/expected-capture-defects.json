@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "fixture": "review-capture",
+  "description": "Known seeded defects for the review-capture fixture: static deterministic defects reachable through the orders.shown queue entry surface, plus the REV-004 runtime defect produced only by the concrete missing-match observation in the committed promoted capture under scenarios/SCN-review-capture. Scope and affected identities are resolved through stable generated identities (symbol ids, component ownership, boundary crossing owner/channel/target, entry point and lineage selectors, and the captured observation identity for its input summary), never line numbers.",
+  "scenario_id": "SCN-review-capture",
+  "defects": [
+    {
+      "id": "duplicate-normalize-order-code",
+      "rule_id": "REV-001",
+      "category": "duplicate_behavior",
+      "scope": {
+        "component_owner_symbol_id": "SYM-src/orders.ts#normalizeOrderCode"
+      },
+      "affected": {
+        "kind": "symbols",
+        "symbol_ids": [
+          "SYM-src/orders.ts#normalizeOrderCode",
+          "SYM-src/orders.ts#normalizeOrderCodeCopy"
+        ]
+      }
+    },
+    {
+      "id": "unresolved-lineage-normalize-loop",
+      "rule_id": "REV-003",
+      "category": "unknown_boundary",
+      "scope": {
+        "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue",
+            "status": "unresolved"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-boundary-show-order",
+      "rule_id": "REV-010",
+      "category": "boundary_violation",
+      "scope": {
+        "symbol_id": "SYM-src/orders.ts#showOrderFromQueue"
+      },
+      "affected": {
+        "kind": "crossings",
+        "crossings": [
+          {
+            "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+            "role": "source",
+            "channel": "environment",
+            "target_identity": "ORDER_TARGET"
+          },
+          {
+            "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+            "role": "sink",
+            "channel": "filesystem",
+            "target_identity": "out.txt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bypassed-boundary-orders-shown",
+      "rule_id": "REV-011",
+      "category": "boundary_bypass",
+      "scope": {
+        "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue"
+      },
+      "affected": {
+        "kind": "lineage_paths",
+        "lineage_paths": [
+          {
+            "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue",
+            "status": "complete",
+            "source_crossing": {
+              "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+              "role": "source",
+              "channel": "environment",
+              "target_identity": "ORDER_TARGET"
+            },
+            "sink_crossing": {
+              "owner_symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+              "role": "sink",
+              "channel": "filesystem",
+              "target_identity": "out.txt"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unexpected-runtime-topic",
+      "rule_id": "REV-004",
+      "category": "runtime_unexpected_path",
+      "scope": {
+        "scenario_id": "SCN-review-capture"
+      },
+      "affected": {
+        "kind": "observations",
+        "input_summaries": ["Event orders.missing"]
+      }
+    }
+  ],
+  "observations": [
+    {
+      "sequence": 1,
+      "topic": "orders.shown",
+      "linkage": "matched",
+      "symbol_id": "SYM-src/orders.ts#showOrderFromQueue",
+      "entry_point_id": "ENTRY-event_handler-src/orders.ts#orders.shown:showOrderFromQueue"
+    },
+    {
+      "sequence": 2,
+      "topic": "orders.missing",
+      "linkage": "unmatched",
+      "unknown_reason": "no static event handler matches topic orders.missing"
+    }
+  ]
+}

@@ -133,6 +133,28 @@ const lineage: WorkbenchLineage = {
       confidence: "ambiguous",
     },
     {
+      id: "LIN-3",
+      entry_point_id: "ENTRY-run",
+      source_crossing_id: "CROSS-env",
+      sink_crossing_id: "CROSS-fs",
+      status: "truncated",
+      steps: [
+        {
+          node_id: "LN-call",
+          branch: { condition: "target.length === 0", case: "empty", edge: "then" },
+          state: { operation: "write", target: "preferred", ref: "SYM-relay" },
+        },
+        {
+          node_id: "LN-state",
+          branch: { condition: null, case: null, edge: "fallthrough" },
+          state: null,
+        },
+      ],
+      unknowns: [{ kind: "cutoff-limit", node_id: null, detail: "lineage step limit 40 reached" }],
+      evidence: ["CROSS-env", "CROSS-fs"],
+      confidence: "inferred",
+    },
+    {
       id: "LIN-1",
       entry_point_id: "ENTRY-run",
       source_crossing_id: "CROSS-env",
@@ -175,7 +197,7 @@ const lineage: WorkbenchLineage = {
 describe("pipeline lineage model", () => {
   test("projects source-to-sink paths with branch, state, and unknowns", () => {
     const paths = PipelineLineageModel.build(lineage, boundaries, "ENTRY-run")
-    expect(paths.map((path) => path.id)).toEqual(["LIN-1", "LIN-2"])
+    expect(paths.map((path) => path.id)).toEqual(["LIN-1", "LIN-2", "LIN-3"])
     const complete = paths[0]!
     expect(complete.status).toBe("complete")
     expect(complete.source).toEqual({
@@ -208,6 +230,24 @@ describe("pipeline lineage model", () => {
     expect(unresolved.sink).toBeNull()
     expect(unresolved.steps[0]?.label).toBe("Unresolved call handlers")
     expect(unresolved.unknowns).toEqual(["unresolved-call: handlers[input]"])
+    expect(complete.steps[1]?.ref).toBe("SYM-relay")
+    expect(complete.steps[0]?.ref).toBe("CROSS-env")
+  })
+
+  test("presents every branch value and state on a truncated path with cutoff unknowns", () => {
+    const paths = PipelineLineageModel.build(lineage, boundaries, "ENTRY-run")
+    const truncated = paths.find((path) => path.id === "LIN-3")!
+
+    expect(truncated.status).toBe("truncated")
+    expect(PipelineLineageModel.statusLabel(truncated.status)).toBe("Truncated path")
+    expect(truncated.steps.map((step) => [step.branch, step.state])).toEqual([
+      ["if target.length === 0 · case empty · edge then", "write preferred"],
+      ["edge fallthrough", null],
+    ])
+    expect(truncated.steps[0]?.ref).toBe("SYM-relay")
+    expect(truncated.unknowns).toEqual(["cutoff-limit: lineage step limit 40 reached"])
+    expect(truncated.source?.target).toBe("TARGET")
+    expect(truncated.sink?.target).toBe("out.txt")
   })
 
   test("filters by entry point and labels path status", () => {

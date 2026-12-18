@@ -99,7 +99,7 @@ Machine-facing data stays reachable through the CLI and plugin.
 | Finding annotation    | Local `.spec/` review metadata                                                                                                                                                                                                                                                        |
 | `spec-framework.json` | Read-only                                                                                                                                                                                                                                                                             |
 | `spec/generated/`     | Never written by the workbench                                                                                                                                                                                                                                                        |
-| `design/`             | Written only through proposal decisions                                                                                                                                                                                                                                               |
+| `design/`             | `architecture.json` written only through human proposal decisions in the workbench; LLM tools append pending proposals to `proposals.json` via `spec_design_propose` and never accept/reject                                                                                          |
 | Runtime capture       | Launch/input/stop/promote require a loopback workbench; launch, stop, and promotion need explicit confirmation; launch tokens are one-time; CLI/HTTP inputs append redacted observations; artifacts are written only under `.spec/runtime/` and promoted scenarios under `scenarios/` |
 
 ## Surfaces
@@ -134,7 +134,10 @@ hides members inside their cluster but never removes the cluster shell.
 
 The node dossier shows the deterministic summary, inputs, relations grouped by
 kind, behavior outlines with declarations/control flow/calls/state changes,
-type context, and mapped implementation files with overflow. Decision
+type context, and mapped implementation files with overflow. Display caps on
+boundary crossings, lineage paths, type definitions, behavior contracts, and
+files are explicit counts with a show-more control that reveals the remainder;
+no section silently omits items beyond its cap. Decision
 [0080](../design-decisions/0080-map-boundary-lineage-evidence.md) adds owned
 directional boundary crossings and touching source-to-sink lineage paths with
 status, branch/state context, confidence, and explicit unknowns. Source
@@ -150,13 +153,20 @@ highlighting remain target direction from decision 0051.
 
 Read-only branch-aware generated flows grouped by CLI, HTTP, Library API, and
 Application entry points. The detail view shows grouped inputs, the capability
-sequence, grouped outputs, bounded path alternatives, explicit path/step/depth
-limits and unknowns, and the selected step's evidence metadata. Decision
+sequence, grouped outputs, the bounded path alternatives resolved for the
+selected entry point with an explicit count, explicit path/step/depth limits
+and unknowns, and the selected step's evidence metadata. Decision
 [0079](../design-decisions/0079-pipeline-lineage-panel.md) adds a
-source-to-sink paths panel with directional boundary endpoints, branch and
-state context, status, confidence, and explicit unknowns for the selected entry
-point. Source is optional evidence. Pipeline never mutates design, findings, or
-generated output.
+source-to-sink paths panel with directional boundary endpoints, full branch
+condition/case/edge and state context, status, confidence, and explicit
+unknowns for the selected entry point; decision
+[0092](../design-decisions/0092-pipeline-bounded-paths-and-lineage-linking.md)
+renders the bounded alternatives in order, keeps every present branch value on
+lineage steps, and links a selectable lineage step to a pipeline step only
+when the lineage node ref exactly matches that pipeline step, leaving other
+steps explicitly unlinked. The capture overlay still marks only the entry
+step, with downstream steps explicitly unobserved. Source is optional
+evidence. Pipeline never mutates design, findings, or generated output.
 
 ### Review
 

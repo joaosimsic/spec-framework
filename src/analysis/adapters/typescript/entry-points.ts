@@ -2,16 +2,14 @@ import { basename, join } from "node:path"
 import ts from "typescript"
 import { attempt, attemptAsync, fail, ok, type Result } from "../../../core/result"
 import { IrIdentity, type IrElement, type IrEntryPoint, type IrEntryPointKind } from "../../ir"
+import type { LanguageEntryPointOptions } from "../../language-adapter"
 import type { ScannedFile } from "../../types"
 import type { ElementIndex } from "./element-index"
 import type { TypeScriptProgram } from "./program"
 
 import type { EntryPointOverride } from "../../../config"
 
-export interface EntryPointOptions {
-  include: EntryPointOverride[]
-  exclude: Array<{ path: string }>
-}
+export type EntryPointOptions = LanguageEntryPointOptions
 
 interface PackageManifest {
   directory: string
@@ -27,6 +25,9 @@ interface CommandExtraction {
 
 const DEV_PATH = /^(?:tests?|scripts|fixtures|examples?)\//
 const HELP_COMMANDS = new Set(["help", "--help", "-h"])
+const EVENT_HANDLER_METHODS = new Set(["on", "subscribe", "consume"])
+const EVENT_HANDLER_RECEIVER =
+  /(?:event.?bus|events?|emitter|bus|queue|channel|topic|publisher|subscriber)$/i
 
 export class TypeScriptEntryPointExtractor {
   private readonly byId: Map<string, IrElement>
@@ -94,6 +95,7 @@ export class TypeScriptEntryPointExtractor {
       if (sourceFile === undefined) continue
       this.routes(sourceFile, file, entries)
       this.manualRoutes(sourceFile, file, entries)
+      this.eventHandlers(sourceFile, file, entries)
       this.toolEntries(sourceFile, file, manifests, entries)
       this.webEntry(sourceFile, file, entries)
       if (entries.has(IrIdentity.entry("application_main", file.path))) continue
@@ -637,6 +639,76 @@ export class TypeScriptEntryPointExtractor {
     entries.set(entry.id, entry)
   }
 
+  private eventHandlers(
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    if (DEV_PATH.test(file.path)) return
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) this.eventHandler(node, sourceFile, file, entries)
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+  }
+
+  private eventHandler(
+    node: ts.CallExpression,
+    sourceFile: ts.SourceFile,
+    file: ScannedFile,
+    entries: Map<string, IrEntryPoint>,
+  ): void {
+    if (!ts.isPropertyAccessExpression(node.expression)) return
+    const methodName = node.expression.name.text
+    if (!EVENT_HANDLER_METHODS.has(methodName)) return
+    const receiver = node.expression.expression.getText(sourceFile).trim()
+    if (methodName === "on" && !EVENT_HANDLER_RECEIVER.test(receiver)) return
+    const topicArgument = node.arguments[0]
+    const handlerArgument = node.arguments[1]
+    if (topicArgument === undefined || handlerArgument === undefined) return
+    if (!ts.isStringLiteral(topicArgument) && !ts.isNoSubstitutionTemplateLiteral(topicArgument)) {
+      return
+    }
+    const topic = topicArgument.text.trim()
+    if (topic === "") return
+    const handler = this.eventHandlerSymbol(handlerArgument, file)
+    if (handler === null) return
+    const id = IrIdentity.entry("event_handler", `${file.path}#${topic}:${handler.name}`)
+    entries.set(id, {
+      id,
+      nodeId: handler.id,
+      kind: "event_handler",
+      label: topic,
+      provenance: `typescript:${file.path}:${this.line(sourceFile, node)}`,
+      confidence: "observed",
+      metadata: { path: file.path, topic, name: topic, handler: handler.name },
+    })
+  }
+
+  private eventHandlerSymbol(handlerArgument: ts.Expression, file: ScannedFile): IrElement | null {
+    const handlerName = this.handlerName(handlerArgument)
+    if (handlerName === null) return null
+    const sameFile = this.byId.get(IrIdentity.symbol(file.path, handlerName))
+    if (sameFile !== undefined && this.isHandlerElement(sameFile)) return sameFile
+    const candidates = [...this.byId.values()]
+      .filter((element) => element.name === handlerName && this.isHandlerElement(element))
+      .sort((left, right) => left.id.localeCompare(right.id))
+    if (candidates.length !== 1) return null
+
+    return candidates[0] ?? null
+  }
+
+  private handlerName(handlerArgument: ts.Expression): string | null {
+    if (ts.isIdentifier(handlerArgument)) return handlerArgument.text
+    if (ts.isPropertyAccessExpression(handlerArgument)) return handlerArgument.name.text
+
+    return null
+  }
+
+  private isHandlerElement(element: IrElement): boolean {
+    return element.type === "function" || element.type === "method"
+  }
+
   private add(
     entries: Map<string, IrEntryPoint>,
     element: IrElement,
@@ -664,10 +736,37 @@ export class TypeScriptEntryPointExtractor {
     const module = this.byId.get(IrIdentity.file(file.path))
     if (module === undefined) return
     const kind = this.kind(include.kind)
+    if (this.alreadyDetected(entries, file.path, kind, include.name)) return
     this.add(entries, module, kind, include.path, "configured", {
       path: file.path,
       ...(include.name === undefined ? {} : { name: include.name }),
     })
+  }
+
+  private alreadyDetected(
+    entries: Map<string, IrEntryPoint>,
+    path: string,
+    kind: IrEntryPointKind,
+    configuredName: string | undefined,
+  ): boolean {
+    const name = configuredName?.trim() ?? ""
+    for (const entry of entries.values()) {
+      if (entry.kind !== kind) continue
+      const element = this.byId.get(entry.nodeId)
+      const entryPath = entry.metadata["path"] ?? element?.filePath ?? ""
+      if (entryPath !== path && element?.filePath !== path) continue
+      if (name === "") return true
+      if (
+        entry.label === name ||
+        entry.metadata["topic"] === name ||
+        entry.metadata["name"] === name ||
+        element?.name === name
+      ) {
+        return true
+      }
+    }
+
+    return false
   }
 
   private kind(value: string): IrEntryPointKind {

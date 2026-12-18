@@ -22,7 +22,9 @@ HTTP request composer from decision
 from decision
 [0064](../design-decisions/0064-workbench-run-surface.md), and the queue/event
 adapter from decision
-[0065](../design-decisions/0065-queue-event-capture-adapter.md), and
+[0065](../design-decisions/0065-queue-event-capture-adapter.md), the shared
+input-adapter seam from decision
+[0091](../design-decisions/0091-capture-input-adapter-seam.md), and
 entry-surface static linkage from decision
 [0067](../design-decisions/0067-capture-static-linkage.md); the CLI, HTTP, and
 queue/event adapters, network broker/readiness, artifact-backed session routes,
@@ -342,15 +344,33 @@ record for every first-party callable.
 Behavior targets:
 
 - parameters, returns, throws, side effects, and external calls;
+- exactly one contract per census callable (function, method, constructor,
+  getter, setter, function expression, and arrow, including anonymous,
+  private/internal, class-expression, nested-class, and anonymous
+  default-export forms); the IR validator rejects callables without a
+  contract and call nodes whose callee ID does not resolve;
+- calls and side effects in parameter default initializers, declaration
+  initializers, conditions, loop headers, switch discriminants and case
+  expressions, return/throw expressions, arguments, await, and new
+  expressions, with inner calls ordered before their enclosing call or
+  statement node;
 - declarations with binding names/types/initializers, assignments and mutations;
 - control-flow nodes and edges, including switch case labels, fallthrough,
   loop headers, break/continue, and catch bindings;
 - normalized statements, conditions, returns, throws, and side-effect
   arguments;
 - callee IDs on call nodes linking to behavior/type definitions;
+- data access with source and line preserved in generated records, plus the
+  contract's test files;
 - exact source anchors and deterministic fingerprints;
-- behavior outlines rendered deterministically from normalized contracts;
-- explicit unknowns for dynamic or unresolved behavior.
+- behavior outlines rendered deterministically from normalized contracts, with
+  node ids on every node and edge line (grouped fallthrough case labels such
+  as `case 1, case 2` stay visible), rest/default parameters in signatures,
+  callee links, returns, throws, state changes, data access, external calls,
+  and unknowns; the same outline text is served by query, plugin, packet, and
+  workbench surfaces;
+- explicit unknowns for dynamic or unresolved calls, missing bodies,
+  truncated statements, and the behavior node limit.
 
 Secret-like literals are redacted before persistence. The source anchor remains
 exact for human inspection. Raw function bodies and full source files never
@@ -358,10 +378,20 @@ appear in a behavior record.
 
 Type/value definitions are generated contract records with kinds
 `type_definition` and `value_definition` for interfaces, type aliases, enums,
-class shapes, and exported values. Generated flows include `paths`: bounded
-deterministic paths per entry point, alongside the primary deepest chain.
+class shapes, and exported values. Exported values render their object- and
+array-literal initializer shapes (config-shaped literals are not truncated
+at the first `{`); secret-named leaves are redacted, including quoted keys
+and array items. A definition with an empty signature is an `unknown` record
+with an explicit unknown rather than being dropped. `json_schema` records
+carry a readable, deterministically sorted surface — `$id`/`title`/`$schema`,
+top-level type, required fields, and per-property types, enum/`const`/
+`default` values (nested defaults redacted), and array item types — and
+unparseable, empty, or unavailable schema files become `unknown` records.
+Contract unknowns feed the spec-level unknowns list. Generated flows include
+`paths`: bounded deterministic paths per entry point, alongside the primary
+deepest chain.
 
-The generated spec version is 7 when behavior records, type/value definitions,
+The generated spec version is 8 when behavior records, type/value definitions,
 source-free flow paths, directional boundary endpoints and crossings, and
 branch-aware lineage paths are present.
 

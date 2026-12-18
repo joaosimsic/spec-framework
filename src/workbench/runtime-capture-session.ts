@@ -1,14 +1,12 @@
 import { fail, ok, type Result } from "../core/result"
 import {
-  RuntimeCaptureCliAdapter,
-  RuntimeCaptureHttpAdapter,
-  RuntimeCaptureQueueAdapter,
+  RUNTIME_CAPTURE_DEFAULT_INPUT_ADAPTERS,
+  RuntimeCaptureRedactor,
   RuntimeCaptureStaticIndex,
   RuntimeCaptureStore,
-  RuntimeHttpRequest,
-  RuntimeQueueEvent,
   type RuntimeCaptureInput,
-  type RuntimeCaptureLinkRequest,
+  type RuntimeCaptureInputAdapter,
+  type RuntimeCaptureInputAdapterRegistry,
   type RuntimeCaptureScenario,
   type RuntimeCaptureSnapshotRef,
   type RuntimeObservation,
@@ -31,13 +29,11 @@ export interface WorkbenchCaptureSessionOptions {
   store: RuntimeCaptureStore
   now: () => number
   staticIndex?: RuntimeCaptureStaticIndex | null
+  inputAdapters?: RuntimeCaptureInputAdapterRegistry
 }
 
 export class WorkbenchCaptureSession {
   private readonly observations: RuntimeObservation[] = []
-  private readonly cliAdapter = new RuntimeCaptureCliAdapter()
-  private readonly httpAdapter = new RuntimeCaptureHttpAdapter()
-  private readonly queueAdapter = new RuntimeCaptureQueueAdapter()
   private sequence = 1
   private stopRequested = false
   private terminal: CaptureLaunchReceipt | null = null
@@ -100,9 +96,25 @@ export class WorkbenchCaptureSession {
         CaptureLaunchFailureFactory.invalid(`scenario does not declare ${input.adapter} adapter`),
       )
     }
-    const generated = await this.generateObservation(input)
-    if (generated[1] !== null) return fail(generated[1])
-    const observation = this.linkObservation(generated[0], input)
+    const adapter = this.adapterFor(input.adapter)
+    if (adapter === null) {
+      return fail(
+        CaptureLaunchFailureFactory.invalid(
+          `capture input adapter ${input.adapter} is not registered`,
+        ),
+      )
+    }
+    const generated = await adapter.send({
+      scenario: this.options.scenario,
+      sessionId: this.options.sessionId,
+      sequence: this.sequence,
+      input,
+      execution: this.options.execution,
+    })
+    if (generated[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(generated[1]))
+    const observation = this.withEnvironmentRedaction(
+      this.linkObservation(adapter, generated[0], input),
+    )
     const observations = [...this.observations, observation]
     const persisted = await this.persist("active", observations)
     if (persisted[1] !== null) return fail(persisted[1])
@@ -111,7 +123,15 @@ export class WorkbenchCaptureSession {
     return ok(observation)
   }
 
+  private withEnvironmentRedaction(observation: RuntimeObservation): RuntimeObservation {
+    const environmentNames = RuntimeCaptureRedactor.environment(this.options.scenario.env_allowlist)
+    if (environmentNames.length === 0) return observation
+    if (observation.redactions.includes("environment-values")) return observation
+    return { ...observation, redactions: [...observation.redactions, "environment-values"] }
+  }
+
   private linkObservation(
+    adapter: RuntimeCaptureInputAdapter,
     observation: RuntimeObservation,
     input: RuntimeCaptureInput,
   ): RuntimeObservation {
@@ -119,79 +139,14 @@ export class WorkbenchCaptureSession {
     if (index === null || !index.matchesSnapshot(this.options.snapshot.snapshot_id)) {
       return observation
     }
-    const request = this.linkRequest(input)
+    const request = adapter.linkRequest?.(input, this.options.scenario) ?? null
     if (request === null) return observation
     return index.linkObservation(observation, request).observation
   }
 
-  private linkRequest(input: RuntimeCaptureInput): RuntimeCaptureLinkRequest | null {
-    switch (input.adapter) {
-      case "http": {
-        const parsed = RuntimeHttpRequest.parse(input.request)
-        if (parsed[1] !== null || parsed[0] === null) return null
-        return { adapter: "http", method: parsed[0].method, path: parsed[0].url.pathname }
-      }
-      case "queue": {
-        const parsed = RuntimeQueueEvent.parse(input.event)
-        if (parsed[1] !== null || parsed[0] === null) return null
-        return { adapter: "queue", topic: parsed[0].topic }
-      }
-      case "cli":
-        return {
-          adapter: "cli",
-          command: this.options.scenario.command,
-          args: this.options.scenario.args,
-        }
-      default: {
-        const exhaustive: never = input
-        return exhaustive
-      }
-    }
-  }
-
-  private async generateObservation(
-    input: RuntimeCaptureInput,
-  ): Promise<Result<RuntimeObservation, CaptureLaunchFailure>> {
-    switch (input.adapter) {
-      case "cli": {
-        const sent = await this.cliAdapter.send({
-          scenarioId: this.options.scenario.id,
-          sessionId: this.options.sessionId,
-          sequence: this.sequence,
-          input: input.input,
-          execution: this.options.execution,
-        })
-        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
-        return ok(sent[0])
-      }
-      case "http": {
-        const sent = await this.httpAdapter.send({
-          scenarioId: this.options.scenario.id,
-          sessionId: this.options.sessionId,
-          sequence: this.sequence,
-          request: input.request,
-          scenario: this.options.scenario,
-          execution: this.options.execution,
-        })
-        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
-        return ok(sent[0])
-      }
-      case "queue": {
-        const sent = await this.queueAdapter.send({
-          scenarioId: this.options.scenario.id,
-          sessionId: this.options.sessionId,
-          sequence: this.sequence,
-          event: input.event,
-          execution: this.options.execution,
-        })
-        if (sent[1] !== null) return fail(CaptureLaunchFailureFactory.fromSandbox(sent[1]))
-        return ok(sent[0])
-      }
-      default: {
-        const exhaustive: never = input
-        return fail(CaptureLaunchFailureFactory.invalid(String(exhaustive)))
-      }
-    }
+  private adapterFor(adapterKind: string): RuntimeCaptureInputAdapter | null {
+    const registry = this.options.inputAdapters ?? RUNTIME_CAPTURE_DEFAULT_INPUT_ADAPTERS
+    return registry[adapterKind] ?? null
   }
 
   private async performStop(): Promise<Result<CaptureLaunchReceipt, CaptureLaunchFailure>> {

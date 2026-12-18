@@ -4,6 +4,11 @@ The generated spec does not assume HTTP.
 
 ## Observed boundary kinds
 
+These are observed surfaces and boundary channels, not entry-point kinds. The
+entry-point kind enum stays closed (`cli`, `http_route`, `application_main`,
+`library_api`, `event_handler`); file, network, and configuration accesses
+appear as directional boundary sources and sinks reachable from those entries.
+
 | Kind          | Examples                             | Evidence                            |
 | ------------- | ------------------------------------ | ----------------------------------- |
 | Library API   | TypeScript exports, package exports  | exported symbols and signatures     |
@@ -30,6 +35,20 @@ file read, library parameter, or configuration value can be a source boundary;
 a file write, stream output, returned value, or external protocol call can be a
 sink boundary. Directional roles apply to every observed boundary kind, not only
 HTTP. See [data lineage](architecture/data-lineage.md).
+
+Entry-point detection is narrower than boundary classification. The TypeScript
+adapter auto-detects CLI commands from bin `switch` dispatch, callable
+`package.json` export surfaces as library APIs (type-only exports excluded),
+and queue or event subscription registrations with a literal topic and a named
+handler symbol as `event_handler` entries carrying topic metadata. Scheduled
+jobs, UI handlers, inline anonymous handlers, and dynamic-topic registrations
+are configured-only: declare them as `event_handler` includes in
+`spec-framework.json`, with the configured name as the queue topic. File reads
+and writes classify as filesystem boundary accesses (including config-file
+reads), environment reads as configuration endpoints, `fetch` and socket-style
+connect calls as network accesses (non-URL and dynamic targets stay explicitly
+unresolved), and queue publish, subscribe, consume, and bus-style
+registration or emission calls as queue accesses.
 
 Runtime capture from decision
 [0052](design-decisions/0052-interactive-runtime-capture.md) (partially implemented) uses the same

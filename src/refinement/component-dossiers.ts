@@ -1,3 +1,5 @@
+import { BehaviorOutline } from "../comprehension"
+import type { GeneratedBehaviorContract } from "../spec/types"
 import type {
   Flow,
   GraphData,
@@ -7,6 +9,19 @@ import type {
   ImplementationData,
   ImplementationSymbol,
 } from "./packet-data"
+
+export interface DossierTypeDefinition {
+  id: string
+  kind: string
+  title: string
+  owner: string | null
+  surface: string[]
+}
+
+export interface DossierSupplement {
+  behaviors?: GeneratedBehaviorContract[]
+  types?: DossierTypeDefinition[]
+}
 
 export interface DossierSection {
   id: string
@@ -24,6 +39,9 @@ interface DossierContext {
   symbolsByLabel: Map<string, ImplementationSymbol>
   entryAnchors: Map<string, string>
   entrySurfaces: Map<string, string>
+  behaviorsByOwner: Map<string, GeneratedBehaviorContract[]>
+  typesByOwner: Map<string, DossierTypeDefinition[]>
+  supplementProvided: boolean
 }
 
 export class ComponentDossiers {
@@ -35,8 +53,9 @@ export class ComponentDossiers {
     graph: GraphData,
     implementation: ImplementationData | null,
     flows: Flow[],
+    supplement: DossierSupplement = {},
   ): DossierSection[] {
-    const context = this.context(graph, implementation, flows)
+    const context = this.context(graph, implementation, flows, supplement)
     return graph.nodes
       .filter((node) => node.kind === "component" || node.kind === "interface")
       .sort((left, right) => {
@@ -104,6 +123,7 @@ export class ComponentDossiers {
     graph: GraphData,
     implementation: ImplementationData | null,
     flows: Flow[],
+    supplement: DossierSupplement = {},
   ): DossierContext {
     const byId = new Map(graph.nodes.map((node) => [node.id, node] as const))
     const fileById = new Map((implementation?.files ?? []).map((file) => [file.id, file] as const))
@@ -150,6 +170,40 @@ export class ComponentDossiers {
       }
     }
 
+    const behaviorsByOwner = new Map<string, GeneratedBehaviorContract[]>()
+    for (const behavior of supplement.behaviors ?? []) {
+      if (behavior.owner === null) continue
+      const owned = behaviorsByOwner.get(behavior.owner) ?? []
+      owned.push(behavior)
+      behaviorsByOwner.set(behavior.owner, owned)
+    }
+    for (const owned of behaviorsByOwner.values()) {
+      owned.sort((left, right) => left.symbol_id.localeCompare(right.symbol_id))
+    }
+    const typesByOwner = new Map<string, DossierTypeDefinition[]>()
+    const nodesByFile = new Map<string, string[]>()
+    for (const [nodeId, paths] of files.entries()) {
+      for (const path of paths) {
+        const owners = nodesByFile.get(path) ?? []
+        owners.push(nodeId)
+        nodesByFile.set(path, owners)
+      }
+    }
+    for (const definition of supplement.types ?? []) {
+      if (definition.owner === null) continue
+      const ownerIds = byId.has(definition.owner)
+        ? [definition.owner]
+        : (nodesByFile.get(definition.owner) ?? [])
+      for (const ownerId of ownerIds) {
+        const owned = typesByOwner.get(ownerId) ?? []
+        if (!owned.some((candidate) => candidate.id === definition.id)) owned.push(definition)
+        typesByOwner.set(ownerId, owned)
+      }
+    }
+    for (const owned of typesByOwner.values()) {
+      owned.sort((left, right) => left.title.localeCompare(right.title))
+    }
+
     return {
       byId,
       edges: graph.edges,
@@ -159,6 +213,9 @@ export class ComponentDossiers {
       symbolsByLabel,
       entryAnchors,
       entrySurfaces,
+      behaviorsByOwner,
+      typesByOwner,
+      supplementProvided: supplement.behaviors !== undefined || supplement.types !== undefined,
     }
   }
 
@@ -181,6 +238,8 @@ export class ComponentDossiers {
       this.fileLines(node, context),
       this.testLines(node),
       this.dataAccessLines(node, context),
+      ...(context.supplementProvided ? [this.behaviorOutlineLines(node, context)] : []),
+      ...(context.supplementProvided ? [this.typeDefinitionLines(node, context)] : []),
       this.relationLines(node, context),
       this.entryPointLines(node, context),
       this.unknownLines(node),
@@ -273,6 +332,30 @@ export class ComponentDossiers {
     ]
   }
 
+  private static behaviorOutlineLines(node: GraphNode, context: DossierContext): string[] {
+    const values = context.behaviorsByOwner.get(node.id) ?? []
+    if (values.length === 0) return ["## Behavior Outlines", "", "- none"]
+    const lines = ["## Behavior Outlines", "", `- count: ${values.length}`]
+    for (const behavior of values) {
+      lines.push("", `- ${behavior.symbol_id} (${behavior.id})`, ...BehaviorOutline.lines(behavior))
+    }
+    return lines
+  }
+
+  private static typeDefinitionLines(node: GraphNode, context: DossierContext): string[] {
+    const values = context.typesByOwner.get(node.id) ?? []
+    if (values.length === 0) return ["## Type and Value Definitions", "", "- none"]
+    const lines = ["## Type and Value Definitions", "", `- count: ${values.length}`]
+    for (const definition of values) {
+      lines.push(
+        "",
+        `- [${definition.kind}] ${definition.title} id=${definition.id}`,
+        ...definition.surface.map((line) => `  ${line}`),
+      )
+    }
+    return lines
+  }
+
   private static relationLines(node: GraphNode, context: DossierContext): string[] {
     const outgoing = context.edges
       .filter((edge) => edge.sourceId === node.id)
@@ -348,7 +431,11 @@ export class ComponentDossiers {
     const relations = context.edges.filter(
       (edge) => edge.sourceId === node.id || edge.targetId === node.id,
     ).length
-    return `files=${files}, symbols=${symbols}, tests=${tests}, relations=${relations}`
+    const base = `files=${files}, symbols=${symbols}, tests=${tests}, relations=${relations}`
+    if (!context.supplementProvided) return base
+    const behaviors = context.behaviorsByOwner.get(node.id)?.length ?? 0
+    const types = context.typesByOwner.get(node.id)?.length ?? 0
+    return `${base}, behaviors=${behaviors}, types=${types}`
   }
 
   private static publicSurfaceAnchor(

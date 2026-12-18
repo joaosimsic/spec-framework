@@ -60,10 +60,15 @@ export class IrValidator {
     }
 
     const behaviorIds = new Set<string>()
+    const behaviorCountBySymbol = new Map<string, number>()
     for (const behavior of snapshot.behaviors) {
       if (behavior.id === "") return fail("IR behavior id is empty")
       if (behaviorIds.has(behavior.id)) return fail(`duplicate IR behavior '${behavior.id}'`)
       behaviorIds.add(behavior.id)
+      behaviorCountBySymbol.set(
+        behavior.symbolId,
+        (behaviorCountBySymbol.get(behavior.symbolId) ?? 0) + 1,
+      )
       if (!elementIds.has(behavior.symbolId) && !callableIds.has(behavior.symbolId)) {
         return fail(`IR behavior symbol does not exist: ${behavior.symbolId}`)
       }
@@ -81,10 +86,30 @@ export class IrValidator {
         }
         nodeIds.add(node.id)
       }
+      for (const node of behavior.nodes) {
+        if (
+          node.calleeId !== undefined &&
+          node.calleeId !== null &&
+          !elementIds.has(node.calleeId) &&
+          !callableIds.has(node.calleeId)
+        ) {
+          return fail(`IR behavior callee does not exist: ${node.calleeId}`)
+        }
+      }
       for (const edge of behavior.edges) {
         if (!nodeIds.has(edge.sourceId) || !nodeIds.has(edge.targetId)) {
           return fail(`IR behavior edge references a missing node in ${behavior.id}`)
         }
+      }
+    }
+
+    for (const callable of snapshot.callables) {
+      const expectedSymbolId = callable.symbolId ?? callable.id
+      const behaviorCount = behaviorCountBySymbol.get(expectedSymbolId) ?? 0
+      if (behaviorCount !== 1) {
+        return fail(
+          `IR callable behavior parity: ${callable.id} has ${behaviorCount} behavior contracts`,
+        )
       }
     }
 

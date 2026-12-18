@@ -1,4 +1,5 @@
 import { attemptAsync } from "../core/result"
+import { RuntimeCaptureRedactor } from "./capture-redactor"
 import type {
   RuntimeSandboxOutput,
   RuntimeSandboxOutputSlice,
@@ -43,17 +44,24 @@ export class RuntimeSandboxOutputBuffer implements RuntimeSandboxOutput {
   since(cursor: number): RuntimeSandboxOutputSlice {
     let stdoutCharacters = 0
     let stderrCharacters = 0
+    const payloadParts: string[] = []
     for (const chunk of this.chunks) {
       if (chunk.end <= cursor) continue
+      const offset = Math.max(chunk.start, cursor) - chunk.start
+      const text = chunk.text.slice(offset)
       const length = chunk.end - Math.max(chunk.start, cursor)
       if (chunk.stream === "stdout") stdoutCharacters += length
       else stderrCharacters += length
+      if (text !== "") payloadParts.push(text)
     }
+    const payloadText = payloadParts.join("")
     return {
       cursor: this.total,
       stdoutCharacters,
       stderrCharacters,
       truncated: cursor < this.droppedUntil,
+      sinkPayloadSummary:
+        payloadText === "" ? null : RuntimeCaptureRedactor.sinkPayload(payloadText),
     }
   }
 

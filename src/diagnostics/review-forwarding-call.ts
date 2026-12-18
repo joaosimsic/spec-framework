@@ -12,8 +12,41 @@ export class ForwardingCallDetector {
   static detect(behavior: IrBehaviorContract): ForwardingCall | null {
     const body = behavior.nodes.filter((node) => !BOUNDARY_NODE_KINDS.has(node.kind))
     if (body.length === 1) return this.singleNodeForwarding(behavior, body[0])
-    if (body.length === 2) return this.declarationForwarding(behavior, body)
+    if (body.length === 2) {
+      return this.callReturnForwarding(behavior, body) ?? this.declarationForwarding(behavior, body)
+    }
+    if (body.length === 3) {
+      const callNode = body[0]
+      const declarationForwarding = this.declarationForwarding(behavior, [body[1], body[2]])
+      if (callNode === undefined || declarationForwarding === null) return null
+      if (callNode.kind !== "call" || callNode.text === null) return null
+      if (!this.isConnected(behavior, callNode.id, declarationForwarding.node.id)) return null
+      return callNode.text.text.trim() === this.declarationCallText(declarationForwarding.node)
+        ? declarationForwarding
+        : null
+    }
     return null
+  }
+
+  private static declarationCallText(node: IrBehaviorNode): string {
+    if (node.text === null) return ""
+    const text = node.text.text
+    const separator = text.indexOf(" = ")
+    return separator === -1 ? "" : text.slice(separator + 3).trim()
+  }
+
+  private static callReturnForwarding(
+    behavior: IrBehaviorContract,
+    body: IrBehaviorNode[],
+  ): ForwardingCall | null {
+    const callNode = body[0]
+    const returnNode = body[1]
+    if (callNode === undefined || returnNode === undefined) return null
+    if (callNode.kind !== "call" || returnNode.kind !== "return") return null
+    if (callNode.text === null || returnNode.text === null) return null
+    if (callNode.text.text.trim() !== returnNode.text.text.trim()) return null
+    if (!this.isConnected(behavior, callNode.id, returnNode.id)) return null
+    return this.directCall(behavior, callNode.text.text, callNode)
   }
 
   private static singleNodeForwarding(

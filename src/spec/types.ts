@@ -59,6 +59,8 @@ export interface GeneratedDataAccess {
   channel: string
   target: string
   evidence: string[]
+  source?: string
+  line?: number
 }
 
 export interface GeneratedConceptualElement {

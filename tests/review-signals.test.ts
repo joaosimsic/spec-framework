@@ -2432,7 +2432,14 @@ describe("review signal fixture output", () => {
     expect(scattered?.explanation).toContain("Unique format")
     expect(scattered?.explanation).toContain("Identity")
     expect(scattered?.confidence).toBe("inferred")
-    expect(review.some((finding) => finding.rule_id === "REV-001")).toBe(false)
+    const duplicated = review.find((finding) => finding.rule_id === "REV-001")
+    expect(duplicated).toBeDefined()
+    expect(duplicated?.category).toBe("duplicate_behavior")
+    expect(duplicated?.affected_ids).toEqual([
+      "SYM-src/billing.ts#normalizeBillingCode",
+      "SYM-src/billing.ts#normalizeBillingCodeCopy",
+    ])
+    expect(duplicated?.scope.component_id).toStartWith("CMP-")
 
     const boundary = review.find((finding) => finding.rule_id === "REV-002")
     expect(boundary).toBeDefined()

@@ -1,8 +1,9 @@
-import { join } from "node:path"
+import { mkdir } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
+import { DesignProposalFileValidator, TargetDesignValidator } from "./schema"
 import {
   DESIGN_PROPOSAL_VERSION,
-  TARGET_DESIGN_VERSION,
   emptyTargetDesign,
   type DesignProposalFile,
   type TargetDesign,
@@ -19,9 +20,12 @@ export class DesignStore {
     if (readError !== null) return fail(readError)
     if (text === null) return ok(emptyTargetDesign(""))
 
-    const [design, parseError] = attempt(() => JSON.parse(text) as TargetDesign)
-    if (parseError !== null || design === null) return fail(parseError ?? "design file is empty")
-    if (design.version !== TARGET_DESIGN_VERSION) return fail("unsupported design version")
+    const [parsedDesign, parseError] = attempt(() => JSON.parse(text) as unknown)
+    if (parseError !== null || parsedDesign === null)
+      return fail(parseError ?? "design file is empty")
+    const [design, validationError] = new TargetDesignValidator().check(parsedDesign)
+    if (validationError !== null || design === null)
+      return fail(validationError ?? "target design is invalid")
 
     return ok(design)
   }
@@ -38,9 +42,12 @@ export class DesignStore {
     if (readError !== null) return fail(readError)
     if (text === null) return ok({ version: DESIGN_PROPOSAL_VERSION, proposals: [] })
 
-    const [file, parseError] = attempt(() => JSON.parse(text) as DesignProposalFile)
-    if (parseError !== null || file === null) return fail(parseError ?? "proposal file is empty")
-    if (file.version !== DESIGN_PROPOSAL_VERSION) return fail("unsupported proposal version")
+    const [parsedFile, parseError] = attempt(() => JSON.parse(text) as unknown)
+    if (parseError !== null || parsedFile === null)
+      return fail(parseError ?? "proposal file is empty")
+    const [file, validationError] = new DesignProposalFileValidator().check(parsedFile)
+    if (validationError !== null || file === null)
+      return fail(validationError ?? "proposal file is invalid")
 
     return ok(file)
   }
@@ -66,8 +73,11 @@ export class DesignStore {
   }
 
   private async write(path: string, value: unknown): Promise<Result<boolean, string>> {
+    const filePath = join(this.root, path)
+    const [, mkdirError] = await attemptAsync(() => mkdir(dirname(filePath), { recursive: true }))
+    if (mkdirError !== null) return fail(mkdirError)
     const [, writeError] = await attemptAsync(() =>
-      Bun.write(join(this.root, path), `${JSON.stringify(value, null, 2)}\n`),
+      Bun.write(filePath, `${JSON.stringify(value, null, 2)}\n`),
     )
     if (writeError !== null) return fail(writeError)
 

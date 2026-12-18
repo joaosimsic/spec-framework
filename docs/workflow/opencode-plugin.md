@@ -80,10 +80,11 @@ review categories remain target direction from decision
 
 `spec_design_propose` writes a pending proposal with a title and rationale
 quoted from the discussion. Elements may include `anchors` (package names, command names,
-routes) so gap matching is deterministic. It never writes
-`design/architecture.json`. There is no
-approval, mapping, or lock tool; acceptance and rejection happen only in the
-workbench.
+routes) so gap matching is deterministic. LLM tools never write
+`design/architecture.json` directly and never accept/reject; the sole LLM
+write is appending a pending typed proposal to `design/proposals.json` via
+`spec_design_propose`; only human workbench decisions apply proposals. There
+is no approval, mapping, or lock tool. Invalid proposals record nothing.
 
 ## Skills
 
@@ -391,8 +392,10 @@ The block uses labels by default. Technical identity is available on request.
 - Never pass or fail a check without a checker.
 - Missing facts become unknowns.
 - Never edit `spec/generated/`, `design/architecture.json`, or
-  `design/proposals.json`.
-- Never accept or reject a proposal; the human does that in the workbench.
+  `design/proposals.json` directly; append proposals only via
+  `spec_design_propose`.
+- Never accept or reject a proposal; only human workbench decisions apply
+  proposals.
 
 ## Packaging
 

@@ -49,19 +49,19 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 - [x] Audit behavior-derived conceptual architecture against decisions
       0017/0029/0049/0050 on fixtures.
-- [ ] Confirm callable behavior contracts are complete: parameters, bindings,
+- [x] Confirm callable behavior contracts are complete: parameters, bindings,
       control flow, branches and loops, calls, data access, returns, throws,
       side effects, unknowns.
-- [ ] Confirm readable type/value definitions for interfaces, aliases, enums,
+- [x] Confirm readable type/value definitions for interfaces, aliases, enums,
       classes, exported values, and config/schema contracts.
-- [ ] Confirm branch-aware flows, behavior outlines, component dossiers, and
+- [x] Confirm branch-aware flows, behavior outlines, component dossiers, and
       unknown inventory satisfy source-free comprehension.
-- [ ] Keep fixture-backed deterministic analysis tests for every changed
+- [x] Keep fixture-backed deterministic analysis tests for every changed
       behavior, type, flow, boundary, and lineage surface; product
       output-quality evaluations are tracked in section 7.
-- [ ] Ensure non-web entry points are first-class: CLI, library API, queue,
+- [x] Ensure non-web entry points are first-class: CLI, library API, queue,
       file, network, configuration.
-- [ ] Verify the language-adapter contract for later languages; TypeScript and
+- [x] Verify the language-adapter contract for later languages; TypeScript and
       JavaScript remain first.
 
 ## 3. Review and lineage — target direction from decision 0051
@@ -94,7 +94,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Expose lineage and review through query, API, and read-only plugin tools
       without source reads.
 - [x] Expose lineage and review through review packets without source reads.
-- [ ] Validate with seeded AI-generated-code fixtures: defect detection,
+- [x] Validate with seeded AI-generated-code fixtures: defect detection,
       evidence quality, precision, and overclaim failures.
 
 ## 4. Interactive runtime capture and Run surface — partial from 0052; broker transports, deeper overlays, and reconciliation target
@@ -131,7 +131,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       capture before persistence.
 - [x] Redact queue headers and bodies at capture before persistence; raw
       events and observed output stay in sandbox memory.
-- [ ] Redact environment values and sink payloads at capture before
+- [x] Redact environment values and sink payloads at capture before
       persistence; broker-native queue transports remain target direction.
 - [x] Persist local capture artifacts under `.spec/runtime/` with commit,
       snapshot, analyzer, scenario, and session hash binding; detect stale and
@@ -152,18 +152,18 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       internal-execution unknowns.
 - [x] Provide CLI, API, and plugin access to captured observations; keep agents
       read-only unless a later decision authorizes launch.
-- [ ] Keep the input-adapter seam ready for the deferred proxied-UI adapter
+- [x] Keep the input-adapter seam ready for the deferred proxied-UI adapter
       without schema, graph, lineage, or review changes.
-- [ ] Add security tests: untrusted repository execution, sandbox escape, side
+- [x] Add security tests: untrusted repository execution, sandbox escape, side
       effects, secret leakage, artifact tampering.
-- [ ] Add validation fixtures for judging duplicated behavior and boundary
+- [x] Add validation fixtures for judging duplicated behavior and boundary
       defects from captured evidence.
 
 ## 5. Design and compare — verify existing baseline
 
-- [ ] Audit the target design schema, typed proposals, human accept/reject flow,
+- [x] Audit the target design schema, typed proposals, human accept/reject flow,
       and the LLM-never-writes-`design/` boundary.
-- [ ] Verify greenfield design works without repository evidence.
+- [x] Verify greenfield design works without repository evidence.
 - [ ] Verify the gap engine reports target-only, derived-only, and missing
       connection gaps in plain language.
 - [ ] Extend the design and gap model if boundary roles or review concepts
@@ -173,7 +173,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 
 - [ ] Map: verify and extend architecture, behavior and type dossiers, optional
       source evidence, and target directional boundary and lineage context.
-- [ ] Pipeline: verify and extend branch-aware flows and target
+- [x] Pipeline: verify and extend branch-aware flows and target
       source-system-sink lineage presentation.
 - [ ] Review: verify and extend proposals, gaps, actionable findings with
       evidence and confidence, and local annotations.

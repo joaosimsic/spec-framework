@@ -26,6 +26,7 @@ class HttpTestOutput implements RuntimeSandboxOutput {
       stdoutCharacters: 0,
       stderrCharacters: 0,
       truncated: false,
+      sinkPayloadSummary: null,
     }
   }
 
@@ -211,7 +212,11 @@ describe("runtime capture HTTP adapter", () => {
         "http-request-headers",
         "http-request-body",
         "http-request-query",
+        "sink-payload",
       ])
+      expect(sent[0].steps[1]?.summary).toContain(
+        `redacted sink payload (${"response-body-secret".length} chars, ${RuntimeCaptureHash.sha256("response-body-secret")})`,
+      )
       const serialized = JSON.stringify(sent[0])
       for (const secret of [
         "query-secret",

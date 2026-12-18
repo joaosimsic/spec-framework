@@ -13,6 +13,7 @@ export interface PipelineLineageStep {
   id: string
   label: string
   kind: string
+  ref: string | null
   branch: string | null
   state: string | null
 }
@@ -70,6 +71,7 @@ export class PipelineLineageModel {
             id: `${path.id}:${index}`,
             label: node?.label ?? step.node_id,
             kind: node?.kind ?? "unknown",
+            ref: node?.ref ?? null,
             branch: this.branch(step.branch),
             state: step.state === null ? null : `${step.state.operation} ${step.state.target}`,
           }
@@ -110,10 +112,12 @@ export class PipelineLineageModel {
     case: string | null
     edge: string | null
   }): string | null {
-    if (branch.condition !== null) return `if ${branch.condition}`
-    if (branch.case !== null) return `case ${branch.case}`
-    if (branch.edge !== null) return `edge ${branch.edge}`
+    const parts = [
+      branch.condition === null ? null : `if ${branch.condition}`,
+      branch.case === null ? null : `case ${branch.case}`,
+      branch.edge === null ? null : `edge ${branch.edge}`,
+    ].filter((part): part is string => part !== null)
 
-    return null
+    return parts.length === 0 ? null : parts.join(" · ")
   }
 }

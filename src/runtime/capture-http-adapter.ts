@@ -80,34 +80,38 @@ export class RuntimeCaptureHttpAdapter {
       return ok(
         this.observation(
           context,
-          request,
           input,
           steps,
           "error",
           "HTTP request failed before a response",
+          request.redactionMarkers(),
         ),
       )
     }
     const status = response[0].status
+    const sinkPayloadSummary = response[0].sinkPayloadSummary
+    const payloadSummary = sinkPayloadSummary === null ? "" : `: ${sinkPayloadSummary}`
     steps.push({
       kind: "result",
       ref: null,
       linked: false,
-      summary: `HTTP response status ${status}`,
+      summary: `HTTP response status ${status}${payloadSummary}`,
       unknown_reason: "sandbox HTTP response is not linked to a static callable",
       timing_ms: 0,
     })
+    const redactions = request.redactionMarkers()
+    if (sinkPayloadSummary !== null) redactions.push("sink-payload")
     const resultStatus = status >= 200 && status < 400 ? "ok" : "error"
-    return ok(this.observation(context, request, input, steps, resultStatus, `HTTP ${status}`))
+    return ok(this.observation(context, input, steps, resultStatus, `HTTP ${status}`, redactions))
   }
 
   private observation(
     context: RuntimeCaptureHttpRequest,
-    request: RuntimeHttpRequest,
     input: RuntimeObservation["input"],
     steps: RuntimeObservationStep[],
     status: RuntimeObservation["result"]["status"],
     summary: string,
+    redactions: string[],
   ): RuntimeObservation {
     return {
       id: RuntimeCaptureIdentity.observation(
@@ -126,7 +130,7 @@ export class RuntimeCaptureHttpAdapter {
         "sandbox HTTP request is not linked to static callables",
         "sandbox HTTP response is not attributed to a static callable",
       ],
-      redactions: request.redactionMarkers(),
+      redactions,
     }
   }
 }

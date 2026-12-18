@@ -41,17 +41,29 @@ configuration from generated output without opening source; see decision
 
 Route records use surface entries such as `GET /orders`. CLI records keep
 package bin entries and observed command names distinct. JSON Schema records
-include `$id`, `title`, and `$schema` values when present. `type_definition`
+carry a readable, deterministically sorted surface: `$id`, `title`, and
+`$schema` values when present, plus the top-level type, required fields, and
+per-property entries (dotted paths for nested objects) with types, required
+markers, `enum`/`const`/`default` values, and array item types. Unparseable,
+empty, non-object, or unavailable `*.schema.json` files become `unknown`
+records with an explicit unknown instead of being skipped. `type_definition`
 records carry normalized readable definitions for interfaces, type aliases,
-enums, and class shapes; `value_definition` records carry exported constants.
-Secret-like literals are redacted; raw function bodies are excluded.
+enums, and class shapes (head plus property, method, and accessor signatures,
+never bodies); `value_definition` records carry exported values, including
+object- and array-literal initializer shapes that are not truncated at the
+first `{`. An empty definition signature becomes an `unknown` record instead
+of being dropped. Contract `unknowns` feed the generated spec unknowns.
+Secret-like literals are redacted — including quoted keys, secret-named
+array items, and nested schema defaults; raw function bodies are excluded.
 
 ## Rules
 
 - Generated contracts are observations used for source-free review, not
   normative declarations.
 - Missing or unresolved surfaces become unknowns.
-- Type/value definitions carry readable shapes with secrets redacted and never
+- Type/value definitions and JSON Schema surfaces carry readable shapes
+  (member names, types, enum values, class members, value shapes, schema
+  properties/required/types) with secret-like literals redacted and never
   embed raw function bodies.
 - A contract does not claim backward or forward compatibility unless a
   configured check provides evidence.

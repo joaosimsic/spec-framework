@@ -72,6 +72,7 @@ export interface RuntimeSandboxOutputSlice {
   stdoutCharacters: number
   stderrCharacters: number
   truncated: boolean
+  sinkPayloadSummary: string | null
 }
 
 export interface RuntimeSandboxOutput {

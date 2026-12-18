@@ -1,14 +1,14 @@
 import type { RuntimeCaptureLinkResolution } from "./capture-static-types"
 import type { RuntimeObservation, RuntimeObservationStep } from "./capture-types"
 
-const GENERIC_UNKNOWNS = {
+const GENERIC_UNKNOWNS: Readonly<Record<string, readonly string[]>> = {
   http: [
     "sandbox HTTP request is not linked to static callables",
     "sandbox HTTP response is not attributed to a static callable",
   ],
   cli: ["sandbox CLI execution is not linked to static callables"],
   queue: ["sandbox queue event delivery is not linked to a static callable"],
-} as const
+}
 
 const LINKAGE_SCOPE_UNKNOWN =
   "static entry-point linkage does not prove internal callable execution was observed"
@@ -16,7 +16,7 @@ const LINKAGE_SCOPE_UNKNOWN =
 export class RuntimeCaptureStaticLinker {
   static apply(
     observation: RuntimeObservation,
-    adapter: "http" | "cli" | "queue",
+    adapter: string,
     resolution: RuntimeCaptureLinkResolution,
   ): RuntimeObservation {
     if (observation.input.adapter !== adapter) return observation
@@ -32,7 +32,7 @@ export class RuntimeCaptureStaticLinker {
           )
         : step,
     )
-    const generic = new Set<string>(GENERIC_UNKNOWNS[adapter])
+    const generic = new Set<string>(GENERIC_UNKNOWNS[adapter] ?? [])
     const retained = observation.unknowns.filter((unknown) => !generic.has(unknown))
     const extra = linked ? LINKAGE_SCOPE_UNKNOWN : resolution.reason
     const unknowns = [...new Set([...retained, extra])]
@@ -40,10 +40,7 @@ export class RuntimeCaptureStaticLinker {
     return { ...observation, steps, unknowns }
   }
 
-  private static primaryStep(
-    adapter: "http" | "cli" | "queue",
-    step: RuntimeObservationStep,
-  ): boolean {
+  private static primaryStep(adapter: string, step: RuntimeObservationStep): boolean {
     if (adapter === "http") {
       return step.kind === "call" || step.kind === "result" || step.kind === "error"
     }

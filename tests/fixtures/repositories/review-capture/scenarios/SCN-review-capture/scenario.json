@@ -1,0 +1,54 @@
+{
+  "scenario": {
+    "adapters": [
+      "queue"
+    ],
+    "args": [
+      "-c",
+      "cat"
+    ],
+    "command": "sh",
+    "cwd": ".",
+    "env_allowlist": [
+      "ORDER_TARGET"
+    ],
+    "id": "SCN-review-capture",
+    "kind": "start",
+    "name": "review capture seeded scenario",
+    "readiness": {
+      "kind": "log",
+      "target": "READY",
+      "timeout_ms": 5000
+    },
+    "sandbox": {
+      "filesystem": "read-only",
+      "limits": {
+        "cpu": 1,
+        "memory_mb": 512,
+        "timeout_ms": 30000
+      },
+      "network_allowlist": []
+    },
+    "stop": {
+      "signal": "SIGTERM",
+      "timeout_ms": 1000
+    }
+  },
+  "session": {
+    "binding": {
+      "analyzer_version": "2",
+      "commit": "abc",
+      "scenario_hash": "sha256:3d6f2854ea1c6e1760ffe9416cf18b928ecf1dc9efb90a37e5c7ecac386b978a",
+      "session_hash": "sha256:3ac0874eeccdd637e13c4dd6fd8ca6c4899892e5a305e34b1c02c137dc6396b3",
+      "snapshot_id": "SNAP-1"
+    },
+    "id": "CAP-1de7488787273a79",
+    "observations": [
+      "OBS-93067a1f382330a6",
+      "OBS-1a2115c7dd1bc666"
+    ],
+    "scenario_id": "SCN-review-capture",
+    "status": "completed"
+  },
+  "version": 1
+}

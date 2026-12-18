@@ -1,6 +1,9 @@
 # Analysis engine
 
-Status: implemented for the current IR v8, B2 line-level behavior extraction,
+Status: implemented for the current IR v8, the language-adapter contract from
+decision [0090](../design-decisions/0090-language-adapter-contract.md) with
+TypeScript/JavaScript as the only registered adapter (later real languages
+remain target direction until an adapter is registered), B2 line-level behavior extraction,
 type/value definitions, directional boundary endpoints and crossings from
 decision [0054](../design-decisions/0054-directional-boundary-model.md),
 branch-aware source-system-sink lineage paths from decisions
@@ -48,7 +51,13 @@ flowchart LR
 
 ## Scanner
 
-The scanner is language-agnostic.
+The scanner is language-agnostic. It derives its extension-to-language map
+from the language adapters registered with it — by default the default
+registration, which contains only the TypeScript adapter — rather than from a
+hard-coded language table. A file whose extension no registered adapter
+claims is not scanned. `*.schema.json` files are the one exception: they are
+scanned with the `json` language for generated schema contracts and are
+claimed by no language adapter.
 
 Inputs:
 
@@ -69,25 +78,58 @@ The scanner and static analysis never execute repository code.
 
 ## Language adapter contract
 
-Every adapter implements the same interface:
+Every adapter implements the same contract, exported from
+`src/analysis/language-adapter.ts` per decision
+[0090](../design-decisions/0090-language-adapter-contract.md):
 
 ```ts
 interface LanguageAdapter {
-  id: string
-  detect(target: string): Promise<Result<boolean, string>>
-  discover(target: string, files: ScannedFile[]): Promise<Result<AdapterResult, string>>
-  parse(file: ScannedFile): Promise<Result<ParseResult, string>>
-  extractSymbols(tree: ParseResult): Promise<Result<SymbolRecord[], string>>
-  extractImports(tree: ParseResult): Promise<Result<ImportRecord[], string>>
-  extractCalls(tree: ParseResult): Promise<Result<CallRecord[], string>>
-  extractInheritance(tree: ParseResult): Promise<Result<InheritanceRecord[], string>>
-  extractInterfaces(tree: ParseResult): Promise<Result<InterfaceRecord[], string>>
+  readonly id: string
+  readonly version: string
+  readonly supportedLanguages: readonly string[]
+  readonly supportedExtensions: Readonly<Record<string, string>>
+  analyze(
+    root: string,
+    files: ScannedFile[],
+    options?: LanguageAnalysisOptions,
+  ): Promise<Result<IrSnapshot, string>>
 }
 ```
+
+- `supportedExtensions` maps each claimed file extension to one of the
+  adapter's `supportedLanguages` (for example `.ts` to `typescript` and `.js`
+  to `javascript`); the scanner builds its extension-to-language map from
+  these mappings.
+- `options` carries only generic IR options: entry-point overrides and lineage
+  scale limits. The contract contains no TypeScript-compiler types;
+  TypeScript-specific extraction stays inside the TypeScript adapter.
+- `LanguageAdapterRegistry` (`src/analysis/language-adapter-registry.ts`)
+  validates registrations — unique adapter ids, languages, and extensions,
+  with every extension mapping to a declared language — and resolves adapters
+  by language, file, or extension. `LanguageAdapterRegistry.createDefault()`
+  registers only the TypeScript adapter.
 
 Adapters use the repository `Result` type from `src/core/result.ts` for expected
 failures. Adapters return IR only. Language-specific syntax never leaks into the
 architecture model.
+
+The analysis executor dispatches each scanned file to the adapter that
+supports its language, never to an adapter for a different language. It
+validates every returned snapshot with `IrValidator`, merges the results
+deterministically (sorted by id, callables by file, line, column, and id), and
+recomputes directional boundaries and lineage from the merged IR before
+validating the merged snapshot, so downstream boundary and lineage consumers
+see one uniform IR regardless of which adapters contributed. The TypeScript
+adapter also computes boundaries and lineage for direct callers; the executor
+recomputation is deterministic and identical for a TypeScript-only run. A
+TypeScript-only result reports analyzer `typescript` version `2`; multiple
+contributing adapters join their sorted ids and versions with `+`.
+
+The contract is proven with a stub second adapter in
+`tests/language-adapter-contract.test.ts`, which flows through the registry,
+scanner, executor, `IrValidator`, and the boundary/lineage analyzers without
+changes to those consumers. No second real language is implemented; later real
+languages are target direction until an adapter is registered.
 
 ### Syntax versus semantics
 
@@ -132,7 +174,11 @@ IDs must not depend on line numbers. Line numbers are attributes and may change.
 
 ## TypeScript adapter
 
-The first adapter uses the TypeScript compiler API.
+The first adapter uses the TypeScript compiler API. It implements the shared
+`LanguageAdapter` contract as adapter `typescript` version `2`, supporting the
+`typescript` language (`.ts`, `.tsx`, `.mts`, `.cts`) and the `javascript`
+language (`.js`, `.jsx`, `.mjs`, `.cjs`), and it is the only adapter in the
+default registration.
 
 - build a program from the nearest `tsconfig.json`;
 - fall back to explicit compiler options when no tsconfig exists;
@@ -146,7 +192,8 @@ The first adapter uses the TypeScript compiler API.
 - resolve local references with the type checker;
 - extract call targets only when statically resolvable;
 - detect entry points: `package.json` bin, shebangs, exported library API, HTTP
-  route registrations, and CLI dispatch;
+  route registrations, CLI dispatch, and queue or event subscription
+  registrations with a literal topic and a named handler symbol;
 - classify data access for filesystem, network, environment, database, queue,
   and standard streams.
 
@@ -170,7 +217,13 @@ the extraction complete enough for source-free comprehension.
   nested function/class bodies are never copied as raw source blocks.
 - Link call nodes to resolved or ambiguous callee element IDs.
 - Extract readable type/value definitions for interfaces, type aliases, enums,
-  class shapes, and exported constants, with secret-like literals redacted.
+  class shapes (head plus property, method, and accessor signatures, never
+  bodies), and exported constants. Exported values render object- and
+  array-literal initializer shapes instead of truncating at the first `{`;
+  secret-like literals are redacted, including quoted keys, secret-named
+  array items, and nested values. Empty definition signatures and
+  unparseable, empty, or unavailable `*.schema.json` files become explicit
+  unknown records rather than being skipped.
 - Redact secret-like literals before persistence or AI delivery.
 - Mark dynamic dispatch, reflection, runtime input, unresolved calls, and
   truncation limits as explicit unknowns.
@@ -270,6 +323,10 @@ Deleting the database is safe. Re-analysis rebuilds it.
 ## Tests
 
 - adapter detection;
+- language-adapter contract: registry claims and validation, scanner language
+  derivation, executor dispatch by supported language, deterministic merge,
+  and a stub second adapter flowing through validation and boundary/lineage
+  analysis unchanged;
 - file scanning and exclusions;
 - symlink and path traversal;
 - IR identity stability;

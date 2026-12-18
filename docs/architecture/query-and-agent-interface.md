@@ -11,6 +11,7 @@ spec query --section mappings [--json]
 spec query --section behaviors [--name <symbol>] [--json]
 spec query --section behavior-outlines [--name <symbol>] [--json]
 spec query --section types [--name <name>] [--json]
+spec query --section contracts [--name <name>] [--json]
 # directional boundary and lineage queries (0051/0054/0055):
 spec query --section boundaries [--json]
 spec query --section boundary-endpoints [--name <text>] [--json]
@@ -74,7 +75,15 @@ them the substrate for source-free review of AI-generated code.
 - `behavior-outlines` returns deterministic readable outlines rendered from
   those contracts, never raw function bodies.
 - `types` returns generated `type_definition` and `value_definition` contracts
-  for interfaces, type aliases, enums, class shapes, and exported values.
+  for interfaces, type aliases, enums, class shapes, and exported values,
+  including object-/array-literal value shapes; empty signatures surface as
+  `unknown` records.
+- `contracts` returns generated contract records of every kind, including
+  `json_schema` records whose surface carries the readable schema shape
+  (properties, types, required fields, enum/default detail) in deterministic
+  order; invalid or empty schemas surface as `unknown` records. The same
+  surfaces are exposed by the plugin behavior views, the workbench
+  `/types` and `/contracts` endpoints, and packet `types.json`.
 - `spec_behavior` gives agent tools the same behavior outlines and type/value
   definitions by symbol, owner, or name.
 - Secret-like literals are redacted before storage and query output.

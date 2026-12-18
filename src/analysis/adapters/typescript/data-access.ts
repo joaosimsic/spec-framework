@@ -7,6 +7,7 @@ const TARGET_CHANNELS = new Set<DataChannel>([
   "network",
   "database",
   "environment",
+  "queue",
   "external",
 ])
 const FILESYSTEM_READ = new Set([
@@ -48,8 +49,9 @@ const DATABASE_RECEIVERS = new Set([
 ])
 const NETWORK_READ_TERMINALS = new Set(["fetch", "axios", "got", "request"])
 const NETWORK_READ_RECEIVERS = new Set(["", "window", "globalThis", "self", "http", "https"])
-const QUEUE_WRITE = new Set(["publish", "enqueue", "send"])
-const QUEUE_READ = new Set(["consume", "subscribe", "receive"])
+const SOCKET_CONNECT_RECEIVER = /(?:socket|net|tcp)$/i
+const QUEUE_WRITE = new Set(["publish", "enqueue", "send", "emit"])
+const QUEUE_READ = new Set(["consume", "subscribe", "receive", "on"])
 const QUEUE_RECEIVER = /(?:event.?bus|events?|emitter|bus|queue|channel|topic|publisher)$/i
 const STREAM_RECEIVER = /(?:stream|controller|writer|sink)$/i
 const SOCKET_RECEIVER = /(?:websocket|socket|ws)$/i
@@ -101,7 +103,8 @@ export class DataAccessClassifier {
     }
     const messaging = this.messaging(callee, source)
     if (messaging !== null) {
-      accesses.push(this.access(messaging.kind, messaging.channel, source, null, line))
+      const messagingTarget = messaging.channel === "queue" ? target : null
+      accesses.push(this.access(messaging.kind, messaging.channel, source, messagingTarget, line))
     }
     if (this.standardStream(callee)) {
       accesses.push(this.access("write", "standard_stream", source, null, line))
@@ -157,6 +160,15 @@ export class DataAccessClassifier {
 
   private static network(callee: Callee): "read" | "write" | null {
     if (callee.terminal === "WebSocket" || callee.terminal === "serve") return "write"
+    if (callee.terminal === "connect" && SOCKET_CONNECT_RECEIVER.test(callee.receiver)) {
+      return "write"
+    }
+    if (
+      callee.terminal === "createConnection" &&
+      (callee.receiver === "" || SOCKET_CONNECT_RECEIVER.test(callee.receiver))
+    ) {
+      return "write"
+    }
     if (!NETWORK_READ_TERMINALS.has(callee.terminal)) return null
     if (!NETWORK_READ_RECEIVERS.has(callee.receiver)) return null
 

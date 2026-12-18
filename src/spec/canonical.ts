@@ -39,6 +39,7 @@ export class GeneratedSpecOrder {
         ...record,
         evidence: this.strings(record.evidence),
         surface: this.strings(record.surface),
+        ...(record.unknowns === undefined ? {} : { unknowns: this.strings(record.unknowns) }),
       })),
       verification: this.byId(spec.verification).map((record) => ({
         ...record,
@@ -167,8 +168,8 @@ export class GeneratedSpecOrder {
     return [...values]
       .sort((left, right) =>
         this.compare(
-          `${left.kind}\u0000${left.channel}\u0000${left.target}`,
-          `${right.kind}\u0000${right.channel}\u0000${right.target}`,
+          `${left.kind}\u0000${left.channel}\u0000${left.target}\u0000${left.source ?? ""}\u0000${left.line ?? 0}`,
+          `${right.kind}\u0000${right.channel}\u0000${right.target}\u0000${right.source ?? ""}\u0000${right.line ?? 0}`,
         ),
       )
       .map((access) => ({

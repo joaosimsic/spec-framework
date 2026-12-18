@@ -155,14 +155,25 @@ Suggested target thresholds:
 Legacy comprehension matrix thresholds and reports do not count toward the
 output-quality gate.
 
-### Review and lineage metrics (target direction)
+### Review and lineage metrics
 
 Decision [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
 adds a review gate over AI-generated fixtures with seeded defects and known
 source-system-sink paths. Static lineage paths, boundary classification, and
-deterministic review findings are implemented in generated output; the
-seeded-fixture evaluation gate and its precision/recall metrics remain target
-direction. The output-only reviewer sees generated output, query
+deterministic review findings are implemented in generated output. The scoped
+deterministic seeded-fixture gate is implemented:
+`tests/seeded-review-validation.test.ts` runs the analyzer over the frozen
+`review-signals` fixture and its committed expected-defect inventory
+(`tests/fixtures/repositories/review-signals/expected-review-defects.json`) and
+requires recall 1.0 and precision 1.0 against the inventory (every seeded
+defect detected, zero unexpected deterministic review findings), supported
+evidence with enum confidence and explicit unknowns, zero overclaim failures,
+and identical findings across repeated and reversed-file analysis; the
+`review-clean-control` fixture must produce zero deterministic review findings.
+This gate is scoped to those fixtures: it does not satisfy the decision
+[0053](design-decisions/0053-output-quality-tests.md) output-only reviewer
+harness, which remains target direction, and it claims no complete codebase
+quality or approval. The output-only reviewer sees generated output, query
 surfaces, and frozen packets; source-only readers verify answers and findings.
 
 | Metric                          | Meaning                                                                                      |
@@ -186,18 +197,39 @@ Suggested target thresholds:
 - lineage path completeness: every entry point has paths with explicit
   unresolved markers, and any future limit cutoff is explicit;
 - unsupported findings: 0;
-- high-value recall on seeded defect classes with actionable precision;
+- seeded-fixture gate: recall 1.0 and precision 1.0 against the committed
+  expected-defect inventory, zero unexpected deterministic review findings on
+  the seeded fixture, and zero deterministic review findings on the clean
+  control (implemented for the scoped fixture gate above);
 - repeated analysis produces identical lineage paths, findings, and packet
   hashes.
 
-### Runtime capture metrics (target direction)
+### Runtime capture metrics (scoped seeded-capture gate implemented; deeper internal metrics target direction)
 
 Decision
 [0052](design-decisions/0052-interactive-runtime-capture.md) adds scenario-scoped
 runtime capture. Entry-surface capture, static linkage, the first `REV-004`
-divergence rule, and read routes are implemented; seeded-fixture precision and
-recall for divergence and the deeper internal metrics below remain target
-direction. Measure it separately from static comprehension:
+divergence rule, and read routes are implemented. The scoped deterministic
+seeded-capture gate is implemented:
+`tests/seeded-capture-review-validation.test.ts` runs the analyzer over the
+frozen `review-capture` fixture, whose queue handler carries the duplicated
+behavior and boundary defects in
+`tests/fixtures/repositories/review-capture/expected-capture-defects.json`,
+validates and replays the committed promoted capture under
+`review-capture/scenarios/SCN-review-capture/` without a live process, links
+its observations through `RuntimeCaptureStaticIndex`, recomputes `REV-004`
+only for the concrete missing-match observation, and requires scoped recall
+1.0 and precision 1.0 with zero unexpected deterministic or runtime findings,
+supported evidence with explicit entry-surface unknowns, and identical static
+findings, linkage, and runtime findings across repeated and reversed-file
+analysis. The `review-capture-clean` fixture and the existing
+`review-clean-control` fixture must produce zero deterministic review findings
+and zero `REV-004` findings. This gate is scoped to those fixtures and to
+entry-surface capture only: it does not satisfy the decision
+[0053](design-decisions/0053-output-quality-tests.md) output-only reviewer
+harness, claims no internal callable, branch, state, or sink observation, and
+claims no codebase or runtime completeness. Deeper internal metrics below
+remain target direction. Measure it separately from static comprehension:
 
 | Metric                   | Meaning                                                                                        |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |

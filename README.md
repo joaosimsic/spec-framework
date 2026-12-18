@@ -232,7 +232,10 @@ direction.
 
 `spec/` is generated output and is ignored by Git. Do not hand-edit it.
 `design/` is authored state: commit it, review it in pull requests, and let the
-proposal flow change it. LLM tools never write `design/` directly.
+proposal flow change it. LLM tools never write `design/architecture.json`
+directly and never accept/reject; the sole LLM write is appending a pending
+typed proposal to `design/proposals.json` via `spec_design_propose`; only
+human workbench decisions apply proposals.
 
 Inputs for analysis live in `spec-framework.json` at the repository root.
 
@@ -566,6 +569,9 @@ bun run build:workbench
   direction.
 - Secret and environment files are excluded from analysis and AI context.
 - AI output is schema-validated against snapshot elements, files, and lines.
-- LLM tools never write the target design; every change waits for human review.
+- LLM tools never write `design/architecture.json` directly and never
+  accept/reject; the sole LLM write is appending a pending typed proposal to
+  `design/proposals.json` via `spec_design_propose`; only human workbench
+  decisions apply proposals.
 
 See [Security](docs/security.md).

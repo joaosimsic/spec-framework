@@ -17,12 +17,23 @@ export interface PipelineStep {
   id: string
   index: number
   nodeId: string
+  symbolId: string
   label: string
   kind: string
   kindLabel: string
   filePath: string
   line: number
   summary: string
+}
+
+export interface PipelinePathStep {
+  label: string
+  nodeId: string
+}
+
+export interface PipelineBoundedPath {
+  id: string
+  steps: PipelinePathStep[]
 }
 
 export interface PipelineItem {
@@ -34,6 +45,7 @@ export interface PipelineItem {
   sourcePath: string
   sourceLine: number
   steps: PipelineStep[]
+  paths: PipelineBoundedPath[]
   pathCount: number
   capabilityCount: number
   inputs: PipelineAccessGroup[]

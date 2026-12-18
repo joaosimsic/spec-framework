@@ -124,6 +124,7 @@ export class SpecPluginService {
           title: string
           owner: string | null
           surface: string[]
+          unknowns?: string[]
         }>
       },
       PluginFailure
@@ -146,6 +147,7 @@ export class SpecPluginService {
         title: contract.title,
         owner: contract.owner,
         surface: contract.surface,
+        ...(contract.unknowns === undefined ? {} : { unknowns: contract.unknowns }),
       }))
     const behaviors = spec.behaviors
       .filter(

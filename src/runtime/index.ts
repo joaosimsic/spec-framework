@@ -20,6 +20,15 @@ export {
   type RuntimeCaptureQueueRequest,
 } from "./capture-queue-adapter"
 export { RuntimeQueueEvent } from "./capture-queue-event"
+export {
+  RUNTIME_CAPTURE_DEFAULT_INPUT_ADAPTERS,
+  RuntimeCaptureCliInputAdapter,
+  RuntimeCaptureHttpInputAdapter,
+  RuntimeCaptureQueueInputAdapter,
+  type RuntimeCaptureInputAdapter,
+  type RuntimeCaptureInputAdapterContext,
+  type RuntimeCaptureInputAdapterRegistry,
+} from "./capture-input-adapter"
 export { RuntimeCaptureFileSystem } from "./capture-file-system"
 export { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
 export { RuntimeCaptureRedactor } from "./capture-redactor"

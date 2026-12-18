@@ -301,11 +301,134 @@ export class TypeScriptElementExtractor {
       return this.definitionText(node.getText(sourceFile))
     }
     if (ts.isClassDeclaration(node)) return this.classSignature(node, sourceFile)
+    if (ts.isVariableDeclaration(node)) return this.variableSignature(node, sourceFile)
     const text = this.definitionText(node.getText(sourceFile))
     const brace = text.indexOf("{")
     const signature = brace === -1 ? text : text.slice(0, brace).trim()
 
     return signature.slice(0, 240)
+  }
+
+  private variableSignature(node: ts.VariableDeclaration, sourceFile: ts.SourceFile): string {
+    const name = node.name.getText(sourceFile).trim()
+    const annotation = node.type === undefined ? "" : `: ${node.type.getText(sourceFile).trim()}`
+    if (node.initializer === undefined) return this.definitionText(`${name}${annotation}`)
+    const initializer = this.initializerShape(
+      node.initializer,
+      sourceFile,
+      0,
+      SecretRedactor.isSecretName(name),
+    )
+
+    return this.definitionText(`${name}${annotation} = ${initializer}`)
+  }
+
+  private initializerShape(
+    expression: ts.Expression,
+    sourceFile: ts.SourceFile,
+    depth: number,
+    redacted: boolean,
+  ): string {
+    if (
+      ts.isParenthesizedExpression(expression) ||
+      ts.isAsExpression(expression) ||
+      ts.isSatisfiesExpression(expression) ||
+      ts.isNonNullExpression(expression) ||
+      ts.isTypeAssertionExpression(expression)
+    ) {
+      return this.initializerShape(expression.expression, sourceFile, depth, redacted)
+    }
+    if (ts.isObjectLiteralExpression(expression))
+      return this.objectShape(expression, sourceFile, depth, redacted)
+    if (ts.isArrayLiteralExpression(expression))
+      return this.arrayShape(expression, sourceFile, depth, redacted)
+    if (ts.isSpreadElement(expression)) {
+      return `...${this.initializerShape(expression.expression, sourceFile, depth, redacted)}`
+    }
+    if (
+      redacted &&
+      (ts.isStringLiteralLike(expression) ||
+        ts.isTemplateExpression(expression) ||
+        ts.isNumericLiteral(expression))
+    ) {
+      return `"[REDACTED]"`
+    }
+    const text = this.definitionText(expression.getText(sourceFile))
+    if (
+      ts.isLiteralExpression(expression) ||
+      ts.isIdentifier(expression) ||
+      ts.isRegularExpressionLiteral(expression)
+    ) {
+      return text
+    }
+    const brace = text.indexOf("{")
+    const head = brace === -1 ? text : text.slice(0, brace).trim()
+
+    return head.slice(0, 240)
+  }
+
+  private objectShape(
+    expression: ts.ObjectLiteralExpression,
+    sourceFile: ts.SourceFile,
+    depth: number,
+    redacted: boolean,
+  ): string {
+    if (depth >= 8) return "{...}"
+    const properties = expression.properties.map((property) => {
+      if (ts.isPropertyAssignment(property)) {
+        const name = property.name.getText(sourceFile).trim()
+        const initializer = this.initializerShape(
+          property.initializer,
+          sourceFile,
+          depth + 1,
+          redacted || SecretRedactor.isSecretName(name),
+        )
+
+        return `${name}: ${initializer}`
+      }
+      if (ts.isShorthandPropertyAssignment(property)) {
+        if (property.objectAssignmentInitializer === undefined) {
+          return property.name.getText(sourceFile).trim()
+        }
+        const propertyName = property.name.getText(sourceFile).trim()
+        const initializer = this.initializerShape(
+          property.objectAssignmentInitializer,
+          sourceFile,
+          depth + 1,
+          redacted || SecretRedactor.isSecretName(propertyName),
+        )
+
+        return `${propertyName} = ${initializer}`
+      }
+      if (ts.isSpreadAssignment(property)) {
+        return `...${this.initializerShape(property.expression, sourceFile, depth + 1, redacted)}`
+      }
+
+      return this.signature(property, sourceFile)
+    })
+
+    return properties.length === 0 ? "{}" : `{ ${properties.join(", ")} }`
+  }
+
+  private arrayShape(
+    expression: ts.ArrayLiteralExpression,
+    sourceFile: ts.SourceFile,
+    depth: number,
+    redacted: boolean,
+  ): string {
+    if (depth >= 8) return "[...]"
+    const elements = expression.elements.map((element) => {
+      if (ts.isOmittedExpression(element)) return ""
+      if (ts.isSpreadElement(element)) {
+        return `...${this.initializerShape(element.expression, sourceFile, depth + 1, redacted)}`
+      }
+
+      return this.initializerShape(element, sourceFile, depth + 1, redacted)
+    })
+    const visible = elements.slice(0, 32)
+    const truncated = elements.length > 32 ? [...visible, "..."] : visible
+
+    return `[${truncated.join(", ")}]`
   }
 
   private classSignature(node: ts.ClassDeclaration, sourceFile: ts.SourceFile): string {

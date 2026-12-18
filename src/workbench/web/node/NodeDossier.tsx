@@ -15,6 +15,10 @@ import { DossierRelationGroupView } from "./DossierRelationGroup"
 import { NodeDossierModel, type DossierRelationGroup } from "./NodeDossierModel"
 
 const IMPLEMENTATION_LIMIT = 4
+const CROSSING_LIMIT = 10
+const LINEAGE_LIMIT = 8
+const TYPE_LIMIT = 20
+const BEHAVIOR_LIMIT = 20
 
 export function NodeDossier({
   node,
@@ -42,7 +46,19 @@ export function NodeDossier({
   const totals = NodeDossierModel.totals(groups)
   const [expanded, setExpanded] = useState(() => defaultExpanded(groups))
   const [allFiles, setAllFiles] = useState(false)
+  const [allCrossings, setAllCrossings] = useState(false)
+  const [allLineagePaths, setAllLineagePaths] = useState(false)
+  const [allTypes, setAllTypes] = useState(false)
+  const [allBehaviors, setAllBehaviors] = useState(false)
   const visibleFiles = allFiles ? files : files.slice(0, IMPLEMENTATION_LIMIT)
+  const visibleCrossings = allCrossings
+    ? reviewEvidence.crossings
+    : reviewEvidence.crossings.slice(0, CROSSING_LIMIT)
+  const visibleLineagePaths = allLineagePaths
+    ? reviewEvidence.lineagePaths
+    : reviewEvidence.lineagePaths.slice(0, LINEAGE_LIMIT)
+  const visibleTypes = allTypes ? types : types.slice(0, TYPE_LIMIT)
+  const visibleBehaviors = allBehaviors ? behaviors : behaviors.slice(0, BEHAVIOR_LIMIT)
   const toggle = (key: string): void =>
     setExpanded((current) => {
       const next = new Set(current)
@@ -92,7 +108,7 @@ export function NodeDossier({
             <span className="dossier-count">{reviewEvidence.crossings.length}</span>
           </div>
           <ul className="implementation-list">
-            {reviewEvidence.crossings.slice(0, 10).map((crossing) => (
+            {visibleCrossings.map((crossing) => (
               <li key={crossing.id}>
                 <code>{crossing.label}</code>
                 <div className="dossier-empty">
@@ -105,10 +121,16 @@ export function NodeDossier({
               </li>
             ))}
           </ul>
-          {reviewEvidence.crossings.length <= 10 ? null : (
-            <p className="dossier-empty">
-              +{reviewEvidence.crossings.length - 10} more boundary crossings
-            </p>
+          {reviewEvidence.crossings.length <= CROSSING_LIMIT ? null : (
+            <button
+              type="button"
+              className="dossier-more"
+              onClick={() => setAllCrossings((value) => !value)}
+            >
+              {allCrossings
+                ? "Show fewer"
+                : `+${reviewEvidence.crossings.length - CROSSING_LIMIT} more boundary crossings`}
+            </button>
           )}
         </section>
       )}
@@ -121,7 +143,7 @@ export function NodeDossier({
             <span className="dossier-count">{reviewEvidence.lineagePaths.length}</span>
           </div>
           <ul className="implementation-list">
-            {reviewEvidence.lineagePaths.slice(0, 8).map((path) => (
+            {visibleLineagePaths.map((path) => (
               <li key={path.id}>
                 <code>{PipelineLineageModel.statusLabel(path.status)}</code>
                 <div className="dossier-empty">
@@ -147,10 +169,16 @@ export function NodeDossier({
               </li>
             ))}
           </ul>
-          {reviewEvidence.lineagePaths.length <= 8 ? null : (
-            <p className="dossier-empty">
-              +{reviewEvidence.lineagePaths.length - 8} more lineage paths
-            </p>
+          {reviewEvidence.lineagePaths.length <= LINEAGE_LIMIT ? null : (
+            <button
+              type="button"
+              className="dossier-more"
+              onClick={() => setAllLineagePaths((value) => !value)}
+            >
+              {allLineagePaths
+                ? "Show fewer"
+                : `+${reviewEvidence.lineagePaths.length - LINEAGE_LIMIT} more lineage paths`}
+            </button>
           )}
         </section>
       )}
@@ -201,13 +229,25 @@ export function NodeDossier({
             <span className="dossier-count">{types.length}</span>
           </div>
           <ul className="implementation-list">
-            {types.slice(0, 20).map((definition) => (
+            {visibleTypes.map((definition) => (
               <li key={definition.id}>
                 <div className="dossier-empty">{definition.title}</div>
                 <pre className="dossier-outline">{definition.surface.join("\n")}</pre>
+                {definition.unknowns === undefined || definition.unknowns.length === 0 ? null : (
+                  <div className="dossier-empty">{definition.unknowns.join(" · ")}</div>
+                )}
               </li>
             ))}
           </ul>
+          {types.length <= TYPE_LIMIT ? null : (
+            <button
+              type="button"
+              className="dossier-more"
+              onClick={() => setAllTypes((value) => !value)}
+            >
+              {allTypes ? "Show fewer" : `+${types.length - TYPE_LIMIT} more type definitions`}
+            </button>
+          )}
         </section>
       )}
       {behaviors.length === 0 ? null : (
@@ -219,7 +259,7 @@ export function NodeDossier({
             <span className="dossier-count">{behaviors.length}</span>
           </div>
           <ul className="implementation-list">
-            {behaviors.slice(0, 20).map((behavior) => (
+            {visibleBehaviors.map((behavior) => (
               <li key={behavior.id}>
                 <code>{behavior.symbol_id}</code>
                 <div className="dossier-empty">
@@ -246,8 +286,16 @@ export function NodeDossier({
               </li>
             ))}
           </ul>
-          {behaviors.length <= 20 ? null : (
-            <p className="dossier-empty">+{behaviors.length - 20} more behavior contracts</p>
+          {behaviors.length <= BEHAVIOR_LIMIT ? null : (
+            <button
+              type="button"
+              className="dossier-more"
+              onClick={() => setAllBehaviors((value) => !value)}
+            >
+              {allBehaviors
+                ? "Show fewer"
+                : `+${behaviors.length - BEHAVIOR_LIMIT} more behavior contracts`}
+            </button>
           )}
         </section>
       )}

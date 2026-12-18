@@ -12,4 +12,4 @@ description: Use when an architecture discussion should land in the target desig
 5. One element, one responsibility. Name the responsibility in one sentence in the `responsibility` field.
 6. Prefer many small proposals over one large proposal; the human reviews each one.
 7. If code already exists, call `spec_design_gap` and `spec_behavior` afterward so the human sees existing behavior and what the new design changes in practice from generated output alone.
-8. Never edit `design/architecture.json` or `design/proposals.json` directly, and never accept or reject a proposal. Acceptance happens in the workbench Review surface by a human.
+8. Never edit `design/architecture.json` or `design/proposals.json` directly, and never accept or reject a proposal. The sole LLM write is appending a pending typed proposal via `spec_design_propose`; only human workbench decisions apply proposals.

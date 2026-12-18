@@ -1,5 +1,5 @@
 import { fail, ok, type Result } from "../core/result"
-import { TargetDesignValidator } from "./schema"
+import { DesignOperationValidator, TargetDesignValidator } from "./schema"
 import { DesignStore } from "./store"
 import type {
   DesignOperation,
@@ -15,6 +15,7 @@ export interface DesignServiceOptions {
 
 export class DesignService {
   private readonly validator = new TargetDesignValidator()
+  private readonly operationValidator = new DesignOperationValidator()
 
   constructor(
     private readonly root: string,
@@ -42,10 +43,17 @@ export class DesignService {
     title?: string,
   ): Promise<Result<DesignProposal, string>> {
     if (rationale.trim().length === 0) return fail("a proposal needs a rationale")
+    const [validatedOperation, operationError] = this.operationValidator.check(operation)
+    if (operationError !== null || validatedOperation === null)
+      return fail(operationError ?? "proposal operation is invalid")
     const [design, designError] = await this.store.loadDesign()
     if (designError !== null || design === null) return fail(designError ?? "design unavailable")
-    const semanticError = this.checkOperation(operation, design)
+    const semanticError = this.checkOperation(validatedOperation, design)
     if (semanticError !== null) return fail(semanticError)
+    const nextDesign = this.nextDesign(design, validatedOperation)
+    if (nextDesign === null) return fail("proposal no longer fits the design")
+    const [, resultingDesignError] = this.validator.check(nextDesign)
+    if (resultingDesignError !== null) return fail(resultingDesignError)
 
     const [file, loadError] = await this.store.loadProposals()
     if (loadError !== null || file === null) return fail(loadError ?? "proposals unavailable")
@@ -53,7 +61,7 @@ export class DesignService {
     const proposal: DesignProposal = {
       id: `PROP-${file.proposals.length + 1}`,
       ...(proposalTitle === "" ? {} : { title: proposalTitle }),
-      operation,
+      operation: validatedOperation,
       rationale,
       status: "pending",
       created_at: this.timestamp(),
@@ -174,6 +182,8 @@ export class DesignService {
           ...design,
           relations: design.relations.filter((item) => item.id !== operation.relation_id),
         }
+      default:
+        return null
     }
   }
 
@@ -217,6 +227,8 @@ export class DesignService {
         if (!relationIds.has(operation.relation_id))
           return `relation ${operation.relation_id} missing`
         return null
+      default:
+        return "unknown proposal operation kind"
     }
   }
 

@@ -15,6 +15,7 @@ export interface GeneratedUnknownInput {
   lineage: GeneratedLineage
   behaviors: GeneratedSpec["behaviors"]
   requirements: GeneratedSpec["requirements"]
+  contracts?: GeneratedSpec["contracts"]
 }
 
 export class GeneratedUnknownFactory {
@@ -61,6 +62,10 @@ export class GeneratedUnknownFactory {
     input.lineage.nodes.forEach((node) => node.unknowns.forEach((reason) => add(node.id, reason)))
     input.lineage.paths.forEach((path) =>
       path.unknowns.forEach((unknown) => add(path.id, `${unknown.kind}: ${unknown.detail}`)),
+    )
+    const contracts = input.contracts ?? []
+    contracts.forEach((contract) =>
+      (contract.unknowns ?? []).forEach((reason) => add(contract.id, reason)),
     )
 
     return [...values.values()].sort((left, right) => left.id.localeCompare(right.id))

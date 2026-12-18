@@ -15,7 +15,7 @@ export interface RuntimeReconciliationInput {
 }
 
 interface UnexpectedSurfaceGroup {
-  adapter: "http" | "cli" | "queue"
+  adapter: string
   reason: string
   observations: RuntimeObservation[]
 }
@@ -82,9 +82,9 @@ export class RuntimeCaptureReconciliationEngine {
     }
   }
 
-  private adapterLabel(adapter: "http" | "cli" | "queue"): string {
+  private adapterLabel(adapter: string): string {
     if (adapter === "http") return "HTTP"
     if (adapter === "cli") return "CLI"
-    return "queue"
+    return adapter
   }
 }

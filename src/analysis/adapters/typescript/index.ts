@@ -3,26 +3,39 @@ import { BoundaryAnalyzer } from "../../boundary-analyzer"
 import { LineageAnalyzer } from "../../lineage-analyzer"
 import { IR_VERSION, type IrSnapshot } from "../../ir"
 import { IrValidator } from "../../ir-validator"
-import { DEFAULT_LINEAGE_SCALE_LIMITS, type LineageScaleLimits } from "../../lineage-types"
+import { DEFAULT_LINEAGE_SCALE_LIMITS } from "../../lineage-types"
+import type { LanguageAdapter, LanguageAnalysisOptions } from "../../language-adapter"
 import type { ScannedFile } from "../../types"
 import { TypeScriptCallableCensus } from "./callables"
 import { ElementIndex } from "./element-index"
 import { TypeScriptBehaviorExtractor } from "./behavior"
 import { TypeScriptEdgeExtractor } from "./edges"
-import { TypeScriptEntryPointExtractor, type EntryPointOptions } from "./entry-points"
+import { TypeScriptEntryPointExtractor } from "./entry-points"
 import { TypeScriptProgramBuilder } from "./program"
 import { TypeScriptElementExtractor } from "./symbols"
 
-export class TypeScriptAdapter {
+export class TypeScriptAdapter implements LanguageAdapter {
   readonly id = "typescript"
   readonly version = "2"
+  readonly supportedLanguages: readonly string[] = ["typescript", "javascript"]
+  readonly supportedExtensions: Readonly<Record<string, string>> = {
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+  }
 
   async analyze(
     root: string,
     files: ScannedFile[],
-    entryPointOptions: EntryPointOptions = { include: [], exclude: [] },
-    lineageLimits: LineageScaleLimits = DEFAULT_LINEAGE_SCALE_LIMITS,
+    options: LanguageAnalysisOptions = {},
   ): Promise<Result<IrSnapshot, string>> {
+    const entryPointOptions = options.entryPoints ?? { include: [], exclude: [] }
+    const lineageLimits = options.lineageLimits ?? DEFAULT_LINEAGE_SCALE_LIMITS
     if (files.length === 0) {
       return ok({
         version: IR_VERSION,

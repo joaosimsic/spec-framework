@@ -1,9 +1,24 @@
 import { useState } from "react"
-import { PipelineLineageModel, type PipelineLineagePath } from "../lib/pipeline-lineage-model"
+import {
+  PipelineLineageModel,
+  type PipelineLineagePath,
+  type PipelineLineageStep,
+} from "../lib/pipeline-lineage-model"
+import type { PipelineStep } from "../lib/pipeline-types"
 
 const PATH_LIMIT = 3
 
-export function PipelineLineagePanel({ paths }: { paths: PipelineLineagePath[] }) {
+export function PipelineLineagePanel({
+  paths,
+  linkedPipelineStep,
+  selectedPipelineStepId,
+  onSelectPipelineStep,
+}: {
+  paths: PipelineLineagePath[]
+  linkedPipelineStep?: (step: PipelineLineageStep) => PipelineStep | null
+  selectedPipelineStepId?: string | null
+  onSelectPipelineStep?: (stepId: string) => void
+}) {
   const [showAll, setShowAll] = useState(false)
   const visible = showAll ? paths : paths.slice(0, PATH_LIMIT)
   return (
@@ -27,7 +42,13 @@ export function PipelineLineagePanel({ paths }: { paths: PipelineLineagePath[] }
         <>
           <div className="pipeline-lineage-list">
             {visible.map((path) => (
-              <PipelineLineageCard key={path.id} path={path} />
+              <PipelineLineageCard
+                key={path.id}
+                path={path}
+                linkedPipelineStep={linkedPipelineStep}
+                selectedPipelineStepId={selectedPipelineStepId}
+                onSelectPipelineStep={onSelectPipelineStep}
+              />
             ))}
           </div>
           {paths.length <= PATH_LIMIT || showAll ? null : (
@@ -41,7 +62,17 @@ export function PipelineLineagePanel({ paths }: { paths: PipelineLineagePath[] }
   )
 }
 
-function PipelineLineageCard({ path }: { path: PipelineLineagePath }) {
+function PipelineLineageCard({
+  path,
+  linkedPipelineStep,
+  selectedPipelineStepId,
+  onSelectPipelineStep,
+}: {
+  path: PipelineLineagePath
+  linkedPipelineStep?: (step: PipelineLineageStep) => PipelineStep | null
+  selectedPipelineStepId?: string | null
+  onSelectPipelineStep?: (stepId: string) => void
+}) {
   return (
     <article className={`pipeline-lineage-card pipeline-lineage-${path.status}`}>
       <header className="pipeline-lineage-card-head">
@@ -60,19 +91,14 @@ function PipelineLineageCard({ path }: { path: PipelineLineagePath }) {
       {path.steps.length === 0 ? null : (
         <ol className="pipeline-lineage-steps">
           {path.steps.map((step, index) => (
-            <li key={step.id}>
-              <span className="pipeline-lineage-step-index">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="pipeline-lineage-step-kind">{step.kind}</span>
-              <span className="pipeline-lineage-step-label">{step.label}</span>
-              {step.branch === null ? null : (
-                <span className="pipeline-lineage-step-branch">{step.branch}</span>
-              )}
-              {step.state === null ? null : (
-                <span className="pipeline-lineage-step-state">{step.state}</span>
-              )}
-            </li>
+            <LineageStepRow
+              key={step.id}
+              step={step}
+              index={index}
+              linkedPipelineStep={linkedPipelineStep}
+              selectedPipelineStepId={selectedPipelineStepId}
+              onSelectPipelineStep={onSelectPipelineStep}
+            />
           ))}
         </ol>
       )}
@@ -84,6 +110,63 @@ function PipelineLineageCard({ path }: { path: PipelineLineagePath }) {
         </ul>
       )}
     </article>
+  )
+}
+
+function LineageStepRow({
+  step,
+  index,
+  linkedPipelineStep,
+  selectedPipelineStepId,
+  onSelectPipelineStep,
+}: {
+  step: PipelineLineageStep
+  index: number
+  linkedPipelineStep?: (step: PipelineLineageStep) => PipelineStep | null
+  selectedPipelineStepId?: string | null
+  onSelectPipelineStep?: (stepId: string) => void
+}) {
+  const linkedStep = linkedPipelineStep?.(step) ?? null
+  const selected = linkedStep !== null && linkedStep.id === selectedPipelineStepId
+  const content = (
+    <>
+      <span className="pipeline-lineage-step-index">{String(index + 1).padStart(2, "0")}</span>
+      <span className="pipeline-lineage-step-kind">{step.kind}</span>
+      <span className="pipeline-lineage-step-label">{step.label}</span>
+      {step.branch === null ? null : (
+        <span className="pipeline-lineage-step-branch">{step.branch}</span>
+      )}
+      {step.state === null ? null : (
+        <span className="pipeline-lineage-step-state">{step.state}</span>
+      )}
+      {linkedStep === null ? (
+        <span className="pipeline-lineage-step-unlinked">Unlinked from pipeline</span>
+      ) : (
+        <span className="pipeline-lineage-step-linked">
+          Pipeline step {String(linkedStep.index + 1).padStart(2, "0")}
+        </span>
+      )}
+    </>
+  )
+
+  if (linkedStep === null || onSelectPipelineStep === undefined) {
+    return <li>{content}</li>
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        className={
+          selected
+            ? "pipeline-lineage-step-button pipeline-lineage-step-button-selected"
+            : "pipeline-lineage-step-button"
+        }
+        onClick={() => onSelectPipelineStep(linkedStep.id)}
+      >
+        {content}
+      </button>
+    </li>
   )
 }
 

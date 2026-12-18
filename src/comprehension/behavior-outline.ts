@@ -18,9 +18,13 @@ export class BehaviorOutline {
       behavior.parameters.length === 0
         ? ""
         : behavior.parameters
-            .map(
-              (parameter) => `${parameter.name}${parameter.optional ? "?" : ""}: ${parameter.type}`,
-            )
+            .map((parameter) => {
+              const rest = parameter.rest ? "..." : ""
+              const optional = parameter.optional ? "?" : ""
+              const defaultValue =
+                parameter.default_value === null ? "" : ` = ${parameter.default_value}`
+              return `${rest}${parameter.name}${optional}: ${parameter.type}${defaultValue}`
+            })
             .join(", ")
     return `${behavior.symbol_id}(${parameters})`
   }
@@ -33,27 +37,40 @@ export class BehaviorOutline {
           node.text === null ? "" : `: ${node.text.text}${node.text.redacted ? " [redacted]" : ""}`
         const callee =
           node.callee_id === undefined || node.callee_id === null ? "" : ` -> ${node.callee_id}`
-        return `- ${node.kind}${text}${callee}`
+        return `- [${node.id}] ${node.kind}${text}${callee}`
       })
   }
 
   private static edgeLines(behavior: GeneratedBehaviorContract): string[] {
     const nodes = new Map(behavior.nodes.map((node) => [node.id, node] as const))
     return behavior.edges.map((edge) => {
-      const source = nodes.get(edge.source_id)
-      const target = nodes.get(edge.target_id)
-      const sourceText = source === undefined ? edge.source_id : source.kind
-      const targetText = target === undefined ? edge.target_id : target.kind
+      const source = BehaviorOutline.nodeLabel(nodes.get(edge.source_id), edge.source_id)
+      const target = BehaviorOutline.nodeLabel(nodes.get(edge.target_id), edge.target_id)
       const label = edge.label === null ? "next" : edge.label
-      return `- when ${label}: ${sourceText} -> ${targetText}`
+      return `- when ${label}: ${source} -> ${target}`
     })
+  }
+
+  private static nodeLabel(
+    node: GeneratedBehaviorContract["nodes"][number] | undefined,
+    fallback: string,
+  ): string {
+    if (node === undefined) return fallback
+    const text = node.text === null ? "" : ` "${node.text.text}"`
+    return `[${node.id}] ${node.kind}${text}`
   }
 
   private static effectLines(behavior: GeneratedBehaviorContract): string[] {
     const lines: string[] = []
-    for (const item of behavior.returns) lines.push(`- returns: ${item.text}`)
-    for (const item of behavior.throws) lines.push(`- throws: ${item.text}`)
-    for (const item of behavior.side_effects) lines.push(`- changes state: ${item.text}`)
+    for (const item of behavior.returns) {
+      lines.push(`- returns: ${item.text}${item.redacted ? " [redacted]" : ""}`)
+    }
+    for (const item of behavior.throws) {
+      lines.push(`- throws: ${item.text}${item.redacted ? " [redacted]" : ""}`)
+    }
+    for (const item of behavior.side_effects) {
+      lines.push(`- changes state: ${item.text}${item.redacted ? " [redacted]" : ""}`)
+    }
     for (const access of behavior.data_access) {
       lines.push(
         `- ${access.kind === "read" ? "reads" : "writes"} ${access.channel}: ${access.target}`,

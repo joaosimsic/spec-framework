@@ -23,18 +23,43 @@ It does not claim complete runtime behavior.
 
 ## Entry points
 
-Supported entry point kinds:
+The entry-point kind enum is closed: `cli`, `http_route`, `application_main`,
+`library_api`, and `event_handler`. There is no separate kind for scheduled
+jobs, UI handlers, file formats, network protocols, or configuration; those
+surfaces are either configured as an existing kind or recorded as directional
+boundary accesses reachable from an entry point.
 
-- HTTP routes;
-- CLI commands;
-- application main functions;
-- exported library APIs;
-- event handlers;
-- message queue consumers;
-- scheduled jobs;
-- UI event handlers where statically identifiable.
+Auto-detection in the TypeScript adapter covers:
 
-Detection uses heuristics plus explicit configuration.
+- `cli`: bin entries plus `switch (command)` / `switch (argv)` dispatch in
+  bin-imported files, one entry per command case that calls a named function;
+- `http_route`: registered routes with literal paths and the manual routers
+  the adapter recognizes;
+- `application_main`: `main()` functions, shebang and bin modules, and the
+  React web entry;
+- `library_api`: callable exports of `package.json` export surfaces (type-only
+  exports are excluded), plus the exported-function fallback when the package
+  declares no bin, library, or main behavior;
+- `event_handler`: queue or event subscription registrations — `on` on a
+  bus/queue/emitter-style receiver, and `subscribe` or `consume` — whose first
+  argument is a literal topic and whose handler argument names a resolvable
+  handler symbol. The entry records `topic` and `name` topic metadata, the
+  handler name, provenance, and observed confidence, and its node is the
+  handler symbol.
+
+Configured-only within the existing `event_handler` kind: scheduled or cron
+jobs, UI handlers, inline anonymous handlers, and registrations with dynamic
+topics or receivers the heuristic does not recognize. Declare those with an
+`entry_points` include of kind `event_handler` (the configured `name` is the
+queue topic the capture matcher links on) instead of expecting auto-detection.
+Configured includes are deduplicated against matching auto-detected entries in
+the same file, so redeclaring an auto-detected topic does not duplicate it.
+
+File, network, and configuration accesses are not entry points. They classify
+as directional boundary channels reachable from entries: filesystem reads and
+writes, environment reads as configuration endpoints, `fetch` and socket-style
+connect calls as network accesses, and queue publish, subscribe, consume, and
+bus-style `on`/`emit` calls as queue accesses.
 
 Entry-point overrides live in `spec-framework.json`:
 
@@ -81,7 +106,14 @@ records a deterministic primary chain plus `paths`: bounded call paths per entry
 point. Branching creates paths, not a limit; only real depth, step, or path
 budgets are recorded in `limitsReached` and as explicit unknowns. `returns` and
 `errors` remain bounded at entry level; B2 behavior contracts carry
-callable-level completeness for source-free comprehension.
+callable-level completeness for source-free comprehension. Every flow step and
+bounded-path step carries the callable's symbol id as `nodeId`, so a reviewer
+reaches the linked behavior contract (branch conditions, case values including
+fallthrough labels, loops, errors, state changes, calls, and returns) from
+generated output alone. Packet flow sections present the bounded paths,
+`limitsReached`, and flow unknowns alongside the primary chain; packet
+component dossiers present owned behavior outlines and owned type/value
+definitions, with reaching entry surfaces kept as relations and context.
 
 ### Source-system-sink lineage
 
@@ -210,10 +242,14 @@ scenario-scoped evidence; unobserved steps stay inferred or unknown.
 The Pipeline surface shows:
 
 - entry point list;
-- ordered steps and bounded path alternatives;
+- ordered steps and bounded path alternatives, rendered in order with an
+  explicit count alongside the primary capability sequence;
 - branches, conditions, and merges;
 - sources and sinks as directional boundary crossings;
-- source → processing → sink lineage paths;
+- source → processing → sink lineage paths, with every present branch
+  condition/case/edge value and state operation/target per step, and
+  selectable steps linked to a matching pipeline step only on an exact node
+  ref match (other steps stay explicitly unlinked);
 - evidence class and confidence;
 - unknowns and limits reached;
 - highlight in the System graph.

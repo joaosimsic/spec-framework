@@ -56,9 +56,11 @@ bundle.
   drill-down. Node dossiers show owned directional boundary crossings and
   lineage context (implemented); a Map-wide directional boundary band and
   geometry remain target direction.
-- Pipeline: branch-aware generated flows with conditions, paths, and limits,
-  plus implemented branch-aware source → processing/state → sink lineage
-  chains with explicit unresolved crossings.
+- Pipeline: branch-aware generated flows with conditions, rendered bounded
+  path alternatives with an explicit count, and limits, plus implemented
+  branch-aware source → processing/state → sink lineage chains with full
+  condition/case/edge and state context, explicit unresolved crossings, and
+  lineage steps linked to pipeline steps only on an exact node ref match.
 - Review: pending proposals, gaps, and actionable review findings for
   duplicated behavior, bad boundaries, inefficient logic, and inconsistencies.
 - Run surface drives declared scenarios through the console and shows observed

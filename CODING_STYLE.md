@@ -213,7 +213,10 @@ if (err !== null) return fail(err)
 - Generated artifacts never overwrite source files.
 - Analysis is read-only and never executes repository code.
 - AI output is evidence-bound, schema-validated, and never a verdict. LLM
-  tools never write the target design directly.
+  tools never write `design/architecture.json` directly and never
+  accept/reject; the sole LLM write is appending a pending typed proposal to
+  `design/proposals.json` via `spec_design_propose`; only human workbench
+  decisions apply proposals.
 - SQLite is disposable local state. Generated JSON, the audit bundle, and the
   design files are the portable outputs.
 - Remove retired modules, surfaces, tests, and documentation instead of keeping

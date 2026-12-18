@@ -90,6 +90,10 @@ export class TypeScriptBehaviorExtractor {
     )
   }
 
+  private isBoundary(node: ts.Node): boolean {
+    return this.isCallable(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node)
+  }
+
   private contract(
     node: ts.SignatureDeclaration,
     sourceFile: ts.SourceFile,
@@ -101,8 +105,8 @@ export class TypeScriptBehaviorExtractor {
     const callable = this.callable(node, sourceFile, file)
     const callableElement = element !== null && CALLABLE.has(element.type) ? element : null
     if (callableElement === null && ts.isConstructorDeclaration(node)) {
+      if (callable === null) return
       const owner = this.classOwner(node, sourceFile, file.path)
-      if (owner === null || callable === null) return
       this.record(owner, callable, node, sourceFile, file, true)
       return
     }
@@ -160,7 +164,10 @@ export class TypeScriptBehaviorExtractor {
   ): IrElement | null {
     let current: ts.Node | undefined = node.parent
     while (current !== undefined) {
-      if (ts.isClassDeclaration(current)) {
+      if (ts.isClassDeclaration(current) || ts.isClassExpression(current)) {
+        const ownerId = this.index.find(filePath, current.getStart(sourceFile))
+        const owner = ownerId === null ? undefined : this.byId.get(ownerId)
+        if (owner !== undefined && owner.type === "class") return owner
         const line = sourceFile.getLineAndCharacterOfPosition(current.getStart(sourceFile)).line + 1
         const candidates = this.elementByLine.get(`${filePath}\u0000${line}`) ?? []
         return (
@@ -186,36 +193,43 @@ export class TypeScriptBehaviorExtractor {
     file: ScannedFile,
     constructor: boolean,
   ): void {
-    const symbolId = constructor
-      ? (element?.id ?? callable.symbolId ?? callable.id)
-      : (callable.symbolId ?? callable.id)
+    const symbolId = callable.symbolId ?? callable.id
     const suffix = constructor ? "#constructor" : ""
     const id = `BEH-${symbolId}${suffix}`
     if (this.seen.has(id)) return
     this.seen.add(id)
     const graph = new BehaviorGraph(id, sourceFile, file.path, (expression) =>
-      this.resolveCallee(expression),
+      this.callTarget(expression),
     )
     const parameters = this.parameters(node, sourceFile, file.path)
     const signature = this.typeScript.checker.getSignatureFromDeclaration(node)
     const returnType =
       signature === undefined ? "" : this.typeScript.checker.typeToString(signature.getReturnType())
     const body = this.body(node)
-    const incoming = [graph.node("entry", node, null)]
-    let continuations: string[]
-    if (body === null) {
-      continuations = incoming
-    } else if (ts.isBlock(body)) {
-      continuations = graph.statements(body.statements, incoming)
-    } else {
-      continuations = graph.expression(body, incoming)
+    let continuations = [graph.node("entry", node, null)]
+    for (const parameter of node.parameters) {
+      for (const defaultExpression of graph.defaultExpressions(parameter)) {
+        continuations = graph.nested(defaultExpression, continuations).ids
+      }
+    }
+    if (body !== null && ts.isBlock(body)) {
+      continuations = graph.statements(body.statements, continuations)
+    }
+    if (body !== null && !ts.isBlock(body)) {
+      const conciseReturn = TypeScriptExpressionNormalizer.expression(body, sourceFile, file.path)
+      if (conciseReturn !== null) graph.returns.push(conciseReturn)
+      continuations = graph.expression(body, continuations)
     }
     const exit = graph.node("exit", node, null)
     for (const source of continuations.length === 0 ? [exit] : continuations) {
       if (source !== exit) graph.edge(source, exit, null)
     }
-    const unknowns: string[] = []
+    const unknowns: string[] = [...graph.unknowns]
     if (graph.limitReached) unknowns.push("behavior node limit reached")
+    if (body === null) unknowns.push("callable body is missing")
+    for (const unresolvedCall of graph.unresolvedCalls) {
+      unknowns.push(`unresolved call: ${unresolvedCall}`)
+    }
     const unresolved = (element?.calls ?? [])
       .filter((call) => call.state === "unresolved" || call.state === "ambiguous")
       .map((call) => `${call.name} (${call.state})`)
@@ -223,10 +237,18 @@ export class TypeScriptBehaviorExtractor {
     if (returnType !== "" && graph.returns.length === 0 && body !== null) {
       unknowns.push(`return type ${returnType} has no explicit return statement`)
     }
+    const externalCalls = [
+      ...new Set([
+        ...(element?.calls ?? [])
+          .filter((call) => call.state === "external")
+          .map((call) => call.name),
+        ...graph.externalCalls,
+      ]),
+    ].sort()
     this.behaviors.push({
       id,
       symbolId,
-      ownerId: callable.ownerId,
+      ownerId: callable.ownerId ?? element?.parentId ?? null,
       entryPointIds: this.entryPoints
         .filter((entry) => entry.nodeId === symbolId)
         .map((entry) => entry.id)
@@ -235,28 +257,27 @@ export class TypeScriptBehaviorExtractor {
       returns: graph.returns,
       throws: graph.throws,
       sideEffects: graph.sideEffects,
-      dataAccess: element?.dataAccess ?? this.dataAccess(node, sourceFile),
-      externalCalls: (element?.calls ?? [])
-        .filter((call) => call.state === "external")
-        .map((call) => call.name)
-        .sort(),
+      dataAccess: this.dataAccess(node, sourceFile),
+      externalCalls,
       nodes: graph.nodes,
       edges: graph.edges,
       tests: callable.scope === "production" ? [] : [file.path],
-      unknowns,
+      unknowns: [...new Set(unknowns)],
       confidence: element?.confidence ?? "observed",
       evidence: graph.evidence,
     })
   }
 
-  private resolveCallee(expression: ts.Expression): string | null {
+  private callTarget(expression: ts.Expression): { calleeId: string | null; external: boolean } {
     const target = ts.isAwaitExpression(expression) ? expression.expression : expression
-    if (!ts.isCallExpression(target) && !ts.isNewExpression(target)) return null
+    if (!ts.isCallExpression(target) && !ts.isNewExpression(target)) {
+      return { calleeId: null, external: false }
+    }
     let symbol = this.typeScript.checker.getSymbolAtLocation(target.expression)
     if (symbol === undefined && ts.isPropertyAccessExpression(target.expression)) {
       symbol = this.typeScript.checker.getSymbolAtLocation(target.expression.name)
     }
-    if (symbol === undefined) return null
+    if (symbol === undefined) return { calleeId: null, external: false }
     if ((symbol.flags & ts.SymbolFlags.Alias) !== 0) {
       symbol = this.typeScript.checker.getAliasedSymbol(symbol)
     }
@@ -266,10 +287,10 @@ export class TypeScriptBehaviorExtractor {
       const filePath = this.pathByAbsolute.get(absolute)
       if (filePath === undefined) continue
       const id = this.index.find(filePath, declaration.getStart(sourceFile))
-      if (id !== null) return id
+      if (id !== null) return { calleeId: id, external: false }
     }
 
-    return null
+    return { calleeId: null, external: true }
   }
 
   private callable(
@@ -299,7 +320,10 @@ export class TypeScriptBehaviorExtractor {
     const accesses: IrDataAccess[] = []
     const visit = (child: ts.Node): void => {
       accesses.push(...DataAccessClassifier.classify(child, sourceFile))
-      ts.forEachChild(child, visit)
+      ts.forEachChild(child, (grandchild) => {
+        if (this.isBoundary(grandchild)) return
+        visit(grandchild)
+      })
     }
     visit(node)
     const seen = new Set<string>()
@@ -355,6 +379,16 @@ export class TypeScriptBehaviorExtractor {
   }
 }
 
+interface CallTarget {
+  calleeId: string | null
+  external: boolean
+}
+
+interface NestedScan {
+  ids: string[]
+  emitted: boolean
+}
+
 class BehaviorGraph {
   readonly nodes: IrBehaviorNode[] = []
   readonly edges: IrBehaviorEdge[] = []
@@ -362,13 +396,17 @@ class BehaviorGraph {
   readonly throws: IrExpression[] = []
   readonly sideEffects: IrExpression[] = []
   readonly evidence: IrBehaviorNode["anchor"][] = []
+  readonly unknowns: string[] = []
+  readonly unresolvedCalls: string[] = []
+  readonly externalCalls: string[] = []
+  private readonly sideEffectKeys = new Set<string>()
   limitReached = false
 
   constructor(
     private readonly contractId: string,
     private readonly sourceFile: ts.SourceFile,
     private readonly filePath: string,
-    private readonly resolveCallee: (expression: ts.Expression) => string | null,
+    private readonly resolveTarget: (expression: ts.Expression) => CallTarget,
   ) {}
 
   node(
@@ -424,6 +462,107 @@ class BehaviorGraph {
     for (const source of incoming) this.edge(source, target, label)
   }
 
+  defaultExpressions(parameter: ts.ParameterDeclaration): ts.Expression[] {
+    const expressions: ts.Expression[] = []
+    if (parameter.initializer !== undefined) expressions.push(parameter.initializer)
+    expressions.push(...this.bindingDefaults(parameter.name))
+    return expressions
+  }
+
+  bindingDefaults(name: ts.BindingName): ts.Expression[] {
+    const expressions: ts.Expression[] = []
+    const visit = (bindingName: ts.BindingName): void => {
+      if (!ts.isObjectBindingPattern(bindingName) && !ts.isArrayBindingPattern(bindingName)) {
+        return
+      }
+      for (const bindingElement of bindingName.elements) {
+        if (!ts.isBindingElement(bindingElement)) continue
+        if (bindingElement.initializer !== undefined) {
+          expressions.push(bindingElement.initializer)
+        }
+        visit(bindingElement.name)
+      }
+    }
+    visit(name)
+    return expressions
+  }
+
+  nested(expression: ts.Node, incoming: string[], label: string | null = null): NestedScan {
+    const effectful: ts.Expression[] = []
+    this.collectEffectful(expression, effectful)
+    let current = incoming
+    let emitted = false
+    for (const item of effectful) {
+      const id = this.effectNode(item)
+      this.connect(current, id, emitted ? null : label)
+      emitted = true
+      current = [id]
+    }
+    return { ids: current, emitted }
+  }
+
+  private collectEffectful(node: ts.Node, effectful: ts.Expression[]): void {
+    if (this.isBoundary(node)) return
+    ts.forEachChild(node, (child) => this.collectEffectful(child, effectful))
+    if (this.isEffectful(node)) effectful.push(node)
+  }
+
+  private isEffectful(node: ts.Node): node is ts.Expression {
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) return true
+    if (ts.isAwaitExpression(node)) return true
+    if (ts.isBinaryExpression(node)) return this.isAssignmentOperator(node.operatorToken.kind)
+    if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+      return (
+        node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken
+      )
+    }
+    return false
+  }
+
+  private isBoundary(node: ts.Node): boolean {
+    return (
+      ts.isFunctionDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isConstructorDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isArrowFunction(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node)
+    )
+  }
+
+  private effectNode(expression: ts.Expression): string {
+    if (ts.isCallExpression(expression) || ts.isNewExpression(expression)) {
+      return this.callNode(expression)
+    }
+    if (ts.isAwaitExpression(expression)) return this.node("await", expression, expression)
+    this.recordSideEffect(expression)
+    return this.node("write", expression, expression)
+  }
+
+  private callNode(expression: ts.CallExpression | ts.NewExpression): string {
+    const target = this.resolveTarget(expression)
+    const calleeText = expression.expression.getText(this.sourceFile).trim()
+    if (target.external && calleeText !== "") this.externalCalls.push(calleeText)
+    if (!target.external && target.calleeId === null) {
+      const text = this.expressionOf(expression)
+      if (text !== null) this.unresolvedCalls.push(text.text)
+    }
+    return this.node("call", expression, expression, undefined, target.calleeId)
+  }
+
+  private recordSideEffect(expression: ts.Expression): void {
+    const value = this.expressionOf(expression)
+    if (value === null) return
+    const key = `${value.fingerprint}\u0000${value.anchor.startLine}:${value.anchor.startColumn}`
+    if (this.sideEffectKeys.has(key)) return
+    this.sideEffectKeys.add(key)
+    this.sideEffects.push(value)
+  }
+
   statements(
     statements: ts.NodeArray<ts.Statement>,
     incoming: string[],
@@ -442,12 +581,20 @@ class BehaviorGraph {
     if (ts.isBlock(statement)) return this.statements(statement.statements, incoming, label)
     if (ts.isVariableStatement(statement)) {
       let current = incoming
+      let declarationLabel = label
       for (const declaration of statement.declarationList.declarations) {
+        const expressions: ts.Expression[] = []
+        if (declaration.initializer !== undefined) expressions.push(declaration.initializer)
+        expressions.push(...this.bindingDefaults(declaration.name))
+        for (const item of expressions) {
+          const scanned = this.nested(item, current, declarationLabel)
+          current = scanned.ids
+          if (scanned.emitted) declarationLabel = null
+        }
         const id = this.textNode("declaration", declaration, this.declarationText(declaration))
-        this.connect(current, id, label)
-        if (declaration.initializer !== undefined) this.effect(declaration.initializer)
+        this.connect(current, id, declarationLabel)
         current = [id]
-        label = null
+        declarationLabel = null
       }
       return current
     }
@@ -465,21 +612,36 @@ class BehaviorGraph {
       const value =
         statement.expression === undefined ? null : this.expressionOf(statement.expression)
       if (value !== null) this.returns.push(value)
+      let current = incoming
+      let returnLabel = label
+      if (statement.expression !== undefined) {
+        const scanned = this.nested(statement.expression, current, returnLabel)
+        current = scanned.ids
+        if (scanned.emitted) returnLabel = null
+      }
       const id = this.node("return", statement, statement.expression ?? null)
-      this.connect(incoming, id, label)
+      this.connect(current, id, returnLabel)
       return []
     }
     if (ts.isThrowStatement(statement)) {
       const value =
         statement.expression === undefined ? null : this.expressionOf(statement.expression)
       if (value !== null) this.throws.push(value)
+      let current = incoming
+      let throwLabel = label
+      if (statement.expression !== undefined) {
+        const scanned = this.nested(statement.expression, current, throwLabel)
+        current = scanned.ids
+        if (scanned.emitted) throwLabel = null
+      }
       const id = this.node("throw", statement, statement.expression ?? null)
-      this.connect(incoming, id, label)
+      this.connect(current, id, throwLabel)
       return []
     }
     if (ts.isIfStatement(statement)) {
+      const scanned = this.nested(statement.expression, incoming, label)
       const id = this.node("if", statement, statement.expression)
-      this.connect(incoming, id, label)
+      this.connect(scanned.ids, id, scanned.emitted ? null : label)
       const thenValues = this.statement(statement.thenStatement, [id], "true")
       const elseValues =
         statement.elseStatement === undefined
@@ -488,20 +650,54 @@ class BehaviorGraph {
       return [...new Set([...thenValues, ...elseValues])]
     }
     if (ts.isSwitchStatement(statement)) {
+      const scanned = this.nested(statement.expression, incoming, label)
       const id = this.node("switch", statement, statement.expression)
-      this.connect(incoming, id, label)
+      this.connect(scanned.ids, id, scanned.emitted ? null : label)
       const values: string[] = []
       let hasDefault = false
       let fallthrough: string[] = []
+      let pendingCaseLabels: string[] = []
+      let pendingClauseNode: ts.Node | null = null
       for (const clause of statement.caseBlock.clauses) {
         const clauseLabel = ts.isDefaultClause(clause)
           ? "default"
           : `case ${this.expressionOf(clause.expression)?.text ?? "unknown"}`
         if (ts.isDefaultClause(clause)) hasDefault = true
         const clauseIncoming = [id, ...fallthrough]
-        const clauseValues = this.statements(clause.statements, clauseIncoming, clauseLabel)
+        const combinedLabel = [...pendingCaseLabels, clauseLabel].join(", ")
+        let clauseStart = clauseIncoming
+        let effectiveLabel: string | null = combinedLabel
+        let labelEmitted = false
+        if (!ts.isDefaultClause(clause)) {
+          const clauseScan = this.nested(clause.expression, clauseIncoming, combinedLabel)
+          clauseStart = clauseScan.ids
+          if (clauseScan.emitted) {
+            effectiveLabel = null
+            labelEmitted = true
+          }
+        }
+        if (clause.statements.length === 0) {
+          if (labelEmitted) pendingCaseLabels = []
+          if (!labelEmitted) pendingCaseLabels.push(clauseLabel)
+          pendingClauseNode = clause
+          fallthrough = clauseStart
+          continue
+        }
+        pendingCaseLabels = []
+        pendingClauseNode = null
+        const clauseValues = this.statements(clause.statements, clauseStart, effectiveLabel)
         values.push(...clauseValues)
         fallthrough = clause.statements.some((item) => this.terminates(item)) ? [] : clauseValues
+      }
+      if (pendingCaseLabels.length > 0 && pendingClauseNode !== null) {
+        const combinedLabel = pendingCaseLabels.join(", ")
+        const caseNodeId = this.textNode(
+          "statement",
+          pendingClauseNode,
+          `${combinedLabel}: no statements`,
+        )
+        this.connect([id], caseNodeId, combinedLabel)
+        values.push(caseNodeId)
       }
       if (!hasDefault) values.push(id)
       return [...new Set(values)]
@@ -513,8 +709,15 @@ class BehaviorGraph {
       ts.isWhileStatement(statement) ||
       ts.isDoStatement(statement)
     ) {
+      let current = incoming
+      let loopLabel = label
+      for (const item of this.loopExpressions(statement)) {
+        const scanned = this.nested(item, current, loopLabel)
+        current = scanned.ids
+        if (scanned.emitted) loopLabel = null
+      }
       const id = this.textNode("loop", statement, this.loopHeader(statement))
-      this.connect(incoming, id, label)
+      this.connect(current, id, loopLabel)
       const bodyValues = this.statement(statement.statement, [id], "body")
       for (const source of bodyValues) this.edge(source, id, "repeat")
       return [id]
@@ -531,7 +734,17 @@ class BehaviorGraph {
           : this.statement(statement.finallyBlock, [...tryValues, ...catchValues], "finally")
       return [...new Set(finallyValues)]
     }
+    if (ts.isLabeledStatement(statement)) {
+      return this.statement(statement.statement, incoming, label)
+    }
+    if (ts.isWithStatement(statement)) {
+      const scanned = this.nested(statement.expression, incoming, label)
+      return this.statement(statement.statement, scanned.ids, scanned.emitted ? null : label)
+    }
     const text = this.statementText(statement)
+    if (this.fullText(statement).length > text.length) {
+      this.unknowns.push(`truncated statement: ${ts.SyntaxKind[statement.kind]}`)
+    }
     const id = this.textNode("statement", statement, text === "" ? null : text)
     this.connect(incoming, id, label)
     return [id]
@@ -569,6 +782,25 @@ class BehaviorGraph {
     return `${name}${type}${initializer}`
   }
 
+  private loopExpressions(
+    statement:
+      ts.ForStatement | ts.ForInStatement | ts.ForOfStatement | ts.WhileStatement | ts.DoStatement,
+  ): ts.Node[] {
+    const expressions: ts.Node[] = []
+    if (ts.isForStatement(statement)) {
+      if (statement.initializer !== undefined) expressions.push(statement.initializer)
+      if (statement.condition !== undefined) expressions.push(statement.condition)
+      if (statement.incrementor !== undefined) expressions.push(statement.incrementor)
+      return expressions
+    }
+    if (ts.isForInStatement(statement) || ts.isForOfStatement(statement)) {
+      expressions.push(statement.initializer, statement.expression)
+      return expressions
+    }
+    expressions.push(statement.expression)
+    return expressions
+  }
+
   private loopHeader(
     statement:
       ts.ForStatement | ts.ForInStatement | ts.ForOfStatement | ts.WhileStatement | ts.DoStatement,
@@ -597,35 +829,11 @@ class BehaviorGraph {
   }
 
   expression(expression: ts.Expression, incoming: string[], label: string | null = null): string[] {
-    const id = this.node(
-      this.expressionKind(expression),
-      expression,
-      expression,
-      undefined,
-      this.resolveCallee(expression),
-    )
+    const scanned = this.nested(expression, incoming, label)
+    if (scanned.emitted) return scanned.ids
+    const id = this.node(this.expressionKind(expression), expression, expression)
     this.connect(incoming, id, label)
-    this.effect(expression)
     return [id]
-  }
-
-  private effect(expression: ts.Expression): void {
-    if (
-      ts.isBinaryExpression(expression) &&
-      this.isAssignmentOperator(expression.operatorToken.kind)
-    ) {
-      const value = this.expressionOf(expression)
-      if (value !== null) this.sideEffects.push(value)
-      return
-    }
-    if (
-      (ts.isPrefixUnaryExpression(expression) || ts.isPostfixUnaryExpression(expression)) &&
-      (expression.operator === ts.SyntaxKind.PlusPlusToken ||
-        expression.operator === ts.SyntaxKind.MinusMinusToken)
-    ) {
-      const value = this.expressionOf(expression)
-      if (value !== null) this.sideEffects.push(value)
-    }
   }
 
   private expressionOf(node: ts.Node): IrExpression | null {

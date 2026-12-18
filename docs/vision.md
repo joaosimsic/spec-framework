@@ -144,8 +144,13 @@ are reproducible.
 ## Long-term direction
 
 The generated spec contract stays language-neutral. TypeScript/JavaScript is the
-first adapter. Later adapters contribute the same IR, architecture, flows,
-contracts, and findings without changing the workbench or audit contract.
+first adapter; the language-adapter contract behind it is implemented (registry,
+scanner derivation, executor dispatch by supported language, deterministic
+merge) and proven with a stub second adapter per decision
+[0090](design-decisions/0090-language-adapter-contract.md). Later adapters
+contribute the same IR, architecture, flows, contracts, and findings without
+changing the workbench or audit contract; later real languages remain target
+direction until an adapter is registered.
 
 The spec product is reproducible for a commit, analyzer version, rule version,
 prompt version, and model version. Generated output remains evidence, never

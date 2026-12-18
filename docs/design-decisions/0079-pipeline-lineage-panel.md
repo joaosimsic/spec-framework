@@ -1,6 +1,9 @@
 # 0079 — Pipeline source-to-sink lineage panel
 
-Status: accepted. Adds generated boundary and lineage evidence to the Pipeline
+Status: accepted, amended by
+[0092](0092-pipeline-bounded-paths-and-lineage-linking.md) for bounded path
+alternatives, full branch context, and exact-ref lineage step linking. Adds
+generated boundary and lineage evidence to the Pipeline
 workbench surface from decisions
 [0051](0051-ai-generated-code-review-and-lineage.md),
 [0054](0054-directional-boundary-model.md), and

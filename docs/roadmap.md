@@ -7,8 +7,11 @@ repositories. Review and source-system-sink lineage are partially implemented
 from decision
 [0051](design-decisions/0051-ai-generated-code-review-and-lineage.md)
 (directional boundaries, branch-aware lineage paths, review findings, and
-deterministic detectors through `REV-022`); remaining review categories and
-seeded-fixture validation remain target direction.
+deterministic detectors through `REV-022`); remaining review categories remain
+target direction, the scoped deterministic seeded-fixture validation gate is
+implemented (`tests/seeded-review-validation.test.ts`), and the decision
+[0053](design-decisions/0053-output-quality-tests.md) output-only reviewer
+harness remains target direction.
 Interactive runtime capture from the workbench is partially implemented from
 decisions
 [0052](design-decisions/0052-interactive-runtime-capture.md),
@@ -143,7 +146,13 @@ lineage, and review finding contracts are defined by decisions
 - [x] Source/sink boundary and lineage presentation in Pipeline.
 - [x] Directional boundary and lineage evidence in Map node dossiers.
 - [ ] Map-wide directional boundary geometry and lineage path highlighting.
-- [ ] Source-free review validation on seeded AI-generated code fixtures.
+- [x] Deterministic seeded-fixture validation: defect detection,
+      precision/recall against the committed expected-defect inventory
+      (`review-signals/expected-review-defects.json`), evidence quality,
+      overclaim failures, and determinism, plus a clean control fixture with
+      zero deterministic review findings
+      (`tests/seeded-review-validation.test.ts`). The output-only reviewer
+      harness remains target direction below.
 - [x] Query, packet, and API surfaces for boundaries, lineage, and review
       findings (decisions 0076 and 0077); dedicated `sources`/`sinks` query
       sections and per-item `/lineage/:id` and `/review-findings` endpoints
@@ -197,8 +206,8 @@ direction.
 - [x] Link captured HTTP, CLI, and queue inputs to uniquely matched static
       entry surfaces, symbols, components, flows, lineage paths, and boundary
       crossings with explicit reasons when unlinked.
-- [ ] Environment and sink-payload redaction. Broker-native queue transports
-      remain target direction.
+- [x] Environment and sink-payload redaction at capture before persistence.
+      Broker-native queue transports remain target direction.
 - [x] Report unmatched runtime inputs as scenario/session-scoped
       `runtime_unexpected_path` findings (`REV-004`) with explicit unknowns.
 - [ ] Dead-behavior and resolved-unknown reconciliation and deeper divergence
@@ -208,8 +217,27 @@ direction.
 - [ ] Deeper internal callable/branch/state/sink trace overlay.
 - [x] Promoted scenario artifact validation, deterministic replay without a live
       process, and the local workbench promotion action.
-- [ ] Deferred proxied-UI input adapter on the same contract.
-- [ ] Seeded review fixtures and security tests for capture.
+- [x] Shared capture input-adapter contract and default registry for the CLI,
+      HTTP, and queue adapters (decision 0091); session dispatch and
+      static-link derivation go through the registry.
+- [ ] Deferred proxied-UI input adapter on the same contract; the shared
+      seam is ready, the proxied-UI transport itself remains target
+      direction.
+- [x] Security tests for capture (`tests/runtime-security.test.ts`): untrusted
+      repository execution, sandbox escape, side effects, secret leakage, and
+      artifact tampering for local and promoted captures.
+- [x] Seeded review fixtures for capture: the `review-capture` fixture seeds
+      duplicated behavior and boundary defects reachable through its
+      `orders.shown` queue entry surface, with a committed redacted promoted
+      capture (`scenarios/SCN-review-capture/`) whose matched observation links
+      to the static entry point, symbol, component, flow, lineage paths, and
+      boundary crossings and whose missing-match observation alone recomputes
+      as `REV-004`; `tests/seeded-capture-review-validation.test.ts` requires
+      scoped precision/recall 1.0, evidence and overclaim checks, replay
+      without a live process, and determinism, with the
+      `review-capture-clean` and `review-clean-control` fixtures at zero
+      deterministic and runtime findings. This scoped gate does not satisfy
+      the decision 0053 output-only reviewer harness.
 
 ## Next direction (target) — output-quality test refactor
 
@@ -274,5 +302,8 @@ Status: complete.
 - Removing AI does not change deterministic output.
 - A greenfield design with no repository produces valid
   `design/architecture.json`.
-- LLM tools never write `design/`; only human proposal decisions do.
+- LLM tools never write `design/architecture.json` directly and never
+  accept/reject; the sole LLM write is appending a pending typed proposal to
+  `design/proposals.json` via `spec_design_propose`; only human workbench
+  decisions apply proposals.
 - Gap findings are deterministic templates with no AI prose.

@@ -150,6 +150,7 @@ export class GeneratedSpecBuilder {
         lineage: lineage.lineage,
         behaviors: behaviors.records,
         requirements: behavior.records,
+        contracts: contracts.records,
       }),
     })
   }

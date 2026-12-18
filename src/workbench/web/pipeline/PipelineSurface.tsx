@@ -16,6 +16,7 @@ import type { PipelineItem } from "../lib/pipeline-types"
 import type { WorkbenchData } from "../state/workbench-data"
 import { PipelineAccessPanel } from "./PipelineAccessPanel"
 import { PipelineLineagePanel } from "./PipelineLineagePanel"
+import { PipelinePathsPanel } from "./PipelinePathsPanel"
 import { PipelineSequence } from "./PipelineSequence"
 
 export function PipelineSurface({
@@ -136,7 +137,14 @@ export function PipelineSurface({
         {captureEntryPoints.length === 0 ? null : (
           <CaptureEvidencePanel entryPoints={captureEntryPoints} />
         )}
-        <PipelineLineagePanel key={item.id} paths={lineagePaths} />
+        <PipelinePathsPanel paths={item.paths} />
+        <PipelineLineagePanel
+          key={item.id}
+          paths={lineagePaths}
+          linkedPipelineStep={(lineageStep) => PipelineModel.stepByNodeRef(item, lineageStep.ref)}
+          selectedPipelineStepId={step?.id ?? null}
+          onSelectPipelineStep={setSelectedStepId}
+        />
         {step === null ? null : (
           <section className="pipeline-step-detail" aria-label="Selected step">
             <span className="pipeline-step-index">{String(step.index + 1).padStart(2, "0")}</span>

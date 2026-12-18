@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EvidenceLabelSummaryFactory, type GeneratedSpec } from "../src/spec"
@@ -284,11 +284,30 @@ describe("analysis API", () => {
                 created_at: "2026-11-30T00:00:00Z",
                 decided_at: null,
               },
+              {
+                id: "PROP-2",
+                operation: {
+                  kind: "remove_element",
+                  element_id: "element:api",
+                },
+                rationale: "The discussion dropped the API component.",
+                status: "pending",
+                created_at: "2026-11-30T00:00:00Z",
+                decided_at: null,
+              },
             ],
           },
           null,
           2,
         )}\n`,
+      )
+      const architectureBeforePreview = await readFile(
+        join(target, "design", "architecture.json"),
+        "utf8",
+      )
+      const proposalsBeforePreview = await readFile(
+        join(target, "design", "proposals.json"),
+        "utf8",
       )
       const preview = await fetch(`${origin}/api/v1/design/proposals/PROP-1/preview`)
       expect(preview.status).toBe(200)
@@ -304,6 +323,193 @@ describe("analysis API", () => {
       expect(previewBody.data.proposal.title).toBe("Add the API component")
       expect(previewBody.data.before.elements).toEqual([])
       expect(previewBody.data.after.elements).toHaveLength(1)
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        architectureBeforePreview,
+      )
+      expect(await readFile(join(target, "design", "proposals.json"), "utf8")).toBe(
+        proposalsBeforePreview,
+      )
+
+      const unauthorizedReject = await fetch(`${origin}/api/v1/design/proposals/PROP-2/reject`, {
+        method: "POST",
+        body: "{}",
+      })
+      expect(unauthorizedReject.status).toBe(403)
+      const originOnlyReject = await fetch(`${origin}/api/v1/design/proposals/PROP-2/reject`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: "{}",
+      })
+      expect(originOnlyReject.status).toBe(403)
+      const unauthorizedAccept = await fetch(`${origin}/api/v1/design/proposals/PROP-1/accept`, {
+        method: "POST",
+        body: "{}",
+      })
+      expect(unauthorizedAccept.status).toBe(403)
+      const originOnlyAccept = await fetch(`${origin}/api/v1/design/proposals/PROP-1/accept`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: "{}",
+      })
+      expect(originOnlyAccept.status).toBe(403)
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        architectureBeforePreview,
+      )
+      expect(await readFile(join(target, "design", "proposals.json"), "utf8")).toBe(
+        proposalsBeforePreview,
+      )
+
+      const accepted = await fetch(`${origin}/api/v1/design/proposals/PROP-1/accept`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: "{}",
+      })
+      expect(accepted.status).toBe(200)
+      const acceptedBody = (await accepted.json()) as {
+        data: { status: string; decided_at: string | null }
+      }
+      expect(acceptedBody.data.status).toBe("accepted")
+      expect(acceptedBody.data.decided_at).not.toBeNull()
+      const architectureAfterAccept = await readFile(
+        join(target, "design", "architecture.json"),
+        "utf8",
+      )
+      const designAfterAccept = JSON.parse(architectureAfterAccept) as {
+        elements: Array<{ id: string }>
+      }
+      expect(designAfterAccept.elements.map((element) => element.id)).toEqual(["element:api"])
+
+      const secondAccept = await fetch(`${origin}/api/v1/design/proposals/PROP-1/accept`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: "{}",
+      })
+      expect(secondAccept.status).toBe(409)
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        architectureAfterAccept,
+      )
+
+      const rejected = await fetch(`${origin}/api/v1/design/proposals/PROP-2/reject`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: "{}",
+      })
+      expect(rejected.status).toBe(200)
+      const rejectedBody = (await rejected.json()) as {
+        data: { status: string; decided_at: string | null }
+      }
+      expect(rejectedBody.data.status).toBe("rejected")
+      expect(rejectedBody.data.decided_at).not.toBeNull()
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        architectureAfterAccept,
+      )
+
+      const secondReject = await fetch(`${origin}/api/v1/design/proposals/PROP-2/reject`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: "{}",
+      })
+      expect(secondReject.status).toBe(409)
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        architectureAfterAccept,
+      )
+    } finally {
+      handle.close()
+    }
+  })
+
+  test("design target, gap, and preview reject an invalid design file", async () => {
+    const target = await createRepository()
+    const token = "test-token"
+    const server = new WorkbenchServer({
+      target,
+      port: 0,
+      token,
+      assetDirectory: join(target, "missing"),
+    })
+    const [handle, startError] = await server.start()
+    expect(startError).toBeNull()
+    if (handle === null) return
+    const origin = handle.url
+
+    try {
+      const register = await fetch(`${origin}/api/v1/projects`, {
+        method: "POST",
+        headers: headers(origin, token),
+        body: JSON.stringify({ name: "sample", repository_path: target }),
+      })
+      expect(register.status).toBe(201)
+
+      await mkdir(join(target, "design"), { recursive: true })
+      const invalidDesign = `${JSON.stringify(
+        {
+          version: 1,
+          name: "sample",
+          elements: [
+            {
+              id: "element:cli",
+              name: "CLI",
+              kind: "component",
+              parent_id: null,
+              responsibility: "Runs commands.",
+              notes: "",
+              anchors: [],
+            },
+            {
+              id: "element:config",
+              name: "Config",
+              kind: "data_store",
+              parent_id: null,
+              responsibility: "Keeps settings.",
+              notes: "",
+              anchors: [],
+            },
+          ],
+          relations: [
+            {
+              id: "relation:cli-reads-config",
+              source_id: "element:cli",
+              target_id: "element:config",
+              kind: "teleports",
+              note: "",
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`
+      await writeFile(join(target, "design", "architecture.json"), invalidDesign)
+      const proposalsContents = `${JSON.stringify(
+        {
+          version: 1,
+          proposals: [
+            {
+              id: "PROP-1",
+              operation: { kind: "remove_element", element_id: "element:cli" },
+              rationale: "Remove the CLI.",
+              status: "pending",
+              created_at: "2026-11-30T00:00:00Z",
+              decided_at: null,
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`
+      await writeFile(join(target, "design", "proposals.json"), proposalsContents)
+
+      const designTarget = await fetch(`${origin}/api/v1/design/target`)
+      expect(designTarget.status).not.toBe(200)
+      const designGap = await fetch(`${origin}/api/v1/design/gap`)
+      expect(designGap.status).not.toBe(200)
+      const preview = await fetch(`${origin}/api/v1/design/proposals/PROP-1/preview`)
+      expect(preview.status).not.toBe(200)
+      expect(await readFile(join(target, "design", "architecture.json"), "utf8")).toBe(
+        invalidDesign,
+      )
+      expect(await readFile(join(target, "design", "proposals.json"), "utf8")).toBe(
+        proposalsContents,
+      )
     } finally {
       handle.close()
     }

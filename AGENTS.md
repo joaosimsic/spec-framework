@@ -58,7 +58,10 @@ state, errors, types, data, and configuration.
   with typed, schema-validated records. It never requires repository evidence,
   so greenfield design works. LLM plugins draft changes as proposals in
   `design/proposals.json`; only a human accepts or rejects them, in the
-  workbench Review surface. Never write the design files from an LLM tool.
+  workbench Review surface. LLM tools never write
+  `design/architecture.json` directly and never accept/reject; the sole LLM
+  write is appending a pending typed proposal to `design/proposals.json` via
+  `spec_design_propose`; only human workbench decisions apply proposals.
 - **Compare**: a deterministic gap engine reports, in plain language, target
   elements with no implementation, derived behavior with no place in the
   design, and code connections the design does not have.

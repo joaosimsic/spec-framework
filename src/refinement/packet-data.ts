@@ -54,13 +54,20 @@ export interface FlowSource {
   line: number
 }
 
+export interface FlowPath {
+  id: string
+  steps: FlowStep[]
+}
+
 export interface Flow {
   id: string
   entryPointId: string
   steps: FlowStep[]
+  paths?: FlowPath[]
   sources: FlowSource[]
   sinks: FlowSource[]
   unknowns: string[]
+  limitsReached?: string[]
 }
 
 export interface ImplementationMapping {

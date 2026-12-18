@@ -45,6 +45,7 @@ export interface GeneratedContractRecord {
   evidence: string[]
   confidence: GeneratedConfidence
   status: GeneratedConfidence
+  unknowns?: string[]
 }
 
 export interface GeneratedVerificationRecord {

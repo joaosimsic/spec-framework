@@ -453,7 +453,7 @@ export class PacketPresenter {
       ),
       this.presentedSection("relations", "Relations", this.relationLines(graph), true),
     )
-    sections.push(...ComponentDossiers.sections(graph, implementation, flows))
+    sections.push(...ComponentDossiers.sections(graph, implementation, flows, { behaviors, types }))
     if (types.length > 0) {
       sections.push(
         this.presentedSection(
@@ -1083,13 +1083,26 @@ export class PacketPresenter {
     const downstream = flow.steps.length > 1 ? "" : " no-downstream"
     const sources = this.channelList(flow.sources)
     const sinks = this.channelList(flow.sinks)
-    return [
+    const lines = [
       `- ${flow.id} entry=${flow.entryPointId} steps=${flow.steps.length}${downstream} reads=${sources} writes=${sinks} capabilities=${sequence.join(" -> ") || "none"}`,
       ...flow.steps.map(
         (step, index) =>
           `  ${index + 1}. [${step.kind}] ${step.filePath}:${step.line} node=${step.nodeId}`,
       ),
     ]
+    const paths = flow.paths ?? []
+    if (paths.length > 0) {
+      lines.push(`  bounded paths: ${paths.length}`)
+      for (const path of paths) {
+        lines.push(
+          `  - ${path.id}: ${path.steps.map((step) => step.nodeId).join(" -> ") || "none"}`,
+        )
+      }
+    }
+    const limitsReached = flow.limitsReached ?? []
+    if (limitsReached.length > 0) lines.push(`  limits reached: ${limitsReached.join(", ")}`)
+    if (flow.unknowns.length > 0) lines.push(`  unknowns: ${flow.unknowns.join("; ")}`)
+    return lines
   }
 
   private static flowSummaryLines(flows: Flow[]): string[] {
@@ -1453,7 +1466,36 @@ export class PacketPresenter {
   private static flows(value: unknown): Flow[] | null {
     if (!Array.isArray(value)) return null
 
-    return value.filter((flow) => this.isFlow(flow))
+    return value.filter((flow) => this.isFlow(flow)).map((flow) => this.flowWithPaths(flow))
+  }
+
+  private static flowWithPaths(flow: Flow): Flow {
+    const record = flow as unknown as Record<string, unknown>
+    const rawPaths = Array.isArray(record["paths"]) ? record["paths"] : []
+    const paths = rawPaths.flatMap((path) => {
+      if (!this.isRecord(path)) return []
+      if (typeof path["id"] !== "string" || !Array.isArray(path["steps"])) return []
+      const steps = path["steps"].filter((step) => this.isFlowStep(step))
+      return [{ id: path["id"], steps }]
+    })
+    const limitsReached = Array.isArray(record["limitsReached"])
+      ? record["limitsReached"].filter((limit): limit is string => typeof limit === "string")
+      : []
+    return {
+      ...flow,
+      ...(paths.length === 0 ? {} : { paths }),
+      ...(limitsReached.length === 0 ? {} : { limitsReached }),
+    }
+  }
+
+  private static isFlowStep(value: unknown): boolean {
+    return (
+      this.isRecord(value) &&
+      typeof value["nodeId"] === "string" &&
+      typeof value["filePath"] === "string" &&
+      typeof value["line"] === "number" &&
+      typeof value["kind"] === "string"
+    )
   }
 
   private static architecture(value: unknown): ArchitectureData | null {

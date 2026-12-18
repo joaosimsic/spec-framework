@@ -15,6 +15,10 @@ export {
   type TargetRelation,
   type TargetRelationKind,
 } from "./types"
-export { TargetDesignValidator } from "./schema"
+export {
+  DesignOperationValidator,
+  DesignProposalFileValidator,
+  TargetDesignValidator,
+} from "./schema"
 export { DesignStore } from "./store"
 export { DesignService, type DesignServiceOptions } from "./service"

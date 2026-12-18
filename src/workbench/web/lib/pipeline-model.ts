@@ -5,7 +5,7 @@ import type {
   WorkbenchSystemNode,
 } from "../../types"
 import { PipelineAccessGroups } from "./pipeline-access"
-import type { PipelineItem, PipelineStep } from "./pipeline-types"
+import type { PipelineBoundedPath, PipelineItem, PipelineStep } from "./pipeline-types"
 
 const GROUP_ORDER = [
   "cli",
@@ -50,6 +50,12 @@ export class PipelineModel {
           sourcePath: entryPoint?.metadata["path"] ?? flow.steps[0]?.filePath ?? "",
           sourceLine: flow.steps[0]?.line ?? 0,
           steps,
+          paths: PipelineModel.boundedPaths(
+            flow,
+            conceptualByImplementation,
+            implementationById,
+            nodeById,
+          ),
           pathCount: flow.paths?.length ?? 1,
           capabilityCount: new Set(steps.map((step) => step.nodeId)).size,
           inputs: PipelineAccessGroups.build(flow.sources),
@@ -92,6 +98,14 @@ export class PipelineModel {
     return items.find((item) => item.id === selectedId) ?? items[0] ?? null
   }
 
+  static stepByNodeRef(item: PipelineItem, ref: string | null): PipelineStep | null {
+    if (ref === null) return null
+
+    const matching = item.steps.find((step) => step.nodeId === ref || step.symbolId === ref)
+
+    return matching ?? null
+  }
+
   static sourceTarget(
     item: PipelineItem,
     selectedStep: PipelineStep | null,
@@ -102,6 +116,30 @@ export class PipelineModel {
     return { path: target.filePath, line: target.line }
   }
 
+  private static boundedPaths(
+    flow: WorkbenchFlow,
+    conceptualByImplementation: Map<string, string>,
+    implementationById: Map<string, WorkbenchSystemNode>,
+    nodeById: Map<string, WorkbenchSystemNode>,
+  ): PipelineBoundedPath[] {
+    const boundedPaths = flow.paths ?? []
+
+    return boundedPaths.map((path) => ({
+      id: path.id,
+      steps: path.steps.map((pathStep, index) => {
+        const resolved = PipelineModel.step(
+          pathStep,
+          index,
+          conceptualByImplementation,
+          implementationById,
+          nodeById,
+        )
+
+        return { label: resolved.label, nodeId: resolved.nodeId }
+      }),
+    }))
+  }
+
   private static kind(
     flow: WorkbenchFlow,
     entryPoint: WorkbenchEntryPoint | null,
@@ -110,6 +148,7 @@ export class PipelineModel {
     if (flow.entryPointId.startsWith("ENTRY-http-")) return "http_route"
     if (flow.entryPointId.startsWith("ENTRY-library_api-")) return "library_api"
     if (flow.entryPointId.startsWith("ENTRY-application_main-")) return "application_main"
+    if (flow.entryPointId.startsWith("ENTRY-event_handler-")) return "event_handler"
 
     return "cli"
   }
@@ -147,6 +186,7 @@ export class PipelineModel {
       id: `${step.nodeId}:${index}`,
       index,
       nodeId: conceptual?.id ?? step.nodeId,
+      symbolId: step.nodeId,
       label: node?.label ?? step.nodeId,
       kind: node?.kind ?? "symbol",
       kindLabel: node?.kind_label ?? "Symbol",

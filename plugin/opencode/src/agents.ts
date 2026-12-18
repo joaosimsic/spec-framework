@@ -8,7 +8,7 @@ import type { AgentEditor } from "@opencode/plugin/promise/agent"
 const safety = [
   "Use generated evidence and confidence labels.",
   "Never claim approval, normative intent, or complete runtime behavior.",
-  "Never edit spec/generated, .spec, or design.",
+  "Never edit spec/generated or .spec directly, never edit design/architecture.json, and never edit design/proposals.json directly; the sole design write is appending a pending proposal via spec_design_propose.",
   "Never pass or fail a check without a checker result.",
   "Never accept or reject a design proposal; the human decides in the workbench.",
 ].join(" ")

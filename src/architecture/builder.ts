@@ -844,8 +844,8 @@ export class ConceptualArchitectureBuilder {
     const values = new Map<string, string>()
     const roles = new Map<string, string>()
     const ordered = [...groups].sort((left, right) => {
-      const priority = Number(right.role === "CAPABILITY") - Number(left.role === "CAPABILITY")
-      return priority || left.key.localeCompare(right.key)
+      const rankDifference = this.scopeGroupRank(left.role) - this.scopeGroupRank(right.role)
+      return rankDifference !== 0 ? rankDifference : left.key.localeCompare(right.key)
     })
     for (const group of ordered) {
       const anchorPaths = [...group.reached.entries()]
@@ -865,6 +865,13 @@ export class ConceptualArchitectureBuilder {
     }
 
     return values
+  }
+
+  private scopeGroupRank(role: GeneratedLabelRole): number {
+    if (role === "CAPABILITY") return 0
+    if (role === "JOBS") return 1
+
+    return 2
   }
 
   private addScopeRoot(

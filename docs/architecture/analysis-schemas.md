@@ -21,8 +21,11 @@ from decision
 the HTTP request composer is implemented from decision
 [0061](../design-decisions/0061-http-capture-adapter.md), and the queue/event
 adapter over sandbox stdin is implemented from decision
-[0065](../design-decisions/0065-queue-event-capture-adapter.md); broker-native
-queue transports remain target direction.
+[0065](../design-decisions/0065-queue-event-capture-adapter.md); the shared
+input-adapter contract and default registry are implemented from decision
+[0091](../design-decisions/0091-capture-input-adapter-seam.md), while the
+deferred proxied-UI adapter and broker-native queue transports remain
+target direction.
 
 ## Input configuration
 

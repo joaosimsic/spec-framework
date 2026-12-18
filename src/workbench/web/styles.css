@@ -4321,6 +4321,126 @@ kbd {
   line-height: 1.5;
 }
 
+.pipeline-paths-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.pipeline-paths-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pipeline-paths-heading h2 {
+  margin-top: 2px;
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pipeline-paths-count {
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pipeline-paths-note {
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pipeline-paths-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pipeline-paths-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pipeline-paths-index {
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pipeline-paths-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  color: var(--color-ink);
+}
+
+.pipeline-paths-arrow {
+  margin-right: 6px;
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pipeline-lineage-step-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pipeline-lineage-step-button:hover {
+  border-color: var(--color-rule-strong);
+}
+
+.pipeline-lineage-step-button-selected {
+  border-color: var(--color-edge-calls);
+  background: #132a34;
+}
+
+.pipeline-lineage-step-linked {
+  padding: 1px 5px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pipeline-lineage-step-unlinked {
+  color: var(--color-ink-tertiary);
+  font-size: 11px;
+}
+
 @media (max-width: 860px) {
   .pipeline-lineage-endpoints {
     grid-template-columns: 1fr;

@@ -30,6 +30,7 @@ class QueueTestOutput implements RuntimeSandboxOutput {
       stdoutCharacters: this.stdoutCharacters,
       stderrCharacters: this.stderrCharacters,
       truncated: this.truncated,
+      sinkPayloadSummary: null,
     }
   }
 

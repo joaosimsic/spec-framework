@@ -196,6 +196,17 @@ export class GeneratedQuery {
         ),
       )
     }
+    if (section === "contracts") {
+      return ok(
+        spec.contracts.filter(
+          (contract) =>
+            matches(contract.title) ||
+            matches(contract.kind) ||
+            matches(contract.owner ?? "") ||
+            matches(contract.surface.join(" ")),
+        ),
+      )
+    }
     const values: Record<string, unknown> = {
       project: spec.project,
       snapshot: spec.snapshot,

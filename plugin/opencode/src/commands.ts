@@ -33,7 +33,7 @@ export function pluginCommands(): Record<string, PluginCommandDefinition> {
       description: "Turn the discussion into target-design proposals",
       template: [
         "Draft target-design proposals for: $ARGUMENTS",
-        "Call spec_design_view first. Then use spec_design_propose once per agreed change with a title and rationale quoted from the discussion. Never write design files directly; the human reviews every proposal in the workbench Review surface.",
+        "Call spec_design_view first. Then use spec_design_propose once per agreed change with a title and rationale quoted from the discussion. Never write design/architecture.json directly and never accept/reject; the sole write is appending a pending proposal via spec_design_propose; only human workbench decisions apply proposals.",
       ].join("\n\n"),
     },
     "spec-workbench": {

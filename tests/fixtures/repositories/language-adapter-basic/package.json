@@ -1,0 +1,7 @@
+{
+  "name": "language-adapter-basic",
+  "private": true,
+  "exports": {
+    ".": "./src/reader.ts"
+  }
+}

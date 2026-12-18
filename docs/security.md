@@ -157,12 +157,14 @@ Mitigations:
   in sandbox memory, persists only a redacted summary, raw-input hash, and
   explicit unknown steps (linked to a uniquely matched static CLI entry symbol
   when available), and records observed output only as unattributed character
-  counts; raw output is never persisted;
+  counts plus a length/SHA-256 sink-payload summary; raw output is never
+  persisted;
 - HTTP capture inputs use bounded method/URL/header/body validation, reach only
   loopback targets matching tcp/http readiness ports or allowlisted TCP targets,
-  send through the resolved sandbox endpoint, discard response headers and
-  bodies, and persist only the redacted method/path summary, canonical request
-  hash, numeric status, and redaction markers; runtime-derived paths and topics
+  send through the resolved sandbox endpoint, reduce response headers and
+  bodies at capture to status plus a length/SHA-256 sink-payload summary, and
+  persist only the redacted method/path summary, canonical request hash,
+  numeric status, and redaction markers; runtime-derived paths and topics
   in unlinked static-link reasons are redacted before persistence;
 - queue event inputs validate topic, header, and body bounds, write one
   canonical JSON event line to sandbox stdin, keep raw fields in sandbox
@@ -171,15 +173,30 @@ Mitigations:
   unlinked, worker-unknown markers, and
   `queue-event-headers`/`queue-event-body` redaction markers; broker-native
   transports are not connected by the workbench;
-- secrets, CLI/HTTP/queue headers and bodies, and observed output summaries
-  are redacted at capture before persistence or AI delivery; environment-value
-  and sink-payload redaction at capture remain target direction (capture
-  records reject raw values and redaction helpers exist, but capture-time
-  wiring for them is not yet complete);
+- secrets, CLI/HTTP/queue headers and bodies, environment values, and sink
+  payloads are redacted at capture before persistence or AI delivery; only
+  declared environment names are recorded (`environment-values` marker) and
+  raw values pass only as the sandbox child environment; sandbox stdout/stderr
+  and HTTP response bodies persist only as character counts, status, and
+  length/SHA-256 payload summaries (`sandbox-output`, `http-response-body`,
+  and `sink-payload` markers), never as raw text; broker-native queue
+  transports remain target direction;
 - local capture artifacts live under `.spec/runtime/`; promoted redacted
   scenarios are committed under `scenarios/`; both are hash-bound to commit,
   snapshot, analyzer version, scenario, and session, and stale or tampered
   artifacts are rejected;
+- adversarial security tests (`tests/runtime-security.test.ts`) run untrusted
+  repository scripts as declared scenario commands in the real bubblewrap
+  sandbox (skipped only when the backend probe fails) and prove host
+  reads/writes, network egress, environment exfiltration, symlink and
+  namespace escapes, and capability or nested-unshare attempts fail in both
+  read-only and copy modes, with copy workspaces excluding `.spec/` and
+  `.git/` and leaving the host tree unchanged; fail-closed backend and
+  loader-variable cases and local/promoted artifact tampering cases (manifest
+  hash, session binding, observation content, deletion, reordering, and
+  truncation) always run, and hostile-script secret leakage is checked
+  against persisted local artifacts, promoted artifacts, and read-back
+  sessions;
 - capture never writes `spec/generated/`, source files, or `design/`;
 - observations are scenario-scoped evidence, never complete runtime behavior or
   approval; reconciliation findings are recomputed read-only and carry explicit
@@ -235,7 +252,10 @@ Mitigations:
 - The workbench reads generated output, snapshots, the authored design, and
   explicit runtime capture artifacts; capture launch is authoritative only
   through the local workbench.
-- LLM tools never write `design/`; only human proposal decisions do.
+- LLM tools never write `design/architecture.json` directly and never
+  accept/reject; the sole LLM write is appending a pending typed proposal to
+  `design/proposals.json` via `spec_design_propose`; only human workbench
+  decisions apply proposals.
 - No approval path and no `spec.lock` write path exist.
 - AI never provides a verdict.
 - Secrets never enter generated artifacts, runtime capture artifacts, or AI

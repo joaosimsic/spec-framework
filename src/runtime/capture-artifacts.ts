@@ -4,6 +4,7 @@ import { RuntimeCaptureArtifactOrder } from "./capture-artifact-order"
 import { RuntimeCaptureArtifactValidator } from "./capture-artifact-validator"
 import { RuntimeCaptureChain } from "./capture-chain"
 import { RuntimeCaptureHash, RuntimeCaptureIdentity } from "./capture-hash"
+import { RuntimeCaptureRedactor } from "./capture-redactor"
 import { RuntimeCaptureScenarioValidator } from "./capture-scenario-validator"
 import type { RuntimeCaptureScenario } from "./capture-scenario"
 import {
@@ -40,7 +41,10 @@ export class RuntimeCaptureArtifacts {
     }
     const observations = this.observations(draft.observations)
     if (observations[1] !== null) return fail(observations[1])
-    const ordered = RuntimeCaptureArtifactOrder.observations(observations[0])
+    const ordered = this.withEnvironmentRedaction(
+      scenario[0],
+      RuntimeCaptureArtifactOrder.observations(observations[0]),
+    )
     const scenarioHash = this.scenarioHash(scenario[0])
     const chain = RuntimeCaptureChain.build(scenario[0].id, scenarioHash, draft.session_id, ordered)
     const session: RuntimeCaptureSession = {
@@ -134,6 +138,19 @@ export class RuntimeCaptureArtifacts {
         "manifest.json": CanonicalJson.document(manifest),
       },
     })
+  }
+
+  private static withEnvironmentRedaction(
+    scenario: RuntimeCaptureScenario,
+    observations: RuntimeObservation[],
+  ): RuntimeObservation[] {
+    const environmentNames = RuntimeCaptureRedactor.environment(scenario.env_allowlist)
+    if (environmentNames.length === 0) return observations
+    return observations.map((observation) =>
+      observation.redactions.includes("environment-values")
+        ? observation
+        : { ...observation, redactions: [...observation.redactions, "environment-values"] },
+    )
   }
 
   private static observations(values: RuntimeObservation[]): Result<RuntimeObservation[], string> {

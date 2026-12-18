@@ -10,5 +10,5 @@ description: Use when planning a refactor or improvement against the current arc
 3. Name the affected derived components, target elements, and relations for the planned change.
 4. Call `spec_query` for each affected element and `spec_behavior` for its behavior outlines, type/value definitions, and flow evidence. Answer impact from generated output alone; source is optional evidence verification, never required.
 5. Run `spec_validate` before reporting anything as checked.
-6. If the discussion changes the target design, use the spec-design skill to draft proposals. Never write `design/architecture.json` yourself.
+6. If the discussion changes the target design, use the spec-design skill to draft proposals. Never write `design/architecture.json` yourself; the sole LLM write is appending a pending proposal via `spec_design_propose`.
 7. Stop before deciding. The human confirms scope and accepts or rejects proposals in the workbench.

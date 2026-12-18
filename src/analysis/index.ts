@@ -1,8 +1,15 @@
 export { TypeScriptAdapter } from "./adapters/typescript"
 export { BoundaryAnalyzer } from "./boundary-analyzer"
 export { LineageAnalyzer } from "./lineage-analyzer"
-export { TypeScriptAnalysisExecutor } from "./executor"
-export { RepositoryScanner } from "./scanner"
+export { TypeScriptAnalysisExecutor, type TypeScriptExecutorOptions } from "./executor"
+export { RepositoryScanner, type RepositoryScannerOptions } from "./scanner"
+export { LanguageAdapterRegistry } from "./language-adapter-registry"
+export type {
+  LanguageAdapter,
+  LanguageAnalysisOptions,
+  LanguageEntryPointOptions,
+  LanguageEntryPointOverride,
+} from "./language-adapter"
 export { IrIdentity, IR_BEHAVIOR_NODE_KINDS, IR_VERSION } from "./ir"
 export { IrValidator } from "./ir-validator"
 export { SnapshotComparator, type SnapshotComparison, type SnapshotData } from "./comparison"

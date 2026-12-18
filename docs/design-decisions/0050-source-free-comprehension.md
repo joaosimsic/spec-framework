@@ -11,10 +11,11 @@ replacement for source. Amends
 [0049](0049-generated-output-fidelity.md). Amended by
 [0051](0051-ai-generated-code-review-and-lineage.md), which makes source-free
 comprehension the enabling substrate for reviewing and judging AI-generated
-codebases. Output-quality tests are refactored for the review, lineage, and
-runtime-capture goal by
-[0053](0053-output-quality-tests.md); the comprehension gate is legacy pending
-that refactor.
+codebases. Output-quality tests are defined by
+[0053](0053-output-quality-tests.md) and the legacy comprehension gate was
+retired in favor of the output-quality harness; quality metrics and calibration
+remain report-only under
+[0094](0094-report-only-quality-metrics-and-corpus.md).
 
 ## Context
 

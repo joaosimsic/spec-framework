@@ -7,8 +7,11 @@ Status: accepted. Complements the refinement loop of
 [0040](0040-stale-report-recovery.md),
 [0043](0043-interview-consistency-evidence.md), and
 [0045](0045-verifiable-source-review-and-answer-budget.md). Amended by
-[0053](0053-output-quality-tests.md): output-quality test refactor pending; this
-comprehension pipeline is legacy.
+[0053](0053-output-quality-tests.md) and
+[0094](0094-report-only-quality-metrics-and-corpus.md): the legacy
+comprehension pipeline was refactored into the output-quality harness, and
+quality metrics and calibration remain report-only pending a later threshold
+decision.
 
 ## Context
 

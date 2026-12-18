@@ -1,7 +1,11 @@
 # 0053 — Output quality tests
 
-Status: accepted target direction; the existing interview, equivalence, and
-validation pipeline is legacy pending refactor. Amends
+Status: accepted. The output-quality harness is implemented under checklist
+items 7.2, 7.3, 7.4, 7.7, and 7.11, and the legacy comprehension pipeline is
+retired. Quality metrics, discoverability, refinement tracking, calibration,
+and real-repository evaluations are report-only under
+[0094](0094-report-only-quality-metrics-and-corpus.md) until a later human
+threshold decision. Amends
 [0032](0032-interview-validation-pipeline.md),
 [0037](0037-interview-pipeline-hardening.md),
 [0038](0038-behavioral-equivalence.md),

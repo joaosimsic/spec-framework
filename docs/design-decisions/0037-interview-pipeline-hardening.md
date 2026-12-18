@@ -5,8 +5,11 @@ Status: accepted. Amends [0032](0032-interview-validation-pipeline.md) and
 [0038](0038-behavioral-equivalence.md),
 [0041](0041-validator-cited-packet-evidence.md), and
 [0050](0050-source-free-comprehension.md). Amended by
-[0053](0053-output-quality-tests.md): output-quality test refactor pending; this
-pipeline is legacy comprehension tooling.
+[0053](0053-output-quality-tests.md) and
+[0094](0094-report-only-quality-metrics-and-corpus.md): the legacy
+comprehension pipeline was refactored into the output-quality harness, and
+quality metrics and calibration remain report-only pending a later threshold
+decision.
 
 ## Context
 

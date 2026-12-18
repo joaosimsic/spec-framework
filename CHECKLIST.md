@@ -164,7 +164,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
 - [x] Audit the target design schema, typed proposals, human accept/reject flow,
       and the LLM-never-writes-`design/` boundary.
 - [x] Verify greenfield design works without repository evidence.
-- [ ] Verify the gap engine reports target-only, derived-only, and missing
+- [x] Verify the gap engine reports target-only, derived-only, and missing
       connection gaps in plain language.
 - [ ] Extend the design and gap model if boundary roles or review concepts
       enter the authored target architecture.
@@ -283,7 +283,7 @@ goal and is legacy pending refactor.
       index.
 - [x] Keep all unimplemented work marked target direction in docs.
 - [x] Link new decision records and docs from `docs/index.md` as work lands.
-- [ ] Run formatting, lint, typecheck, tests, and workbench build for future
+- [x] Run formatting, lint, typecheck, tests, and workbench build for future
       changes.
 
 ## 11. Definition of done — app described in the docs
@@ -295,12 +295,12 @@ goal and is legacy pending refactor.
 - [ ] Seeded AI-generated codebases are reviewable: duplicated or scattered
       behavior, boundary violations, inefficient logic, and inconsistent
       handling are detected with evidence and calibrated confidence.
-- [ ] Design and compare flows work; humans own `design/`; LLM never decides.
+- [x] Design and compare flows work; humans own `design/`; LLM never decides.
 - [ ] Output-quality evaluations show a real reviewer understands and reviews
       the declared codebase scope from output alone, key information is
       displayed or discoverable, unsupported claims are zero, and remaining
       refinements are reported and tracked.
-- [ ] Legacy comprehension output tests, gates, and reports are retired; no
+- [x] Legacy comprehension output tests, gates, and reports are retired; no
       old-goal evaluation counts toward the new goal.
 - [x] Snapshots are reproducible, stale artifacts rejected, authority and
       security invariants hold, and docs match implementation.

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { lstat, mkdir, readlink, rm, stat, symlink } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { tmpdir } from "node:os"
 import { attemptAsync, fail, ok, type Result } from "../core/result"
 import { ChildProcess } from "../refinement/process"
 import { ChecklistCatalog } from "./catalog"
@@ -54,9 +53,10 @@ export class ChecklistWorkspace implements ChecklistWorkspaceView {
     if (baseCommit[1] !== null || baseCommit[0] === null) {
       return fail(baseCommit[1] ?? "base snapshot commit failed")
     }
-    const worktree = join(tmpdir(), "opencode", "spec-checklist", runId, "worktree")
+    const worktreeRoot = join(root, ".spec", "checklist", "worktrees", runId)
+    const worktree = join(worktreeRoot, "worktree")
     await rm(worktree, { recursive: true, force: true })
-    await mkdir(join(tmpdir(), "opencode", "spec-checklist", runId), { recursive: true })
+    await mkdir(worktreeRoot, { recursive: true })
     const branch = `spec-checklist/${runId}`
     const added = await ChildProcess.run(
       ["git", "worktree", "add", "-b", branch, worktree, baseCommit[0]],
@@ -290,6 +290,18 @@ export class ChecklistWorkspace implements ChecklistWorkspaceView {
   async gate(): Promise<Result<ChecklistGateResult, string>> {
     const changed = await this.changedPaths()
     if (changed[1] !== null || changed[0] === null) return fail(changed[1] ?? "diff failed")
+    const decisionChanges = changed[0].filter(
+      (path) => path === "docs/design-decisions" || path.startsWith("docs/design-decisions/"),
+    )
+    if (decisionChanges.length > 0) {
+      return ok({
+        passed: false,
+        commands: [],
+        failures: [
+          `automated checklist roles may not add or modify decision records: ${decisionChanges.join(", ")}`,
+        ],
+      })
+    }
     const commands: Array<{ name: string; command: string[] }> = [
       { name: "format", command: ["bun", "run", "format:check"] },
       { name: "lint", command: ["bun", "run", "lint"] },

@@ -7,6 +7,7 @@ import {
   ChecklistCatalog,
   ChecklistDriver,
   ChecklistRoleProcesses,
+  ChecklistRunHost,
   ChecklistRunInspector,
   ChecklistRunStore,
   ChecklistWorkspace,
@@ -95,8 +96,16 @@ if (shortAgent === "worker") {
     await writeFile("partial.txt", "partial edit\\n")
     process.exit(1)
   }
+  if (action === "implement-decision") {
+    await mkdir("docs/design-decisions", { recursive: true })
+    await writeFile("docs/design-decisions/0099-test.md", "# 0099 — Test decision\\n")
+  }
   if (action === "implement") await writeFile("feature.txt", "implemented\\n")
-  if (action === "implement" || action === "implement-record-only") {
+  if (
+    action === "implement" ||
+    action === "implement-record-only" ||
+    action === "implement-decision"
+  ) {
     await record("implementation", {
       version: 1,
       summary: action === "implement" ? "Implemented." : "Continued partial work.",
@@ -355,6 +364,58 @@ describe("checklist runtime", () => {
       (entry) => entry.agent === "worker",
     )
     expect(workerPrompts).toHaveLength(3)
+  }, 30000)
+
+  test("rejects automated decision-record changes at the gate and blocks after retry", async () => {
+    const fixture = await createFixture("# Checklist\n\n## 1. Part\n\n- [ ] Decision item.\n", {
+      triager: ["triage-implementable"],
+      worker: ["implement-decision", "implement-decision"],
+      reviewer: ["review-accept"],
+    })
+    const { result } = await runFixture(fixture)
+    const state = result[0]
+
+    expect(state?.accepted).toEqual([])
+    expect(state?.blocked[0]?.reason).toContain("may not add or modify decision records")
+    const prompts = await readPrompts(fixture.runDirectory)
+    expect(prompts.filter((entry) => entry.agent === "worker")).toHaveLength(2)
+    expect(prompts.filter((entry) => entry.agent === "reviewer")).toHaveLength(0)
+  }, 30000)
+
+  test("stop immediately records cancellation and clears active role", async () => {
+    const fixture = await createFixture("# Checklist\n\n## 1. Part\n\n- [ ] Feature item.\n", {
+      triager: ["triage-implementable"],
+      worker: ["implement-timeout-noop"],
+      reviewer: ["review-accept"],
+    })
+    const host = new ChecklistRunHost(fixture.root)
+    const attached = await host.attach(fixture.runId, {
+      executable: fixture.fakeOpencode,
+      driver: {
+        pollIntervalMs: 10,
+        infraRetryMs: 10,
+        maxInfraRetryMs: 10,
+        triageTimeoutMs: 2000,
+        workerTimeoutMs: 60000,
+        reviewTimeoutMs: 2000,
+      },
+    })
+    expect(attached[1]).toBeNull()
+    const handle = attached[0]
+    if (handle === null) return
+    for (let poll = 0; poll < 200; poll++) {
+      const active = await fixture.store.readActiveRole(fixture.runId)
+      if (active[0]?.agent === "spec-checklist-worker") break
+      await Bun.sleep(25)
+    }
+    await handle.stop()
+    const stopped = await fixture.store.read(fixture.runId)
+    expect(stopped[0]?.status).toBe("cancelled")
+    expect(stopped[0]?.current).toBeNull()
+    expect((await fixture.store.readActiveRole(fixture.runId))[0]).toBeNull()
+    const events = await fixture.store.events(fixture.runId)
+    expect(events[0]?.filter((event) => event.kind === "run.cancelled")).toHaveLength(1)
+    await handle.completion
   }, 30000)
 
   test("retries a crashed worker in a fresh process without consuming an attempt", async () => {

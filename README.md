@@ -454,7 +454,10 @@ local branch and worktree. For each eligible item, fresh short-lived triager,
 worker, and reviewer processes run in separate contexts; the driver gates the
 work, blocks items that need human decisions, fail twice, or make no progress
 across two worker windows, checks the item only after review, and commits
-accepted items on the run branch. Worker context windows carry only
+accepted items on the run branch. Human-decision blocks are persisted in a
+repository-local ledger and skipped by later runs until explicitly unblocked;
+automated roles may not add or modify `docs/design-decisions/` records. Worker
+context windows carry only
 deterministic handoff data, and timeouts, crashes, and OpenCode unavailability
 retry in fresh processes without consuming attempts while preserving partial
 work. Each role writes bounded logs and every transition is recorded in a

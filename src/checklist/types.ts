@@ -152,6 +152,12 @@ export interface ChecklistBlockedItem {
   needs_human: boolean
 }
 
+export interface ChecklistBlockedLedgerEntry extends ChecklistBlockedItem {
+  checklist_path: string
+  run_id: string
+  blocked_at: string
+}
+
 export interface ChecklistRunState {
   version: 1
   run_id: string

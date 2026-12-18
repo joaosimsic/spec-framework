@@ -197,12 +197,23 @@ async function runFixture(
   reviewVerdict: "accept" | "reject" = "accept",
   failFirst = false,
   memoryFailures = 0,
+  seedBlocked: Array<{
+    id: string
+    title: string
+    hash: string
+    reason: string
+    attempts: number
+    needs_human: boolean
+  }> = [],
 ) {
   const root = await mkdtemp(join(tmpdir(), "checklist-driver-"))
   const worktree = join(root, "worktree")
   await mkdir(worktree, { recursive: true })
   await writeFile(join(worktree, "CHECKLIST.md"), markdown)
   const store = new ChecklistRunStore(root)
+  for (const item of seedBlocked) {
+    await store.rememberBlocked("CHECK-previous", "CHECKLIST.md", item)
+  }
   const runId = "CHECK-test"
   const workspace = new FakeWorkspace(worktree)
   const sessions = new FakeSessions(runId, store, reviewVerdict)
@@ -323,6 +334,27 @@ describe("checklist driver", () => {
     expect(state?.blocked.map((item) => item.needs_human)).toEqual([true])
   })
 
+  test("carries durably blocked items across runs without spawning triage", async () => {
+    const first = ChecklistCatalog.parse(markdown)[0]
+    if (first === undefined) throw new Error("item missing")
+    const { result, sessions } = await runFixture("accept", false, 0, [
+      {
+        id: first.id,
+        title: first.text,
+        hash: first.hash,
+        reason: "needs human decision: prior run blocked this item",
+        attempts: 0,
+        needs_human: true,
+      },
+    ])
+    const state = result[0]
+
+    expect(state?.accepted.map((item) => item.id)).toEqual(["2.1"])
+    expect(state?.blocked.some((item) => item.id === "1.1" && item.needs_human)).toBe(true)
+    expect(state?.blocked.some((item) => item.id === "2.2" && item.needs_human)).toBe(true)
+    expect(sessions.records).toHaveLength(4)
+  })
+
   test("blocks an item after repeated memory-limit failures and continues", async () => {
     const { result, sessions } = await runFixture("accept", false, 3)
     const state = result[0]
@@ -388,6 +420,7 @@ describe("checklist driver", () => {
     expect(result[0]?.status).toBe("finished")
     expect(result[0]?.accepted).toHaveLength(1)
     expect(workspace.committed).toHaveLength(1)
+    expect((await store.blockedLedger())[0]).toEqual([])
   })
 
   test("resets rejected attempts and blocks an item after two reviews", async () => {
@@ -445,6 +478,9 @@ describe("checklist workspace", () => {
 
     expect(await Bun.file(join(workspace.worktree, "dirty.txt")).text()).toBe("pending work\n")
     expect(await Bun.file(join(workspace.worktree, "untracked.txt")).text()).toBe("new file\n")
+    expect(workspace.worktree).toBe(
+      join(root, ".spec", "checklist", "worktrees", "RUN-1", "worktree"),
+    )
     const item = ChecklistCatalog.parse(markdown)[0]
     if (item === undefined) throw new Error("item missing")
     expect((await workspace.markChecked(item))[1]).toBeNull()
@@ -454,6 +490,15 @@ describe("checklist workspace", () => {
     expect(await Bun.file(join(workspace.worktree, "CHECKLIST.md")).text()).toContain(
       "- [x] First item",
     )
+    await mkdir(join(workspace.worktree, "docs", "design-decisions"), { recursive: true })
+    await writeFile(
+      join(workspace.worktree, "docs", "design-decisions", "0099-test.md"),
+      "# 0099 — Test decision\n",
+    )
+    const policy = await workspace.gate()
+    expect(policy[1]).toBeNull()
+    expect(policy[0]?.passed).toBe(false)
+    expect(policy[0]?.failures.join(" ")).toContain("may not add or modify decision records")
     await workspace.close()
   }, 30000)
 

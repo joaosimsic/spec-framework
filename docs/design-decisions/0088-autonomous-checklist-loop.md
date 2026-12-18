@@ -35,7 +35,16 @@ cannot implement product checklist items across docs, plugin, and workbench.
 - Triage classifies an item as `implementable`, `human_decision`, or
   `already_done` and defines acceptance criteria and governing decisions.
   Human-decision and already-done items are blocked for human follow-up rather
-  than decided by the loop.
+  than decided by the loop. Automated checklist roles may not add or modify
+  files under `docs/design-decisions/`; a gate policy failure rejects such a
+  candidate and blocks the item after retry. A decision needed by an item is
+  human-authored work, not an automated output.
+- Blocked items are remembered in a repository-local ledger
+  (`.spec/checklist/blocked.json`) keyed by checklist path and item hash. A new
+  run carries those entries into its state and skips them before spawning a
+  triager, so a human-decision block cannot be re-triaged or flipped by a
+  later run. An explicit human unblock clears the ledger entry and returns the
+  item to the eligible set.
 - A worker implements one item, adds required tests and docs, and runs
   formatting. It cannot commit or edit the checklist checkbox.
 - The deterministic driver runs full gates: format check, lint, typecheck, full
@@ -57,12 +66,17 @@ cannot implement product checklist items across docs, plugin, and workbench.
   item on the run branch, records the commit, and immediately continues.
 - Run state, phase checkpoints, artifacts, cancellation marker, active-role
   record, bounded role logs, a structured event journal (`events.jsonl`), and a
-  single-host lease live under `.spec/checklist/<run>/`. Interrupted hosts
-  resume at the durable phase when attached again: triage restarts cleanly,
-  implementation, gate, review, and commit preserve the unaccepted candidate,
-  and a commit already on the branch is adopted after verification. Host
-  heartbeats distinguish a live run from a stale lease. The host has no
-  long-lived OpenCode client connection.
+  single-host lease live under `.spec/checklist/<run>/`. The run worktree lives
+  under the repository-local ignored path
+  `.spec/checklist/worktrees/<run>/worktree` so a reboot or `/tmp` cleanup does
+  not delete in-progress work; accepted items remain on the run branch.
+  Interrupted hosts resume at the durable phase when attached again: triage
+  restarts cleanly, implementation, gate, review, and commit preserve the
+  unaccepted candidate, and a commit already on the branch is adopted after
+  verification. Host heartbeats distinguish a live run from a stale lease.
+  Cancellation finalizes `state.json` atomically before the host exits so a
+  stale `running` run never remains after a restart. The host has no long-lived
+  OpenCode client connection.
 - Visibility has two attached surfaces over the same durable journal and state:
   the terminal live dashboard (`bun run checklist`) and the workbench Checklist
   surface with live run details and SSE updates. Both show the active item and
@@ -103,6 +117,9 @@ Negative:
 - Never commit to the main checkout or merge the run branch automatically.
 - Never check a checklist item before gate and independent review accept it.
 - Never let a worker edit the checklist checkbox or commit.
-- Never auto-decide a human-decision item.
+- Never auto-decide a human-decision item or let automated roles add or modify
+  decision records under `docs/design-decisions/`.
+- Never reopen a durably blocked item in a new run except through an explicit
+  human unblock; unblocking clears the repository-local blocked ledger entry.
 - Never accept an item whose tests, docs, or required decision records are
   missing.

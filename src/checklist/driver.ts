@@ -52,7 +52,11 @@ export class ChecklistDriver {
     if (recovered[1] !== null || recovered[0] === null) {
       return this.failRun(initial, recovered[1] ?? "checklist recovery failed")
     }
-    let state = recovered[0]
+    const carried = await this.carryBlocked(recovered[0])
+    if (carried[1] !== null || carried[0] === null) {
+      return this.failRun(recovered[0], carried[1] ?? "blocked ledger failed")
+    }
+    let state = carried[0]
     let infrastructureFailures = 0
     while (state.status === "running" || state.status === "waiting") {
       const current = await this.store.read(this.runId)
@@ -60,7 +64,10 @@ export class ChecklistDriver {
         return this.failRun(state, current[1] ?? "run state is unavailable")
       }
       state = current[0]
-      if (state.status !== "running" && state.status !== "waiting") return ok(state)
+      if (state.status !== "running" && state.status !== "waiting") {
+        if (state.status === "cancelled" || state.status === "failed") await this.workspace.close()
+        return ok(state)
+      }
       const cancelled = await this.store.cancelled(this.runId)
       if (cancelled[1] !== null) return this.failRun(state, cancelled[1])
       if (cancelled[0] === true) return this.stopRun(state, "cancelled", "cancelled by human")
@@ -201,6 +208,36 @@ export class ChecklistDriver {
     })
   }
 
+  private async carryBlocked(state: ChecklistRunState): Promise<Result<ChecklistRunState, string>> {
+    const ledger = await this.store.blockedLedger()
+    if (ledger[1] !== null || ledger[0] === null) {
+      return fail(ledger[1] ?? "blocked ledger unavailable")
+    }
+    if (ledger[0].length === 0) return ok(state)
+    const catalog = new ChecklistCatalog(join(this.workspace.worktree, state.checklist_path))
+    const items = await catalog.items()
+    if (items[1] !== null || items[0] === null) return fail(items[1] ?? "checklist unavailable")
+    const present = new Set(items[0].map((item) => item.hash))
+    const existing = new Set(state.blocked.map((item) => item.hash))
+    const carried = ledger[0]
+      .filter(
+        (entry) =>
+          entry.checklist_path === state.checklist_path &&
+          present.has(entry.hash) &&
+          !existing.has(entry.hash),
+      )
+      .map((entry) => ({
+        id: entry.id,
+        title: entry.title,
+        hash: entry.hash,
+        reason: entry.reason,
+        attempts: entry.attempts,
+        needs_human: entry.needs_human,
+      }))
+    if (carried.length === 0) return ok(state)
+    return this.persist(state, { blocked: [...state.blocked, ...carried] })
+  }
+
   private async nextItem(state: ChecklistRunState): Promise<Result<ChecklistItem | null, string>> {
     const catalog = new ChecklistCatalog(join(this.workspace.worktree, "CHECKLIST.md"))
     const items = await catalog.items()
@@ -260,8 +297,13 @@ export class ChecklistDriver {
     message: string,
   ): Promise<Result<ChecklistRunState, string>> {
     await this.workspace.reset()
-    const stopped = await this.persist(state, { status, current: null, message })
-    await this.journal.record(status === "cancelled" ? "run.cancelled" : "run.failed", message)
+    let stopped: Result<ChecklistRunState, string>
+    if (status === "cancelled") {
+      stopped = await this.store.finalizeCancellation(this.runId, message)
+    } else {
+      stopped = await this.persist(state, { status, current: null, message })
+      if (stopped[1] === null) await this.journal.record("run.failed", message)
+    }
     await this.workspace.close()
     return stopped
   }

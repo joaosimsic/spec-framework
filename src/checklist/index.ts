@@ -26,6 +26,7 @@ export type {
   ChecklistAcceptedItem,
   ChecklistActiveRole,
   ChecklistBlockedItem,
+  ChecklistBlockedLedgerEntry,
   ChecklistChangesView,
   ChecklistCurrentItem,
   ChecklistEvent,

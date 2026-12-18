@@ -3,6 +3,8 @@ import { dirname, join, resolve } from "node:path"
 import { attempt, attemptAsync, fail, ok, type Result } from "../core/result"
 import type {
   ChecklistActiveRole,
+  ChecklistBlockedItem,
+  ChecklistBlockedLedgerEntry,
   ChecklistCurrentItem,
   ChecklistEvent,
   ChecklistEventKind,
@@ -277,10 +279,13 @@ export class ChecklistRunStore {
     const current = await this.read(runId)
     if (current[1] !== null || current[0] === null) return fail(current[1] ?? "run unavailable")
     const state = current[0]
-    const blocked = state.blocked.filter((item) => {
-      if (target === undefined || target === "" || target === "all") return false
-      return item.id !== target && item.hash !== target
+    const removed = state.blocked.filter((item) => {
+      if (target === undefined || target === "" || target === "all") return true
+      return item.id === target || item.hash === target
     })
+    const blocked = state.blocked.filter((item) => !removed.includes(item))
+    const forgotten = await this.forgetBlocked(removed.map((item) => item.hash))
+    if (forgotten[1] !== null) return fail(forgotten[1])
     const resumed = await this.write({
       ...state,
       blocked,
@@ -290,6 +295,120 @@ export class ChecklistRunStore {
     })
     if (resumed[1] !== null) return fail(resumed[1])
     return this.view(runId)
+  }
+
+  async blockedLedger(): Promise<Result<ChecklistBlockedLedgerEntry[], string>> {
+    const path = join(this.root, "blocked.json")
+    const [text, readError] = await attemptAsync(() => Bun.file(path).text())
+    if (readError !== null || text === null) {
+      if (readError?.includes("ENOENT") === true) return ok([])
+      return fail(readError ?? "blocked ledger is unavailable")
+    }
+    const [parsed, parseError] = attempt(() => JSON.parse(text) as unknown)
+    if (parseError !== null || !Array.isArray(parsed)) return ok([])
+    const entries: ChecklistBlockedLedgerEntry[] = []
+    for (const value of parsed) {
+      if (typeof value !== "object" || value === null) continue
+      const record = value as Record<string, unknown>
+      if (
+        typeof record["id"] !== "string" ||
+        typeof record["title"] !== "string" ||
+        typeof record["hash"] !== "string" ||
+        typeof record["reason"] !== "string" ||
+        typeof record["attempts"] !== "number" ||
+        typeof record["needs_human"] !== "boolean" ||
+        typeof record["checklist_path"] !== "string" ||
+        typeof record["run_id"] !== "string" ||
+        typeof record["blocked_at"] !== "string"
+      ) {
+        continue
+      }
+      entries.push({
+        id: record["id"],
+        title: record["title"],
+        hash: record["hash"],
+        reason: record["reason"],
+        attempts: record["attempts"],
+        needs_human: record["needs_human"],
+        checklist_path: record["checklist_path"],
+        run_id: record["run_id"],
+        blocked_at: record["blocked_at"],
+      })
+    }
+    return ok(entries)
+  }
+
+  async rememberBlocked(
+    runId: string,
+    checklistPath: string,
+    item: ChecklistBlockedItem,
+  ): Promise<Result<true, string>> {
+    const valid = this.validRunId(runId)
+    if (valid[1] !== null) return fail(valid[1])
+    const read = await this.blockedLedger()
+    if (read[1] !== null || read[0] === null) return fail(read[1] ?? "blocked ledger unavailable")
+    const entry: ChecklistBlockedLedgerEntry = {
+      ...item,
+      checklist_path: checklistPath,
+      run_id: runId,
+      blocked_at: new Date().toISOString(),
+    }
+    const next = [...read[0].filter((existing) => existing.hash !== item.hash), entry]
+    const path = join(this.root, "blocked.json")
+    await mkdir(dirname(path), { recursive: true })
+    const [written, writeError] = await attemptAsync(() =>
+      Bun.write(path, `${JSON.stringify(next, null, 2)}\n`),
+    )
+    if (writeError !== null || written === 0)
+      return fail(writeError ?? "blocked ledger not written")
+    return ok(true)
+  }
+
+  async forgetBlocked(hashes: string[]): Promise<Result<true, string>> {
+    if (hashes.length === 0) return ok(true)
+    const read = await this.blockedLedger()
+    if (read[1] !== null || read[0] === null) return fail(read[1] ?? "blocked ledger unavailable")
+    const remove = new Set(hashes)
+    const next = read[0].filter((entry) => !remove.has(entry.hash))
+    const path = join(this.root, "blocked.json")
+    await mkdir(dirname(path), { recursive: true })
+    const [written, writeError] = await attemptAsync(() =>
+      Bun.write(path, `${JSON.stringify(next, null, 2)}\n`),
+    )
+    if (writeError !== null || written === 0)
+      return fail(writeError ?? "blocked ledger not written")
+    return ok(true)
+  }
+
+  async finalizeCancellation(
+    runId: string,
+    message = "cancelled by human",
+  ): Promise<Result<ChecklistRunState, string>> {
+    const read = await this.read(runId)
+    if (read[1] !== null || read[0] === null) return fail(read[1] ?? "run unavailable")
+    const state = read[0]
+    if (state.status === "finished" || state.status === "failed") return ok(state)
+    const updated: ChecklistRunState =
+      state.status === "cancelled"
+        ? { ...state, message, updated_at: new Date().toISOString() }
+        : {
+            ...state,
+            status: "cancelled",
+            current: null,
+            message,
+            updated_at: new Date().toISOString(),
+          }
+    const written = await this.write(updated)
+    if (written[1] !== null || written[0] === null) return fail(written[1] ?? "state failed")
+    const events = await this.events(runId)
+    if (events[1] === null && events[0] !== null) {
+      if (!events[0].some((event) => event.kind === "run.cancelled")) {
+        await this.appendEvent(runId, { kind: "run.cancelled", message })
+      }
+    } else {
+      await this.appendEvent(runId, { kind: "run.cancelled", message })
+    }
+    return ok(written[0])
   }
 
   async acquireLease(runId: string, processId: number): Promise<Result<true, string>> {

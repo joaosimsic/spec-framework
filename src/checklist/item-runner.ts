@@ -362,19 +362,23 @@ export class ChecklistItemRunner {
     attempts: number,
     needsHuman: boolean,
   ): Promise<Result<ChecklistRunState, string>> {
+    const blockedItem = {
+      id: item.id,
+      title: item.text,
+      hash: item.hash,
+      reason,
+      attempts,
+      needs_human: needsHuman,
+    }
+    const remembered = await this.store.rememberBlocked(
+      this.runId,
+      state.checklist_path,
+      blockedItem,
+    )
+    if (remembered[1] !== null) return fail(remembered[1] ?? "blocked item was not persisted")
     const persisted = await this.persist(state, {
       current: null,
-      blocked: [
-        ...state.blocked,
-        {
-          id: item.id,
-          title: item.text,
-          hash: item.hash,
-          reason,
-          attempts,
-          needs_human: needsHuman,
-        },
-      ],
+      blocked: [...state.blocked, blockedItem],
     })
     if (persisted[1] !== null || persisted[0] === null) {
       return fail(persisted[1] ?? "state failed")

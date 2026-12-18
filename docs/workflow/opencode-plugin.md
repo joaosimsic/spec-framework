@@ -238,9 +238,15 @@ implements and tests one item. The driver runs format, lint, typecheck, full
 tests, and workbench build when needed. A fresh read-only reviewer accepts or
 rejects before the driver checks the box and commits the item on the run
 branch. Human-decision items and items that fail two attempts are blocked and
-the loop continues. When only blocked items remain, the run waits for checklist
-changes or an explicit unblock. Role logs and the structured event journal feed
-the terminal dashboard and the workbench Checklist view live. Role processes and gate commands run in memory-bounded user scopes when
+the loop continues. Blocked items are persisted in a repository-local ledger
+and skipped by later runs until a human explicitly unblocks them; automated
+roles cannot add or modify decision records under `docs/design-decisions/`.
+The worktree lives under ignored `.spec/checklist/worktrees/`, and cancellation
+atomically records the cancelled state before the host exits. When only blocked
+items remain, the run waits for checklist changes or an explicit unblock. Role
+logs and the structured event journal feed the terminal dashboard and the
+workbench Checklist view live. Role processes and gate commands run in
+memory-bounded user scopes when
 systemd-run is available (role 6 GiB, gate 4 GiB by default), and whole-repo
 lineage analysis has explicit configurable scale limits that emit
 `cutoff-limit` truncated paths instead of exhausting memory. The run branch is

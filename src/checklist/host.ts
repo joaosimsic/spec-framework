@@ -114,6 +114,7 @@ export class ChecklistRunHost {
       stop: async () => {
         await this.store.requestCancel(runId)
         await processes.stopActive()
+        await this.store.finalizeCancellation(runId, "cancelled by human")
       },
     }
     return ok(handle)
@@ -182,14 +183,7 @@ export class ChecklistHostService {
       return
     }
     if (await this.leaseLive(store, runId)) return
-    await store.write({
-      ...state,
-      status: "cancelled",
-      current: null,
-      message: "cancelled by human",
-      updated_at: new Date().toISOString(),
-    })
-    await store.appendEvent(runId, { kind: "run.cancelled", message: "cancelled by human" })
+    await store.finalizeCancellation(runId, "cancelled by human")
   }
 
   async close(): Promise<void> {

@@ -14,6 +14,7 @@ import {
   CliRoleHost,
   type ChecklistRunState,
 } from "../src/checklist"
+import { CHECKLIST_ROLE_MODEL } from "../src/checklist/cli-role-host"
 import { ChildProcess } from "../src/refinement/process"
 import { ChecklistTerminalView } from "../src/checklist/terminal-view"
 import { WorkbenchServer } from "../src/workbench"
@@ -589,6 +590,30 @@ describe("checklist runtime", () => {
     expect(result[1]).toContain("infra:")
     expect((await store.readActiveRole(runId))[0]).toBeNull()
   })
+
+  test("pins every role to the checklist model", async () => {
+    const root = await mkdtemp(join(tmpdir(), "checklist-model-"))
+    const argsPath = join(root, "args.json")
+    const executable = join(root, "fake-opencode.ts")
+    await writeFile(
+      executable,
+      `#!/usr/bin/env bun\nawait Bun.write(${JSON.stringify(argsPath)}, JSON.stringify(process.argv.slice(2)))\n`,
+    )
+    await chmod(executable, 0o755)
+    const host = new CliRoleHost({ executable })
+    const result = await host.run({
+      agent: "spec-checklist-triager",
+      prompt: "triage",
+      worktree: root,
+      title: "model test",
+      timeoutMs: 5000,
+    })
+
+    expect(result[1]).toBeNull()
+    const args = JSON.parse(await readFile(argsPath, "utf8")) as string[]
+    expect(args[args.indexOf("--model") + 1]).toBe(CHECKLIST_ROLE_MODEL)
+    expect(CHECKLIST_ROLE_MODEL).toBe("opencode-go/deepseek-v4.1-flash#max")
+  }, 30000)
 
   test("kills an orphaned role process group left by a dead supervisor", async () => {
     const root = await mkdtemp(join(tmpdir(), "checklist-orphan-"))

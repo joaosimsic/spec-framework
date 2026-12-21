@@ -5,8 +5,11 @@ import type { ChecklistRoleProcesses } from "./role-processes"
 import type { ChecklistRoleHost, ChecklistRoleRequest, ChecklistRoleResult } from "./role-host"
 import { ChecklistProcessGuard } from "./process-guard"
 
+export const CHECKLIST_ROLE_MODEL = "opencode-go/deepseek-v4.1-flash#max"
+
 export interface CliRoleHostOptions {
   executable?: string
+  model?: string
   processes?: ChecklistRoleProcesses
   guard?: ChecklistProcessGuard
 }
@@ -17,12 +20,14 @@ interface OutputSink {
 
 export class CliRoleHost implements ChecklistRoleHost {
   private readonly executable: string
+  private readonly model: string
   private readonly processes: ChecklistRoleProcesses | null
   private readonly guard: ChecklistProcessGuard
   private active: { processId: number; child: Bun.Subprocess } | null = null
 
   constructor(options: CliRoleHostOptions = {}) {
     this.executable = options.executable ?? "opencode"
+    this.model = options.model ?? CHECKLIST_ROLE_MODEL
     this.processes = options.processes ?? null
     this.guard = options.guard ?? new ChecklistProcessGuard()
   }
@@ -34,6 +39,8 @@ export class CliRoleHost implements ChecklistRoleHost {
       "run",
       "--standalone",
       "--auto",
+      "--model",
+      this.model,
       "--agent",
       request.agent,
       "--title",

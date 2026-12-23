@@ -25,7 +25,6 @@
 
 ## Runtime capture
 
-- Which base rates keep runtime capture and divergence findings calibrated?
 - Which OS-level sandbox backend should non-Linux platforms use, and when is a
   platform considered unsupported? Linux currently uses bubblewrap from
   decision
@@ -37,7 +36,6 @@
 
 - Which hypotheses are safe to generate from bounded context?
 - How should AI finding confidence be calibrated?
-- Which provider modes should be supported after the local OpenAI-compatible endpoint?
 - How should prompt versions be compared across snapshots?
 
 ## Workbench
@@ -70,3 +68,13 @@
 - How should remote AI providers prove redaction?
 - How should registered roots be configured for multi-repository users?
 - Which resource limits prevent denial of service on huge repositories?
+
+## Resolved questions
+
+- Runtime capture and divergence calibration base rates remain report-only until a
+  later threshold decision; no numeric base rates are assumed now
+  ([0094](design-decisions/0094-report-only-quality-metrics-and-corpus.md)).
+- Provider modes stay limited to the implemented local OpenAI-compatible default
+  and explicit remote opt-in with redaction; no provider mode beyond implemented
+  and explicitly configured adapters is claimed
+  ([0094](design-decisions/0094-report-only-quality-metrics-and-corpus.md)).

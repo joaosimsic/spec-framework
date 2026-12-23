@@ -27,7 +27,7 @@ real reviewer, not integration or end-to-end tests; see section 7 and decision
       comparative diff.
 - [x] Resolve open questions for sandbox implementation, replay determinism,
       session state reset, and graph scale in decisions 0054–0057.
-- [ ] Resolve open questions: provider calibration and capture base rates.
+- [x] Resolve open questions: provider calibration and capture base rates.
 - [x] Audit docs for stale claims and status as implementation starts.
 
 ## 1. Shared spec and evidence model

@@ -170,15 +170,15 @@ const REQUIRED_TARGET_DIRECTION_CLAIMS = [
   {
     documentPath: "docs/open-questions.md",
     phrases: [
-      "Which base rates keep runtime capture and divergence findings calibrated?",
       "Which OS-level sandbox backend should non-Linux platforms use",
       "what configurable cutoffs and unknown markers are acceptable?",
       "How should promoted replay scenarios be reviewed and updated when the repository changes?",
-      "Which provider modes should be supported after the local OpenAI-compatible endpoint?",
       "How should AI finding confidence be calibrated?",
       "Which renderer should produce a PDF audit rendering, if one is added? (No bundle PDF is currently produced.)",
       "Which secret patterns must be excluded before scanning?",
       "Which resource limits prevent denial of service on huge repositories?",
+      "Runtime capture and divergence calibration base rates remain report-only",
+      "Provider modes stay limited to the implemented local OpenAI-compatible default",
     ],
   },
   {
